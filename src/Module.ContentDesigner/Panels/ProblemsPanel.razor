@@ -9,36 +9,37 @@
 *@
 
 <div class="cd-panel cd-problems">
-  <div class="cd-toolbar" role="toolbar" aria-label="Problems">
+  <div class="cd-toolbar" role="toolbar" aria-label="@L["Problems"]">
     <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small"
             disabled="@(Session?.Views is null || Session.Checking)" @onclick="CheckAsync">
-      @(Session?.Checking == true ? "Checking…" : "Check")
+      @(Session?.Checking == true ? L["Checking…"] : L["Check"])
     </button>
     @if (Session?.Report is { } report)
     {
       <span class="@(report.Valid ? "cd-ok" : "cd-error")" role="status">
-        @(report.Valid ? "Ready to publish" : $"{report.Errors} error(s)")@(report.Warnings > 0 ? $", {report.Warnings} warning(s)" : "")
+        @(report.Valid ? L["Ready to publish"] : L["Errors: {0}", report.Errors])@(report.Warnings > 0 ? L[", warnings: {0}", report.Warnings].Value : "")
       </span>
       @if (Session.ReportStale)
       {
-        <span class="cd-warn" role="status">Out of date: the design changed since this check. Check again.</span>
+        <span class="cd-warn" role="status">@L["Out of date: the design changed since this check. Check again."]</span>
       }
       else if (Session.Dirty)
       {
-        <span class="cd-muted">(of the unsaved views)</span>
+        <span class="cd-muted">@L["(of the unsaved views)"]</span>
       }
     }
     @if (SelectedFilter is { } only)
     {
       <span class="cd-tag cd-problems__only" role="status">
-        Only @(SelectedLabel(only))
-        <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="ShowAll">Show all</button>
+        @L["Only {0}", SelectedLabel(only)]
+        <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="ShowAll">@L["Show all"]</button>
       </span>
     }
     <span class="cd-studio__spacer"></span>
-    <span class="cd-filter" role="radiogroup" aria-label="Show the problems of">
-      @foreach (var (key, label) in Filters)
+    <span class="cd-filter" role="radiogroup" aria-label="@L["Show the problems of"]">
+      @foreach (var key in Filters)
       {
+        var label = key.Length == 0 ? L["All"].Value : Views.Label(key);
         <button type="button" role="radio" aria-checked="@(_filter == key)"
                 class="mud-button-root mud-button-small @(_filter == key ? "mud-button-filled mud-button-primary" : "mud-button-text")"
                 @onclick="() => _filter = key">@label (@Count(key))</button>
@@ -49,9 +50,9 @@
   {
     var limit = Session.Report.AmpCssLimit is > 0 and var l ? l : 75_000;
     var share = Math.Min(1.0, (double)css / limit);
-    <div class="cd-budget @(share >= 1 ? "is-over" : share >= 0.8 ? "is-near" : "") @(Session.ReportStale ? "is-stale" : "")" title="AMP allows @limit.ToString("N0") bytes of custom CSS">
-      <span class="cd-budget__label">AMP CSS @css.ToString("N0") / @limit.ToString("N0") bytes</span>
-      <meter class="cd-budget__bar" min="0" max="@limit" low="@(limit * 8 / 10)" high="@limit" optimum="0" value="@css" aria-label="AMP CSS size"></meter>
+    <div class="cd-budget @(share >= 1 ? "is-over" : share >= 0.8 ? "is-near" : "") @(Session.ReportStale ? "is-stale" : "")" title="@L["AMP allows {0} bytes of custom CSS", limit.ToString("N0")]">
+      <span class="cd-budget__label">@L["AMP CSS {0} / {1} bytes", css.ToString("N0"), limit.ToString("N0")]</span>
+      <meter class="cd-budget__bar" min="0" max="@limit" low="@(limit * 8 / 10)" high="@limit" optimum="0" value="@css" aria-label="@L["AMP CSS size"]"></meter>
     </div>
   }
 
@@ -59,7 +60,7 @@
   {
     @if (_problems.Count == 0)
     {
-      <p class="cd-ok">No problems.</p>
+      <p class="cd-ok">@L["No problems."]</p>
     }
     <ul class="cd-list @(Session.ReportStale ? "is-stale" : "")">
       @foreach (var problem in _problems.Where(Shows).OrderByDescending(p => p.Refused).ThenByDescending(p => p.Severity).ThenBy(p => p.View))
@@ -67,21 +68,21 @@
         <li class="cd-list__item cd-problem cd-problem--@problem.Severity.ToString().ToLowerInvariant()" @onclick="() => Go(problem)">
           <span class="cd-problem__icon" aria-hidden="true">@(problem.Severity == ProblemSeverity.Error ? "✖" : "⚠")</span>
           <span class="cd-list__main">
-            <span class="cd-list__title">@problem.Message</span>
+            <span class="cd-list__title" dir="auto">@problem.Message</span>
             <span class="cd-list__meta">
               @if (problem.Refusal is { } refusal)
               {
-                <span class="cd-tag cd-tag--warn">Content refused@(refusal.Action is { } action ? $": {action}" : "")</span>
+                <span class="cd-tag cd-tag--warn">@(refusal.Action is { } action ? L["Content refused: {0}", action] : L["Content refused"])</span>
               }
-              <span class="cd-tag">@(problem.View is { } v ? Views.Label(v) : "all views")</span>
-              <span class="cd-muted">@problem.Code</span>
+              <span class="cd-tag">@(problem.View is { } v ? Views.Label(v) : L["all views"].Value)</span>
+              <span class="cd-muted"><bdi dir="ltr">@problem.Code</bdi></span>
               @if (NodeContent(problem.NodeId) is { } about)
               {
                 <span class="cd-muted">@about</span>
               }
               @if (problem.Path is { Length: > 0 } path)
               {
-                <span class="cd-muted">@path</span>
+                <span class="cd-muted"><bdi dir="ltr">@path</bdi></span>
               }
             </span>
           </span>
@@ -95,13 +96,12 @@
   }
   else
   {
-    <p class="cd-empty">Not checked yet.</p>
+    <p class="cd-empty">@L["Not checked yet."]</p>
   }
 </div>
 
 @code {
-  private static readonly (string Key, string Label)[] Filters =
-    [("", "All"), (Views.Mobile, "Mobile"), (Views.Tablet, "Tablet"), (Views.Desktop, "Desktop"), (Views.Amp, "AMP")];
+  private static readonly string[] Filters = ["", Views.Mobile, Views.Tablet, Views.Desktop, Views.Amp];
 
   private string _filter = "";
 
@@ -140,7 +140,7 @@
   private string SelectedLabel(string id) =>
     id.StartsWith("content:", StringComparison.Ordinal) && StudioText.Content(Session!, id["content:".Length..]) is { Length: > 0 } content
       ? content
-      : DesignEditor.IsRegion(id) ? "region " + DesignEditor.RegionId(id) : id;
+      : DesignEditor.IsRegion(id) ? L["region {0}", DesignEditor.RegionId(id)] : id;
 
   /// <summary>A problem of the whole design (no view) shows under every view; with a part selected, only that part's.</summary>
   private bool Shows(StudioProblem problem) =>

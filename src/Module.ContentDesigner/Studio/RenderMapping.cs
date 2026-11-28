@@ -56,7 +56,7 @@ public static class RenderMapping
             RegionNode region => region with
             {
                 Attributes = With(region.Attributes, DesignEditor.RegionPrefix + region.Id, region.Kind.ToLowerInvariant(),
-                    $"{region.Kind} · {region.Id}", container: true, empty: region.Children.Count == 0),
+                    $"{StudioText.RegionKind(region.Kind)} · {region.Id}", container: true, empty: region.Children.Count == 0),
                 Children = [.. region.Children.Select(Node)]
             },
             PropNode prop => prop with { Attributes = Editable(With(prop.Attributes, "prop:" + prop.Key, "value", prop.Key)) },
@@ -101,6 +101,6 @@ public static class RenderMapping
     public static string Label(string fieldKey)
     {
         var name = fieldKey[(fieldKey.LastIndexOf('.') + 1)..].Replace('-', ' ').Replace('_', ' ');
-        return name.Length == 0 ? fieldKey : char.ToUpperInvariant(name[0]) + name[1..];
+        return name.Length == 0 ? fieldKey : L[char.ToUpperInvariant(name[0]) + name[1..]];
     }
 }

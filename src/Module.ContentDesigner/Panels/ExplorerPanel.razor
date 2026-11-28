@@ -11,16 +11,16 @@
 <div class="cd-panel cd-explorer">
   @if (Session?.Workspace is not { } workspace)
   {
-    <p class="cd-empty">No post is open.</p>
+    <p class="cd-empty">@L["No post is open."]</p>
   }
   else
   {
     var used = workspace.Contents.Select(c => c.FieldKey).ToHashSet(StringComparer.Ordinal);
     <details class="cd-tree" open>
-      <summary class="cd-tree__summary">Document templates <span class="cd-muted">(@workspace.Post.Kind, @Session.Templates.Count)</span></summary>
+      <summary class="cd-tree__summary">@L["Document templates"] <span class="cd-muted">(<bdi>@workspace.Post.Kind</bdi>, @Session.Templates.Count)</span></summary>
       @if (Session.Templates.Count == 0)
       {
-        <p class="cd-empty">None yet. Save this design as the first one.</p>
+        <p class="cd-empty">@L["None yet. Save this design as the first one."]</p>
       }
       <ul class="cd-list">
         @foreach (var template in Session.Templates)
@@ -31,14 +31,14 @@
                 @template.Name
                 @if (template.IsDefault)
                 {
-                  <span class="cd-tag cd-tag--ok">default</span>
+                  <span class="cd-tag cd-tag--ok">@L["default"]</span>
                 }
               </span>
               <span class="cd-list__meta">
-                <span class="cd-muted">v@(template.KindVersion) of the kind</span>
+                <span class="cd-muted">@L["version {0} of the kind", template.KindVersion]</span>
                 @if (Session.Design?.BasedOnTemplateId == template.Id)
                 {
-                  <span class="cd-muted">· this design started from it</span>
+                  <span class="cd-muted">@L["· this design started from it"]</span>
                 }
               </span>
               @if (template.Description is { Length: > 0 } description)
@@ -48,43 +48,43 @@
             </span>
             <span class="cd-buttons">
               <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" disabled="@Session.Busy"
-                      @onclick="() => Session.ApplyTemplateAsync(template.Id, false)">Apply</button>
+                      @onclick="() => Session.ApplyTemplateAsync(template.Id, false)">@L["Apply"]</button>
               <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@Session.Busy"
-                      title="@($"Only the {Views.Label(Session.View)} view")" @onclick="() => Session.ApplyTemplateAsync(template.Id, true)">
-                Apply to @Views.Label(Session.View)
+                      title="@L["Only the {0} view", Views.Label(Session.View)]" @onclick="() => Session.ApplyTemplateAsync(template.Id, true)">
+                @L["Apply to {0}", Views.Label(Session.View)]
               </button>
               <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@Session.Busy"
-                      @onclick="() => Session.SetDefaultAsync(template.Id, !template.IsDefault)">@(template.IsDefault ? "Not default" : "Make default")</button>
+                      @onclick="() => Session.SetDefaultAsync(template.Id, !template.IsDefault)">@(template.IsDefault ? L["Not default"] : L["Make default"])</button>
             </span>
           </li>
         }
       </ul>
 
       <form class="cd-form" @onsubmit="SaveDocumentAsync" @onsubmit:preventDefault>
-        <h4 class="cd-form__title">Save this design as a template</h4>
-        <label class="cd-label" for="cd-template-name">Name</label>
+        <h4 class="cd-form__title">@L["Save this design as a template"]</h4>
+        <label class="cd-label" for="cd-template-name">@L["Name"]</label>
         <input id="cd-template-name" class="cd-input" @bind="_name" @bind:event="oninput" maxlength="200" required />
-        <label class="cd-label" for="cd-template-description">Description</label>
+        <label class="cd-label" for="cd-template-description">@L["Description"]</label>
         <input id="cd-template-description" class="cd-input" @bind="_description" maxlength="1000" />
-        <label class="cd-check"><input type="checkbox" @bind="_makeDefault" /> The default for @workspace.Post.Kind</label>
-        <p class="cd-hint">The post's own contents become "items" in the template; values and regions stay.</p>
+        <label class="cd-check"><input type="checkbox" @bind="_makeDefault" /> @L["The default for {0}", workspace.Post.Kind]</label>
+        <p class="cd-hint">@L["The post's own contents become \"items\" in the template; values and regions stay."]</p>
         <button type="submit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small"
-                disabled="@(Session.Busy || string.IsNullOrWhiteSpace(_name))">Save as template</button>
+                disabled="@(Session.Busy || string.IsNullOrWhiteSpace(_name))">@L["Save as template"]</button>
       </form>
     </details>
 
     <details class="cd-tree" open>
-      <summary class="cd-tree__summary">Block templates <span class="cd-muted">(@Session.BlockTemplateList.Count)</span></summary>
+      <summary class="cd-tree__summary">@L["Block templates"] <span class="cd-muted">(@Session.BlockTemplateList.Count)</span></summary>
       @if (Session.BlockTemplateList.Count == 0)
       {
-        <p class="cd-empty">None yet. Select a block and use "Save as block template" in Properties.</p>
+        <p class="cd-empty">@L["None yet. Select a block and use \"Save as block template\" in Properties."]</p>
       }
       @foreach (var field in Session.BlockTemplateList.GroupBy(t => t.FieldKey).OrderByDescending(g => used.Contains(g.Key)).ThenBy(g => g.Key))
       {
         var inPost = used.Contains(field.Key);
         <details class="cd-tree cd-tree--nested @(inPost ? "" : "is-unused")" open="@inPost">
-          <summary class="cd-tree__summary" title="@(inPost ? field.Key : $"{field.Key}: the post has no such block")">
-            @RenderMapping.Label(field.Key) <span class="cd-muted">@field.Key</span>
+          <summary class="cd-tree__summary" title="@(inPost ? field.Key : L["{0}: the post has no such block", field.Key].Value)">
+            @StudioText.Field(field.Key) <span class="cd-muted"><bdi dir="ltr">@field.Key</bdi></span>
           </summary>
           @foreach (var byView in field.GroupBy(t => t.View?.ToString() ?? "").OrderBy(g => Views.All.ToList().IndexOf(g.Key)))
           {
@@ -97,14 +97,14 @@
                   var draggable = inPost && byView.Key == Session.View && _renaming != template.Id && _parts?.Template.Id != template.Id;
                   <li class="cd-list__item cd-template @(draggable ? "cd-palette" : "")" @key="template.Id"
                       @attributes="@(draggable ? Palette.Attributes(Palette.Template(template.Id)) : NoAttributes)"
-                      title="@(draggable ? "Drag onto a block on the canvas" : null)">
+                      title="@(draggable ? L["Drag onto a block on the canvas"].Value : null)">
                     @if (_renaming == template.Id)
                     {
                       <form class="cd-inline" @onsubmit="() => RenameAsync(template)" @onsubmit:preventDefault>
-                        <input class="cd-input" aria-label="New name" @bind="_newName" @bind:event="oninput" maxlength="200" />
+                        <input class="cd-input" aria-label="@L["New name"]" @bind="_newName" @bind:event="oninput" maxlength="200" />
                         <button type="submit" class="mud-button-root mud-button-text mud-button-primary mud-button-small"
-                                disabled="@(string.IsNullOrWhiteSpace(_newName) || Session.Busy)">Rename</button>
-                        <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => _renaming = null">Cancel</button>
+                                disabled="@(string.IsNullOrWhiteSpace(_newName) || Session.Busy)">@L["Rename"]</button>
+                        <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => _renaming = null">@L["Cancel"]</button>
                       </form>
                     }
                     else
@@ -114,15 +114,15 @@
                         <span class="cd-list__meta">
                           @foreach (var (token, value) in template.Tokens ?? new Dictionary<string, string>())
                           {
-                            <span class="cd-muted">@token=@value</span>
+                            <span class="cd-muted">@StudioText.Token(token): @StudioText.Token(value)</span>
                           }
                           @if (template.Content is not null)
                           {
-                            <span class="cd-tag">values</span>
+                            <span class="cd-tag">@L["values"]</span>
                           }
                           @if (template.HiddenParts.Count > 0)
                           {
-                            <span class="cd-muted">hides @string.Join(", ", template.HiddenParts)</span>
+                            <span class="cd-muted">@L["hides {0}", string.Join(", ", template.HiddenParts)]</span>
                           }
                         </span>
                       </span>
@@ -130,30 +130,30 @@
                         @if (CanApply(template))
                         {
                           <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small"
-                                  @onclick="() => Apply(template)">Apply to the selection</button>
+                                  @onclick="() => Apply(template)">@L["Apply to the selection"]</button>
                         }
-                        <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => StartRename(template)">Rename</button>
+                        <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => StartRename(template)">@L["Rename"]</button>
                         <button type="button" class="mud-button-root mud-button-text mud-button-small"
-                                @onclick="() => StartParts(template)">Inner parts</button>
+                                @onclick="() => StartParts(template)">@L["Inner parts"]</button>
                         @if (_deleting == template.Id)
                         {
                           <button type="button" class="mud-button-root mud-button-filled mud-button-error mud-button-small" disabled="@Session.Busy"
-                                  @onclick="() => DeleteAsync(template)">Delete it</button>
-                          <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => _deleting = null">Keep</button>
+                                  @onclick="() => DeleteAsync(template)">@L["Delete it"]</button>
+                          <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => _deleting = null">@L["Keep"]</button>
                         }
                         else
                         {
                           <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small"
-                                  @onclick="() => _deleting = template.Id">Delete</button>
+                                  @onclick="() => _deleting = template.Id">@L["Delete"]</button>
                         }
                       </span>
                     }
                     @if (_parts?.Template.Id == template.Id)
                     {
-                      <div class="cd-parts" role="group" aria-label="Inner parts">
+                      <div class="cd-parts" role="group" aria-label="@L["Inner parts"]">
                         @if (_parts.Keys.Count == 0)
                         {
-                          <p class="cd-hint">The post has no @RenderMapping.Label(template.FieldKey).ToLowerInvariant() block, so its values are not known here.</p>
+                          <p class="cd-hint">@L["The post has no block of the field {0}, so its values are not known here.", StudioText.Field(template.FieldKey)]</p>
                         }
                         <ol class="cd-parts__list">
                           @for (var i = 0; i < _parts.Keys.Count; i++)
@@ -166,9 +166,9 @@
                                 @(_parts.Labels.GetValueOrDefault(key) ?? key)
                               </label>
                               <span class="cd-buttons">
-                                <button type="button" class="mud-button-root mud-button-text mud-button-small" aria-label="Earlier" disabled="@(at == 0)"
+                                <button type="button" class="mud-button-root mud-button-text mud-button-small" aria-label="@L["Earlier"]" disabled="@(at == 0)"
                                         @onclick="() => MovePart(at, -1)">↑</button>
-                                <button type="button" class="mud-button-root mud-button-text mud-button-small" aria-label="Later" disabled="@(at == _parts.Keys.Count - 1)"
+                                <button type="button" class="mud-button-root mud-button-text mud-button-small" aria-label="@L["Later"]" disabled="@(at == _parts.Keys.Count - 1)"
                                         @onclick="() => MovePart(at, 1)">↓</button>
                               </span>
                             </li>
@@ -176,8 +176,8 @@
                         </ol>
                         <span class="cd-buttons">
                           <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled="@Session.Busy"
-                                  @onclick="SavePartsAsync">Save parts</button>
-                          <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => _parts = null">Cancel</button>
+                                  @onclick="SavePartsAsync">@L["Save parts"]</button>
+                          <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => _parts = null">@L["Cancel"]</button>
                         </span>
                       </div>
                     }

@@ -107,7 +107,7 @@ public sealed partial class StudioSession
         else
         {
             SavePending = false;
-            await _toast(Dirty ? "Your rights are back. Your unsaved work is here: save it when ready." : "Your rights are back.", "success");
+            await _toast(Dirty ? L["Your rights are back. Your unsaved work is here: save it when ready."] : L["Your rights are back."], "success");
         }
     }
 
@@ -121,7 +121,7 @@ public sealed partial class StudioSession
             Saved = edited;
             SavePending = false;
             await DropKeptAsync();
-            await _toast("Your rights are back, and your unsaved work is saved.", "success");
+            await _toast(L["Your rights are back, and your unsaved work is saved."], "success");
         }
         catch (ContentDesignerApiException e) when (e.StatusCode == 409)
         {
@@ -134,7 +134,7 @@ public sealed partial class StudioSession
                 if (_drafts is not null) DraftKept = await _drafts.SaveAsync(DraftKey, copy);
                 OfferedCopy = copy;
                 TakeDesign(current, clearHistory: true);
-                await _toast("The design changed while you were away, so your work is not saved over it. Your copy is kept.", "warning");
+                await _toast(L["The design changed while you were away, so your work is not saved over it. Your copy is kept."], "warning");
             }
             catch (Exception again)
             {
@@ -195,7 +195,7 @@ public sealed partial class StudioSession
         SavePending = kept.SavePending;
         Notify();
         if (SavePending && !Locked) await RetrySaveAsync();
-        else await _toast("Your unsaved work from earlier is back.", "info");
+        else await _toast(L["Your unsaved work from earlier is back."], "info");
     }
 
     private static DViews? Read(StoredDraft draft)

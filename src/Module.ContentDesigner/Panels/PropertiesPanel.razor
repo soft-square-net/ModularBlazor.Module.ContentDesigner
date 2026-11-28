@@ -9,25 +9,25 @@
 <div class="cd-panel cd-properties">
   @if (Session?.Views is not { } views || Session.Current is not { } design)
   {
-    <p class="cd-empty">No post is open.</p>
+    <p class="cd-empty">@L["No post is open."]</p>
   }
   else
   {
     var view = Session.View;
     <section class="cd-section">
-      <h3 class="cd-section__title">@Views.Label(view) view</h3>
+      <h3 class="cd-section__title">@L["{0} view", Views.Label(view)]</h3>
       @if (Session.InheritsFrom is { } from)
       {
-        <p class="cd-muted">Shows the @Views.Label(from) view's design.</p>
+        <p class="cd-muted">@L["Shows the {0} view's design.", Views.Label(from)]</p>
         <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small"
-                @onclick="() => Session.Edit(v => DesignEditor.Detach(v, view))">Give it its own design</button>
+                @onclick="() => Session.Edit(v => DesignEditor.Detach(v, view))">@L["Give it its own design"]</button>
       }
       else
       {
         <div class="cd-row">
-          <label class="cd-label" for="cd-inherit">Inherit from</label>
+          <label class="cd-label" for="cd-inherit">@L["Inherit from"]</label>
           <select id="cd-inherit" class="cd-select" @onchange="e => Inherit(view, e.Value as string)">
-            <option value="">(its own design)</option>
+            <option value="">@L["(its own design)"]</option>
             @foreach (var other in Views.All.Where(v => v != view))
             {
               <option value="@other">@Views.Label(other)</option>
@@ -50,42 +50,42 @@
         <h3 class="cd-section__title">@Title(id)</h3>
         @if (isRegion)
         {
-          <p class="cd-muted">@region!.Kind @(region.ParentId is null ? "at the top" : $"in {region.ParentId}")</p>
+          <p class="cd-muted">@StudioText.RegionKind(region!.Kind) @(region.ParentId is null ? L["at the top"] : L["in {0}", region.ParentId])</p>
         }
         else
         {
           <div class="cd-row">
-            <label class="cd-label" for="cd-region">Region</label>
+            <label class="cd-label" for="cd-region">@L["Region"]</label>
             <select id="cd-region" class="cd-select" value="@placement!.RegionId" @onchange="e => Place(id, e.Value as string)">
               @foreach (var r in design.AllRegions)
               {
-                <option value="@r.Id">@r.Kind · @r.Id</option>
+                <option value="@r.Id">@StudioText.RegionKind(r.Kind) · @r.Id</option>
               }
             </select>
           </div>
           @if (Views.IsWeb(view))
           {
-            <p class="cd-hint">Mobile, Tablet and Desktop share one structure: moving it moves it in all three.</p>
+            <p class="cd-hint">@L["Mobile, Tablet and Desktop share one structure: moving it moves it in all three."]</p>
           }
         }
 
         <div class="cd-row">
-          <span class="cd-label">Order</span>
+          <span class="cd-label">@L["Order"]</span>
           <span class="cd-buttons">
-            <button type="button" class="mud-button-root mud-button-text mud-button-small" title="Earlier"
-                    @onclick="() => Session.Edit(v => DesignEditor.Move(v, view, id, -1))">↑ Earlier</button>
-            <button type="button" class="mud-button-root mud-button-text mud-button-small" title="Later"
-                    @onclick="() => Session.Edit(v => DesignEditor.Move(v, view, id, 1))">↓ Later</button>
+            <button type="button" class="mud-button-root mud-button-text mud-button-small" title="@L["Earlier"]"
+                    @onclick="() => Session.Edit(v => DesignEditor.Move(v, view, id, -1))">↑ @L["Earlier"]</button>
+            <button type="button" class="mud-button-root mud-button-text mud-button-small" title="@L["Later"]"
+                    @onclick="() => Session.Edit(v => DesignEditor.Move(v, view, id, 1))">↓ @L["Later"]</button>
           </span>
         </div>
 
         <div class="cd-row">
-          <label class="cd-label" for="cd-span">Span</label>
+          <label class="cd-label" for="cd-span">@L["Span"]</label>
           <select id="cd-span" class="cd-select" value="@(span ?? "")" @onchange="e => Session.Edit(v => DesignEditor.SetSpan(v, view, id, Empty(e.Value as string)))">
-            <option value="">(auto)</option>
+            <option value="">@L["(auto)"]</option>
             @foreach (var s in Tokens.Spans)
             {
-              <option value="@s">@(s == "full" ? "full width" : $"{s} of 12")</option>
+              <option value="@s">@(s == "full" ? L["full width"] : L["{0} of 12", s])</option>
             }
           </select>
         </div>
@@ -93,24 +93,24 @@
         <div class="cd-row">
           <label class="cd-check">
             <input type="checkbox" checked="@hidden" @onchange="e => Session.Edit(v => DesignEditor.SetHidden(v, view, id, e.Value is true))" />
-            Hidden in this view
+            @L["Hidden in this view"]
           </label>
         </div>
       </section>
 
       <section class="cd-section">
-        <h3 class="cd-section__title">Style tokens <span class="cd-muted">(@Views.Label(view))</span></h3>
+        <h3 class="cd-section__title">@L["Style tokens"] <span class="cd-muted">(@Views.Label(view))</span></h3>
         @foreach (var (token, values) in TokensFor(id))
         {
           var current = tokens.GetValueOrDefault(token);
           <div class="cd-row">
-            <label class="cd-label" for="@($"cd-token-{token}")">@token</label>
+            <label class="cd-label" for="@($"cd-token-{token}")">@StudioText.Token(token)</label>
             <select id="@($"cd-token-{token}")" class="cd-select" value="@(current ?? "")"
                     @onchange="e => Session.Edit(v => DesignEditor.SetToken(v, view, id, token, Empty(e.Value as string)))">
-              <option value="">(default)</option>
+              <option value="">@L["(default)"]</option>
               @foreach (var value in values)
               {
-                <option value="@value">@value</option>
+                <option value="@value">@StudioText.Token(value)</option>
               }
             </select>
           </div>
@@ -122,48 +122,48 @@
         var options = Session.BlockTemplateList.Where(t => t.FieldKey == field && t.View?.ToString() == view).ToList();
         var used = placement!.BlockTemplateId;
         <section class="cd-section">
-          <h3 class="cd-section__title">Block template <span class="cd-muted">(@RenderMapping.Label(field), @Views.Label(view))</span></h3>
+          <h3 class="cd-section__title">@L["Block template"] <span class="cd-muted">(@StudioText.Field(field), @Views.Label(view))</span></h3>
           <div class="cd-row">
-            <label class="cd-label" for="cd-block-template">Template</label>
+            <label class="cd-label" for="cd-block-template">@L["Template"]</label>
             <select id="cd-block-template" class="cd-select" value="@(used?.ToString() ?? "")"
                     @onchange="e => Session.Edit(v => DesignEditor.SetBlockTemplate(v, view, id, int.TryParse(e.Value as string, out var t) ? t : null))">
-              <option value="">(none)</option>
+              <option value="">@L["(none)"]</option>
               @foreach (var template in options)
               {
                 <option value="@template.Id">@template.Name</option>
               }
               @if (used is { } missingId && options.All(t => t.Id != missingId))
               {
-                <option value="@missingId">#@missingId (not found)</option>
+                <option value="@missingId">@L["#{0} (not found)", missingId]</option>
               }
             </select>
           </div>
           @if (used is { } usedId)
           {
-            <button type="button" class="mud-button-root mud-button-text mud-button-small" title="Stop using the template; its tokens are copied onto the block"
+            <button type="button" class="mud-button-root mud-button-text mud-button-small" title="@L["Stop using the template; its tokens are copied onto the block"]"
                     @onclick="() => Session.Edit(v => DesignEditor.DetachBlockTemplate(v, view, id, Session.BlockTemplate(usedId)?.Tokens is { } tokens ? new Dictionary<string, string>(tokens) : null))">
-              Detach (keep its look)
+              @L["Detach (keep its look)"]
             </button>
           }
           @if (options.Count == 0)
           {
-            <p class="cd-hint">No @RenderMapping.Label(field).ToLowerInvariant() templates for this view yet.</p>
+            <p class="cd-hint">@L["No templates of the field {0} for this view yet.", StudioText.Field(field)]</p>
           }
 
           <form class="cd-form" @onsubmit="() => SaveBlockAsync(id)" @onsubmit:preventDefault>
-            <h4 class="cd-form__title">Save as block template</h4>
-            <input class="cd-input" aria-label="Template name" placeholder="Name" maxlength="200" @bind="_blockName" @bind:event="oninput" />
-            <label class="cd-check"><input type="checkbox" @bind="_blockAllViews" /> All four views (one template each)</label>
-            <label class="cd-check"><input type="checkbox" @bind="_blockWithValues" /> Keep its values</label>
+            <h4 class="cd-form__title">@L["Save as block template"]</h4>
+            <input class="cd-input" aria-label="@L["Template name"]" placeholder="@L["Name"]" maxlength="200" @bind="_blockName" @bind:event="oninput" />
+            <label class="cd-check"><input type="checkbox" @bind="_blockAllViews" /> @L["All four views (one template each)"]</label>
+            <label class="cd-check"><input type="checkbox" @bind="_blockWithValues" /> @L["Keep its values"]</label>
             <button type="submit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small"
-                    disabled="@(string.IsNullOrWhiteSpace(_blockName) || Session.Busy)">Save template</button>
+                    disabled="@(string.IsNullOrWhiteSpace(_blockName) || Session.Busy)">@L["Save template"]</button>
           </form>
         </section>
       }
 
       <section class="cd-section">
-        <h3 class="cd-section__title">Copy to view</h3>
-        <p class="cd-hint">Order, span, hidden and tokens of this @(isRegion ? "region" : "part"), from the @Views.Label(view) view.</p>
+        <h3 class="cd-section__title">@L["Copy to view"]</h3>
+        <p class="cd-hint">@(isRegion ? L["Order, span, hidden and tokens of this region, from the {0} view.", Views.Label(view)] : L["Order, span, hidden and tokens of this part, from the {0} view.", Views.Label(view)])</p>
         <span class="cd-buttons">
           @foreach (var other in Views.All.Where(v => v != view))
           {
@@ -177,12 +177,12 @@
         @if (isRegion)
         {
           <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small"
-                  @onclick="() => Remove(id)">Remove the region</button>
+                  @onclick="() => Remove(id)">@L["Remove the region"]</button>
         }
         else
         {
           <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small"
-                  @onclick="() => Remove(id)">Take it out of the views</button>
+                  @onclick="() => Remove(id)">@L["Take it out of the views"]</button>
         }
       </section>
     }
@@ -190,16 +190,16 @@
     {
       <section class="cd-section">
         <h3 class="cd-section__title">@Title(missing)</h3>
-        <p class="cd-muted">Not placed in the @Views.Label(view) view@(missing.StartsWith("content:") ? "; it shows through \"items\" if that is placed" : "").</p>
+        <p class="cd-muted">@(missing.StartsWith("content:", StringComparison.Ordinal) ? L["Not placed in the {0} view; it shows through \"items\" if that is placed.", Views.Label(view)] : L["Not placed in the {0} view.", Views.Label(view)])</p>
         @if (DesignEditor.IsPart(missing) && design.AllRegions.Count > 0)
         {
           <div class="cd-row">
-            <label class="cd-label" for="cd-place">Place in</label>
+            <label class="cd-label" for="cd-place">@L["Place it in"]</label>
             <select id="cd-place" class="cd-select" @onchange="e => Place(missing, e.Value as string)">
-              <option value="">(choose a region)</option>
+              <option value="">@L["(choose a region)"]</option>
               @foreach (var r in design.AllRegions)
               {
-                <option value="@r.Id">@r.Kind · @r.Id</option>
+                <option value="@r.Id">@StudioText.RegionKind(r.Kind) · @r.Id</option>
               }
             </select>
           </div>
@@ -208,7 +208,7 @@
     }
     else
     {
-      <p class="cd-empty">Select a block, a value or a region on the canvas, in Structure or in Contents.</p>
+      <p class="cd-empty">@L["Select a block, a value or a region on the canvas, in Structure or in Contents."]</p>
     }
   }
 </div>

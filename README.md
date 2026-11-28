@@ -79,7 +79,7 @@ header or the token's tenant). Edits send the `version` they read and get 409 if
 | `GET /designs?page=&pageSize=&kind=` | `read` | One page of designs, the latest change first |
 | `GET /posts/{postId}/design` | `read` | The design: draft and published state |
 | `POST /posts/{postId}/design` `{ templateId? }` | `arrange` | Make it from a template, else the kind's default, else the starter; 409 if it exists |
-| `PUT /posts/{postId}/design` `{ version, views }` | `arrange` | Replace the draft's four views |
+| `PUT /posts/{postId}/design` `{ version, views }` | `arrange` | Replace the draft's four views. All four are required, each with whole regions and placements: otherwise 400, as on every route that takes views |
 | `PUT /posts/{postId}/design/views/{view}` `{ version, design }` | `arrange` | Arrange one view (`mobile`, `tablet`, `desktop`, `amp`) |
 | `POST /posts/{postId}/design/apply-template` `{ version, templateId, views? }` | `arrange` | Take a document template's views (all, or those named) |
 | `GET /posts/{postId}/workspace?culture=` | `read` | What the studio opens: the post (its unit, categories and URL prefix), its contents (unit, stage, assignee, revisions, drift), the render document, the kind's values and field styles, the design, and the caller's rights on it |
@@ -207,7 +207,7 @@ Change them on the Host Modules page.
 | `ApiBaseUrl` | `http://localhost:5080` | The gateway, for the calls to Content, DynamicFields, Organization and NewsRoom |
 | `SiteBaseUrl` | (empty) | The public site, prefixed to a post's permalink for the canonical link |
 | `AmpUrlTemplate` | `/api/contentdesigner/render/{publicId}/amp` | The AMP page's address, for `rel=amphtml` |
-| `AssetUrlTemplate` | `/api/storage/items/{id}/content` | An asset's address |
+| `AssetUrlTemplate` | `/api/storage/items/{id}/content` | An asset's address on rendered pages; the default needs a signed-in caller ([images](#images-on-pages)) |
 | `Stylesheets` | MudTail's core and editorial CSS | The responsive page's stylesheets, comma separated |
 | `RenderCacheMinutes` | `10` | How long a public page stays cached (0: not cached) |
 | `UnitlessEditorPermissions` | `newsroom.moderate,content.accept,content.publish` | Who may arrange and publish a post in no unit yet (the moderator and the Desk): any one of these, besides the ContentDesigner permission |
@@ -216,6 +216,28 @@ Change them on the Host Modules page.
 In the Blazor client, the **ContentDesigner** menu entry opens the Designs page (`/contentdesigner`): the designs a
 page at a time and the document templates, optionally of one kind (picked from DynamicFields' root post fields, with
 their URL prefixes). A row, or a post id, opens the studio.
+
+### Images on pages
+
+An asset is a Storage file, and a browser asks for an `<img>` without an access token. The default
+`AssetUrlTemplate` is Storage's download route, which needs one, so **with the default, images do not load**: not for
+a public page's readers, and not on the studio's canvas.
+
+For published pages, Storage's **public folders** work with the setting alone:
+
+1. In Storage, keep the images meant for publication in a folder and make it public (the Share dialog). Everything in
+   it and below can then be read by anyone who has a file's id.
+2. Set `AssetUrlTemplate` to `/api/storage/public/{your tenant id}/{id}` (write the tenant id itself; only `{id}` is
+   replaced). On pages served from another origin than the gateway, put the gateway's address in front.
+
+Each address answers with a redirect to a short-lived link. A file outside a public folder answers 404 there, so
+private files stay private. Limits:
+
+- The setting holds one tenant id, so a deployment whose tenants share these settings can name only one of them.
+- The link behind the redirect must be reachable by readers. With Storage's local disk, Storage builds it from the
+  address its request arrived on, so behind a gateway check that the gateway passes its public host on.
+- The studio's canvas and library preview do not read this setting: they use the download route, so they show no
+  images, whether or not a file is public.
 
 ## The studio
 
@@ -270,6 +292,16 @@ The library picker is a floating panel: filter Content's shared library by block
 unit, preview a content, and add it (into the selected region, else shown through "items") or drag it onto the
 canvas. Focus mode (the toolbar's Focus button, or Ctrl+Shift+F; Esc leaves) fills the window with the same studio, so
 unsaved edits and undo stay; `?focus=1` opens the studio in it.
+
+The studio and the Designs page are in English and Arabic (right to left), in the app's language: the module's texts
+are keyed by their English text, with the Arabic in `i18n/ar.json`, and the platform reads the menu entry's and the
+panes' names from it when the module is uploaded, so **upload the client module again after updating it**. The dock
+saves tab titles with its layout; the studio replaces them with the current language's before it opens. What a studio
+user reads from the server (the checks' findings, publish and rights refusals, edit refusals) is in the request's
+language (`Accept-Language`; without one, the platform's default, Arabic), from
+`WebApi.Modules.ContentDesigner.Core/i18n/ar.json`. Names that come from data (field and value labels, titles) and
+messages that Content, DynamicFields or another service wrote show as they sent them. A few technical refusals that
+the studio does not provoke stay in English. Tests fail when a text has no Arabic.
 
 ## Building
 

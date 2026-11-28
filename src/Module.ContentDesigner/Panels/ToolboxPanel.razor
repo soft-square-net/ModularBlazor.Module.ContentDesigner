@@ -11,25 +11,25 @@
 <div class="cd-panel cd-toolbox">
   @if (Session?.Workspace is not { } workspace || Session.Current is not { } design)
   {
-    <p class="cd-empty">No post is open.</p>
+    <p class="cd-empty">@L["No post is open."]</p>
   }
   else
   {
     var view = Session.View;
     var target = TargetRegion(design);
     <p class="cd-hint">
-      Drag onto the canvas, or click to add @(target is null ? "at the end of the page" : $"to the end of {target}").
+      @(target is null ? L["Drag onto the canvas, or click to add at the end of the page."] : L["Drag onto the canvas, or click to add to the end of {0}.", target])
     </p>
 
     <section class="cd-section">
-      <h3 class="cd-section__title">Regions</h3>
+      <h3 class="cd-section__title">@L["Regions"]</h3>
       <ul class="cd-palette-list">
         @foreach (var kind in RegionKinds)
         {
           <li class="cd-palette" role="button" tabindex="0" @attributes="Palette.Attributes(Palette.Region(kind))"
-              title="@($"Drag onto the canvas, or click to add a {kind.ToLowerInvariant()} {(target is null ? "at the end of the page" : $"in {target}")}")"
+              title="@(target is null ? L["Drag onto the canvas, or click to add a {0} at the end of the page", StudioText.RegionKind(kind)] : L["Drag onto the canvas, or click to add a {0} in {1}", StudioText.RegionKind(kind), target])"
               @onclick="() => AddRegion(kind, target)" @onkeydown="e => Key(e, () => AddRegion(kind, target))">
-            <span class="cd-palette__icon" aria-hidden="true">@(kind == "Section" ? "▭" : kind == "Row" ? "☰" : "▥")</span> @kind
+            <span class="cd-palette__icon" aria-hidden="true">@(kind == "Section" ? "▭" : kind == "Row" ? "☰" : "▥")</span> @StudioText.RegionKind(kind)
           </li>
         }
       </ul>
@@ -37,17 +37,17 @@
 
     var parts = UnplacedParts(workspace, design).ToList();
     <section class="cd-section">
-      <h3 class="cd-section__title">Not placed in @Views.Label(view) <span class="cd-muted">(@parts.Count)</span></h3>
+      <h3 class="cd-section__title">@L["Not placed in {0}", Views.Label(view)] <span class="cd-muted">(@parts.Count)</span></h3>
       @if (parts.Count == 0)
       {
-        <p class="cd-empty">Everything is placed.</p>
+        <p class="cd-empty">@L["Everything is placed."]</p>
       }
       <ul class="cd-palette-list">
         @foreach (var part in parts)
         {
           <li class="cd-palette @(target is null ? "is-disabled" : "")" role="button" tabindex="0" aria-disabled="@(target is null)" @key="part"
               @attributes="Palette.Attributes(Palette.Part(part))"
-              title="@(target is null ? "Drag it onto the canvas, or select a region first" : $"Drag it onto the canvas, or click to place it in {target}")"
+              title="@(target is null ? L["Drag it onto the canvas, or select a region first"] : L["Drag it onto the canvas, or click to place it in {0}", target])"
               @onclick="() => Place(part, target)" @onkeydown="e => Key(e, () => Place(part, target))">
             @StudioText.Title(Session, part)
           </li>
@@ -58,10 +58,10 @@
     var fields = workspace.Contents.Select(c => c.FieldKey).ToHashSet(StringComparer.Ordinal);
     var templates = Session.BlockTemplateList.Where(t => t.View?.ToString() == view && fields.Contains(t.FieldKey)).ToList();
     <section class="cd-section">
-      <h3 class="cd-section__title">Block templates <span class="cd-muted">(@Views.Label(view), @templates.Count)</span></h3>
+      <h3 class="cd-section__title">@L["Block templates"] <span class="cd-muted">(@Views.Label(view), @templates.Count)</span></h3>
       @if (templates.Count == 0)
       {
-        <p class="cd-empty">None for this view's blocks.</p>
+        <p class="cd-empty">@L["None for this view's blocks."]</p>
       }
       <ul class="cd-palette-list">
         @foreach (var template in templates)
@@ -69,9 +69,9 @@
           var applies = Applies(template);
           <li class="cd-palette @(applies ? "" : "is-disabled")" role="button" tabindex="0" aria-disabled="@(!applies)" @key="template.Id"
               @attributes="Palette.Attributes(Palette.Template(template.Id))"
-              title="@(applies ? "Click to apply it to the selected block, or drag it onto a block" : $"Drag it onto a {RenderMapping.Label(template.FieldKey).ToLowerInvariant()} block")"
+              title="@(applies ? L["Click to apply it to the selected block, or drag it onto a block"] : L["Drag it onto a block of this field: {0}", StudioText.Field(template.FieldKey)])"
               @onclick="() => Apply(template)" @onkeydown="e => Key(e, () => Apply(template))">
-            <span class="cd-tag">@RenderMapping.Label(template.FieldKey)</span> @template.Name
+            <span class="cd-tag">@StudioText.Field(template.FieldKey)</span> @template.Name
           </li>
         }
       </ul>

@@ -9,20 +9,20 @@
 
 <section class="cd-floating cd-library" role="dialog" aria-modal="false" aria-labelledby="cd-library-title" @onkeydown="OnKey">
   <header class="cd-floating__head">
-    <h3 id="cd-library-title" class="cd-section__title">Add existing content</h3>
-    <button type="button" class="mud-button-root mud-button-text mud-button-small" aria-label="Close" @onclick="Close">✕</button>
+    <h3 id="cd-library-title" class="cd-section__title">@L["Add existing content"]</h3>
+    <button type="button" class="mud-button-root mud-button-text mud-button-small" aria-label="@L["Close"]" @onclick="Close">✕</button>
   </header>
 
   <form class="cd-library__filters" @onsubmit="() => SearchAsync(reset: true)" @onsubmit:preventDefault>
-    <select class="cd-select" aria-label="Block field" @bind="_field">
-      <option value="">Any block field</option>
+    <select class="cd-select" aria-label="@L["Block field"]" @bind="_field">
+      <option value="">@L["Any block field"]</option>
       @foreach (var field in Fields)
       {
-        <option value="@field">@RenderMapping.Label(field) (@field)</option>
+        <option value="@field">@StudioText.Field(field) (@field)</option>
       }
     </select>
-    <select class="cd-select" aria-label="Stage" @bind="_stage">
-      <option value="">Any stage</option>
+    <select class="cd-select" aria-label="@L["Stage"]" @bind="_stage">
+      <option value="">@L["Any stage"]</option>
       @foreach (var stage in StudioText.Stages)
       {
         <option value="@stage">@StudioText.Stage(stage)</option>
@@ -30,27 +30,27 @@
     </select>
     @if (_units.Count > 0)
     {
-      <select class="cd-select" aria-label="Unit" @bind="_unit">
-        <option value="">Any unit</option>
+      <select class="cd-select" aria-label="@L["Unit"]" @bind="_unit">
+        <option value="">@L["Any unit"]</option>
         @foreach (var unit in _units)
         {
           <option value="@unit.Id">@StudioText.Unit(unit.Id, unit.NameEn, unit.NameAr)</option>
         }
       </select>
     }
-    <button type="submit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled="@_loading">Search</button>
+    <button type="submit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled="@_loading">@L["Search"]</button>
   </form>
 
   <div class="cd-library__body">
-    <ul class="cd-list cd-library__list" role="listbox" aria-label="Library">
+    <ul class="cd-list cd-library__list" role="listbox" aria-label="@L["Library"]">
       @foreach (var item in Shown)
       {
         <li class="cd-list__item cd-palette @(_selected?.Content.ContentId == item.ContentId ? "is-selected" : "")" @key="item.ContentId"
             role="option" aria-selected="@(_selected?.Content.ContentId == item.ContentId)" tabindex="0"
-            @attributes="Palette.Attributes(Palette.Library(item.ContentId))" title="Drag onto the canvas, or select to preview"
+            @attributes="Palette.Attributes(Palette.Library(item.ContentId))" title="@L["Drag onto the canvas, or select to preview"]"
             @onclick="() => PreviewAsync(item)" @onkeydown="e => RowKey(e, item)">
           <span class="cd-list__main">
-            <span class="cd-list__title">@RenderMapping.Label(item.FieldKey) <span class="cd-muted">@Short(item.ContentId)</span></span>
+            <span class="cd-list__title">@StudioText.Field(item.FieldKey) <span class="cd-muted">@Short(item.ContentId)</span></span>
             <span class="cd-list__meta">
               <span class="@StudioText.StageClass(item.Stage)">@StudioText.Stage(item.Stage)</span>
               @if (item.UnitId is { } unitId) { <span class="cd-tag cd-tag--unit">@UnitLabel(unitId)</span> }
@@ -62,7 +62,7 @@
     </ul>
     @if (_loading)
     {
-      <p class="cd-muted" role="status">Loading…</p>
+      <p class="cd-muted" role="status">@L["Loading…"]</p>
     }
     else if (_error is { } error)
     {
@@ -70,23 +70,23 @@
     }
     else if (_searched && !Shown.Any())
     {
-      <p class="cd-empty">Nothing in the library matches (contents already in the post are left out).</p>
+      <p class="cd-empty">@L["Nothing in the library matches (contents already in the post are left out)."]</p>
     }
     @if (_more)
     {
-      <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@_loading" @onclick="() => SearchAsync(reset: false)">More</button>
+      <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@_loading" @onclick="() => SearchAsync(reset: false)">@L["More"]</button>
     }
   </div>
 
   @if (_selected is not null && _block is not null && Session.Document is { } document)
   {
-    <div class="cd-library__preview" aria-label="Preview">
+    <div class="cd-library__preview" aria-label="@L["Preview"]">
       <DesignBody Page="RenderMapping.Preview(document, _block!)" Settings="_settings" />
     </div>
     <div class="cd-library__add">
-      <label class="cd-check"><input type="checkbox" @bind="_required" /> The post needs it (required)</label>
-      <span class="cd-muted">@(Region is { } region ? $"Goes into {region}" : "Shows through \"items\" until you place it")</span>
-      <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" disabled="@Session.Busy" @onclick="AddAsync">Add to the post</button>
+      <label class="cd-check"><input type="checkbox" @bind="_required" /> @L["The post needs it (required)"]</label>
+      <span class="cd-muted">@(Region is { } region ? L["Goes into {0}", region] : L["Shows through \"items\" until you place it"])</span>
+      <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" disabled="@Session.Busy" @onclick="AddAsync">@L["Add to the post"]</button>
     </div>
   }
 </section>

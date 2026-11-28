@@ -46,6 +46,8 @@ public sealed class CheckDesignHandler(IReadRepository<PostDesign> designs, ICon
     public async ValueTask<Result<DesignReport>> Handle(CheckDesignQuery query, CancellationToken ct) =>
         await DesignResults.Calling<DesignReport>(async () =>
         {
+            if (query.Design is not null && DesignResults.CheckViews(query.Design, "design") is { IsSuccess: false } partial)
+                return partial.As<DesignReport>();
             if (await designs.FirstOrDefaultAsync(new DesignByPostSpec(query.PostId), ct) is not { } design)
                 return Result<DesignReport>.NotFound(DesignResults.NoDesign(query.PostId));
             if (await content.GetPostAsync(query.PostId, ct) is not { } post)
@@ -68,6 +70,8 @@ public sealed class PreviewDesignHandler(IReadRepository<PostDesign> designs, IC
     public async ValueTask<Result<PreviewDto>> Handle(PreviewDesignQuery query, CancellationToken ct) =>
         await DesignResults.Calling<PreviewDto>(async () =>
         {
+            if (query.Views is not null && DesignResults.CheckViews(query.Views) is { IsSuccess: false } partial)
+                return partial.As<PreviewDto>();
             DesignViews views;
             if (query.Views is { } unsaved) views = unsaved.Checked();
             else if (await designs.FirstOrDefaultAsync(new DesignByPostSpec(query.PostId), ct) is { } design) views = design.Draft;

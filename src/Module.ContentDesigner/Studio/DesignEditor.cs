@@ -32,7 +32,7 @@ public static class DesignEditor
         var current = view;
         while (views[current].InheritsFrom is { } from)
         {
-            if (!seen.Add(current)) throw new EditException($"The {Views.Label(view)} view inherits in a loop.");
+            if (!seen.Add(current)) throw new EditException(L["The {0} view inherits in a loop.", Views.Label(view)]);
             current = from;
         }
         return current;
@@ -52,9 +52,9 @@ public static class DesignEditor
     /// <summary>The view shows another one's design (its own is dropped).</summary>
     public static DViews Inherit(DViews views, string view, string from)
     {
-        if (view == from) throw new EditException($"The {Views.Label(view)} view cannot inherit from itself.");
+        if (view == from) throw new EditException(L["The {0} view cannot inherit from itself.", Views.Label(view)]);
         for (var current = from; views[current].InheritsFrom is { } next; current = next)
-            if (next == view) throw new EditException($"{Views.Label(from)} already shows {Views.Label(view)}: that would be a loop.");
+            if (next == view) throw new EditException(L["{0} already shows {1}: that would be a loop.", Views.Label(from), Views.Label(view)]);
         // Views that inherited this one now inherit what it will show, so nothing else changes under them.
         var result = views;
         foreach (var other in Views.All.Where(v => v != view && views[v].InheritsFrom == view))
@@ -99,7 +99,7 @@ public static class DesignEditor
     {
         var detached = Detach(views, view);
         var design = detached[view];
-        var placement = FindPlacement(design, part) ?? throw new EditException($"'{part}' is not placed in the {Views.Label(view)} view.");
+        var placement = FindPlacement(design, part) ?? throw new EditException(L["'{0}' is not placed in the {1} view.", part, Views.Label(view)]);
         var changed = Checked(change(placement));
         return detached.With(view, design with { Placements = [.. design.AllPlacements.Select(p => p.Part == part ? changed : p)] });
     }
@@ -109,7 +109,7 @@ public static class DesignEditor
     {
         var detached = Detach(views, view);
         var design = detached[view];
-        var region = FindRegion(design, regionId) ?? throw new EditException($"The {Views.Label(view)} view has no region '{regionId}'.");
+        var region = FindRegion(design, regionId) ?? throw new EditException(L["The {0} view has no region '{1}'.", Views.Label(view), regionId]);
         var changed = Checked(change(region));
         return detached.With(view, design with { Regions = [.. design.AllRegions.Select(r => r.Id == regionId ? changed : r)] });
     }
@@ -117,7 +117,7 @@ public static class DesignEditor
     /// <summary>Sets (or with null removes) a style token on a region or a placement, in one view.</summary>
     public static DViews SetToken(DViews views, string view, string id, string token, string? value)
     {
-        if (value is not null && !Tokens.IsKnown(token, value)) throw new EditException($"'{value}' is not a value of the token '{token}'.");
+        if (value is not null && !Tokens.IsKnown(token, value)) throw new EditException(L["'{0}' is not a value of the token '{1}'.", value, token]);
         IReadOnlyDictionary<string, string> With(IReadOnlyDictionary<string, string>? tokens)
         {
             var result = new Dictionary<string, string>(tokens ?? new Dictionary<string, string>(), StringComparer.Ordinal);
@@ -140,7 +140,7 @@ public static class DesignEditor
     {
         var detached = Detach(views, view);
         var design = detached[view];
-        if (!Exists(design, id)) throw new EditException($"The {Views.Label(view)} view has no '{id}'.");
+        if (!Exists(design, id)) throw new EditException(L["The {0} view has no '{1}'.", Views.Label(view), id]);
         var siblings = Children(design, ParentOf(design, id)).ToList();
         var at = siblings.IndexOf(id);
         var to = Math.Clamp(at + by, 0, siblings.Count - 1);
@@ -157,8 +157,8 @@ public static class DesignEditor
         var source = Resolve(views, from);
         var detached = Detach(views, to);
         var target = detached[to];
-        if (!Exists(source, id)) throw new EditException($"The {Views.Label(from)} view has no '{id}'.");
-        if (!Exists(target, id)) throw new EditException($"The {Views.Label(to)} view has no '{id}' to copy to.");
+        if (!Exists(source, id)) throw new EditException(L["The {0} view has no '{1}'.", Views.Label(from), id]);
+        if (!Exists(target, id)) throw new EditException(L["The {0} view has no '{1}' to copy to.", Views.Label(to), id]);
         if (IsRegion(id))
         {
             var r = FindRegion(source, RegionId(id))!;
@@ -184,12 +184,12 @@ public static class DesignEditor
     /// <summary>Adds a region (in <paramref name="parentId"/>, or at the top) at the end; returns its id.</summary>
     public static (DViews Views, string RegionId) AddRegion(DViews views, string view, string kind, string? parentId)
     {
-        if (kind is not ("Section" or "Row" or "Column")) throw new EditException($"'{kind}' is not a region kind (Section, Row, Column).");
+        if (kind is not ("Section" or "Row" or "Column")) throw new EditException(L["'{0}' is not a region kind (Section, Row, Column).", kind]);
         var (result, targets) = StructureTargets(views, view);
         if (parentId is not null)
         {
-            if (FindRegion(result[view], parentId) is null) throw new EditException($"There is no region '{parentId}'.");
-            if (Depth(result[view], parentId) + 1 > MaxDepth) throw new EditException($"Regions nest at most {MaxDepth} deep.");
+            if (FindRegion(result[view], parentId) is null) throw new EditException(L["There is no region '{0}'.", parentId]);
+            if (Depth(result[view], parentId) + 1 > MaxDepth) throw new EditException(L["Regions nest at most {0} deep.", MaxDepth]);
         }
         var taken = Views.All.SelectMany(v => result[v].AllRegions).Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
         var stem = kind.ToLowerInvariant();
@@ -212,7 +212,7 @@ public static class DesignEditor
             var design = result[target];
             if (FindRegion(design, regionId) is null) continue;
             if (Children(design, regionId).Count > 0)
-                throw new EditException($"Region '{regionId}' is not empty in the {Views.Label(target)} view: move or remove what is in it first.");
+                throw new EditException(L["Region '{0}' is not empty in the {1} view: move or remove what is in it first.", regionId, Views.Label(target)]);
             result = result.With(target, design with { Regions = [.. design.AllRegions.Where(r => r.Id != regionId)] });
         }
         return result;
@@ -221,12 +221,12 @@ public static class DesignEditor
     /// <summary>Places a part in a region (at the end), or moves it there when it is placed already.</summary>
     public static DViews Place(DViews views, string view, string part, string regionId)
     {
-        if (!IsPart(part)) throw new EditException($"'{part}' is not a part (prop:{{key}}, content:{{id}} or items).");
+        if (!IsPart(part)) throw new EditException(L["'{0}' is not a part (a post value, a content or the items).", part]);
         var (result, targets) = StructureTargets(views, view);
         foreach (var target in targets)
         {
             var design = result[target];
-            if (FindRegion(design, regionId) is null) throw new EditException($"The {Views.Label(target)} view has no region '{regionId}'.");
+            if (FindRegion(design, regionId) is null) throw new EditException(L["The {0} view has no region '{1}'.", Views.Label(target), regionId]);
             var existing = FindPlacement(design, part);
             if (existing?.RegionId == regionId) continue;
             var order = NextOrder(design, regionId);
@@ -266,9 +266,9 @@ public static class DesignEditor
     public static DViews MoveTo(DViews views, string view, string id, string? parentId, int index)
     {
         var shown = Resolve(views, view);
-        if (!Exists(shown, id)) throw new EditException($"The {Views.Label(view)} view has no '{id}'.");
-        if (!IsRegion(id) && parentId is null) throw new EditException("A part goes in a region.");
-        if (parentId is not null && FindRegion(shown, parentId) is null) throw new EditException($"The {Views.Label(view)} view has no region '{parentId}'.");
+        if (!Exists(shown, id)) throw new EditException(L["The {0} view has no '{1}'.", Views.Label(view), id]);
+        if (!IsRegion(id) && parentId is null) throw new EditException(L["A part goes in a region."]);
+        if (parentId is not null && FindRegion(shown, parentId) is null) throw new EditException(L["The {0} view has no region '{1}'.", Views.Label(view), parentId]);
         if (IsRegion(id)) CheckReparent(shown, RegionId(id), parentId);
 
         if (ParentOf(shown, id) == parentId) return Order(Detach(views, view), view, id, parentId, index);
@@ -279,7 +279,7 @@ public static class DesignEditor
             var design = result[target];
             if (!Exists(design, id)) continue;
             if (parentId is not null && FindRegion(design, parentId) is null)
-                throw new EditException($"The {Views.Label(target)} view has no region '{parentId}'.");
+                throw new EditException(L["The {0} view has no region '{1}'.", Views.Label(target), parentId]);
             var order = NextOrder(design, parentId);
             if (IsRegion(id))
             {
@@ -310,7 +310,7 @@ public static class DesignEditor
     /// <summary>A content's block template in one view (null: none).</summary>
     public static DViews SetBlockTemplate(DViews views, string view, string part, int? templateId)
     {
-        if (!IsContent(part)) throw new EditException("Only a content takes a block template.");
+        if (!IsContent(part)) throw new EditException(L["Only a content takes a block template."]);
         return SetPlacement(views, view, part, p => p with { BlockTemplateId = templateId });
     }
 
@@ -327,9 +327,9 @@ public static class DesignEditor
     private static void CheckReparent(DView design, string regionId, string? parentId)
     {
         for (var at = parentId; at is not null; at = FindRegion(design, at)?.ParentId)
-            if (at == regionId) throw new EditException($"Region '{regionId}' cannot go inside itself.");
+            if (at == regionId) throw new EditException(L["Region '{0}' cannot go inside itself.", regionId]);
         var depth = (parentId is null ? 0 : Depth(design, parentId)) + Height(design, regionId, 0);
-        if (depth > MaxDepth) throw new EditException($"Regions nest at most {MaxDepth} deep.");
+        if (depth > MaxDepth) throw new EditException(L["Regions nest at most {0} deep.", MaxDepth]);
     }
 
     /// <summary>The levels of a region and the regions inside it (1: no regions inside).</summary>
@@ -367,13 +367,13 @@ public static class DesignEditor
 
     private static DPlacement Checked(DPlacement p)
     {
-        if (!Tokens.IsSpan(p.Span)) throw new EditException("A span is 1 to 12 columns or 'full'.");
+        if (!Tokens.IsSpan(p.Span)) throw new EditException(L["A span is 1 to 12 columns or full width."]);
         return p;
     }
 
     private static DRegion Checked(DRegion r)
     {
-        if (!Tokens.IsSpan(r.Span)) throw new EditException("A span is 1 to 12 columns or 'full'.");
+        if (!Tokens.IsSpan(r.Span)) throw new EditException(L["A span is 1 to 12 columns or full width."]);
         return r;
     }
 }

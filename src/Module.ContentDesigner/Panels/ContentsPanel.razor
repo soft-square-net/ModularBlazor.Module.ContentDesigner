@@ -9,49 +9,49 @@
 <div class="cd-panel cd-contents">
   @if (Session?.Workspace is not { } workspace || Session.Current is not { } design)
   {
-    <p class="cd-empty">No post is open.</p>
+    <p class="cd-empty">@L["No post is open."]</p>
   }
   else
   {
     var itemsPlaced = DesignEditor.FindPlacement(design, "items") is not null;
     <section class="cd-section">
       <div class="cd-section__head">
-        <h3 class="cd-section__title">Contents <span class="cd-muted">(@workspace.Contents.Count)</span></h3>
+        <h3 class="cd-section__title">@L["Contents"] <span class="cd-muted">(@workspace.Contents.Count)</span></h3>
         <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" aria-pressed="@Session.LibraryOpen" disabled="@Session.Locked"
-                @onclick="() => Session.ShowLibrary(!Session.LibraryOpen)">Add existing content…</button>
+                @onclick="() => Session.ShowLibrary(!Session.LibraryOpen)">@L["Add existing content…"]</button>
       </div>
       @if (workspace.Contents.Count > 0)
       {
         var units = workspace.Contents.Where(c => c.UnitId is not null).GroupBy(c => c.UnitId!.Value)
           .Select(g => (Id: g.Key, Name: StudioText.Unit(g.Key, g.First().UnitNameEn, g.First().UnitNameAr), Count: g.Count()))
           .OrderBy(u => u.Name, StringComparer.CurrentCulture).ToList();
-        <div class="cd-contents__filters" role="group" aria-label="Filter the contents">
-          <select class="cd-select" aria-label="Stage" @bind="_stage">
-            <option value="">Any stage</option>
+        <div class="cd-contents__filters" role="group" aria-label="@L["Filter the contents"]">
+          <select class="cd-select" aria-label="@L["Stage"]" @bind="_stage">
+            <option value="">@L["Any stage"]</option>
             @foreach (var stage in StudioText.Stages.Concat(workspace.Contents.Select(c => c.Stage)).Distinct(StringComparer.OrdinalIgnoreCase))
             {
               <option value="@stage">@StudioText.Stage(stage) (@workspace.Contents.Count(c => SameStage(c, stage)))</option>
             }
           </select>
-          <select class="cd-select" aria-label="Unit" @bind="_unit">
-            <option value="">Any unit</option>
+          <select class="cd-select" aria-label="@L["Unit"]" @bind="_unit">
+            <option value="">@L["Any unit"]</option>
             @foreach (var unit in units)
             {
               <option value="@unit.Id">@unit.Name (@unit.Count)</option>
             }
             @if (workspace.Contents.Any(c => c.UnitId is null))
             {
-              <option value="@NoUnit">No unit (@workspace.Contents.Count(c => c.UnitId is null))</option>
+              <option value="@NoUnit">@L["No unit ({0})", workspace.Contents.Count(c => c.UnitId is null)]</option>
             }
           </select>
         </div>
       }
-      <ul class="cd-list" role="listbox" aria-label="Contents">
+      <ul class="cd-list" role="listbox" aria-label="@L["Contents"]">
         @foreach (var content in workspace.Contents.Where(Shows).OrderBy(c => c.Order))
         {
           var id = "content:" + content.ContentId;
           var placed = DesignEditor.FindPlacement(design, id);
-          var where = placed is not null ? (placed.Hidden ? "hidden here" : $"in {placed.RegionId}") : itemsPlaced ? "via items" : "not shown";
+          var where = placed is not null ? (placed.Hidden ? L["hidden here"] : L["in {0}", placed.RegionId]) : itemsPlaced ? L["via items"] : L["not shown"];
           <li class="cd-list__item @(Session.Selected == id ? "is-selected" : "") @(Session.ChangedContents.Contains(content.ContentId) ? "is-changed" : "")"
               role="option" aria-selected="@(Session.Selected == id)" tabindex="0" @attributes="Palette.Attributes(Palette.Part(id))"
               @onclick="() => Session.Select(id)" @onkeydown="e => Key(e, id)">
@@ -61,16 +61,16 @@
                 <span class="@StudioText.StageClass(content.Stage)">@StudioText.Stage(content.Stage)</span>
                 @if (content.UnitId is { } unitId)
                 {
-                  <span class="cd-tag cd-tag--unit" title="Unit">@StudioText.Unit(unitId, content.UnitNameEn, content.UnitNameAr)</span>
+                  <span class="cd-tag cd-tag--unit" title="@L["Unit"]">@StudioText.Unit(unitId, content.UnitNameEn, content.UnitNameAr)</span>
                 }
                 else
                 {
-                  <span class="cd-muted">no unit</span>
+                  <span class="cd-muted">@L["no unit"]</span>
                 }
-                @if (content.Required) { <span class="cd-tag">required</span> }
-                @if (content.Drift) { <span class="cd-tag cd-tag--warn" title="A newer accepted revision than the one pinned">drift</span> }
-                @if (content.SectionId is { } section) { <span class="cd-muted">§ @section</span> }
-                @if (content.AssigneeId is { } assignee) { <span class="cd-muted" title="Assignee">→ @(content.AssigneeName ?? Short(assignee))</span> }
+                @if (content.Required) { <span class="cd-tag">@L["required"]</span> }
+                @if (content.Drift) { <span class="cd-tag cd-tag--warn" title="@L["A newer accepted revision than the one pinned"]">@L["drift"]</span> }
+                @if (content.SectionId is { } section) { <span class="cd-muted">§ <bdi>@section</bdi></span> }
+                @if (content.AssigneeId is { } assignee) { <span class="cd-muted" title="@L["Assignee"]">@L["Assignee"]: <bdi>@(content.AssigneeName ?? Short(assignee))</bdi></span> }
               </span>
               @if (content.ReviewNote is { Length: > 0 } note) { <span class="cd-list__note">“@note”</span> }
             </span>
@@ -80,17 +80,17 @@
       </ul>
       @if (workspace.Contents.Count == 0)
       {
-        <p class="cd-empty">The post has no contents yet. Sections add them in Content, or add one from the library.</p>
+        <p class="cd-empty">@L["The post has no contents yet. Sections add them in Content, or add one from the library."]</p>
       }
       else if (!workspace.Contents.Any(Shows))
       {
-        <p class="cd-empty">No content of the post matches the filters.</p>
+        <p class="cd-empty">@L["No content of the post matches the filters."]</p>
       }
     </section>
 
     <section class="cd-section">
-      <h3 class="cd-section__title">Post values <span class="cd-muted">(@workspace.Post.Kind v@(workspace.Post.KindVersion))</span></h3>
-      <ul class="cd-list" role="listbox" aria-label="Post values">
+      <h3 class="cd-section__title">@L["Post values"] <span class="cd-muted">(<bdi dir="ltr">@workspace.Post.Kind v@(workspace.Post.KindVersion)</bdi>)</span></h3>
+      <ul class="cd-list" role="listbox" aria-label="@L["Post values"]">
         @foreach (var value in workspace.KindValues)
         {
           var id = "prop:" + value.Key;
@@ -100,12 +100,12 @@
             <span class="cd-list__main">
               <span class="cd-list__title">@value.Label</span>
               <span class="cd-list__meta">
-                <span class="cd-muted">@value.Kind</span>
-                @if (value.Required) { <span class="cd-tag">required</span> }
-                @if (value.SchemaProperty is { } schema) { <span class="cd-muted">schema.org @schema</span> }
+                <span class="cd-muted">@StudioText.ValueKind(value.Kind)</span>
+                @if (value.Required) { <span class="cd-tag">@L["required"]</span> }
+                @if (value.SchemaProperty is { } schema) { <span class="cd-muted"><bdi dir="ltr">schema.org @schema</bdi></span> }
               </span>
             </span>
-            <span class="cd-list__where @(placed is null && value.Required ? "cd-warn" : "")">@(placed is null ? "not placed" : placed.Hidden ? "hidden here" : $"in {placed.RegionId}")</span>
+            <span class="cd-list__where @(placed is null && value.Required ? "cd-warn" : "")">@(placed is null ? L["not placed"] : placed.Hidden ? L["hidden here"] : L["in {0}", placed.RegionId])</span>
           </li>
         }
       </ul>

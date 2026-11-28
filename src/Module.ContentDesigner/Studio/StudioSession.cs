@@ -198,7 +198,7 @@ public sealed partial class StudioSession
         if (Views is null) return false;
         if (Locked)
         {
-            _ = _toast("The design is read only now: you may not change it.", "warning");
+            _ = _toast(L["The design is read only now: you may not change it."], "warning");
             return false;
         }
         DViews next;
@@ -366,10 +366,10 @@ public sealed partial class StudioSession
     public Task<bool> AttachAsync(string contentId, bool required, string? regionId = null, int index = int.MaxValue) => RunAsync(async api =>
     {
         if (Workspace is null) return;
-        if (Locked) throw new InvalidOperationException("You may not change this post now.");
+        if (Locked) throw new InvalidOperationException(L["You may not change this post now."]);
         if (Workspace.Contents.Any(c => c.ContentId == contentId))
         {
-            await _toast("That content is in the post already.", "info");
+            await _toast(L["That content is in the post already."], "info");
             return;
         }
         try
@@ -382,13 +382,13 @@ public sealed partial class StudioSession
         catch (ContentDesignerApiException e) when (e.StatusCode == 409)
         {
             Accept(await api.GetWorkspaceAsync(PostId, Culture));
-            throw new InvalidOperationException("The post changed in Content meanwhile; it is reloaded. Add the content again.");
+            throw new InvalidOperationException(L["The post changed in Content meanwhile; it is reloaded. Add the content again."]);
         }
         ChangedContents = new HashSet<string> { contentId };
         var part = "content:" + contentId;
         if (regionId is not null) Edit(v => DesignEditor.PlaceAt(v, View, part, regionId, index), part);
         else Select(part);
-        await _toast("The content is added to the post.", "success");
+        await _toast(L["The content is added to the post."], "success");
     });
 
     // ───────────── block templates ─────────────
@@ -408,7 +408,7 @@ public sealed partial class StudioSession
                 Part = part, Name = allViews ? $"{name} · {Studio.Views.Label(view)}" : name, WithContent = withContent, Design = design
             });
         await LoadBlockTemplatesAsync(api);
-        await _toast(allViews ? $"Saved as {views.Count} block templates." : $"Saved as the block template \"{name}\".", "success");
+        await _toast(allViews ? L["Saved as block templates: {0}.", views.Count] : L["Saved as the block template \"{0}\".", name], "success");
     });
 
     /// <summary>Renames a block template, or changes its inner parts (their order and the hidden ones).</summary>
@@ -426,7 +426,7 @@ public sealed partial class StudioSession
     {
         await api.DeleteBlockTemplateAsync(template.Id, template.Version);
         await LoadBlockTemplatesAsync(api);
-        await _toast($"The block template \"{template.Name}\" is deleted.", "success");
+        await _toast(L["The block template \"{0}\" is deleted.", template.Name], "success");
     });
 
     // ───────────── saving and the API ─────────────
@@ -440,7 +440,7 @@ public sealed partial class StudioSession
             {
                 SavePending = true;
                 await KeepAsync();
-                await _toast("Not saved yet: your work is kept and will be saved when your rights return.", "warning");
+                await _toast(L["Not saved yet: your work is kept and will be saved when your rights return."], "warning");
                 Notify();
             }
             return false;
@@ -453,7 +453,7 @@ public sealed partial class StudioSession
             Views = Saved = edited; // keep the instance: the canvas and the undo stack refer to it
             SavePending = false;
             await DropKeptAsync();
-            await _toast("Design saved.", "success");
+            await _toast(L["Design saved."], "success");
         });
         if (!saved && Locked && Dirty)
         {
@@ -511,7 +511,7 @@ public sealed partial class StudioSession
                 Views = currentViewOnly ? [Studio.Views.Kind(View)] : null
             });
             TakeDesign(design, clearHistory: false);
-            await _toast("Template applied.", "success");
+            await _toast(L["Template applied."], "success");
         });
     }
 
@@ -522,7 +522,7 @@ public sealed partial class StudioSession
         {
             await api.SaveDesignAsTemplateAsync(PostId, new SaveAsTemplateRequest { Name = name, Description = description, MakeDefault = makeDefault });
             Templates = await api.ListDocumentTemplatesAsync(Workspace!.Post.Kind);
-            await _toast($"Saved as the template \"{name}\".", "success");
+            await _toast(L["Saved as the template \"{0}\".", name], "success");
         });
     }
 
@@ -538,7 +538,7 @@ public sealed partial class StudioSession
         var published = await RunAsync(async api =>
         {
             Design = await api.PublishDesignAsync(PostId, new PublishRequest { Version = Design!.Version, Culture = Culture });
-            await _toast("Design published.", "success");
+            await _toast(L["Design published."], "success");
         });
         // The workflow may have moved since it was last asked: the button follows at once.
         if (!published) await VerifyRightsAsync();
@@ -551,7 +551,7 @@ public sealed partial class StudioSession
         return await RunAsync(async api =>
         {
             Design = await api.UnpublishDesignAsync(PostId, new UnpublishRequest { Version = Design!.Version });
-            await _toast("The published design is down.", "success");
+            await _toast(L["The published design is down."], "success");
         });
     }
 

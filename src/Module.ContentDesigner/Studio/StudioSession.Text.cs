@@ -40,7 +40,7 @@ public sealed partial class StudioSession
         if (Document is not { } before || TextParts.KeyOf(before, part) is not { } key) return false;
         if (!CanEditText(part))
         {
-            await _toast(Locked ? "The post is read only now: you may not change it." : "This text cannot be edited here now.", "warning");
+            await _toast(Locked ? L["The post is read only now: you may not change it."] : L["This text cannot be edited here now."], "warning");
             return false;
         }
         var expected = TextParts.TextOf(before, part, key);
@@ -71,10 +71,10 @@ public sealed partial class StudioSession
                         case 409:
                             SetAsideText = (part, next);
                             Accept(await api.GetWorkspaceAsync(PostId, Culture));
-                            throw new InvalidOperationException("Someone changed this text in Content meanwhile; it is reloaded. Your text is kept aside to copy from.");
+                            throw new InvalidOperationException(L["Someone changed this text in Content meanwhile; it is reloaded. Your text is kept aside to copy from."]);
                         case 422 when ContentRefusals.FromAnswer(e.Response, contentId) is { Count: > 0 } problems:
                             Refusals.Add(contentId, problems);
-                            throw new InvalidOperationException("Content refused the text: see Problems.");
+                            throw new InvalidOperationException(L["Content refused the text: see Problems."]);
                         case 403:
                             _textRefused.Add(part);
                             break;

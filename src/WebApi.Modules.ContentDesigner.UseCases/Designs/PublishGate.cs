@@ -55,11 +55,11 @@ public sealed class PublishGate(INewsRoomApi newsRoom)
                 return new PublishGateDto(true, PublishGateStatuses.NoNewsRoom);
             case NewsRoomAnswer.Unreachable:
                 return new PublishGateDto(false, PublishGateStatuses.Unknown, Message:
-                    $"NewsRoom is not answering, so it cannot be told whether the newsroom workflow lets post {postId} be published. Try again shortly.");
+                    Texts.T("NewsRoom is not answering, so it cannot be told whether the newsroom workflow lets post {0} be published. Try again shortly.", postId));
             case NewsRoomAnswer.CannotSee:
                 return new PublishGateDto(false, PublishGateStatuses.Unknown, Message:
-                    $"It cannot be told whether post {postId} has a NewsRoom project: neither the Content Designer's service client nor your account may see every project. " +
-                    "An administrator has to set ContentDesigner:ServiceAuthority, ServiceClientId and ServiceClientSecret, and grant that client newsroom.projects on the whole tenant.");
+                    Texts.T("It cannot be told whether post {0} has a NewsRoom project: neither the Content Designer's service client nor your account may see every project. " +
+                        "An administrator has to set ContentDesigner:ServiceAuthority, ServiceClientId and ServiceClientSecret, and grant that client newsroom.projects on the whole tenant.", postId));
         }
         if (found.Projects.Count == 0) return new PublishGateDto(true, PublishGateStatuses.NoProject);
 
@@ -69,6 +69,6 @@ public sealed class PublishGate(INewsRoomApi newsRoom)
         if (open is not null) return new PublishGateDto(true, PublishGateStatuses.Open, open.Id, open.State);
 
         return new PublishGateDto(false, PublishGateStatuses.Closed, newest.Id, newest.State,
-            $"The post's NewsRoom project is {newest.State}: its design can be published only while the project is InProduction, ReadyForDesk or Published.");
+            Texts.T("The post's NewsRoom project is {0}: its design can be published only while the project is InProduction, ReadyForDesk or Published.", Texts.T(newest.State)));
     }
 }

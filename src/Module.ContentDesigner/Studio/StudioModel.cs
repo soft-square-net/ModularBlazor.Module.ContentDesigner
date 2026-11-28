@@ -74,7 +74,8 @@ public static class Views
 
     public static bool IsWeb(string view) => view != Amp;
 
-    public static string Label(string view) => view == Amp ? "AMP" : view;
+    /// <summary>The view's name in the UI's language.</summary>
+    public static string Label(string view) => view == Amp ? "AMP" : L[view];
 
     /// <summary>MudCanvas's device key.</summary>
     public static string Device(string view) => view.ToLowerInvariant();

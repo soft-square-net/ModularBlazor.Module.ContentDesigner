@@ -28,12 +28,12 @@ public sealed class EditTextHandler(IContentApi content, DesignWorkbench workben
     public async ValueTask<Result<WorkspaceDto>> Handle(EditTextCommand c, CancellationToken ct)
     {
         var text = OneLine(c.Text);
-        if (text.Length > MaxLength) return Invalid(nameof(c.Text), $"The text is longer than {MaxLength} characters.");
+        if (text.Length > MaxLength) return Invalid(nameof(c.Text), Texts.T("The text is longer than {0} characters.", MaxLength));
         var isProp = c.Part.StartsWith(PropPrefix, StringComparison.Ordinal);
         var isContent = c.Part.StartsWith(ContentPrefix, StringComparison.Ordinal);
         var key = isProp ? c.Part[PropPrefix.Length..] : c.Key;
         if ((!isProp && !isContent) || string.IsNullOrWhiteSpace(key))
-            return Invalid(nameof(c.Part), "Name a value: prop:{key}, or content:{id} with a key.");
+            return Invalid(nameof(c.Part), Texts.T("Name a value: {0}, or {1} with a key.", "prop:{key}", "content:{id}"));
 
         return await DesignResults.Calling<WorkspaceDto>(async () =>
         {
@@ -42,7 +42,7 @@ public sealed class EditTextHandler(IContentApi content, DesignWorkbench workben
 
             if (isProp)
             {
-                if (post.HasLegacyRoot) return Invalid(nameof(c.Part), "This post has no values of its kind yet: edit it in Content.");
+                if (post.HasLegacyRoot) return Invalid(nameof(c.Part), Texts.T("This post has no values of its kind yet: edit it in Content."));
                 var (fieldVersion, root, style) = RootOf(post);
                 var kind = (await workbench.FieldsAsync(post.DocumentField, fieldVersion, [], ct)).Kind;
                 if (Refused(kind, key!) is { } why) return Invalid(nameof(c.Part), why);
@@ -53,10 +53,10 @@ public sealed class EditTextHandler(IContentApi content, DesignWorkbench workben
             {
                 var contentId = c.Part[ContentPrefix.Length..];
                 if (post.Contents.All(x => !string.Equals(x.ContentId, contentId, StringComparison.OrdinalIgnoreCase)))
-                    return Invalid(nameof(c.Part), "That content is not in this post.");
+                    return Invalid(nameof(c.Part), Texts.T("That content is not in this post."));
                 if (await content.GetContentAsync(contentId, ct) is not { } detail)
-                    return Result<WorkspaceDto>.NotFound($"Content {contentId} does not exist, or you may not see it.");
-                if (detail.Content.Archived) return Invalid(nameof(c.Part), "That content is archived.");
+                    return Result<WorkspaceDto>.NotFound(Texts.T("Content {0} does not exist, or you may not see it.", contentId));
+                if (detail.Content.Archived) return Invalid(nameof(c.Part), Texts.T("That content is archived."));
                 var field = (await workbench.FieldsAsync(post.DocumentField, post.KindVersion,
                     [(detail.Content.FieldKey, detail.Content.FieldVersion)], ct)).Block(detail.Content.FieldKey, detail.Content.FieldVersion);
                 if (Refused(field, key!) is { } why) return Invalid(nameof(c.Key), why);
@@ -73,10 +73,10 @@ public sealed class EditTextHandler(IContentApi content, DesignWorkbench workben
     /// <summary>Why a value may not be edited in place (null: it may): it must be one Text value of the field.</summary>
     internal static string? Refused(FieldVersionInfo? field, string key)
     {
-        if (field is null) return "The field of this value is not known: edit it in Content.";
-        if (field.Values.FirstOrDefault(v => v.Key == key) is not { } value) return $"'{key}' is not a value of '{field.Key}'.";
+        if (field is null) return Texts.T("The field of this value is not known: edit it in Content.");
+        if (field.Values.FirstOrDefault(v => v.Key == key) is not { } value) return Texts.T("'{0}' is not a value of '{1}'.", key, field.Key);
         if (!string.Equals(value.Kind, "Text", StringComparison.OrdinalIgnoreCase) || value.Multiple)
-            return $"'{value.Label}' is not plain text: edit it in Content.";
+            return Texts.T("'{0}' is not plain text: edit it in Content.", value.Label);
         return null;
     }
 
@@ -120,5 +120,5 @@ public sealed class EditTextHandler(IContentApi content, DesignWorkbench workben
     private static Result<WorkspaceDto> Invalid(string name, string message) => Result<WorkspaceDto>.Invalid(new ValidationError(name, message));
 
     private static Result<WorkspaceDto> Conflict(string key) =>
-        Result<WorkspaceDto>.Conflict($"'{key}' changed in Content since the studio showed it; the post is reloaded. Edit it again.");
+        Result<WorkspaceDto>.Conflict(Texts.T("'{0}' changed in Content since the studio showed it; the post is reloaded. Edit it again.", key));
 }

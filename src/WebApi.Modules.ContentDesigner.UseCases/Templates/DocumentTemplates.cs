@@ -43,6 +43,8 @@ public sealed class CreateDocumentTemplateHandler(IRepository<DocumentTemplate> 
     public async ValueTask<Result<DocumentTemplateDto>> Handle(CreateDocumentTemplateCommand command, CancellationToken ct)
     {
         if (access.UserId is not { Length: > 0 } me) return Result<DocumentTemplateDto>.Unauthorized("Sign in first.");
+        var whole = DesignResults.CheckViews(command.Views);
+        if (!whole.IsSuccess) return whole.As<DocumentTemplateDto>();
         var now = clock.GetUtcNow();
         var template = DocumentTemplate.Create(command.Name, command.Description, command.Kind, command.KindVersion, command.Views, me, now);
         return await TemplateResults.AddAsync(templates, template, command.MakeDefault, now, ct);
@@ -86,10 +88,12 @@ public sealed class EditDocumentTemplateHandler(IRepository<DocumentTemplate> te
 {
     public async ValueTask<Result<DocumentTemplateDto>> Handle(EditDocumentTemplateCommand command, CancellationToken ct)
     {
+        var whole = DesignResults.CheckViews(command.Views);
+        if (!whole.IsSuccess) return whole.As<DocumentTemplateDto>();
         if (await templates.FirstOrDefaultAsync(new DocumentTemplateByIdSpec(command.Id), ct) is not { } template)
             return Result<DocumentTemplateDto>.NotFound(TemplateResults.NoDocumentTemplate(command.Id));
         if (template.Version != command.Version)
-            return Result<DocumentTemplateDto>.Conflict(DesignResults.Stale($"Document template {command.Id}", template.Version, command.Version));
+            return Result<DocumentTemplateDto>.Conflict(DesignResults.Stale(Texts.T("Document template {0}", command.Id), template.Version, command.Version));
         template.Edit(command.Name, command.Description, command.Views, clock.GetUtcNow());
         await templates.UpdateAsync(template, ct);
         return DocumentTemplateDto.From(template);
@@ -106,7 +110,7 @@ public sealed class DeleteDocumentTemplateHandler(IRepository<DocumentTemplate> 
         if (await templates.FirstOrDefaultAsync(new DocumentTemplateByIdSpec(command.Id), ct) is not { } template)
             return Result.NotFound(TemplateResults.NoDocumentTemplate(command.Id));
         if (template.Version != command.Version)
-            return Result.Conflict(DesignResults.Stale($"Document template {command.Id}", template.Version, command.Version));
+            return Result.Conflict(DesignResults.Stale(Texts.T("Document template {0}", command.Id), template.Version, command.Version));
         await templates.DeleteAsync(template, ct);
         return Result.NoContent();
     }
@@ -132,9 +136,9 @@ public sealed class SetDefaultTemplateHandler(IRepository<DocumentTemplate> temp
 
 internal static class TemplateResults
 {
-    public static string NoDocumentTemplate(int id) => $"Document template {id} does not exist.";
+    public static string NoDocumentTemplate(int id) => Texts.T("Document template {0} does not exist.", id);
 
-    public static string NoBlockTemplate(int id) => $"Block template {id} does not exist.";
+    public static string NoBlockTemplate(int id) => Texts.T("Block template {0} does not exist.", id);
 
     /// <summary>Clears the kind's other defaults; the caller's save writes them with its own change.</summary>
     public static async Task ClearDefaultsAsync(IRepository<DocumentTemplate> templates, string kind, int keep, DateTimeOffset now, CancellationToken ct)

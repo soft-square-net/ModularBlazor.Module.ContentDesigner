@@ -3,6 +3,7 @@ using soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate.Sp
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.TemplateAggregate;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.TemplateAggregate.Specifications;
 using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Ports;
+using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Templates;
 
 namespace soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Designs;
 
@@ -20,7 +21,7 @@ public sealed class OpenDesignHandler(IRepository<PostDesign> designs, IReadRepo
         {
             if (access.UserId is not { Length: > 0 } me) return Result<PostDesignDto>.Unauthorized("Sign in first.");
             if (await designs.AnyAsync(new DesignByPostSpec(command.PostId), ct))
-                return Result<PostDesignDto>.Conflict($"Post {command.PostId} has a design already.");
+                return Result<PostDesignDto>.Conflict(Texts.T("Post {0} has a design already.", command.PostId));
             if (await content.GetPostAsync(command.PostId, ct) is not { } post)
                 return Result<PostDesignDto>.NotFound(DesignResults.NoPost(command.PostId));
             var allowed = await rights.RequireAsync(ContentDesignerPermissions.Arrange, command.PostId, post, ct);
@@ -30,8 +31,8 @@ public sealed class OpenDesignHandler(IRepository<PostDesign> designs, IReadRepo
             if (command.TemplateId is { } id)
             {
                 template = await templates.FirstOrDefaultAsync(new DocumentTemplateByIdSpec(id), ct);
-                if (template is null) return Result<PostDesignDto>.NotFound($"Document template {id} does not exist.");
-                if (template.Kind != post.Kind) return Result<PostDesignDto>.Conflict($"Template {id} is for '{template.Kind}', the post is a '{post.Kind}'.");
+                if (template is null) return Result<PostDesignDto>.NotFound(TemplateResults.NoDocumentTemplate(id));
+                if (template.Kind != post.Kind) return Result<PostDesignDto>.Conflict(Texts.T("Template {0} is for '{1}', the post is a '{2}'.", id, template.Kind, post.Kind));
             }
             else template = (await templates.ListAsync(new DefaultTemplatesSpec(post.Kind), ct)).FirstOrDefault();
 
@@ -47,9 +48,13 @@ public sealed record SaveDesignCommand(int PostId, int Version, DesignViews View
 public sealed class SaveDesignHandler(IRepository<PostDesign> designs, IAccessScopes access, DesignRights rights, TimeProvider clock)
     : ICommandHandler<SaveDesignCommand, Result<PostDesignDto>>
 {
-    public ValueTask<Result<PostDesignDto>> Handle(SaveDesignCommand command, CancellationToken ct) =>
-        DesignEdits.EditAsync(designs, access, rights, ContentDesignerPermissions.Arrange, command.PostId, command.Version,
+    public async ValueTask<Result<PostDesignDto>> Handle(SaveDesignCommand command, CancellationToken ct)
+    {
+        var whole = DesignResults.CheckViews(command.Views);
+        if (!whole.IsSuccess) return whole.As<PostDesignDto>();
+        return await DesignEdits.EditAsync(designs, access, rights, ContentDesignerPermissions.Arrange, command.PostId, command.Version,
             (design, me) => design.ReplaceDraft(command.Views, me, clock.GetUtcNow()), ct);
+    }
 }
 
 /// <summary>Arrange one view.</summary>
@@ -58,9 +63,13 @@ public sealed record ArrangeViewCommand(int PostId, ViewKind View, int Version, 
 public sealed class ArrangeViewHandler(IRepository<PostDesign> designs, IAccessScopes access, DesignRights rights, TimeProvider clock)
     : ICommandHandler<ArrangeViewCommand, Result<PostDesignDto>>
 {
-    public ValueTask<Result<PostDesignDto>> Handle(ArrangeViewCommand command, CancellationToken ct) =>
-        DesignEdits.EditAsync(designs, access, rights, ContentDesignerPermissions.Arrange, command.PostId, command.Version,
+    public async ValueTask<Result<PostDesignDto>> Handle(ArrangeViewCommand command, CancellationToken ct)
+    {
+        if (!ViewDesign.IsComplete(command.Design))
+            return Result<PostDesignDto>.Invalid(new ValidationError("design", Texts.T("Send the view's design, with whole regions and placements.")));
+        return await DesignEdits.EditAsync(designs, access, rights, ContentDesignerPermissions.Arrange, command.PostId, command.Version,
             (design, me) => design.Arrange(command.View, command.Design, me, clock.GetUtcNow()), ct);
+    }
 }
 
 /// <summary>Take a document template's views (all, or the ones named) into the draft.</summary>
@@ -73,7 +82,7 @@ public sealed class ApplyTemplateHandler(IRepository<PostDesign> designs, IReadR
     public async ValueTask<Result<PostDesignDto>> Handle(ApplyTemplateCommand command, CancellationToken ct)
     {
         if (await templates.FirstOrDefaultAsync(new DocumentTemplateByIdSpec(command.TemplateId), ct) is not { } template)
-            return Result<PostDesignDto>.NotFound($"Document template {command.TemplateId} does not exist.");
+            return Result<PostDesignDto>.NotFound(TemplateResults.NoDocumentTemplate(command.TemplateId));
         return await DesignEdits.EditAsync(designs, access, rights, ContentDesignerPermissions.Arrange, command.PostId, command.Version,
             (design, me) => design.ApplyTemplate(template.Id, template.Kind, template.Views, command.Views, me, clock.GetUtcNow()), ct);
     }
@@ -99,7 +108,7 @@ public sealed class PublishDesignHandler(IRepository<PostDesign> designs, IConte
             var allowed = await rights.RequireAsync(ContentDesignerPermissions.Publish, command.PostId, found, ct);
             if (!allowed.IsSuccess) return allowed.As<PostDesignDto>();
             if (design.Version != command.Version)
-                return Result<PostDesignDto>.Conflict(DesignResults.Stale($"The design of post {command.PostId}", design.Version, command.Version));
+                return Result<PostDesignDto>.Conflict(DesignResults.Stale(Texts.T("The design of post {0}", command.PostId), design.Version, command.Version));
             if (found is not { } post)
                 return Result<PostDesignDto>.NotFound(DesignResults.NoPost(command.PostId));
             var workflow = await gate.EvaluateAsync(command.PostId, ct);
@@ -148,7 +157,7 @@ public sealed class DeleteDesignHandler(IRepository<PostDesign> designs, DesignR
         var allowed = await rights.RequireAsync(ContentDesignerPermissions.Arrange, command.PostId, ct);
         if (!allowed.IsSuccess) return allowed;
         if (design.Version != command.Version)
-            return Result.Conflict(DesignResults.Stale($"The design of post {command.PostId}", design.Version, command.Version));
+            return Result.Conflict(DesignResults.Stale(Texts.T("The design of post {0}", command.PostId), design.Version, command.Version));
         await designs.DeleteAsync(design, ct);
         return Result.NoContent();
     }
@@ -166,7 +175,7 @@ internal static class DesignEdits
         var (allowed, post) = await rights.RequireAndReadAsync(permission, postId, ct);
         if (!allowed.IsSuccess) return allowed.As<PostDesignDto>();
         if (design.Version != version)
-            return Result<PostDesignDto>.Conflict(DesignResults.Stale($"The design of post {postId}", design.Version, version));
+            return Result<PostDesignDto>.Conflict(DesignResults.Stale(Texts.T("The design of post {0}", postId), design.Version, version));
         if (post is not null) design.Follow(post.Kind);
         change(design, me);
         await designs.UpdateAsync(design, ct);

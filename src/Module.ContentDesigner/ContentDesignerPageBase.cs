@@ -57,14 +57,14 @@ public abstract class ContentDesignerPageBase : ComponentBase
     protected static string Describe(Exception ex) => ex switch
     {
         ContentDesignerApiException { StatusCode: 400 } api when Mentions(api, "tenant") =>
-            "400: no tenant. Designs belong to a tenant: sign in to one (your organisation) to use them.",
-        ContentDesignerApiException { StatusCode: 401 } => "401: the gateway did not accept the access token. Sign in again.",
+            L["400: no tenant. Designs belong to a tenant: sign in to one (your organisation) to use them."],
+        ContentDesignerApiException { StatusCode: 401 } => L["401: the gateway did not accept the access token. Sign in again."],
         ContentDesignerApiException { StatusCode: 403 } api =>
-            $"403: {ProblemDetail(api) ?? "your account lacks the permission for this (contentdesigner.* in this tenant)."}",
-        ContentDesignerApiException { StatusCode: 404 } api => $"404: {ProblemDetail(api) ?? "not found."}",
-        ContentDesignerApiException { StatusCode: 409 } api => $"409: {ProblemDetail(api) ?? "someone changed it meanwhile. Reload and try again."}",
+            $"403: {ProblemDetail(api) ?? L["your account lacks the permission for this (contentdesigner.* in this tenant)."]}",
+        ContentDesignerApiException { StatusCode: 404 } api => $"404: {ProblemDetail(api) ?? L["not found."]}",
+        ContentDesignerApiException { StatusCode: 409 } api => $"409: {ProblemDetail(api) ?? L["someone changed it meanwhile. Reload and try again."]}",
         ContentDesignerApiException api => $"{api.StatusCode}: {ProblemDetail(api) ?? FirstLine(api.Response) ?? FirstLine(api.Message)}",
-        HttpRequestException http => $"The gateway is not reachable ({http.Message}).",
+        HttpRequestException http => L["The gateway is not reachable ({0}).", http.Message],
         _ => ex.Message,
     };
 

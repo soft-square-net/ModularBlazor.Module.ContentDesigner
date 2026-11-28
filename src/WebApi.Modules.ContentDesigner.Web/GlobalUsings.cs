@@ -6,3 +6,4 @@ global using Microsoft.AspNetCore.Routing;
 global using soft.square.net.WebApi.Contracts.Security;
 global using soft.square.net.WebApi.Modules.ContentDesigner.UseCases;
 global using soft.square.net.WebApi.Modules.ContentDesigner.Web.Extensions;
+global using soft.square.net.WebApi.Modules.ContentDesigner.Core;

@@ -8,24 +8,24 @@
 <div class="cd-panel cd-structure">
   @if (Session?.Views is null || Session.Current is not { } design)
   {
-    <p class="cd-empty">No post is open.</p>
+    <p class="cd-empty">@L["No post is open."]</p>
   }
   else
   {
     var selectedRegion = Session.Selected is { } s && DesignEditor.IsRegion(s) ? DesignEditor.RegionId(s) : null;
-    <div class="cd-toolbar" role="toolbar" aria-label="Structure">
-      <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick='() => Add("Section", null)'>+ Section</button>
+    <div class="cd-toolbar" role="toolbar" aria-label="@L["Structure"]">
+      <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick='() => Add("Section", null)'>@L["+ Section"]</button>
       <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@(selectedRegion is null)"
-              title="In the selected region" @onclick='() => Add("Row", selectedRegion)'>+ Row</button>
+              title="@L["In the selected region"]" @onclick='() => Add("Row", selectedRegion)'>@L["+ Row"]</button>
       <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@(selectedRegion is null)"
-              title="In the selected region" @onclick='() => Add("Column", selectedRegion)'>+ Column</button>
+              title="@L["In the selected region"]" @onclick='() => Add("Column", selectedRegion)'>@L["+ Column"]</button>
     </div>
     @if (Views.IsWeb(Session.View))
     {
-      <p class="cd-hint">One structure for Mobile, Tablet and Desktop; each view orders, sizes, hides and styles it.</p>
+      <p class="cd-hint">@L["One structure for Mobile, Tablet and Desktop; each view orders, sizes, hides and styles it."]</p>
     }
 
-    <ul class="cd-tree" role="tree" aria-label="@($"{Views.Label(Session.View)} view")">
+    <ul class="cd-tree" role="tree" aria-label="@L["{0} view", Views.Label(Session.View)]">
       @Children(design, null, 1)
     </ul>
 
@@ -33,15 +33,15 @@
     @if (unplaced.Count > 0)
     {
       <section class="cd-section">
-        <h3 class="cd-section__title">Not placed in this view</h3>
+        <h3 class="cd-section__title">@L["Not placed in this view"]</h3>
         <ul class="cd-list">
           @foreach (var part in unplaced)
           {
             <li class="cd-list__item @(Session.Selected == part ? "is-selected" : "")" @onclick="() => Session.Select(part)">
               <span class="cd-list__title">@StudioText.Title(Session, part)</span>
               <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@(selectedRegion is null)"
-                      title="@(selectedRegion is null ? "Select a region first" : $"Place in {selectedRegion}")"
-                      @onclick:stopPropagation="true" @onclick="() => Place(part, selectedRegion!)">Place</button>
+                      title="@(selectedRegion is null ? L["Select a region first"] : L["Place in {0}", selectedRegion])"
+                      @onclick:stopPropagation="true" @onclick="() => Place(part, selectedRegion!)">@L["Place"]</button>
             </li>
           }
         </ul>
@@ -62,10 +62,10 @@
       <li class="cd-tree__item @(Session!.Selected == id ? "is-selected" : "") @(hidden ? "is-hidden" : "")" role="treeitem"
           aria-level="@level" aria-selected="@(Session.Selected == id)">
         <button type="button" class="cd-tree__label" @onclick="() => Session.Select(id)">
-          <span class="cd-tree__kind">@(isRegion ? region!.Kind : id.Split(':')[0])</span>
+          <span class="cd-tree__kind">@(isRegion ? StudioText.RegionKind(region!.Kind) : StudioText.PartKind(id))</span>
           @StudioText.Title(Session, id)
-          @if (hidden) { <span class="cd-tag">hidden</span> }
-          @if ((region?.Span ?? placement?.Span) is { } span) { <span class="cd-tag">span @span</span> }
+          @if (hidden) { <span class="cd-tag">@L["hidden"]</span> }
+          @if ((region?.Span ?? placement?.Span) is { } span) { <span class="cd-tag">@L["span {0}", StudioText.Token(span)]</span> }
         </button>
         @if (isRegion)
         {
