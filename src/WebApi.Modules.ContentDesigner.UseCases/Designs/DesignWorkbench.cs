@@ -92,7 +92,7 @@ public sealed class DesignWorkbench(
 
     /// <summary>The one problem of a post made from a title and a body only: it blocks publishing, and says what to do.</summary>
     public static DesignProblem LegacyRootProblem(string kind) => new(null, ProblemSeverity.Error, Codes.Content, "/field",
-        $"This post has no '{kind}' values: it was made from a title and a body only. Open it in Contents Management and fill in the values of its kind.");
+        Texts.T("This post has no '{0}' values: it was made from a title and a body only. Open it in Contents Management and fill in the values of its kind.", kind));
 
     /// <summary>
     /// Every check of the plan (section 4) for the views asked (all by default): the design rules, then DynamicFields'
@@ -127,10 +127,10 @@ public sealed class DesignWorkbench(
 
         var jsonLd = await fields.BuildJsonLdAsync(tree, JsonLdUrl(post.Permalink), culture, Assets(post.Document, postFields), ct);
         if (jsonLd is null)
-            problems.Add(new(null, ProblemSeverity.Warning, Codes.JsonLd, "", "DynamicFields built no JSON-LD for the post."));
+            problems.Add(new(null, ProblemSeverity.Warning, Codes.JsonLd, "", Texts.T("DynamicFields built no JSON-LD for the post.")));
         else
             foreach (var missing in MissingEssentials(jsonLd.JsonLd))
-                problems.Add(new(null, ProblemSeverity.Error, Codes.JsonLd, "/" + missing, $"The JSON-LD has no '{missing}'; search engines need it."));
+                problems.Add(new(null, ProblemSeverity.Error, Codes.JsonLd, "/" + missing, Texts.T("The JSON-LD has no '{0}'; search engines need it.", missing)));
 
         int? cssBytes = null;
         if (only is not { Count: > 0 } || only.Contains(ViewKind.Amp))
@@ -160,7 +160,7 @@ public sealed class DesignWorkbench(
         {
             var percent = (int)Math.Round(100.0 * amp.CssBytes / AmpStyles.MaxBytes);
             yield return new(ViewKind.Amp, ProblemSeverity.Warning, Codes.AmpCssBudget, "",
-                $"The AMP page's CSS is {amp.CssBytes:N0} of {AmpStyles.MaxBytes:N0} bytes ({percent} %).");
+                Texts.T("The AMP page's CSS is {0:N0} of {1:N0} bytes ({2} %).", amp.CssBytes, AmpStyles.MaxBytes, percent));
         }
     }
 

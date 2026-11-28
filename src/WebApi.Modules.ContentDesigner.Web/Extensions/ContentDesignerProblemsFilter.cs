@@ -14,7 +14,7 @@ public sealed class ContentDesignerProblemsFilter : IEndpointFilter
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         try { return await next(context); }
-        catch (DbUpdateConcurrencyException) { return Results.Problem("Someone else changed this first; reload it and try again.", statusCode: StatusCodes.Status409Conflict); }
+        catch (DbUpdateConcurrencyException) { return Results.Problem(Texts.T("Someone else changed this first; reload it and try again."), statusCode: StatusCodes.Status409Conflict); }
         catch (DomainException e) { return Results.Problem(e.Message, statusCode: StatusCodes.Status409Conflict); }
     }
 }

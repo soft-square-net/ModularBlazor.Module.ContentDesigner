@@ -36,25 +36,25 @@
 
 @* tabindex -1: a click on plain content focuses the studio, so its keys (Esc, Ctrl+Shift+F) reach it, not the body. *@
 <div class="cd-studio @(_focus ? "cd-studio--focus" : "")" tabindex="-1" @ref="_root" @onkeydown="OnKeyAsync">
-  <div class="cd-studio__bar" role="toolbar" aria-label="Studio">
-    <a class="mud-button-root mud-button-text mud-button-small" href="contentdesigner">← Designs</a>
+  <div class="cd-studio__bar" role="toolbar" aria-label="@L["Studio"]">
+    <a class="mud-button-root mud-button-text mud-button-small" href="contentdesigner">@L["← Designs"]</a>
     <strong class="cd-studio__title" title="@_session?.Workspace?.Post.PublicId">@Title</strong>
     @if (_session?.Workspace is { } workspace)
     {
-      <span class="cd-tag" title="@(workspace.Post.UrlPrefix is { Length: > 0 } prefix ? $"Kind (addresses under {prefix})" : "Kind")">@workspace.Post.Kind</span>
+      <span class="cd-tag" title="@(workspace.Post.UrlPrefix is { Length: > 0 } prefix ? L["Kind (addresses under {0})", prefix] : L["Kind"])"><bdi>@workspace.Post.Kind</bdi></span>
       @if (_session.Design?.Published is not null)
       {
-        <span class="cd-tag cd-tag--ok">published</span>
+        <span class="cd-tag cd-tag--ok">@L["published"]</span>
       }
     }
 
-    <span class="cd-views" role="tablist" aria-label="Views">
+    <span class="cd-views" role="tablist" aria-label="@L["Views"]">
       @foreach (var view in Views.All)
       {
         var inherits = _session?.Views?[view].InheritsFrom;
         <button type="button" role="tab" aria-selected="@(_session?.View == view)"
                 class="cd-views__tab @(_session?.View == view ? "is-active" : "")" disabled="@(_session?.Views is null)"
-                title="@(inherits is null ? Views.Label(view) : $"{Views.Label(view)} inherits from {Views.Label(inherits)}")"
+                title="@(inherits is null ? Views.Label(view) : L["{0} inherits from {1}", Views.Label(view), Views.Label(inherits)].Value)"
                 @onclick="() => _session!.SelectView(view)">
           <span>@Views.Label(view)</span>
           @if (inherits is not null)
@@ -66,77 +66,77 @@
     </span>
 
     <label class="cd-check"><input type="checkbox" checked="@(_session?.ShowHidden ?? true)" disabled="@(_session is null)"
-                                   @onchange="e => _session!.SetShowHidden(e.Value is true)" /> Hidden</label>
-    <select class="cd-select" aria-label="Direction" disabled="@(_session is null)" value="@(_session?.Direction ?? "")"
+                                   @onchange="e => _session!.SetShowHidden(e.Value is true)" /> @L["Hidden"]</label>
+    <select class="cd-select" aria-label="@L["Direction"]" disabled="@(_session is null)" value="@(_session?.Direction ?? "")"
             @onchange="e => _session!.SetDirection(e.Value as string is { Length: > 0 } d ? d : null)">
-      <option value="">Post's direction</option>
+      <option value="">@L["Post's direction"]</option>
       <option value="ltr">LTR</option>
       <option value="rtl">RTL</option>
     </select>
-    <input class="cd-input cd-input--short" aria-label="Culture" placeholder="culture" value="@_session?.Culture"
+    <input class="cd-input cd-input--short" aria-label="@L["Culture"]" placeholder="@L["culture"]" value="@_session?.Culture"
            disabled="@(_session is null)" @onchange="e => _session!.SetCultureAsync(e.Value as string)" />
 
     @if (_reload is { } reload)
     {
       <span class="cd-tag @(reload.Mode == StudioSync.Live ? "cd-tag--ok" : "")"
-            title="@(reload.Mode == StudioSync.Live ? "Changes to the contents arrive live"
-                    : reload.Refused is { } refused ? $"Live updates are not available for this post ({refused}): checking for changes every few seconds"
-                    : "Checking for changes every few seconds")">@(reload.Mode == StudioSync.Live ? "live" : "polling")</span>
+            title="@(reload.Mode == StudioSync.Live ? L["Changes to the contents arrive live"]
+                    : reload.Refused is { } refused ? L["Live updates are not available for this post ({0}): checking for changes every few seconds", refused]
+                    : L["Checking for changes every few seconds"])">@(reload.Mode == StudioSync.Live ? L["live"] : L["polling"])</span>
     }
 
     <span class="cd-studio__spacer"></span>
 
-    <button type="button" class="mud-button-root mud-button-text mud-button-small" title="Undo (Ctrl+Z)"
-            disabled="@(_session?.CanUndo != true || _session.Locked)" @onclick="() => _session!.Undo()">Undo</button>
-    <button type="button" class="mud-button-root mud-button-text mud-button-small" title="Redo (Ctrl+Y)"
-            disabled="@(_session?.CanRedo != true || _session.Locked)" @onclick="() => _session!.Redo()">Redo</button>
-    <button type="button" class="mud-button-root mud-button-text mud-button-small" title="Back to the saved design"
-            disabled="@(_session?.Dirty != true || _session.Locked)" @onclick="() => _session!.Revert()">Revert</button>
+    <button type="button" class="mud-button-root mud-button-text mud-button-small" title="@L["Undo (Ctrl+Z)"]"
+            disabled="@(_session?.CanUndo != true || _session.Locked)" @onclick="() => _session!.Undo()">@L["Undo"]</button>
+    <button type="button" class="mud-button-root mud-button-text mud-button-small" title="@L["Redo (Ctrl+Y)"]"
+            disabled="@(_session?.CanRedo != true || _session.Locked)" @onclick="() => _session!.Redo()">@L["Redo"]</button>
+    <button type="button" class="mud-button-root mud-button-text mud-button-small" title="@L["Back to the saved design"]"
+            disabled="@(_session?.Dirty != true || _session.Locked)" @onclick="() => _session!.Revert()">@L["Revert"]</button>
     <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small"
-            disabled="@(_session?.Views is null || _session.Checking)" @onclick="() => _session!.CheckAsync()">Check</button>
+            disabled="@(_session?.Views is null || _session.Checking)" @onclick="() => _session!.CheckAsync()">@L["Check"]</button>
     <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small"
             disabled="@(_session?.Dirty != true || _session.Busy)" @onclick="() => _session!.SaveAsync()">
-      <span>Save</span>
+      <span>@L["Save"]</span>
       @if (_session?.Dirty == true)
       {
-        <span class="cd-dirty" title="Unsaved changes">●</span>
+        <span class="cd-dirty" title="@L["Unsaved changes"]">●</span>
       }
     </button>
     @if (_session?.Design?.Published is null)
     {
       <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small"
               disabled="@(_session?.Design is null || _session.Busy || !_session.CanPublishNow)" title="@PublishHint"
-              @onclick="() => _session!.PublishAsync()">Publish</button>
+              @onclick="() => _session!.PublishAsync()">@L["Publish"]</button>
     }
     else
     {
       <button type="button" class="mud-button-root mud-button-outlined mud-button-small"
-              disabled="@(_session.Busy || !_session.CanPublishNow)" title="@PublishHint" @onclick="() => _session!.PublishAsync()">Publish again</button>
+              disabled="@(_session.Busy || !_session.CanPublishNow)" title="@PublishHint" @onclick="() => _session!.PublishAsync()">@L["Publish again"]</button>
       <button type="button" class="mud-button-root mud-button-text mud-button-small"
-              disabled="@(_session.Busy || !_session.CanPublish)" title="@RightHint" @onclick="() => _session!.UnpublishAsync()">Unpublish</button>
+              disabled="@(_session.Busy || !_session.CanPublish)" title="@RightHint" @onclick="() => _session!.UnpublishAsync()">@L["Unpublish"]</button>
     }
-    <button type="button" class="mud-button-root mud-button-text mud-button-small" title="The panes back where they started"
-            disabled="@(_dock is null)" @onclick="ResetLayoutAsync">Reset layout</button>
+    <button type="button" class="mud-button-root mud-button-text mud-button-small" title="@L["The panes back where they started"]"
+            disabled="@(_dock is null)" @onclick="ResetLayoutAsync">@L["Reset layout"]</button>
     <button type="button" class="mud-button-root mud-button-small @(_focus ? "mud-button-filled mud-button-primary" : "mud-button-outlined")"
-            aria-pressed="@_focus" title="@(_focus ? "Exit focus (Esc)" : "Fill the window (Ctrl+Shift+F)")" @onclick="() => SetFocusAsync(!_focus)">
-      @(_focus ? "Exit focus" : "Focus")
+            aria-pressed="@_focus" title="@(_focus ? L["Exit focus (Esc)"] : L["Fill the window (Ctrl+Shift+F)"])" @onclick="() => SetFocusAsync(!_focus)">
+      @(_focus ? L["Exit focus"] : L["Focus"])
     </button>
   </div>
 
   @if (_session?.Workspace?.Post is { } post)
   {
-    <div class="cd-studio__post" aria-label="The post's unit and categories">
-      <span><span class="cd-muted">Unit:</span>
+    <div class="cd-studio__post" aria-label="@L["The post's unit and categories"]">
+      <span><span class="cd-muted">@L["Unit:"]</span>
         @if (post.UnitId is { } unitId)
         {
           <strong>@StudioText.Unit(unitId, post.UnitNameEn, post.UnitNameAr)</strong>
         }
         else
         {
-          <strong>none yet</strong>
+          <strong>@L["none yet"]</strong>
         }
       </span>
-      <span><span class="cd-muted">Categories:</span>
+      <span><span class="cd-muted">@L["Categories:"]</span>
         @if (post.Categories is { Count: > 0 } categories)
         {
           @foreach (var category in categories)
@@ -146,14 +146,14 @@
         }
         else
         {
-          <strong>none</strong>
+          <strong>@L["no categories"]</strong>
         }
       </span>
-      <span class="cd-muted">Set by the newsroom workflow.</span>
+      <span class="cd-muted">@L["Set by the newsroom workflow."]</span>
       @if (_session.Publishing is { ProjectId: { } projectId, ProjectState: { } state } workflow)
       {
         <span>
-          <span class="cd-muted">NewsRoom project:</span>
+          <span class="cd-muted">@L["NewsRoom project:"]</span>
           <a href="newsroom/projects/@projectId"><span class="cd-tag @(workflow.Allows ? "cd-tag--ok" : "")">@StudioText.ProjectState(state)</span></a>
         </span>
       }
@@ -163,36 +163,36 @@
   @if (_session is { CanPublish: true, Publishing: { Allows: false, Message: { Length: > 0 } waits } })
   {
     <div class="cd-banner" role="status">
-      <strong>Publishing waits</strong>
-      <span>@waits</span>
+      <strong>@L["Publishing waits"]</strong>
+      <span><bdi>@waits</bdi></span>
     </div>
   }
   @if (_session is { ShiftEnded: true })
   {
     <div class="cd-banner cd-banner--warn" role="alert">
-      <strong>Your shift ended</strong>
-      <span>You may not change this post's design now (your rights ended or changed).
+      <strong>@L["Your shift ended"]</strong>
+      <span>@L["You may not change this post's design now (your rights ended or changed)."]
         @if (_session.Dirty)
         {
-          <text>@(_session.DraftKept ? "Your unsaved work is kept in this browser" : "Your unsaved work is kept only while this page stays open: the browser's storage is not available")@(_session.SavePending ? ", and is saved when your rights return." : ".")</text>
+          <text>@KeptWork(_session)</text>
         }
-        The studio opens again by itself when your rights return.</span>
+        @L["The studio opens again by itself when your rights return."]</span>
     </div>
   }
   else if (_session is { Locked: true, Rights: { } rights })
   {
     <div class="cd-banner" role="status">
-      <strong>Read only</strong>
+      <strong>@L["Read only"]</strong>
       <span>@ReadOnlyReason(rights.Reason)</span>
     </div>
   }
   @if (_session?.OfferedCopy is { } copy)
   {
     <div class="cd-banner" role="status">
-      <span>Unsaved work from @copy.At.ToLocalTime().ToString("g") is kept in this browser. The saved design changed since, so it was not applied.</span>
+      <span>@L["Unsaved work from {0} is kept in this browser. The saved design changed since, so it was not applied.", copy.At.ToLocalTime().ToString("g")]</span>
       <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled="@_session.Locked"
-              title="Brings your copy back as unsaved changes: saving them replaces the saved design" @onclick="() => _session!.RestoreCopy()">Use my copy</button>
-      <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => _session!.DiscardCopyAsync()">Discard my copy</button>
+              title="@L["Brings your copy back as unsaved changes: saving them replaces the saved design"]" @onclick="() => _session!.RestoreCopy()">@L["Use my copy"]</button>
+      <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => _session!.DiscardCopyAsync()">@L["Discard my copy"]</button>
     </div>
   }
 
@@ -202,7 +202,7 @@
   }
   else if (_noPanels)
   {
-    <p class="cd-error" role="alert">The studio's panes are not in your catalog. Ask an administrator to update the ContentDesigner module.</p>
+    <p class="cd-error" role="alert">@L["The studio's panes are not in your catalog. Ask an administrator to update the ContentDesigner module."]</p>
   }
   <div class="cd-studio__dock" @ref="_host"></div>
   @if (_session?.LibraryOpen == true)
@@ -234,9 +234,17 @@
 
   private bool _focus;
 
-  private string Title => _session?.Workspace?.Post.Title is { Length: > 0 } title ? title : $"Post {PostId}";
+  private string Title => _session?.Workspace?.Post.Title is { Length: > 0 } title ? title : L["Post {0}", PostId];
 
-  private string? RightHint => _session is { CanPublish: false, Rights: not null } ? "You may not publish this post's design now" : null;
+  private string? RightHint => _session is { CanPublish: false, Rights: not null } ? L["You may not publish this post's design now"].Value : null;
+
+  private static string KeptWork(StudioSession session) => L[(session.DraftKept, session.SavePending) switch
+  {
+    (true, true) => "Your unsaved work is kept in this browser, and is saved when your rights return.",
+    (true, false) => "Your unsaved work is kept in this browser.",
+    (false, true) => "Your unsaved work is kept only while this page stays open (the browser's storage is not available), and is saved when your rights return.",
+    _ => "Your unsaved work is kept only while this page stays open: the browser's storage is not available."
+  }];
 
   private string? PublishHint => RightHint ?? (_session?.Publishing is { Allows: false } workflow ? workflow.Message : null);
 
@@ -248,9 +256,9 @@
 
   private static string ReadOnlyReason(string? reason) => reason switch
   {
-    "no-unit" => "This post is in no unit yet: until the workflow assigns one, only the moderator and the Desk may arrange it.",
-    "post-hidden" => "Content does not show you this post now.",
-    _ => "Your rights cover neither this post's unit nor its press or categories. If your shift has not started, check in."
+    "no-unit" => L["This post is in no unit yet: until the workflow assigns one, only the moderator and the Desk may arrange it."],
+    "post-hidden" => L["Content does not show you this post now."],
+    _ => L["Your rights cover neither this post's unit nor its press or categories. If your shift has not started, check in."]
   };
 
   private async Task<string?> SignedInUserAsync()
@@ -378,7 +386,8 @@
   private async Task MountDockAsync()
   {
     var panels = Panels.For(StudioKeys.Studio, [StudioKeys.Post]);
-    var ids = string.Join('|', panels.Select(p => p.Id));
+    // The language too: the tabs' titles are given to the dock when it is made.
+    var ids = System.Globalization.CultureInfo.CurrentUICulture.Name + "|" + string.Join('|', panels.Select(p => p.Id));
     _noPanels = panels.Count == 0;
     if (ids == _dockPanels && _dock is not null) return;
     _dockPanels = ids;
@@ -399,6 +408,8 @@
       document = p.Document,
       component = StudioPanels.RootComponent,
     }).ToList();
+    // A saved layout keeps its tabs' titles, in the language it was saved in: give them today's before the dock reads it.
+    await DockLayouts.RetitleSavedAsync(JS, LayoutKey, panels.ToDictionary(p => p.Id, p => p.LocalTitle, StringComparer.Ordinal));
     _dock = await MudTail.CreateAsync("dock", _host, new { storageKey = LayoutKey, layout = DefaultLayout(panels), definitions });
     StateHasChanged();
   }

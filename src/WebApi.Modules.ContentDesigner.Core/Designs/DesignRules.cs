@@ -72,7 +72,7 @@ public static class DesignRules
         var problems = new List<DesignProblem>();
         if (designKindVersion != context.KindVersion)
             problems.Add(new(null, ProblemSeverity.Warning, Codes.KindDrift, "",
-                $"The design was made on version {designKindVersion} of '{context.Kind}'; the post is on version {context.KindVersion}. Check the views."));
+                Texts.T("The design was made on version {0} of '{1}'; the post is on version {2}. Check the views.", designKindVersion, context.Kind, context.KindVersion)));
 
         var contents = context.Contents.ToDictionary(c => c.Id, StringComparer.Ordinal);
         var values = context.KindValues.ToDictionary(v => v.Key, StringComparer.Ordinal);
@@ -95,6 +95,8 @@ public static class DesignRules
         return problems;
     }
 
+    private static string ViewName(ViewKind view) => Texts.T(view.Key());
+
     public static bool HasErrors(this IEnumerable<DesignProblem> problems) => problems.Any(p => p.Severity == ProblemSeverity.Error);
 
     private static void Parts(ViewKind view, ViewDesign design, string path, Dictionary<string, DesignContent> contents,
@@ -109,10 +111,10 @@ public static class DesignRules
             {
                 // A post without its kind's root has none of the kind's values: the caller reports that once.
                 case PartKind.Prop when !context.RootMissing && !values.ContainsKey(part.Key):
-                    problems.Add(new(view, ProblemSeverity.Error, Codes.UnknownPart, at, $"'{context.Kind}' has no value '{part.Key}'."));
+                    problems.Add(new(view, ProblemSeverity.Error, Codes.UnknownPart, at, Texts.T("'{0}' has no value '{1}'.", context.Kind, part.Key)));
                     break;
                 case PartKind.Content when !contents.TryGetValue(part.Key, out _):
-                    problems.Add(new(view, ProblemSeverity.Error, Codes.UnknownPart, at, $"Content {part.Key} is not attached to the post any more."));
+                    problems.Add(new(view, ProblemSeverity.Error, Codes.UnknownPart, at, Texts.T("Content {0} is not attached to the post any more.", part.Key)));
                     break;
                 case PartKind.Content:
                     var content = contents[part.Key];
@@ -121,18 +123,18 @@ public static class DesignRules
                             if (!styles.TryGetValue(token, out var allowed) || !allowed.Contains(value))
                                 problems.Add(new(view, ProblemSeverity.Error, Codes.Token, $"{at}/tokens/{token}",
                                     styles.ContainsKey(token)
-                                        ? $"'{content.FieldKey}' allows {token} {string.Join(", ", styles[token])}, not '{value}'."
-                                        : $"'{content.FieldKey}' has no style '{token}'."));
+                                        ? Texts.T("'{0}' allows {1} {2}, not '{3}'.", content.FieldKey, token, string.Join(", ", styles[token]), value)
+                                        : Texts.T("'{0}' has no style '{1}'.", content.FieldKey, token)));
                     if (placement.BlockTemplateId is { } templateId)
                     {
                         if (!context.BlockTemplates.TryGetValue(templateId, out var template))
-                            problems.Add(new(view, ProblemSeverity.Error, Codes.BlockTemplate, $"{at}/blockTemplateId", $"Block template {templateId} does not exist."));
+                            problems.Add(new(view, ProblemSeverity.Error, Codes.BlockTemplate, $"{at}/blockTemplateId", Texts.T("Block template {0} does not exist.", templateId)));
                         else if (template.FieldKey != content.FieldKey)
                             problems.Add(new(view, ProblemSeverity.Error, Codes.BlockTemplate, $"{at}/blockTemplateId",
-                                $"Block template {templateId} is for '{template.FieldKey}', the content is a '{content.FieldKey}'."));
+                                Texts.T("Block template {0} is for '{1}', the content is a '{2}'.", templateId, template.FieldKey, content.FieldKey)));
                         else if (template.View != view)
                             problems.Add(new(view, ProblemSeverity.Warning, Codes.BlockTemplate, $"{at}/blockTemplateId",
-                                $"Block template {templateId} was made for the {template.View.Key()} view."));
+                                Texts.T("Block template {0} was made for the {1} view.", templateId, ViewName(template.View))));
                     }
                     break;
             }
@@ -147,7 +149,8 @@ public static class DesignRules
             var placement = design.PlacementOf(PartRef.Prop(value.Key));
             if (placement is null || !design.Shows(placement))
                 problems.Add(new(view, ProblemSeverity.Error, Codes.RequiredHidden, path,
-                    $"The required value '{value.Key}'{(value.SchemaProperty is { } p ? $" (schema.org {p})" : "")} is {(placement is null ? "not placed" : "hidden")} in the {view.Key()} view."));
+                    Texts.T("The required value '{0}'{1} is {2} in the {3} view.", value.Key, value.SchemaProperty is { } p ? $" (schema.org {p})" : "",
+                        Texts.T(placement is null ? "not placed" : "hidden"), ViewName(view))));
         }
 
         var items = design.PlacementOf(PartRef.Items);
@@ -155,10 +158,10 @@ public static class DesignRules
         {
             var placement = design.PlacementOf(PartRef.Content(content.Id)) ?? items;
             if (placement is not null && design.Shows(placement)) continue;
-            var how = placement is null ? "not placed (and the view has no items)" : "hidden";
+            var how = Texts.T(placement is null ? "not placed (and the view has no items)" : "hidden");
             problems.Add(content.Required
-                ? new(view, ProblemSeverity.Error, Codes.RequiredHidden, path, $"The required content {content.Id} ({content.FieldKey}) is {how} in the {view.Key()} view.")
-                : new(view, ProblemSeverity.Warning, Codes.Unplaced, path, $"Content {content.Id} ({content.FieldKey}) is {how} in the {view.Key()} view."));
+                ? new(view, ProblemSeverity.Error, Codes.RequiredHidden, path, Texts.T("The required content {0} ({1}) is {2} in the {3} view.", content.Id, content.FieldKey, how, ViewName(view)))
+                : new(view, ProblemSeverity.Warning, Codes.Unplaced, path, Texts.T("Content {0} ({1}) is {2} in the {3} view.", content.Id, content.FieldKey, how, ViewName(view))));
         }
     }
 
@@ -195,7 +198,7 @@ public static class DesignRules
         var reading = contents.Values.Where(c => shown.Contains(c.Id)).OrderBy(c => c.Order).Select(c => c.Id).ToList();
         if (!shown.SequenceEqual(reading))
             problems.Add(new(view, ProblemSeverity.Warning, Codes.ReadingOrder, path,
-                $"In the {view.Key()} view the contents show in another order than the post reads; screen readers and AMP follow the post's order."));
+                Texts.T("In the {0} view the contents show in another order than the post reads; screen readers and AMP follow the post's order.", ViewName(view))));
 
         var last = 0;
         foreach (var part in visual)
@@ -210,7 +213,7 @@ public static class DesignRules
             if (level == 0) continue;
             if (last > 0 && level > last + 1)
                 problems.Add(new(view, ProblemSeverity.Warning, Codes.HeadingLevel, path,
-                    $"In the {view.Key()} view a heading of level {level} follows one of level {last}; levels should not skip."));
+                    Texts.T("In the {0} view a heading of level {1} follows one of level {2}; levels should not skip.", ViewName(view), level, last)));
             last = level;
         }
     }
@@ -230,9 +233,9 @@ public static class DesignRules
         {
             var support = context.Renderers(content.FieldKey);
             if (!support.HasAmp)
-                problems.Add(new(ViewKind.Amp, ProblemSeverity.Error, Codes.AmpRenderer, path, $"'{content.FieldKey}' has no AMP renderer; hide it in the AMP view."));
+                problems.Add(new(ViewKind.Amp, ProblemSeverity.Error, Codes.AmpRenderer, path, Texts.T("'{0}' has no AMP renderer; hide it in the AMP view.", content.FieldKey)));
             else if (!support.HasRenderer)
-                problems.Add(new(ViewKind.Amp, ProblemSeverity.Warning, Codes.Fallback, path, $"'{content.FieldKey}' shows with the fallback renderer in AMP (its values as text)."));
+                problems.Add(new(ViewKind.Amp, ProblemSeverity.Warning, Codes.Fallback, path, Texts.T("'{0}' shows with the fallback renderer in AMP (its values as text).", content.FieldKey)));
         }
     }
 
@@ -240,7 +243,7 @@ public static class DesignRules
     {
         foreach (var content in ShownContents(design, contents).DistinctBy(c => c.FieldKey))
             if (!context.Renderers(content.FieldKey).HasRenderer)
-                problems.Add(new(view, ProblemSeverity.Warning, Codes.Fallback, "/" + view.Key(), $"'{content.FieldKey}' shows with the fallback renderer (its values as text)."));
+                problems.Add(new(view, ProblemSeverity.Warning, Codes.Fallback, "/" + view.Key(), Texts.T("'{0}' shows with the fallback renderer (its values as text).", content.FieldKey)));
     }
 
     /// <summary>
@@ -259,14 +262,16 @@ public static class DesignRules
             var other = design.AllRegions.ToDictionary(r => r.Id, r => r.ParentId, StringComparer.Ordinal);
             if (other.Count != regions.Count || other.Any(r => !regions.TryGetValue(r.Key, out var parent) || parent != r.Value))
                 problems.Add(new(view, ProblemSeverity.Error, Codes.Reparented, "/" + view.Key() + "/regions",
-                    $"The {view.Key()} view has other regions than the mobile view; web views share one tree (hide, order or span instead)."));
+                    Texts.T("The {0} view has other regions than the mobile view; web views share one tree (hide, order or span instead).", ViewName(view))));
             foreach (var placement in design.AllPlacements)
                 if (parts.TryGetValue(placement.Part, out var region) ? region != placement.RegionId : true)
                     problems.Add(new(view, ProblemSeverity.Error, Codes.Reparented, "/" + view.Key() + "/placements",
-                        $"'{placement.Part}' is {(parts.ContainsKey(placement.Part) ? "in another region than" : "not placed in")} the mobile view; web views share one tree."));
+                        Texts.T(parts.ContainsKey(placement.Part)
+                            ? "'{0}' is in another region than in the mobile view; web views share one tree."
+                            : "'{0}' is not placed in the mobile view; web views share one tree.", placement.Part)));
             foreach (var part in parts.Keys.Where(p => design.PlacementOf(PartRef.Parse(p)) is null))
                 problems.Add(new(view, ProblemSeverity.Error, Codes.Reparented, "/" + view.Key() + "/placements",
-                    $"'{part}' is placed in the mobile view but not in the {view.Key()} view; hide it there instead."));
+                    Texts.T("'{0}' is placed in the mobile view but not in the {1} view; hide it there instead.", part, ViewName(view))));
         }
     }
 }

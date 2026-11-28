@@ -29,6 +29,13 @@ public sealed record DesignViews(ViewDesign Mobile, ViewDesign Tablet, ViewDesig
         _ => this with { Amp = design }
     };
 
+    /// <summary>
+    /// The views of a request that are missing or not <see cref="ViewDesign.IsComplete"/> (all four when there are no
+    /// views at all). A request body may leave any of them out, so ask before <see cref="Checked"/>.
+    /// </summary>
+    public static IReadOnlyList<ViewKind> Incomplete(DesignViews? views) =>
+        [.. ViewKinds.All.Where(v => !ViewDesign.IsComplete(views?[v]))];
+
     /// <summary>The view as it shows: its own design, or the one it inherits (through any number of steps).</summary>
     public ViewDesign Resolve(ViewKind view)
     {

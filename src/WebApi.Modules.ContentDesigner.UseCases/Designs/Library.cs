@@ -42,7 +42,7 @@ public sealed class GetLibraryItemHandler(IContentApi content) : IQueryHandler<G
         await DesignResults.Calling<LibraryItemDto>(async () =>
         {
             if (await content.GetContentAsync(query.ContentId, ct) is not { } item)
-                return Result<LibraryItemDto>.NotFound($"Content {query.ContentId} does not exist, or you may not see it.");
+                return Result<LibraryItemDto>.NotFound(Texts.T("Content {0} does not exist, or you may not see it.", query.ContentId));
             return new LibraryItemDto(item.Content, Block(item));
         });
 

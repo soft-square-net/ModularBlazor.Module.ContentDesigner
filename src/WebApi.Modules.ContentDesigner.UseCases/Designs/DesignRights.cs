@@ -100,9 +100,9 @@ public sealed class DesignRights(IAccessScopes access, IContentApi content, IOpt
     private static string Refusal(string permission, PostRightsDto rights) => rights.Reason switch
     {
         PostRightsReasons.NoUnit =>
-            $"Post {rights.PostId} is in no unit yet: only the moderator and the Desk may change its design ({permission}). The workflow assigns the unit.",
-        PostRightsReasons.PostHidden => $"You may not see post {rights.PostId} in Content now, so you may not change its design ({permission}).",
-        _ => $"You may not change the design of post {rights.PostId} now ({permission}): your rights cover neither its unit nor its press or categories."
+            Texts.T("Post {0} is in no unit yet: only the moderator and the Desk may change its design ({1}). The workflow assigns the unit.", rights.PostId, permission),
+        PostRightsReasons.PostHidden => Texts.T("You may not see post {0} in Content now, so you may not change its design ({1}).", rights.PostId, permission),
+        _ => Texts.T("You may not change the design of post {0} now ({1}): your rights cover neither its unit nor its press or categories.", rights.PostId, permission)
     };
 }
 

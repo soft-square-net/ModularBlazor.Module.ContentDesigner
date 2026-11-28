@@ -7,21 +7,21 @@
 *@
 
 <div class="cd-panel cd-output">
-  <div class="cd-toolbar" role="toolbar" aria-label="Output">
+  <div class="cd-toolbar" role="toolbar" aria-label="@L["Output"]">
     <button type="button" class="mud-button-root mud-button-small @(_amp ? "mud-button-text" : "mud-button-filled mud-button-primary")"
-            disabled="@(Session?.Views is null)" @onclick="() => ShowAsync(false)">Responsive HTML</button>
+            disabled="@(Session?.Views is null)" @onclick="() => ShowAsync(false)">@L["Responsive HTML"]</button>
     <button type="button" class="mud-button-root mud-button-small @(_amp ? "mud-button-filled mud-button-primary" : "mud-button-text")"
-            disabled="@(Session?.Views is null)" @onclick="() => ShowAsync(true)">AMP HTML</button>
+            disabled="@(Session?.Views is null)" @onclick="() => ShowAsync(true)">@L["AMP HTML"]</button>
     @if (_loading)
     {
-      <span class="cd-muted" role="status">Rendering…</span>
+      <span class="cd-muted" role="status">@L["Rendering…"]</span>
     }
     @if (_preview is { Amp: true } amp)
     {
-      <span class="@(amp.AmpIssues.Count == 0 ? "cd-ok" : "cd-error")">@(amp.AmpIssues.Count == 0 ? "AMP rules pass" : $"{amp.AmpIssues.Count} AMP issue(s)")</span>
+      <span class="@(amp.AmpIssues.Count == 0 ? "cd-ok" : "cd-error")">@(amp.AmpIssues.Count == 0 ? L["AMP rules pass"] : L["AMP issues: {0}", amp.AmpIssues.Count])</span>
       <span class="cd-budget @(amp.CssBytes > Limit ? "is-over" : amp.CssBytes >= Limit * 8 / 10 ? "is-near" : "")">
-        <span class="cd-budget__label">CSS @amp.CssBytes.ToString("N0") / @Limit.ToString("N0") bytes</span>
-        <meter class="cd-budget__bar" min="0" max="@Limit" low="@(Limit * 8 / 10)" high="@Limit" optimum="0" value="@amp.CssBytes" aria-label="AMP CSS size"></meter>
+        <span class="cd-budget__label">@L["CSS {0} / {1} bytes", amp.CssBytes.ToString("N0"), Limit.ToString("N0")]</span>
+        <meter class="cd-budget__bar" min="0" max="@Limit" low="@(Limit * 8 / 10)" high="@Limit" optimum="0" value="@amp.CssBytes" aria-label="@L["AMP CSS size"]"></meter>
       </span>
     }
   </div>
@@ -38,7 +38,7 @@
             <span class="cd-list__main">
               <span class="cd-list__title">@issue.Message</span>
               <span class="cd-list__meta">
-                <span class="cd-muted">@(issue.Part is { } part && Session is not null ? StudioText.Title(Session, part) : "the page")</span>
+                <span class="cd-muted">@(issue.Part is { } part && Session is not null ? StudioText.Title(Session, part) : L["the page"].Value)</span>
               </span>
             </span>
           </li>
@@ -53,7 +53,7 @@
   }
   else
   {
-    <p class="cd-empty">Render the page the server would publish.</p>
+    <p class="cd-empty">@L["Render the page the server would publish."]</p>
   }
 </div>
 

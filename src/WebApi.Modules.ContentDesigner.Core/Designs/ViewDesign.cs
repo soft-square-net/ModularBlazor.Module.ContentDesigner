@@ -53,6 +53,15 @@ public sealed record ViewDesign(
     [JsonIgnore] public IReadOnlyList<Region> AllRegions => Regions ?? [];
     [JsonIgnore] public IReadOnlyList<Placement> AllPlacements => Placements ?? [];
 
+    /// <summary>
+    /// Whether a view read from a request is whole enough to check: no region or placement is null or lacks the ids the
+    /// rules read.
+    /// </summary>
+    public static bool IsComplete(ViewDesign? view) =>
+        view is not null
+        && view.AllRegions.All(r => r is { Id: not null })
+        && view.AllPlacements.All(p => p is { Part: not null, RegionId: not null });
+
     /// <summary>One section with every content in reading order: what a post with no template starts with.</summary>
     public static ViewDesign Starter { get; } = new(
         [new Region("main", RegionKind.Section, Tokens: new Dictionary<string, string> { ["layout"] = "standard" })],

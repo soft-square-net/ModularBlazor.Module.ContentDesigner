@@ -68,12 +68,22 @@ public static class DesignResults
         : pageSize < 1 || pageSize > maxPageSize ? Result.Invalid(new ValidationError(nameof(pageSize), $"The page size is 1 to {maxPageSize}."))
         : Result.Success();
 
-    public static string NoDesign(int postId) => $"Post {postId} has no design yet; open it in the designer first.";
+    /// <summary>Invalid (400) unless the request holds all four views, each whole.</summary>
+    public static Result CheckViews(DesignViews? views, string field = "views")
+    {
+        var missing = DesignViews.Incomplete(views);
+        return missing.Count == 0 ? Result.Success()
+            : Result.Invalid(new ValidationError(field, Texts.T("The design needs all four views, each with whole regions and placements; missing or incomplete: {0}.",
+                string.Join(", ", missing.Select(v => v.Key())))));
+    }
 
+    public static string NoDesign(int postId) => Texts.T("Post {0} has no design yet; open it in the designer first.", postId);
+
+    /// <summary><paramref name="what"/> is already in the caller's language.</summary>
     public static string Stale(string what, int current, int read) =>
-        $"{what} is at version {current}, not {read}; reload it and try again.";
+        Texts.T("{0} is at version {1}, not {2}; reload it and try again.", what, current, read);
 
-    public static string NoPost(int postId) => $"Post {postId} does not exist in Content, or you may not see it.";
+    public static string NoPost(int postId) => Texts.T("Post {0} does not exist in Content, or you may not see it.", postId);
 
     /// <summary>Runs a call to another module, turning its failure into a result.</summary>
     public static async Task<Result<T>> Calling<T>(Func<Task<Result<T>>> call)

@@ -8,25 +8,23 @@
   (/contentdesigner/studio/{postId}): from its row, or by its id (a post that has no design yet gets one there).
 *@
 
-<PageHeader Title="Designs" />
+<PageHeader Title="@L["Designs"]" />
 
 <div class="mud-container mn-page">
   <header class="mn-header">
     <div>
       <p class="mud-typography mud-typography-body1 mn-muted">
-        How your organisation's posts are laid out: each post's design (Mobile, Tablet, Desktop and AMP views) and the
-        templates new designs start from. Open a post in the studio to arrange its views. Reading needs
-        contentdesigner.read; arranging needs contentdesigner.arrange.
+        @L["How your organisation's posts are laid out: each post's design (Mobile, Tablet, Desktop and AMP views) and the templates new designs start from. Open a post in the studio to arrange its views. Reading needs contentdesigner.read; arranging needs contentdesigner.arrange."]
       </p>
     </div>
     <form class="mn-actions" @onsubmit="FilterAsync" @onsubmit:preventDefault>
       <div class="mud-input-control mn-inline">
-        <label class="mud-input-label" for="mn-kind">Kind</label>
+        <label class="mud-input-label" for="mn-kind">@L["Kind"]</label>
         <div class="mud-input-wrapper mud-input-wrapper--dense">
           @if (_kinds.Count > 0)
           {
             <select id="mn-kind" class="mud-input-slot" @bind="_kind">
-              <option value="">All kinds</option>
+              <option value="">@L["All kinds"]</option>
               @foreach (var kind in _kinds)
               {
                 <option value="@kind.Key">@KindLabel(kind)</option>
@@ -40,16 +38,16 @@
           }
         </div>
       </div>
-      <button type="submit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@Busy">Show</button>
+      <button type="submit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@Busy">@L["Show"]</button>
     </form>
     <form class="mn-actions" @onsubmit="OpenPost" @onsubmit:preventDefault>
       <div class="mud-input-control mn-inline">
-        <label class="mud-input-label" for="mn-post">Post id</label>
+        <label class="mud-input-label" for="mn-post">@L["Post id"]</label>
         <div class="mud-input-wrapper mud-input-wrapper--dense">
           <input id="mn-post" type="number" min="1" class="mud-input-slot" @bind="_postId" placeholder="12" />
         </div>
       </div>
-      <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@(_postId is not > 0)">Open in the studio</button>
+      <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@(_postId is not > 0)">@L["Open in the studio"]</button>
     </form>
   </header>
 
@@ -59,41 +57,42 @@
   }
 
   <section class="mud-paper mud-elevation-1 mn-card">
-    <h2 class="mud-typography mud-typography-h6">Post designs</h2>
-    <MudTailDataTable @ref="_designs" Columns="DesignColumns" EmptyText="No designs yet." OnRowClick="OpenRow" />
-    <p class="mud-typography mud-typography-body2 mn-muted">Click a row to open the post in the studio.</p>
+    <h2 class="mud-typography mud-typography-h6">@L["Post designs"]</h2>
+    <MudTailDataTable @ref="_designs" Columns="DesignColumns" EmptyText="@L["No designs yet."]" OnRowClick="OpenRow" />
+    <p class="mud-typography mud-typography-body2 mn-muted">@L["Click a row to open the post in the studio."]</p>
     <div class="mn-pager">
       <span class="mud-typography mud-typography-body2 mn-muted">@PagerText</span>
-      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => GoToAsync(_page - 1)" disabled="@(Busy || _page <= 1)">Previous</button>
-      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => GoToAsync(_page + 1)" disabled="@(Busy || _page >= LastPage)">Next</button>
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => GoToAsync(_page - 1)" disabled="@(Busy || _page <= 1)">@L["Previous"]</button>
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => GoToAsync(_page + 1)" disabled="@(Busy || _page >= LastPage)">@L["Next"]</button>
     </div>
   </section>
 
   <section class="mud-paper mud-elevation-1 mn-card">
-    <h2 class="mud-typography mud-typography-h6">Document templates</h2>
-    <MudTailDataTable @ref="_templates" Columns="TemplateColumns" EmptyText="No templates yet." />
+    <h2 class="mud-typography mud-typography-h6">@L["Document templates"]</h2>
+    <MudTailDataTable @ref="_templates" Columns="TemplateColumns" EmptyText="@L["No templates yet."]" />
   </section>
 </div>
 
 @code {
   private const int PageSize = 20;
 
-  private static readonly IReadOnlyList<object> DesignColumns =
+  // Made with the page, so their titles are in the language it opened in.
+  private readonly IReadOnlyList<object> DesignColumns =
   [
-    new { key = "post", title = "Post", type = "number", width = "90px" },
-    new { key = "publicId", title = "Public id" },
-    new { key = "kind", title = "Kind" },
-    new { key = "published", title = "Published", width = "120px" },
-    new { key = "updated", title = "Updated", width = "170px" },
+    new { key = "post", title = L["Post"].Value, type = "number", width = "90px" },
+    new { key = "publicId", title = L["Public id"].Value },
+    new { key = "kind", title = L["Kind"].Value },
+    new { key = "published", title = L["Published"].Value, width = "120px" },
+    new { key = "updated", title = L["Updated"].Value, width = "170px" },
   ];
 
-  private static readonly IReadOnlyList<object> TemplateColumns =
+  private readonly IReadOnlyList<object> TemplateColumns =
   [
-    new { key = "name", title = "Name" },
-    new { key = "kind", title = "Kind" },
-    new { key = "isDefault", title = "Default", width = "100px" },
-    new { key = "description", title = "Description" },
-    new { key = "updated", title = "Updated", width = "170px" },
+    new { key = "name", title = L["Name"].Value },
+    new { key = "kind", title = L["Kind"].Value },
+    new { key = "isDefault", title = L["Default"].Value, width = "100px" },
+    new { key = "description", title = L["Description"].Value },
+    new { key = "updated", title = L["Updated"].Value, width = "170px" },
   ];
 
   private MudTailDataTable? _designs;
@@ -106,7 +105,7 @@
 
   private int LastPage => Math.Max(1, (_total + PageSize - 1) / PageSize);
 
-  private string PagerText => _total == 0 ? "" : $"Page {_page} of {LastPage} ({_total} designs)";
+  private string PagerText => _total == 0 ? "" : L["Page {0} of {1} (designs: {2})", _page, LastPage, _total];
 
   private string? Kind => string.IsNullOrWhiteSpace(_kind) ? null : _kind.Trim();
 
@@ -141,7 +140,7 @@
     post = d.PostId.ToString(),
     publicId = d.PublicId,
     kind = d.Kind,
-    published = d.Published ? $"v{d.PublishedVersion}" : "no",
+    published = d.Published ? $"v{d.PublishedVersion}" : L["No"].Value,
     updated = When(d.UpdatedAt),
   };
 
@@ -149,7 +148,7 @@
   {
     name = t.Name,
     kind = $"{t.Kind} v{t.KindVersion}",
-    isDefault = t.IsDefault ? "yes" : "",
+    isDefault = t.IsDefault ? L["Yes"].Value : "",
     description = t.Description ?? "",
     updated = When(t.UpdatedAt),
   };

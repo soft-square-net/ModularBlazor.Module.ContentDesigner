@@ -13,9 +13,9 @@ public static class StudioText
         {
             var regionId = DesignEditor.RegionId(id);
             var region = session.Current is { } view ? DesignEditor.FindRegion(view, regionId) : null;
-            return region is null ? $"Region {regionId}" : $"{region.Kind} · {region.Id}";
+            return region is null ? L["Region {0}", regionId] : $"{RegionKind(region.Kind)} · {region.Id}";
         }
-        if (id == "items") return "Items (the other contents, in reading order)";
+        if (id == "items") return L["Items (the other contents, in reading order)"];
         if (id.StartsWith("prop:", StringComparison.Ordinal))
         {
             var key = id["prop:".Length..];
@@ -29,7 +29,7 @@ public static class StudioText
     public static string Content(StudioSession session, string contentId)
     {
         var content = session.Workspace?.Contents.FirstOrDefault(c => c.ContentId == contentId);
-        var label = content?.FieldLabel ?? (content is null ? "Content" : RenderMapping.Label(content.FieldKey));
+        var label = content?.FieldLabel ?? (content is null ? L["Content"].Value : Field(content.FieldKey));
         var block = session.Document?.Contents.FirstOrDefault(b => b.Id == contentId);
         var text = block is null ? null : FirstText(block.Content);
         return text is null ? label : $"{label}: {Shorten(text, 48)}";
@@ -59,9 +59,9 @@ public static class StudioText
     /// <summary>"content.updated" → "updated"; with the content it is about.</summary>
     public static string Event(StudioSession session, FeedEvent e)
     {
-        var what = e.Type.Contains('.') ? e.Type[(e.Type.IndexOf('.') + 1)..].Replace('-', ' ') : e.Type;
-        var about = e.ContentId is { } id ? Content(session, id) : "the post";
-        if (e.Type == "content.validation-failed") return $"{about}: refused by Content's validation";
+        var what = L[e.Type.Contains('.') ? e.Type[(e.Type.IndexOf('.') + 1)..].Replace('-', ' ') : e.Type].Value;
+        var about = e.ContentId is { } id ? Content(session, id) : L["the post"].Value;
+        if (e.Type == "content.validation-failed") return L["{0}: refused by Content's validation", about];
         return e.Stage is { Length: > 0 } stage ? $"{about}: {what} ({Stage(stage)})" : $"{about}: {what}";
     }
 
@@ -69,18 +69,41 @@ public static class StudioText
     public static readonly string[] Stages = ["assigned", "in-progress", "submitted", "in-review", "accepted", "returned"];
 
     /// <summary>"in-progress" → "in progress".</summary>
-    public static string Stage(string stage) => stage.Replace('-', ' ').ToLowerInvariant();
+    public static string Stage(string stage) => L[stage.Replace('-', ' ').ToLowerInvariant()];
 
     /// <summary>"ReadyForDesk" → "Ready for desk": a NewsRoom project's state.</summary>
     public static string ProjectState(string state) =>
-        string.Concat(state.Select((c, i) => i > 0 && char.IsUpper(c) ? " " + char.ToLowerInvariant(c) : c.ToString()));
+        L[string.Concat(state.Select((c, i) => i > 0 && char.IsUpper(c) ? " " + char.ToLowerInvariant(c) : c.ToString()))];
+
+    /// <summary>"Section" in the UI's language. The design keeps the English kind.</summary>
+    public static string RegionKind(string kind) => L[kind];
+
+    /// <summary>A post value's kind as DynamicFields names it ("RichText"), in words.</summary>
+    public static string ValueKind(string kind) => ValueKinds.TryGetValue(kind, out var name) ? L[name] : kind;
+
+    /// <summary>DynamicFields' value kinds and their names here.</summary>
+    internal static readonly IReadOnlyDictionary<string, string> ValueKinds = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["Text"] = "Text", ["RichText"] = "Rich text", ["Integer"] = "Whole number", ["Decimal"] = "Decimal number",
+        ["Boolean"] = "Yes or no", ["Date"] = "Date", ["DateTime"] = "Date and time", ["Url"] = "Address (URL)", ["Choice"] = "Choice",
+        ["Asset"] = "File", ["Keyword"] = "Keyword", ["Term"] = "Term", ["Lookup"] = "Lookup"
+    };
+
+    /// <summary>What a part is: a post value ("prop"), a content or the items.</summary>
+    public static string PartKind(string id) => L[id.Split(':')[0]];
+
+    /// <summary>A style token's or a token value's name; one with no translation (h1, 16-9, a number) shows as it is.</summary>
+    public static string Token(string token) => L[token];
+
+    /// <summary>A block field's name: "block.video" → "Video".</summary>
+    public static string Field(string fieldKey) => RenderMapping.Label(fieldKey);
 
     /// <summary>A unit's name in the UI's language; its id's start when Organization did not name it.</summary>
     public static string Unit(Guid unitId, string? nameEn, string? nameAr)
     {
         var arabic = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
         var name = arabic ? nameAr ?? nameEn : nameEn ?? nameAr;
-        return string.IsNullOrWhiteSpace(name) ? $"unit {unitId.ToString()[..8]}" : name;
+        return string.IsNullOrWhiteSpace(name) ? L["unit {0}", unitId.ToString()[..8]] : name;
     }
 
     /// <summary>A stage's badge style: the theme's palette, by how far the content is.</summary>

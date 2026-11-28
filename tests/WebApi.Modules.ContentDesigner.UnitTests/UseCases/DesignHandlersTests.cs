@@ -6,6 +6,7 @@ using soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.TemplateAggregate;
 using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Designs;
 using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Ports;
+using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Templates;
 using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Rendering;
 
 namespace soft.square.net.WebApi.Modules.ContentDesigner.UnitTests.UseCases;
@@ -40,6 +41,50 @@ public class DesignHandlersTests
 
     private static PostDesign Design(DesignViews? views = null) =>
         PostDesign.Create(7, "pub-7", "post.news", 2, views ?? Samples.Design(), null, "editor-1", TestClock.Start);
+
+    [Theory]
+    [InlineData("""{"version":1}""")]
+    [InlineData("""{"version":1,"views":null}""")]
+    [InlineData("""{"version":1,"views":{}}""")]
+    [InlineData("""{"version":1,"views":{"mobile":{}}}""")]
+    [InlineData("""{"version":1,"views":{"mobile":{"regions":[null]},"tablet":{},"desktop":{},"amp":{}}}""")]
+    [InlineData("""{"version":1,"views":{"mobile":{"placements":[null]},"tablet":{},"desktop":{},"amp":{}}}""")]
+    public async Task SavingWithoutAllFourViewsIsInvalidAndChangesNothing(string body)
+    {
+        // As the endpoint reads the request body.
+        var request = JsonSerializer.Deserialize<SaveBody>(body, JsonSerializerOptions.Web)!;
+        var design = Design();
+        Existing(design);
+
+        var result = await new SaveDesignHandler(_designs, _access, Rights, _clock)
+            .Handle(new SaveDesignCommand(7, request.Version, request.Views!), Ct);
+
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        result.ValidationErrors.ShouldNotBeEmpty();
+        design.Version.ShouldBe(0);
+        await _designs.DidNotReceive().UpdateAsync(Arg.Any<PostDesign>(), Arg.Any<CancellationToken>());
+    }
+
+    private sealed record SaveBody(int Version, DesignViews? Views);
+
+    [Fact]
+    public async Task TheOtherRoutesThatTakeViewsRefuseMissingOnesToo()
+    {
+        Existing(Design());
+        var partial = new DesignViews(ViewDesign.Starter, null!, null!, null!);
+        var templates = Substitute.For<IRepository<DocumentTemplate>>();
+
+        (await new ArrangeViewHandler(_designs, _access, Rights, _clock).Handle(new ArrangeViewCommand(7, ViewKind.Mobile, 1, null!), Ct))
+            .Status.ShouldBe(ResultStatus.Invalid);
+        (await new CreateDocumentTemplateHandler(templates, _access, _clock).Handle(new CreateDocumentTemplateCommand("n", null, "post.news", 2, null!), Ct))
+            .Status.ShouldBe(ResultStatus.Invalid);
+        (await new EditDocumentTemplateHandler(templates, _clock).Handle(new EditDocumentTemplateCommand(1, 1, "n", null, partial), Ct))
+            .Status.ShouldBe(ResultStatus.Invalid);
+        (await new CheckDesignHandler(_reads, _content, Bench.Workbench()).Handle(new CheckDesignQuery(7, Design: partial), Ct))
+            .Status.ShouldBe(ResultStatus.Invalid);
+        (await new PreviewDesignHandler(_reads, _content, Bench.Workbench()).Handle(new PreviewDesignQuery(7, Views: partial), Ct))
+            .Status.ShouldBe(ResultStatus.Invalid);
+    }
 
     [Fact]
     public async Task ANewDesignStartsFromTheKindsDefaultTemplate()

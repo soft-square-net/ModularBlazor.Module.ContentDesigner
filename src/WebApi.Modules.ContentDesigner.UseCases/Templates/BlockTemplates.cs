@@ -68,7 +68,7 @@ public sealed class EditBlockTemplateHandler(IRepository<BlockTemplate> template
         if (await templates.FirstOrDefaultAsync(new BlockTemplateByIdSpec(c.Id), ct) is not { } template)
             return Result<BlockTemplateDto>.NotFound(TemplateResults.NoBlockTemplate(c.Id));
         if (template.Version != c.Version)
-            return Result<BlockTemplateDto>.Conflict(DesignResults.Stale($"Block template {c.Id}", template.Version, c.Version));
+            return Result<BlockTemplateDto>.Conflict(DesignResults.Stale(Texts.T("Block template {0}", c.Id), template.Version, c.Version));
         template.Edit(c.Name, c.PartOrder, c.HiddenParts, c.Tokens, CreateBlockTemplateHandler.Json(c.Content), clock.GetUtcNow());
         await templates.UpdateAsync(template, ct);
         return BlockTemplateDto.From(template);
@@ -85,7 +85,7 @@ public sealed class DeleteBlockTemplateHandler(IRepository<BlockTemplate> templa
         if (await templates.FirstOrDefaultAsync(new BlockTemplateByIdSpec(c.Id), ct) is not { } template)
             return Result.NotFound(TemplateResults.NoBlockTemplate(c.Id));
         if (template.Version != c.Version)
-            return Result.Conflict(DesignResults.Stale($"Block template {c.Id}", template.Version, c.Version));
+            return Result.Conflict(DesignResults.Stale(Texts.T("Block template {0}", c.Id), template.Version, c.Version));
         await templates.DeleteAsync(template, ct);
         return Result.NoContent();
     }
@@ -108,6 +108,8 @@ public sealed class SaveBlockAsTemplateHandler(IReadRepository<PostDesign> desig
             if (access.UserId is not { Length: > 0 } me) return Result<BlockTemplateDto>.Unauthorized("Sign in first.");
             if (!PartRef.TryParse(c.Part, out var part) || part.Kind != PartKind.Content)
                 return Result<BlockTemplateDto>.Invalid(new ValidationError(nameof(c.Part), "A block template is saved from a content (content:{id})."));
+            if (c.Design is not null && DesignResults.CheckViews(c.Design, "design") is { IsSuccess: false } partial)
+                return partial.As<BlockTemplateDto>();
             if (await designs.FirstOrDefaultAsync(new DesignByPostSpec(c.PostId), ct) is not { } design)
                 return Result<BlockTemplateDto>.NotFound(DesignResults.NoDesign(c.PostId));
             if (await content.GetPostAsync(c.PostId, ct) is not { } post)
