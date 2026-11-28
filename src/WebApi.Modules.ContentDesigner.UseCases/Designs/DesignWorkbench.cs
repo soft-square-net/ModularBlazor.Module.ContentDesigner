@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Options;
+using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.ContentDesigner.Rendering;
 using soft.square.net.ContentDesigner.Rendering.Amp;
 using soft.square.net.ContentDesigner.Rendering.Model;
@@ -26,7 +27,8 @@ public sealed class DesignWorkbench(
     IFieldsApi fields,
     IReadRepository<BlockTemplate> blockTemplates,
     IOptions<ContentDesignerOptions> options,
-    PageRenderer renderer)
+    PageRenderer renderer,
+    ITenantContext tenant)
 {
     public static class Codes
     {
@@ -46,7 +48,7 @@ public sealed class DesignWorkbench(
 
     public RenderSettings Settings => new()
     {
-        AssetUrlTemplate = options.Value.AssetUrlTemplate,
+        AssetUrlTemplate = PublicAddresses.ForTenant(options.Value.AssetUrlTemplate, tenant),
         Stylesheets = [.. options.Value.Stylesheets.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)]
     };
 
@@ -125,7 +127,7 @@ public sealed class DesignWorkbench(
             problems.Add(new(null, issue.Warning ? ProblemSeverity.Warning : ProblemSeverity.Error, Codes.Content, issue.Path, issue.Message,
                 PostDocuments.NodeAt(post.Document, issue.Path)));
 
-        var jsonLd = await fields.BuildJsonLdAsync(tree, JsonLdUrl(post.Permalink), culture, Assets(post.Document, postFields), ct);
+        var jsonLd = await fields.BuildJsonLdAsync(tree, JsonLdUrl(AddressesOf(post, culture)), culture, Assets(post.Document, postFields), ct);
         if (jsonLd is null)
             problems.Add(new(null, ProblemSeverity.Warning, Codes.JsonLd, "", Texts.T("DynamicFields built no JSON-LD for the post.")));
         else
@@ -211,19 +213,24 @@ public sealed class DesignWorkbench(
         return JsonLdEssentials.Where(key => root?[key] is null || root[key] is JsonValue v && v.TryGetValue<string>(out var s) && string.IsNullOrWhiteSpace(s));
     }
 
-    public string? CanonicalUrl(string? permalink) =>
-        permalink is null ? null
-        : Uri.TryCreate(permalink, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" ? permalink // on Unix "/x" is an absolute file URI
-        : options.Value.SiteBaseUrl.TrimEnd('/') + "/" + permalink.TrimStart('/');
+    private string SiteBaseUrl => PublicAddresses.ForTenant(options.Value.SiteBaseUrl, tenant);
+
+    private PageAddresses Addresses(string publicId, string? permalink, string? sitePath) =>
+        PublicAddresses.Of(SiteBaseUrl, PublicAddresses.ForTenant(options.Value.AmpUrlTemplate, tenant), publicId, permalink, sitePath);
+
+    /// <summary>Where a working post's pages will be public, in a culture.</summary>
+    public PageAddresses AddressesOf(ContentPost post, string? culture) =>
+        Addresses(post.PublicId, post.Permalink, PublicAddresses.SitePathOf(post, culture));
+
+    /// <summary>Where a published post's pages are public, in the culture it was read in.</summary>
+    public PageAddresses AddressesOf(PublishedPost post) => Addresses(post.PublicId, post.Permalink, post.CanonicalPath);
 
     /// <summary>
     /// The canonical URL for JSON-LD: only an absolute http(s) address, which DynamicFields requires. Without
     /// <c>SiteBaseUrl</c> a permalink stays relative, and the JSON-LD then has no url rather than failing.
     /// </summary>
-    public string? JsonLdUrl(string? permalink) =>
-        CanonicalUrl(permalink) is { } url && Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" ? url : null;
-
-    public string AmpUrl(string publicId) => options.Value.AmpUrlTemplate.Replace("{publicId}", Uri.EscapeDataString(publicId), StringComparison.Ordinal);
+    public static string? JsonLdUrl(PageAddresses addresses) =>
+        addresses.Canonical is { } url && PublicAddresses.IsWeb(url) ? url : null;
 
     /// <summary>The asset values of the document (root and blocks), with their URLs, for JSON-LD.</summary>
     public IReadOnlyDictionary<string, RenderAsset> Assets(JsonElement document, PostFields postFields)
@@ -247,7 +254,7 @@ public sealed class DesignWorkbench(
         return ids.Distinct(StringComparer.Ordinal).ToDictionary(id => id, id =>
         {
             var url = settings.Asset(id, null).Url;
-            return new RenderAsset(CanonicalUrl(url) ?? url);
+            return new RenderAsset(PublicAddresses.Absolute(SiteBaseUrl, url) ?? url);
         }, StringComparer.Ordinal);
     }
 
@@ -256,18 +263,20 @@ public sealed class DesignWorkbench(
     {
         var language = culture ?? "en";
         var byNode = post.Contents.GroupBy(c => c.NodeId).ToDictionary(g => g.Key, g => g.First().ContentId, StringComparer.Ordinal);
+        var addresses = AddressesOf(post, culture);
         return new RenderDocument(post.Kind, language, post.Title, PostDocuments.Root(post.Document).Clone(),
             PostDocuments.Blocks(post.Document, byNode), RenderDocument.DirectionOf(language),
-            Description(post.Document), CanonicalUrl(post.Permalink), AmpUrl(post.PublicId), jsonLd, Values(postFields));
+            Description(post.Document), addresses.Canonical, addresses.Amp, jsonLd, Values(postFields));
     }
 
     /// <summary>The renderer's document of a published post; <paramref name="nodeIds"/> maps the design's content ids to node ids.</summary>
     public RenderDocument Document(PublishedPost post, IReadOnlyDictionary<string, string> nodeIds, PostFields? postFields, string culture, string? jsonLd)
     {
         var byNode = nodeIds.GroupBy(p => p.Value).ToDictionary(g => g.Key, g => g.First().Key, StringComparer.Ordinal);
+        var addresses = AddressesOf(post);
         return new RenderDocument(post.Kind, culture, post.Title, PostDocuments.Root(post.Document).Clone(),
             PostDocuments.Blocks(post.Document, byNode), RenderDocument.DirectionOf(culture),
-            Description(post.Document), CanonicalUrl(post.Permalink), AmpUrl(post.PublicId), jsonLd,
+            Description(post.Document), addresses.Canonical, addresses.Amp, jsonLd,
             postFields is null ? null : Values(postFields));
     }
 
@@ -309,7 +318,7 @@ public sealed class DesignWorkbench(
     public async Task<RenderedPage> RenderDraftAsync(DesignViews views, ContentPost post, bool amp, string? culture, CancellationToken ct)
     {
         var postFields = await FieldsAsync(post.DocumentField, post.KindVersion, BlockFields(post.Document), ct);
-        var jsonLd = await fields.BuildJsonLdAsync(PostDocuments.ToFieldsTree(post.Document), JsonLdUrl(post.Permalink), culture,
+        var jsonLd = await fields.BuildJsonLdAsync(PostDocuments.ToFieldsTree(post.Document), JsonLdUrl(AddressesOf(post, culture)), culture,
             Assets(post.Document, postFields), ct);
         var document = Document(post, postFields, culture, jsonLd?.JsonLd);
         return amp ? await RenderAmpCheckedAsync(views, document, ct) : await RenderAsync(views, document, amp: false, ct);
@@ -326,7 +335,7 @@ public sealed class DesignWorkbench(
         try
         {
             postFields = await FieldsAsync(post.DocumentField, post.KindVersion, BlockFields(post.Document), ct);
-            jsonLd = await fields.BuildJsonLdAsync(PostDocuments.ToFieldsTree(post.Document), JsonLdUrl(post.Permalink), culture,
+            jsonLd = await fields.BuildJsonLdAsync(PostDocuments.ToFieldsTree(post.Document), JsonLdUrl(AddressesOf(post)), culture,
                 Assets(post.Document, postFields), ct);
         }
         catch (ExternalApiException) { }

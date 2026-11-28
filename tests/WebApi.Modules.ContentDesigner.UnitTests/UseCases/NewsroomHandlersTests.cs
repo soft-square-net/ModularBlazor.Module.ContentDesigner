@@ -141,8 +141,8 @@ public class NewsroomHandlersTests
             .Status.ShouldBe(ResultStatus.Forbidden);
 
         _designs.FirstOrDefaultAsync(Arg.Any<ISpecification<PostDesign>>(), Arg.Any<CancellationToken>()).Returns(Design());
-        (await new DeleteDesignHandler(_designs, rights).Handle(new DeleteDesignCommand(7, 0), Ct)).Status.ShouldBe(ResultStatus.Forbidden);
-        (await new PublishDesignHandler(_designs, _content, Bench.Workbench(), access, rights, Bench.Gate(), _clock).Handle(new PublishDesignCommand(7, 0), Ct))
+        (await new DeleteDesignHandler(_designs, rights, Bench.Events(), _clock).Handle(new DeleteDesignCommand(7, 0), Ct)).Status.ShouldBe(ResultStatus.Forbidden);
+        (await new PublishDesignHandler(_designs, _content, Bench.Workbench(), access, rights, Bench.Gate(), Bench.Events(), _clock).Handle(new PublishDesignCommand(7, 0), Ct))
             .Status.ShouldBe(ResultStatus.Forbidden);
         await _designs.DidNotReceiveWithAnyArgs().DeleteAsync(default!, Ct);
         await _designs.DidNotReceiveWithAnyArgs().AddAsync(default!, Ct);

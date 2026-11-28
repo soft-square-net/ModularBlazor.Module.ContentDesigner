@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using soft.square.net.ContentDesigner.Rendering;
 using soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure;
 using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Designs;
+using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Events;
 
 namespace soft.square.net.WebApi.Modules.ContentDesigner.Web.Configurations;
 
@@ -23,6 +24,7 @@ public static class ServiceConfigs
         services.AddScoped<DesignWorkbench>();
         services.AddScoped<DesignRights>();
         services.AddScoped<PublishGate>();
+        services.AddScoped<DesignEvents>(); // contentdesigner.design-published.v1, into the outbox
 
         services.AddMediatorSourceGen();
         return services;

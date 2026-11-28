@@ -83,13 +83,17 @@ public static class RenderMapping
         return result;
     }
 
-    /// <summary>The render settings of the studio: assets are served by the gateway (the API's origin), not the client's.</summary>
-    public static RenderSettings Settings(Uri? apiBase)
+    /// <summary>
+    /// The render settings of the studio: files show through Storage's short-lived links (<paramref name="links"/>);
+    /// any other asset value gets the gateway's address (the API's origin, not the client's).
+    /// </summary>
+    public static RenderSettings Settings(Uri? apiBase, StudioAssetLinks? links = null)
     {
         var template = new RenderSettings().AssetUrlTemplate;
-        return apiBase is null
+        var settings = apiBase is null
             ? new RenderSettings()
             : new RenderSettings { AssetUrlTemplate = new Uri(apiBase, template.TrimStart('/')).ToString().Replace("%7Bid%7D", "{id}") };
+        return links is null ? settings : settings with { Resolve = links.Resolve };
     }
 
     /// <summary>One block alone, as a page (the library picker's preview): a section holding only that block.</summary>

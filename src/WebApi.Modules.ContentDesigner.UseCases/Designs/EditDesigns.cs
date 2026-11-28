@@ -2,6 +2,7 @@ using soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate.Specifications;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.TemplateAggregate;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.TemplateAggregate.Specifications;
+using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Events;
 using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Ports;
 using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Templates;
 
@@ -95,7 +96,7 @@ public sealed class ApplyTemplateHandler(IRepository<PostDesign> designs, IReadR
 public sealed record PublishDesignCommand(int PostId, int Version, string? Culture = null) : ICommand<Result<PostDesignDto>>;
 
 public sealed class PublishDesignHandler(IRepository<PostDesign> designs, IContentApi content, DesignWorkbench workbench, IAccessScopes access,
-    DesignRights rights, PublishGate gate, TimeProvider clock)
+    DesignRights rights, PublishGate gate, DesignEvents events, TimeProvider clock)
     : ICommandHandler<PublishDesignCommand, Result<PostDesignDto>>
 {
     public async ValueTask<Result<PostDesignDto>> Handle(PublishDesignCommand command, CancellationToken ct) =>
@@ -129,6 +130,7 @@ public sealed class PublishDesignHandler(IRepository<PostDesign> designs, IConte
                 post.Contents.ToDictionary(c => c.ContentId, c => c.Revision, StringComparer.Ordinal),
                 post.Contents.ToDictionary(c => c.ContentId, c => c.NodeId, StringComparer.Ordinal),
                 me, now);
+            events.Published(design, post, now); // in the outbox of the same save
             await designs.UpdateAsync(design, ct);
             return PostDesignDto.From(design);
         });
@@ -137,27 +139,35 @@ public sealed class PublishDesignHandler(IRepository<PostDesign> designs, IConte
 /// <summary>Take the published design down; the public pages answer 404 until it is published again.</summary>
 public sealed record UnpublishDesignCommand(int PostId, int Version) : ICommand<Result<PostDesignDto>>;
 
-public sealed class UnpublishDesignHandler(IRepository<PostDesign> designs, IAccessScopes access, DesignRights rights, TimeProvider clock)
+public sealed class UnpublishDesignHandler(IRepository<PostDesign> designs, IAccessScopes access, DesignRights rights, DesignEvents events,
+    TimeProvider clock)
     : ICommandHandler<UnpublishDesignCommand, Result<PostDesignDto>>
 {
     public ValueTask<Result<PostDesignDto>> Handle(UnpublishDesignCommand command, CancellationToken ct) =>
         DesignEdits.EditAsync(designs, access, rights, ContentDesignerPermissions.Publish, command.PostId, command.Version,
-            (design, me) => design.Unpublish(me, clock.GetUtcNow()), ct);
+            (design, me, post) =>
+            {
+                var now = clock.GetUtcNow();
+                design.Unpublish(me, now);
+                events.Withdrawn(design, post, now);
+            }, ct);
 }
 
 /// <summary>Delete a post's design (and its published state).</summary>
 public sealed record DeleteDesignCommand(int PostId, int Version) : ICommand<Result>;
 
-public sealed class DeleteDesignHandler(IRepository<PostDesign> designs, DesignRights rights) : ICommandHandler<DeleteDesignCommand, Result>
+public sealed class DeleteDesignHandler(IRepository<PostDesign> designs, DesignRights rights, DesignEvents events, TimeProvider clock)
+    : ICommandHandler<DeleteDesignCommand, Result>
 {
     public async ValueTask<Result> Handle(DeleteDesignCommand command, CancellationToken ct)
     {
         if (await designs.FirstOrDefaultAsync(new DesignByPostSpec(command.PostId), ct) is not { } design)
             return Result.NotFound(DesignResults.NoDesign(command.PostId));
-        var allowed = await rights.RequireAsync(ContentDesignerPermissions.Arrange, command.PostId, ct);
+        var (allowed, post) = await rights.RequireAndReadAsync(ContentDesignerPermissions.Arrange, command.PostId, ct);
         if (!allowed.IsSuccess) return allowed;
         if (design.Version != command.Version)
             return Result.Conflict(DesignResults.Stale(Texts.T("The design of post {0}", command.PostId), design.Version, command.Version));
+        if (design.Published is not null) events.Deleted(design, post, clock.GetUtcNow());
         await designs.DeleteAsync(design, ct);
         return Result.NoContent();
     }
@@ -167,7 +177,12 @@ internal static class DesignEdits
 {
     /// <summary>Load, check the caller, their right on the post and the version, change through the aggregate, save.</summary>
     public static async ValueTask<Result<PostDesignDto>> EditAsync(IRepository<PostDesign> designs, IAccessScopes access, DesignRights rights,
-        string permission, int postId, int version, Action<PostDesign, string> change, CancellationToken ct)
+        string permission, int postId, int version, Action<PostDesign, string> change, CancellationToken ct) =>
+        await EditAsync(designs, access, rights, permission, postId, version, (design, me, _) => change(design, me), ct);
+
+    /// <summary>As above, for a change that also needs the post as Content showed it (null: it showed none).</summary>
+    public static async ValueTask<Result<PostDesignDto>> EditAsync(IRepository<PostDesign> designs, IAccessScopes access, DesignRights rights,
+        string permission, int postId, int version, Action<PostDesign, string, ContentPost?> change, CancellationToken ct)
     {
         if (access.UserId is not { Length: > 0 } me) return Result<PostDesignDto>.Unauthorized("Sign in first.");
         if (await designs.FirstOrDefaultAsync(new DesignByPostSpec(postId), ct) is not { } design)
@@ -177,7 +192,7 @@ internal static class DesignEdits
         if (design.Version != version)
             return Result<PostDesignDto>.Conflict(DesignResults.Stale(Texts.T("The design of post {0}", postId), design.Version, version));
         if (post is not null) design.Follow(post.Kind);
-        change(design, me);
+        change(design, me, post);
         await designs.UpdateAsync(design, ct);
         return PostDesignDto.From(design);
     }

@@ -136,7 +136,7 @@ public class DesignHandlersTests
     public async Task PublishingPinsTheContentsRevisions()
     {
         Existing(Design());
-        var result = await new PublishDesignHandler(_designs, _content, Bench.Workbench(), _access, Rights, Bench.Gate(), _clock).Handle(new PublishDesignCommand(7, 0), Ct);
+        var result = await new PublishDesignHandler(_designs, _content, Bench.Workbench(), _access, Rights, Bench.Gate(), Bench.Events(), _clock).Handle(new PublishDesignCommand(7, 0), Ct);
 
         result.IsSuccess.ShouldBeTrue(string.Join("; ", result.Errors));
         result.Value.Published.ShouldNotBeNull();
@@ -150,7 +150,7 @@ public class DesignHandlersTests
         // The starter design is fine, but DynamicFields finds the post's document invalid.
         Existing(Design(DesignViews.Starter));
         var workbench = Bench.Workbench(Bench.Fields(issues: [new("/content/headline", "The headline is required.")]));
-        var result = await new PublishDesignHandler(_designs, _content, workbench, _access, Rights, Bench.Gate(), _clock).Handle(new PublishDesignCommand(7, 0), Ct);
+        var result = await new PublishDesignHandler(_designs, _content, workbench, _access, Rights, Bench.Gate(), Bench.Events(), _clock).Handle(new PublishDesignCommand(7, 0), Ct);
 
         result.Status.ShouldBe(ResultStatus.Conflict);
         result.Errors.ShouldContain("The headline is required.");
@@ -209,6 +209,21 @@ public class DesignHandlersTests
             result.IsSuccess.ShouldBeTrue();
             result.Value.Html.ShouldContain("data-mb-block=\"block.image\"");
             result.Value.Html.ShouldContain("<h1 data-mb-prop=\"headline\">Final day at the venue</h1>");
+        }
+
+        [Fact]
+        public async Task ANewAddressOrTitleShowsWithoutWaitingForTheCache()
+        {
+            var post = new PublishedPost(7, "pub-7", Samples.Permalink, "Final day at the venue", TestClock.Start, "post.news", 2, Samples.Document, ["en"],
+                CanonicalPath: Samples.SitePath);
+            _content.GetPublishedAsync("pub-7", Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(_ => post);
+            (await Handler().Handle(new RenderPublishedQuery("pub-7"), Ct)).Value.Html.ShouldContain("https://news.example/news/final-day");
+
+            post = post with { CanonicalPath = "/news/the-final" }; // a new slug, publishedAt as before
+            (await Handler().Handle(new RenderPublishedQuery("pub-7"), Ct)).Value.Html.ShouldContain("https://news.example/amp/pub-7/the-final");
+
+            post = post with { Title = "The last day" };
+            (await Handler().Handle(new RenderPublishedQuery("pub-7"), Ct)).Value.Html.ShouldContain("The last day");
         }
 
         [Fact]

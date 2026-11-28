@@ -42,7 +42,10 @@ public sealed record ContentPost(
     Guid? UnitId = null,
     string? UnitPath = null,
     string? UrlPrefix = null,
-    string? DocumentSchemaId = null)
+    string? DocumentSchemaId = null,
+    string? CanonicalPath = null,
+    IReadOnlyDictionary<string, string>? Slugs = null,
+    IReadOnlyList<string>? Translations = null)
 {
     /// <summary>
     /// The field whose version the document is written against: its root schema id. It is the kind itself, except for a
@@ -56,7 +59,11 @@ public sealed record ContentPost(
     public bool HasLegacyRoot => DocumentField == LegacyRoot;
 }
 
-/// <summary>A published post (Content's anonymous <c>GET /public/{publicId}?culture=</c>).</summary>
+/// <summary>
+/// A published post (Content's anonymous <c>GET /public/{publicId}?culture=</c>). <see cref="Permalink"/> is its address in
+/// Content's API; <see cref="CanonicalPath"/> its path on the public site in the served culture, <c>/{prefix}/{slug}</c>
+/// (null for a post that has no site address yet).
+/// </summary>
 public sealed record PublishedPost(
     int Id,
     string PublicId,
@@ -67,7 +74,8 @@ public sealed record PublishedPost(
     int KindVersion,
     JsonElement Document,
     IReadOnlyList<string> ServedLanguages,
-    string? DocumentSchemaId = null)
+    string? DocumentSchemaId = null,
+    string? CanonicalPath = null)
 {
     /// <inheritdoc cref="ContentPost.DocumentField"/>
     public string DocumentField => DocumentSchemaId is { Length: > 0 } schema ? schema : Kind;

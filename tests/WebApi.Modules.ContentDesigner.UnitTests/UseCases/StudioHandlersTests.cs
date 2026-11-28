@@ -36,7 +36,7 @@ public class StudioHandlersTests
         result.IsSuccess.ShouldBeTrue();
         var workspace = result.Value;
         workspace.Post.Categories.ShouldNotBeNull().ShouldBeEmpty();
-        (workspace.Post with { Categories = null }).ShouldBe(new WorkspacePost(7, "pub-7", "Final day at the venue", "post.news", 2, 3, "/news/final-day"));
+        (workspace.Post with { Categories = null }).ShouldBe(new WorkspacePost(7, "pub-7", "Final day at the venue", "post.news", 2, 3, Samples.Permalink, UrlPrefix: "news"));
         workspace.Contents.Select(c => c.ContentId).ShouldBe([Samples.Heading, Samples.Paragraph, Samples.Image, Samples.Gallery, Samples.Video]);
         workspace.Contents[4].FieldLabel.ShouldBe("Video clip"); // the field's title
         workspace.Contents[0].FieldLabel.ShouldBe("Heading"); // no title in the snapshot: a label made from the key
@@ -153,14 +153,15 @@ public class StudioHandlersTests
         Existing();
         var fields = Bench.Fields();
         var workbench = new DesignWorkbench(fields, Substitute.For<IReadRepository<soft.square.net.WebApi.Modules.ContentDesigner.Core.TemplateAggregate.BlockTemplate>>(),
-            Microsoft.Extensions.Options.Options.Create(new soft.square.net.WebApi.Modules.ContentDesigner.UseCases.ContentDesignerOptions { SiteBaseUrl = "" }), Bench.Renderer());
+            Microsoft.Extensions.Options.Options.Create(new soft.square.net.WebApi.Modules.ContentDesigner.UseCases.ContentDesignerOptions { SiteBaseUrl = "" }), Bench.Renderer(),
+            Bench.Tenant());
 
         var result = await new CheckDesignHandler(_designs, _content, workbench).Handle(new CheckDesignQuery(7), Ct);
 
         result.IsSuccess.ShouldBeTrue();
         await fields.Received().BuildJsonLdAsync(Arg.Any<System.Text.Json.Nodes.JsonNode>(), Arg.Is<string?>(u => u == null), Arg.Any<string?>(),
             Arg.Any<IReadOnlyDictionary<string, soft.square.net.ContentDesigner.Rendering.Model.RenderAsset>?>(), Arg.Any<CancellationToken>());
-        workbench.JsonLdUrl("https://news.example/a").ShouldBe("https://news.example/a");
+        DesignWorkbench.JsonLdUrl(new PageAddresses("https://news.example/a", "")).ShouldBe("https://news.example/a");
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 @using soft.square.net.ContentDesigner.Rendering
+@implements IDisposable
 @inject IHttpClientFactory HttpClients
 @*
   "Add existing content": Content's shared library, filtered by block field, stage and unit, without the contents
@@ -82,6 +83,10 @@
   {
     <div class="cd-library__preview" aria-label="@L["Preview"]">
       <DesignBody Page="RenderMapping.Preview(document, _block!)" Settings="_settings" />
+      @if (_links?.AnyRefused == true)
+      {
+        <p class="cd-muted" role="status">@L["Some files cannot be shown: Storage does not let you read them, or they are gone."]</p>
+      }
     </div>
     <div class="cd-library__add">
       <label class="cd-check"><input type="checkbox" @bind="_required" /> @L["The post needs it (required)"]</label>
@@ -109,6 +114,7 @@
   private soft.square.net.ContentDesigner.Rendering.Model.RenderBlock? _block;
   private bool _required;
   private RenderSettings _settings = new();
+  private StudioAssetLinks? _links;
 
   /// <summary>The block fields to filter by: the post's, then any the workspace knows.</summary>
   private IEnumerable<string> Fields =>
@@ -135,7 +141,9 @@
   protected override async Task OnInitializedAsync()
   {
     _units = await Session.UnitsAsync();
-    _settings = RenderMapping.Settings(HttpClients.CreateClient(HttpClientNames.WebApi).BaseAddress);
+    _links = new StudioAssetLinks(StudioAssetLinks.FromStorage(() => HttpClients.CreateClient(HttpClientNames.WebApi)));
+    _links.Changed += OnLinksChanged;
+    _settings = RenderMapping.Settings(HttpClients.CreateClient(HttpClientNames.WebApi).BaseAddress, _links);
     await SearchAsync(reset: true);
   }
 
@@ -174,6 +182,10 @@
   private Task OnKey(KeyboardEventArgs e) => e.Key == "Escape" ? Close() : Task.CompletedTask;
 
   private Task Close() => OnClose.InvokeAsync();
+
+  private void OnLinksChanged() => _ = InvokeAsync(StateHasChanged);
+
+  public void Dispose() => _links?.Dispose();
 
   private static string? Empty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 

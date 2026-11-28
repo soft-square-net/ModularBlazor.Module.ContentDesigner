@@ -20,7 +20,7 @@ public class PageRenderingTests
         html.ShouldStartWith("<!doctype html><html lang=\"en\" dir=\"ltr\"><head><meta charset=\"utf-8\">");
         html.ShouldContain("<title>Final day at the venue</title>");
         html.ShouldContain("<link rel=\"canonical\" href=\"https://news.example/news/final-day\">");
-        html.ShouldContain("<link rel=\"amphtml\" href=\"/api/contentdesigner/render/pub-7/amp\">");
+        html.ShouldContain("<link rel=\"amphtml\" href=\"https://news.example/amp/pub-7/final-day\">");
         html.ShouldContain("<meta name=\"description\" content=\"The last day, in pictures.\">");
         html.ShouldContain("<article data-mb-page");
     }
