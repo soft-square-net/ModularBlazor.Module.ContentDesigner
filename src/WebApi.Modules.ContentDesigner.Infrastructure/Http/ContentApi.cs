@@ -18,10 +18,14 @@ public sealed class ContentApi(Gateway gateway) : IContentApi
 
     private sealed record PostWire(int Id, string Title, int Version, string PublicId, string? Permalink, string SchemaId, int SchemaVersion,
         JsonElement Document, List<PostContentWire>? Contents, string? PostKind = null, string? PressId = null, string? CategoryId = null,
-        List<string>? Categories = null, Guid? UnitId = null, string? UnitPath = null, string? UrlPrefix = null);
+        List<string>? Categories = null, Guid? UnitId = null, string? UnitPath = null, string? UrlPrefix = null, string? CanonicalPath = null,
+        Dictionary<string, string>? Slugs = null, List<TranslationWire>? Translations = null);
+
+    private sealed record TranslationWire(string? Language);
 
     private sealed record PublishedWire(int Id, string PublicId, string? Permalink, string Title, DateTimeOffset PublishedAt,
-        string SchemaId, int SchemaVersion, JsonElement Document, List<string>? ServedLanguages, string? PostKind = null);
+        string SchemaId, int SchemaVersion, JsonElement Document, List<string>? ServedLanguages, string? PostKind = null,
+        string? CanonicalPath = null);
 
     private sealed record FeedEventWire(long Id, string Type, int? PostId, Guid? ContentId, int Version, int? Revision, string? Stage, string By, DateTimeOffset At,
         string? Detail = null);
@@ -46,7 +50,8 @@ public sealed class ContentApi(Gateway gateway) : IContentApi
             [.. (post.Contents ?? []).OrderBy(c => c.Order).Select(c => new PostContentInfo(c.ContentId.ToString(), c.NodeId, c.FieldKey,
                 c.FieldVersion, c.Order, c.Required, c.Revision, c.AcceptedRevision, c.PinnedRevision, c.Stage, c.SectionId, c.AssigneeId,
                 c.ReviewNote, c.Drift, c.UnitId))],
-            post.PressId, Categories(post.CategoryId, post.Categories), post.UnitId, post.UnitPath, post.UrlPrefix, schema.Id);
+            post.PressId, Categories(post.CategoryId, post.Categories), post.UnitId, post.UnitPath, post.UrlPrefix, schema.Id, post.CanonicalPath,
+            post.Slugs, [.. (post.Translations ?? []).Select(t => t.Language).OfType<string>()]);
     }
 
     public async Task<PublishedPost?> GetPublishedAsync(string publicId, string? culture, CancellationToken ct)
@@ -56,7 +61,7 @@ public sealed class ContentApi(Gateway gateway) : IContentApi
         if (post is null) return null;
         var schema = DocumentSchema(post.Document, post.SchemaId, post.SchemaVersion);
         return new PublishedPost(post.Id, post.PublicId, post.Permalink, post.Title, post.PublishedAt, Kind(post.PostKind, schema.Id), schema.Version, post.Document,
-            post.ServedLanguages ?? [], schema.Id);
+            post.ServedLanguages ?? [], schema.Id, post.CanonicalPath);
     }
 
     public async Task<FeedPage> GetPostEventsAsync(int postId, long after, CancellationToken ct)

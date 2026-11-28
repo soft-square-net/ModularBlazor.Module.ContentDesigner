@@ -96,8 +96,15 @@ public sealed record RenderSettings
     /// <summary>The URL of an asset the document does not describe; <c>{id}</c> is the asset id.</summary>
     public string AssetUrlTemplate { get; init; } = "/api/storage/items/{id}/content";
 
+    /// <summary>
+    /// The studio's own addresses, ahead of everything else (Storage's short-lived links, for the pages it shows in the
+    /// browser): null for an id it has nothing for. The server never sets it, so published pages never carry such a link.
+    /// </summary>
+    public Func<string, RenderAsset?>? Resolve { get; init; }
+
     public RenderAsset Asset(string id, IReadOnlyDictionary<string, RenderAsset>? known) =>
-        known is not null && known.TryGetValue(id, out var asset)
+        Resolve?.Invoke(id)
+        ?? (known is not null && known.TryGetValue(id, out var asset)
             ? asset
-            : new RenderAsset(AssetUrlTemplate.Replace("{id}", Uri.EscapeDataString(id), StringComparison.Ordinal));
+            : new RenderAsset(AssetUrlTemplate.Replace("{id}", Uri.EscapeDataString(id), StringComparison.Ordinal)));
 }

@@ -14,6 +14,7 @@ public static class InfrastructureServiceExtensions
     /// <list type="bullet">
     /// <item>the tenant DbContext, and through it <c>IRepository&lt;T&gt;</c> / <c>IReadRepository&lt;T&gt;</c> for every
     /// aggregate root (PostDesign, DocumentTemplate, BlockTemplate);</item>
+    /// <item>the integration outbox of that context (the module publishes events and subscribes to none);</item>
     /// <item>the HTTP clients of Content, DynamicFields, Organization and NewsRoom (optional), through the gateway;</item>
     /// <item>the module's memory cache (field versions, rendered pages), size-limited.</item>
     /// </list>
@@ -21,6 +22,7 @@ public static class InfrastructureServiceExtensions
     public static IServiceCollection AddInfrastructureServices(this IServiceCollection services)
     {
         services.AddTenantDbContext<ContentDesignerDbContext>();
+        services.AddIntegrationEvents<ContentDesignerDbContext>(o => o.Source = "contentdesigner"); // the outbox
 
         services.AddHttpContextAccessor();
         services.AddSingleton<IMemoryCache>(_ => new MemoryCache(new MemoryCacheOptions { SizeLimit = 64 * 1024 * 1024 }));

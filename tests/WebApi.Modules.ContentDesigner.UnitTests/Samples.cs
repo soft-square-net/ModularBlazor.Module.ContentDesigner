@@ -36,14 +36,18 @@ public static class Samples
 
     public static JsonElement Document => JsonDocument.Parse(DocumentJson).RootElement.Clone();
 
-    public static ContentPost Post(int kindVersion = 2) => new(7, "pub-7", "/news/final-day", "Final day at the venue", "post.news", kindVersion, 3, Document,
+    /// <summary>The post's address in Content's API (<c>permalink</c>), and its path on the public site.</summary>
+    public const string Permalink = "/api/content/public/pub-7";
+    public const string SitePath = "/news/final-day";
+
+    public static ContentPost Post(int kindVersion = 2) => new(7, "pub-7", Permalink, "Final day at the venue", "post.news", kindVersion, 3, Document,
     [
         new(Heading, "n-heading", "block.heading", 1, 0, false, 1, 1, null, "accepted"),
         new(Paragraph, "n-paragraph", "block.paragraph", 1, 1, true, 2, 2, null, "accepted"),
         new(Image, "n-image", "block.image", 1, 2, false, 1, 1, null, "accepted"),
         new(Gallery, "n-gallery", "block.gallery", 1, 3, false, 1, 1, null, "accepted"),
         new(Video, "n-video", "block.video", 1, 4, false, 1, 1, null, "accepted")
-    ]);
+    ], UrlPrefix: "news", Slugs: new Dictionary<string, string> { ["en"] = "final-day" });
 
     public static FieldVersionInfo Kind { get; } = new("post.news", 2, "NewsArticle",
     [

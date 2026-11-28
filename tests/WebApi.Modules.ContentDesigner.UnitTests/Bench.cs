@@ -4,9 +4,12 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using soft.square.net.ContentDesigner.Rendering;
 using soft.square.net.ContentDesigner.Rendering.Model;
+using soft.square.net.WebApi.Contracts.Messaging;
+using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.TemplateAggregate;
 using soft.square.net.WebApi.Modules.ContentDesigner.UseCases;
 using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Designs;
+using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Events;
 using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Ports;
 
 namespace soft.square.net.WebApi.Modules.ContentDesigner.UnitTests;
@@ -76,13 +79,28 @@ public static class Bench
 
     public static PageRenderer Renderer() => new(new ServiceCollection().BuildServiceProvider(), NullLoggerFactory.Instance);
 
-    public static DesignWorkbench Workbench(IFieldsApi? fields = null, IReadRepository<BlockTemplate>? blockTemplates = null)
+    /// <summary>The tenant the server resolved for the request.</summary>
+    public static ITenantContext Tenant(string id = "acme")
+    {
+        var tenant = Substitute.For<ITenantContext>();
+        var info = new TenantInfo(id, id, TenantStatus.Active, [], "", "");
+        tenant.Tenant.Returns(info);
+        tenant.TenantId.Returns(id);
+        tenant.Required.Returns(info);
+        return tenant;
+    }
+
+    /// <summary>The design events over an outbox that only records what is published.</summary>
+    public static DesignEvents Events(IIntegrationEvents? outbox = null) => new(outbox ?? Substitute.For<IIntegrationEvents>());
+
+    public static DesignWorkbench Workbench(IFieldsApi? fields = null, IReadRepository<BlockTemplate>? blockTemplates = null,
+        ContentDesignerOptions? options = null, ITenantContext? tenant = null)
     {
         if (blockTemplates is null)
         {
             blockTemplates = Substitute.For<IReadRepository<BlockTemplate>>();
             blockTemplates.ListAsync(Arg.Any<Ardalis.Specification.ISpecification<BlockTemplate>>(), Arg.Any<CancellationToken>()).Returns([]);
         }
-        return new(fields ?? Fields(), blockTemplates, Microsoft.Extensions.Options.Options.Create(Options), Renderer());
+        return new(fields ?? Fields(), blockTemplates, Microsoft.Extensions.Options.Options.Create(options ?? Options), Renderer(), tenant ?? Tenant());
     }
 }

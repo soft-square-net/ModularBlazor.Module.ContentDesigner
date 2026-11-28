@@ -28,7 +28,7 @@ public class PublishGateTests
         PostProjects.Known([.. states.Select(s => new NewsRoomProject(Guid.NewGuid(), s))]);
 
     private async Task<Ardalis.Result.Result<PostDesignDto>> PublishAsync(PostProjects newsRoom, int version = 0) =>
-        await new PublishDesignHandler(_designs, _content, Bench.Workbench(), _access, Bench.Rights(_access, _content), Bench.Gate(newsRoom), _clock)
+        await new PublishDesignHandler(_designs, _content, Bench.Workbench(), _access, Bench.Rights(_access, _content), Bench.Gate(newsRoom), Bench.Events(), _clock)
             .Handle(new PublishDesignCommand(7, version), Ct);
 
     [Theory]
@@ -118,7 +118,7 @@ public class PublishGateTests
         _designs.FirstOrDefaultAsync(Arg.Any<ISpecification<PostDesign>>(), Arg.Any<CancellationToken>()).Returns(design);
 
         // The handler takes no gate at all.
-        var result = await new UnpublishDesignHandler(_designs, _access, Bench.Rights(_access, _content), _clock)
+        var result = await new UnpublishDesignHandler(_designs, _access, Bench.Rights(_access, _content), Bench.Events(), _clock)
             .Handle(new UnpublishDesignCommand(7, design.Version), Ct);
 
         result.IsSuccess.ShouldBeTrue(string.Join("; ", result.Errors));

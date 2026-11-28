@@ -184,8 +184,10 @@ The responsive page merges Mobile, Tablet and Desktop into one tree. Tokens beco
 stylesheet styles them. The AMP page is the AMP view alone, with the boilerplate, the runtime, the extension script of
 each component it uses and a generated base-only stylesheet in `<style amp-custom>` (under 75,000 bytes).
 
-The render routes cache each page in memory per tenant, post, publish time, design version, culture and AMP or web,
-for `ContentDesigner:RenderCacheMinutes`; a new publish of the post or of its design is a new key.
+The render routes cache each page in memory per tenant, post, culture and AMP or web, for
+`ContentDesigner:RenderCacheMinutes`. A new publish of the post or of its design, and a change of the title, the
+addresses or the document Content serves (a new slug or translation), is a new key. An edit of a block template that a
+published design uses, or of the settings, shows when the cached page expires.
 
 **AMP checks.** `AmpChecker` checks the rules of the official validator that this renderer could break: doctype,
 `<html amp>`, charset first, viewport, canonical, boilerplate, runtime, allowed scripts and their extensions, no
@@ -197,6 +199,54 @@ official validator (the `amphtml-validator` npm package) runs too when asked; it
 $env:CONTENTDESIGNER_AMP_VALIDATOR = '1'; dotnet test tests/WebApi.Modules.ContentDesigner.UnitTests --filter TheOfficialValidatorPassesTheAmpPage
 ```
 
+## Public addresses
+
+Content's `permalink` is the post's address in Content's API. Its place on the public site is Content's `canonicalPath`
+(`/{prefix}/{slug}`, in the culture served). With `SiteBaseUrl` set, a post that has one gets:
+
+| Where | Address |
+| --- | --- |
+| `rel=canonical`, and the JSON-LD `url` | `SiteBaseUrl` + the path |
+| `rel=amphtml` | `SiteBaseUrl` + `/amp/{publicId}/{slug}`, where the slug is the path's last segment; an `AmpUrlTemplate` of your own is used as written instead |
+
+A post with no such path (published before its kind had a URL prefix: publish it again) and a deployment with
+`SiteBaseUrl` empty keep the addresses as before: the canonical link is Content's permalink (after `SiteBaseUrl`, if
+set), and the AMP link is `AmpUrlTemplate`. A template with `{slug}` falls back to the render route for a post with no
+path. In the draft preview and the checks, the path is the one Content will give the post when it publishes it as it is.
+
+The site (Module.Site) reads the pages from the render routes, which stay anonymous. Pages it shows on its own host also
+carry the relative addresses of the default `AssetUrlTemplate` and `Stylesheets`: either its gateway passes
+`/api/storage/...` and `/_content/...` through, or set those settings to absolute addresses. The JSON-LD already makes
+the assets absolute with `SiteBaseUrl`.
+
+**Tenants.** `{tenant}` in `SiteBaseUrl`, `AmpUrlTemplate` and `AssetUrlTemplate` is the id of the tenant the server
+resolved for the request, URL-escaped; nothing the caller sends is put there. So `https://{tenant}.news.example` works.
+The settings are one set for the deployment and the tenant id is the only thing that varies: tenants on **unrelated host
+names** (`daily.example`, `gazette.example`) cannot be written this way.
+
+## Events
+
+`contentdesigner.design-published.v1` goes through the platform's outbox, in the same save as the change, when what the
+render routes answer for a post changes because of its design: publish, unpublish, and deleting a published design.
+`subject` is `post:{postId}`; the envelope's `unitPath` is the post's. The data is ids only:
+
+```json
+{ "postId": 42, "publicId": "…", "change": "published", "cultures": ["ar", "en"], "version": 7, "designId": 3, "at": "2026-11-28T09:00:00+00:00" }
+```
+
+- `change` is `published` or `withdrawn` (the render routes now answer 404).
+- A design is the same in every culture, so every culture's page changed. `cultures` lists what Content named then
+  (translations and slugs): it may be empty, or leave out the source language.
+- `version` only grows for one `designId`; a design deleted and made anew has another id and starts again. Deliveries
+  can repeat or arrive out of order.
+- **It says nothing about the post.** It is sent whether or not Content has published the post: a design may be
+  published first, and stays published after Content takes the post down. A consumer asks Content's public API whether
+  the post is published now, and reads the render routes again; it never publishes or keeps a page on this event alone.
+- Not announced: an edit of a block template that published designs use, and a settings change. Both change rendered
+  pages, so a consumer that stores pages should also refresh them from time to time.
+
+There is no contracts package: each consumer keeps its own copy of this shape.
+
 ## Settings
 
 Change them on the Host Modules page.
@@ -205,9 +255,9 @@ Change them on the Host Modules page.
 | --- | --- | --- |
 | `MaxPageSize` | `100` | The largest page of designs |
 | `ApiBaseUrl` | `http://localhost:5080` | The gateway, for the calls to Content, DynamicFields, Organization and NewsRoom |
-| `SiteBaseUrl` | (empty) | The public site, prefixed to a post's permalink for the canonical link |
-| `AmpUrlTemplate` | `/api/contentdesigner/render/{publicId}/amp` | The AMP page's address, for `rel=amphtml` |
-| `AssetUrlTemplate` | `/api/storage/items/{id}/content` | An asset's address on rendered pages; the default needs a signed-in caller ([images](#images-on-pages)) |
+| `SiteBaseUrl` | (empty) | The public site, for the canonical link ([public addresses](#public-addresses)); `{tenant}` |
+| `AmpUrlTemplate` | `/api/contentdesigner/render/{publicId}/amp` | The AMP page's address, for `rel=amphtml`: `{publicId}`, `{slug}`, `{tenant}`; at the default, a site gets `/amp/{publicId}/{slug}` |
+| `AssetUrlTemplate` | `/api/storage/items/{id}/content` | An asset's address on rendered pages: `{id}`, `{tenant}`; the default needs a signed-in caller ([images](#images-on-pages)) |
 | `Stylesheets` | MudTail's core and editorial CSS | The responsive page's stylesheets, comma separated |
 | `RenderCacheMinutes` | `10` | How long a public page stays cached (0: not cached) |
 | `UnitlessEditorPermissions` | `newsroom.moderate,content.accept,content.publish` | Who may arrange and publish a post in no unit yet (the moderator and the Desk): any one of these, besides the ContentDesigner permission |
@@ -220,24 +270,28 @@ their URL prefixes). A row, or a post id, opens the studio.
 ### Images on pages
 
 An asset is a Storage file, and a browser asks for an `<img>` without an access token. The default
-`AssetUrlTemplate` is Storage's download route, which needs one, so **with the default, images do not load**: not for
-a public page's readers, and not on the studio's canvas.
+`AssetUrlTemplate` is Storage's download route, which needs one, so **with the default, images do not load for a
+published page's readers**.
 
 For published pages, Storage's **public folders** work with the setting alone:
 
 1. In Storage, keep the images meant for publication in a folder and make it public (the Share dialog). Everything in
-   it and below can then be read by anyone who has a file's id.
-2. Set `AssetUrlTemplate` to `/api/storage/public/{your tenant id}/{id}` (write the tenant id itself; only `{id}` is
-   replaced). On pages served from another origin than the gateway, put the gateway's address in front.
+   it and below can then be read by anyone who has a file's id, **also before the post that uses it is published**.
+2. Set `AssetUrlTemplate` to `/api/storage/public/{tenant}/{id}`. On pages served from another origin than the
+   gateway, put the gateway's address in front.
 
 Each address answers with a redirect to a short-lived link. A file outside a public folder answers 404 there, so
-private files stay private. Limits:
+private files stay private. **The link behind the redirect must be reachable by readers.** With Storage's local disk,
+Storage builds it from the host its request arrived on. Behind a gateway, that is the gateway's public host only if the
+gateway passes it on (`X-Forwarded-Host`) and Storage's pool honors it; otherwise readers are sent to an internal
+address. Check one image from outside before relying on it.
 
-- The setting holds one tenant id, so a deployment whose tenants share these settings can name only one of them.
-- The link behind the redirect must be reachable by readers. With Storage's local disk, Storage builds it from the
-  address its request arrived on, so behind a gateway check that the gateway passes its public host on.
-- The studio's canvas and library preview do not read this setting: they use the download route, so they show no
-  images, whether or not a file is public.
+**In the studio** (the canvas and the library preview) images need no public folder and no setting. The studio asks
+Storage for a short-lived link to each file (`GET /api/storage/items/{id}/link?inline=true`) with the signed-in user's
+own token, so each user sees what Storage lets them read, and nothing more. A link is renewed before it expires; a
+refused file shows a placeholder and a note, and is asked again later. The link stays in the browser: it is never saved
+in a design or a value, sent to the server, or used in published pages. The server's preview in the Output pane renders
+with `AssetUrlTemplate`, like the published page.
 
 ## The studio
 

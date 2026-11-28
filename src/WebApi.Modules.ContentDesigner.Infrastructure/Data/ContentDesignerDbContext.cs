@@ -19,6 +19,9 @@ public sealed class ContentDesignerDbContext(DbContextOptions<ContentDesignerDbC
 {
     protected override string Schema => "contentdesigner";
 
+    /// <summary>The outbox (and inbox) tables, for <c>contentdesigner.design-published.v1</c>.</summary>
+    protected override bool UsesIntegrationEvents => true;
+
     public DbSet<PostDesign> PostDesigns => Set<PostDesign>();
     public DbSet<DocumentTemplate> DocumentTemplates => Set<DocumentTemplate>();
     public DbSet<BlockTemplate> BlockTemplates => Set<BlockTemplate>();

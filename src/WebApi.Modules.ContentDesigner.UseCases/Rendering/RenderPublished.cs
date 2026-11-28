@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using soft.square.net.WebApi.Contracts.Tenancy;
@@ -14,7 +16,8 @@ public sealed record RenderedHtml(string Html);
 /// <summary>
 /// The published design of a published post, as the canonical page or the AMP page, in a culture (the post's source
 /// language when none is asked). Anonymous: the post comes from Content's public API. Cached per tenant, post,
-/// publication of the post (its publishedAt), publication of the design and culture.
+/// publication of the design, culture, and what Content serves now: its publishedAt, and a hash of the title, addresses
+/// and document, so a new slug or translation shows at once.
 /// </summary>
 public sealed record RenderPublishedQuery(string PublicId, bool Amp = false, string? Culture = null) : IQuery<Result<RenderedHtml>>;
 
@@ -35,8 +38,9 @@ public sealed class RenderPublishedHandler(
                 return Result<RenderedHtml>.NotFound($"Post {query.PublicId} is not published.");
 
             var culture = query.Culture ?? post.ServedLanguages.FirstOrDefault() ?? "en";
+            // A design that was deleted and made anew counts its versions again: the publication time tells them apart.
             var key = string.Join('|', "contentdesigner-render", tenant.TenantId, query.PublicId, post.PublishedAt.UtcTicks,
-                published.DesignVersion, culture, query.Amp ? "amp" : "web");
+                published.DesignVersion, published.PublishedAt.UtcTicks, culture, query.Amp ? "amp" : "web", Fingerprint(post));
             if (cache.TryGetValue(key, out RenderedHtml? hit) && hit is not null) return hit;
 
             var page = await workbench.RenderPublishedAsync(published, post, query.Amp, culture, ct);
@@ -49,4 +53,8 @@ public sealed class RenderPublishedHandler(
                 });
             return html;
         });
+
+    private static string Fingerprint(PublishedPost post) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+        string.Join('\n', post.Title, post.Permalink, post.CanonicalPath,
+            post.Document.ValueKind == JsonValueKind.Undefined ? "" : post.Document.GetRawText()))));
 }

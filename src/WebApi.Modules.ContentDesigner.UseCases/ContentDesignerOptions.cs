@@ -18,13 +18,24 @@ public sealed class ContentDesignerOptions
     /// </summary>
     public string UnitlessEditorPermissions { get; set; } = "newsroom.moderate,content.accept,content.publish";
 
-    /// <summary>The public site's address, prefixed to a post's permalink for the canonical link (empty: the permalink as is).</summary>
+    /// <summary>
+    /// The public site's address. Set: a post's canonical link is it plus the post's site path (<c>/{prefix}/{slug}</c>,
+    /// Content's <c>canonicalPath</c>). Empty: the canonical link is Content's permalink as is. <c>{tenant}</c> is the
+    /// tenant's id.
+    /// </summary>
     public string SiteBaseUrl { get; set; } = "";
 
-    /// <summary>The AMP page's address; <c>{publicId}</c> is the post's public id.</summary>
-    public string AmpUrlTemplate { get; set; } = "/api/contentdesigner/render/{publicId}/amp";
+    /// <summary>
+    /// The AMP page's address; <c>{publicId}</c> is the post's public id, <c>{slug}</c> the last segment of its site path,
+    /// <c>{tenant}</c> the tenant's id. Left at the default while <see cref="SiteBaseUrl"/> is set, a post with a site
+    /// path links the site's <c>/amp/{publicId}/{slug}</c> instead.
+    /// </summary>
+    public string AmpUrlTemplate { get; set; } = DefaultAmpUrlTemplate;
 
-    /// <summary>The URL of an asset (a Storage file id); <c>{id}</c> is the id.</summary>
+    /// <summary>This module's own anonymous AMP render route.</summary>
+    public const string DefaultAmpUrlTemplate = "/api/contentdesigner/render/{publicId}/amp";
+
+    /// <summary>The URL of an asset (a Storage file id); <c>{id}</c> is the id, <c>{tenant}</c> the tenant's id.</summary>
     public string AssetUrlTemplate { get; set; } = "/api/storage/items/{id}/content";
 
     /// <summary>The canonical page's stylesheets, comma separated (MudTail's core and its editorial pack).</summary>
