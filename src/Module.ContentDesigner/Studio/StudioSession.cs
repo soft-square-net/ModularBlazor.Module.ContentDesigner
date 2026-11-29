@@ -593,8 +593,9 @@ public sealed partial class StudioSession
         if (Activity.Count > ActivityKept) Activity.RemoveRange(ActivityKept, Activity.Count - ActivityKept);
         var refused = false;
         foreach (var e in events) refused |= Refusals.Apply(e, NodeOf);
-        // A refusal changes nothing in Content, so its contents are not marked as changed.
-        var changed = events.Where(e => e.Type != "content.validation-failed").Select(e => e.ContentId).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        // A refusal or a lock changes nothing in a content, so those are not marked as changed.
+        var changed = events.Where(e => e.Type is not ("content.validation-failed" or "content.lock-changed"))
+            .Select(e => e.ContentId).OfType<string>().ToHashSet(StringComparer.Ordinal);
         await ReloadPostAsync(changed);
         Notify();
         // After a refusal, check at once: the designer's own findings then sit beside Content's.

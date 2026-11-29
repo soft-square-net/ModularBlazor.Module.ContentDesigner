@@ -19,7 +19,20 @@ public sealed record PostContentInfo(
     string? AssigneeId = null,
     string? ReviewNote = null,
     bool Drift = false,
-    Guid? UnitId = null);
+    Guid? UnitId = null,
+    ContentLockInfo? Lock = null);
+
+/// <summary>
+/// A lock of a content that a workflow run works on, as Content tells the caller: who holds it, until when without more
+/// activity, and whether that is the caller (<see cref="Mine"/>).
+/// </summary>
+public sealed record ContentLockInfo(string HolderId, DateTimeOffset ExpiresAt, bool Mine);
+
+/// <summary>
+/// Content's answer to taking or refreshing a lock. <see cref="Applies"/> false: this content has no locks (no workflow run
+/// works on it, the tenant's workflow commands are off, or this Content is older than locks).
+/// </summary>
+public sealed record ContentLockAnswer(bool Applies, ContentLockInfo? Lock);
 
 /// <summary>
 /// A post as the designer needs it (Content's <c>GET /posts/{id}</c>): its kind (a DynamicFields root post field key),
@@ -142,6 +155,13 @@ public interface IContentApi
     /// version the caller saw; <paramref name="values"/> is the whole node.
     /// </summary>
     Task EditContentAsync(string contentId, int version, JsonElement values, CancellationToken ct);
+
+    /// <summary>
+    /// Takes the caller's lock of a content for work on this post (Content's <c>POST /contents/{id}/lock</c>), or keeps the
+    /// one they hold (<paramref name="refresh"/>: <c>.../lock/refresh</c>, which never takes a lock again once it is lost).
+    /// 409 while someone else holds it.
+    /// </summary>
+    Task<ContentLockAnswer> LockContentAsync(string contentId, int postId, bool refresh, CancellationToken ct);
 
     /// <summary>The values of the post's kind (Content's <c>PUT /posts/{id}/root</c>), with the root's style kept.</summary>
     Task SetPostRootAsync(int postId, int version, int fieldVersion, JsonElement content, JsonElement style, CancellationToken ct);

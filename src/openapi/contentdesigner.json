@@ -790,6 +790,67 @@
         }
       }
     },
+    "/api/contentdesigner/posts/{postId}/contents/{contentId}/lock": {
+      "post": {
+        "tags": [
+          "Designs"
+        ],
+        "summary": "Take, or keep, the caller's lock of a content of the post while they edit it, through Content (409 while someone else holds it).",
+        "operationId": "ContentDesigner_LockContent",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "contentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentLockCall"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentLockAnswer"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/contentdesigner/kinds": {
       "get": {
         "tags": [
@@ -1675,6 +1736,57 @@
                 "$ref": "#/components/schemas/DesignViews"
               }
             ]
+          }
+        }
+      },
+      "ContentLockAnswer": {
+        "required": [
+          "applies",
+          "lock"
+        ],
+        "type": "object",
+        "properties": {
+          "applies": {
+            "type": "boolean"
+          },
+          "lock": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ContentLockInfo"
+              }
+            ]
+          }
+        }
+      },
+      "ContentLockCall": {
+        "type": "object",
+        "properties": {
+          "refresh": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "ContentLockInfo": {
+        "required": [
+          "holderId",
+          "expiresAt",
+          "mine"
+        ],
+        "type": "object",
+        "properties": {
+          "holderId": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "mine": {
+            "type": "boolean"
           }
         }
       },
@@ -3188,6 +3300,16 @@
               "null",
               "string"
             ]
+          },
+          "lock": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WorkspaceLock"
+              }
+            ]
           }
         }
       },
@@ -3263,6 +3385,33 @@
                 "$ref": "#/components/schemas/PostRightsDto"
               }
             ]
+          }
+        }
+      },
+      "WorkspaceLock": {
+        "required": [
+          "holderId",
+          "holderName",
+          "expiresAt",
+          "mine"
+        ],
+        "type": "object",
+        "properties": {
+          "holderId": {
+            "type": "string"
+          },
+          "holderName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "mine": {
+            "type": "boolean"
           }
         }
       },

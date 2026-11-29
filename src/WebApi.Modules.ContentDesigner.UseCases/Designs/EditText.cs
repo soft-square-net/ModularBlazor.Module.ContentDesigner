@@ -13,6 +13,22 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Designs;
 public sealed record EditTextCommand(int PostId, string Part, string? Key, string Text, string? Expected, string? Culture = null)
     : ICommand<Result<WorkspaceDto>>;
 
+/// <summary>Takes (or keeps, <see cref="Refresh"/>) the caller's lock of one content of the post, through Content.</summary>
+public sealed record LockContentCommand(int PostId, string ContentId, bool Refresh) : ICommand<Result<ContentLockAnswer>>;
+
+public sealed class LockContentHandler(IContentApi content) : ICommandHandler<LockContentCommand, Result<ContentLockAnswer>>
+{
+    public async ValueTask<Result<ContentLockAnswer>> Handle(LockContentCommand c, CancellationToken ct) =>
+        await DesignResults.Calling<ContentLockAnswer>(async () =>
+        {
+            if (await content.GetPostAsync(c.PostId, ct) is not { } post)
+                return Result<ContentLockAnswer>.NotFound(DesignResults.NoPost(c.PostId));
+            if (post.Contents.All(x => !string.Equals(x.ContentId, c.ContentId, StringComparison.OrdinalIgnoreCase)))
+                return Result<ContentLockAnswer>.Invalid(new ValidationError(nameof(c.ContentId), Texts.T("That content is not in this post.")));
+            return await content.LockContentAsync(c.ContentId, c.PostId, c.Refresh, ct);
+        });
+}
+
 /// <summary>
 /// Saves the text through Content, which decides who may (the stage's editors for a content; the owner, the reviewer or
 /// Desk for the post's own values) and keeps the revision history. Only DynamicFields Text values, single and in one line,

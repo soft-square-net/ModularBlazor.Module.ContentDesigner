@@ -26,6 +26,8 @@
 .cd-banner { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 8px 12px; border: 1px solid var(--mud-palette-info);
   border-inline-start-width: 4px; border-radius: var(--mud-default-borderradius, 8px); background: var(--mud-palette-surface); }
 .cd-banner--warn { border-color: var(--mud-palette-warning); }
+.cd-list__lock { display: block; font-size: .75rem; color: var(--mud-palette-text-secondary); }
+.cd-list__lock--other { color: var(--mud-palette-warning); }
 .cd-contents__filters { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 4px; }
 .cd-stage--work { border-color: var(--mud-palette-primary); color: var(--mud-palette-primary); }
 .cd-studio__dock > .mud-dock { height: 100%; }

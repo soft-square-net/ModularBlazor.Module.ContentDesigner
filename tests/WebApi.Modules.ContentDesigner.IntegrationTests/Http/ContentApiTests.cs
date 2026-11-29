@@ -12,17 +12,23 @@ public class ContentApiTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private sealed class Content(string body) : HttpMessageHandler, IHttpClientFactory
+    private sealed class Content(string body, HttpStatusCode status = HttpStatusCode.OK) : HttpMessageHandler, IHttpClientFactory
     {
+        public List<string> Calls { get; } = [];
+
         public HttpClient CreateClient(string name) => new(this, disposeHandler: false);
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") });
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Calls.Add($"{request.Method} {request.RequestUri!.AbsolutePath} {(request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct))}".TrimEnd());
+            return new HttpResponseMessage(status) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
+        }
     }
 
-    private static ContentApi Api(string body)
+    private static ContentApi Api(string body) => Api(new Content(body));
+
+    private static ContentApi Api(Content content)
     {
-        var content = new Content(body);
         var options = Options.Create(new ContentDesignerOptions { ApiBaseUrl = "http://gateway" });
         var gateway = new Gateway(content.CreateClient("gateway"), new HttpContextAccessor { HttpContext = new DefaultHttpContext() },
             Substitute.For<ITenantContext>(), new ServiceTokenSource(content, options), options);
@@ -56,5 +62,57 @@ public class ContentApiTests
             """).GetPublishedAsync("pub-7", null, Ct);
 
         post.ShouldNotBeNull().CanonicalPath.ShouldBe(expected);
+    }
+
+    private const string ContentId = "11111111-1111-1111-1111-111111111111";
+
+    [Theory]
+    [InlineData(false, "POST /api/content/contents/11111111-1111-1111-1111-111111111111/lock {\"postId\":7}")]
+    [InlineData(true, "POST /api/content/contents/11111111-1111-1111-1111-111111111111/lock/refresh")]
+    public async Task ALockIsTakenOrRefreshedThroughContent(bool refresh, string call)
+    {
+        var content = new Content("""
+            {"applies":true,"lock":{"holderId":"u-1","runId":"r-1","since":"2026-11-29T09:00:00Z","expiresAt":"2026-11-29T09:30:00Z",
+             "mine":true,"canForce":false}}
+            """);
+
+        var answer = await Api(content).LockContentAsync(ContentId, 7, refresh, Ct);
+
+        content.Calls.ShouldHaveSingleItem().ShouldBe(call);
+        answer.Applies.ShouldBeTrue();
+        answer.Lock.ShouldNotBeNull().Mine.ShouldBeTrue();
+        answer.Lock.ExpiresAt.ShouldBe(new DateTimeOffset(2026, 11, 29, 9, 30, 0, TimeSpan.Zero));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(HttpStatusCode.MethodNotAllowed)]
+    public async Task AContentWithoutLockRoutesHasNoLocks(HttpStatusCode status) =>
+        (await Api(new Content("{}", status)).LockContentAsync(ContentId, 7, false, Ct)).Applies.ShouldBeFalse();
+
+    [Theory]
+    [InlineData(HttpStatusCode.Conflict)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    public async Task ContentsRefusalOfALockIsPassedOn(HttpStatusCode status)
+    {
+        var refused = await Should.ThrowAsync<UseCases.Ports.ExternalApiException>(
+            () => Api(new Content("""{"detail":"locked"}""", status)).LockContentAsync(ContentId, 7, false, Ct));
+
+        refused.Status.ShouldBe((int)status);
+    }
+
+    [Fact]
+    public async Task APostsContentsCarryTheirLocks()
+    {
+        var post = await Api("""
+            {"id":7,"title":"T","version":3,"publicId":"pub-7","schemaId":"post.news","schemaVersion":2,"document":{},
+             "contents":[{"contentId":"11111111-1111-1111-1111-111111111111","order":0,"required":true,"nodeId":"n-1","fieldKey":"block.heading","fieldVersion":1,
+               "stage":"in-progress","revision":1,"lock":{"holderId":"u-2","runId":"r-1","since":"2026-11-29T09:00:00Z",
+               "expiresAt":"2026-11-29T09:30:00Z","mine":false,"canForce":false}}]}
+            """).GetPostAsync(7, Ct);
+
+        var held = post.ShouldNotBeNull().Contents.ShouldHaveSingleItem().Lock.ShouldNotBeNull();
+        held.HolderId.ShouldBe("u-2");
+        held.Mine.ShouldBeFalse();
     }
 }

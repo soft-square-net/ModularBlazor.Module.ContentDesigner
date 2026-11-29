@@ -22,7 +22,7 @@ public sealed partial class StudioSession
     public (string Part, string Text)? SetAsideText { get; private set; }
 
     /// <summary>What decides which parts are editable now; the canvas builds its page again when it changes.</summary>
-    public string TextState => $"{Locked}|{string.Join(',', _savingText)}|{string.Join(',', _textRefused)}";
+    public string TextState => $"{Locked}|{string.Join(',', _savingText)}|{string.Join(',', _textRefused)}|{LockState()}";
 
     public void ClearSetAsideText()
     {
@@ -32,7 +32,8 @@ public sealed partial class StudioSession
 
     /// <summary>Whether a part may be edited in place now (the canvas offers it only when the server would take it).</summary>
     public bool CanEditText(string part) =>
-        !Locked && !_textRefused.Contains(part) && !_savingText.Contains(part) && Document is { } document && TextParts.KeyOf(document, part) is not null;
+        !Locked && !_textRefused.Contains(part) && !_savingText.Contains(part) && LockedByOther(part) is null
+        && Document is { } document && TextParts.KeyOf(document, part) is not null;
 
     /// <summary>Saves one text edited in place; false when nothing was saved (the reason is shown).</summary>
     public async Task<bool> EditTextAsync(string part, string text)
@@ -40,7 +41,9 @@ public sealed partial class StudioSession
         if (Document is not { } before || TextParts.KeyOf(before, part) is not { } key) return false;
         if (!CanEditText(part))
         {
-            await _toast(Locked ? L["The post is read only now: you may not change it."] : L["This text cannot be edited here now."], "warning");
+            await _toast(Locked ? L["The post is read only now: you may not change it."]
+                : LockedByOther(part) is { } held ? StudioText.Lock(held)
+                : L["This text cannot be edited here now."], "warning");
             return false;
         }
         var expected = TextParts.TextOf(before, part, key);
@@ -53,7 +56,7 @@ public sealed partial class StudioSession
         var contentId = part.StartsWith("content:", StringComparison.Ordinal) ? part["content:".Length..] : null;
         try
         {
-            return await RunAsync(async api =>
+            var saved = await RunAsync(async api =>
             {
                 try
                 {
@@ -71,7 +74,9 @@ public sealed partial class StudioSession
                         case 409:
                             SetAsideText = (part, next);
                             Accept(await api.GetWorkspaceAsync(PostId, Culture));
-                            throw new InvalidOperationException(L["Someone changed this text in Content meanwhile; it is reloaded. Your text is kept aside to copy from."]);
+                            throw new InvalidOperationException(LockedByOther(part) is { } held
+                                ? L["{0} Your text is kept aside to copy from.", StudioText.Lock(held)]
+                                : L["Someone changed this text in Content meanwhile; it is reloaded. Your text is kept aside to copy from."]);
                         case 422 when ContentRefusals.FromAnswer(e.Response, contentId) is { Count: > 0 } problems:
                             Refusals.Add(contentId, problems);
                             throw new InvalidOperationException(L["Content refused the text: see Problems."]);
@@ -82,6 +87,8 @@ public sealed partial class StudioSession
                     throw;
                 }
             });
+            if (saved) await KeepTextLockAsync(part); // saving is activity too
+            return saved;
         }
         finally
         {
