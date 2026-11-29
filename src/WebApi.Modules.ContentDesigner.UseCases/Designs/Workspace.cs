@@ -46,7 +46,14 @@ public sealed record WorkspaceContent(
     Guid? UnitId = null,
     string? UnitNameEn = null,
     string? UnitNameAr = null,
-    string? AssigneeName = null);
+    string? AssigneeName = null,
+    WorkspaceLock? Lock = null);
+
+/// <summary>
+/// Who holds a content's lock (their name from Organization, null when it does not know it), until when without more
+/// activity, and whether that is the caller. While another holds it, the studio shows the content read only.
+/// </summary>
+public sealed record WorkspaceLock(string HolderId, string? HolderName, DateTimeOffset ExpiresAt, bool Mine);
 
 /// <summary>
 /// Everything the studio needs to open a post, in one call: the post, its contents, the renderer's document (the canvas
@@ -103,7 +110,8 @@ public sealed class GetWorkspaceHandler(IReadRepository<PostDesign> designs, ICo
                 [.. post.Contents.Select(c => new WorkspaceContent(c.ContentId, c.NodeId, c.FieldKey, c.FieldVersion,
                     postFields.Block(c.FieldKey, c.FieldVersion)?.Title ?? Label(c.FieldKey),
                     c.Order, c.Required, c.Stage, c.SectionId, c.AssigneeId, c.Revision, c.AcceptedRevision, c.PinnedRevision,
-                    c.ReviewNote, c.Drift, c.UnitId, names.Unit(c.UnitId)?.NameEn, names.Unit(c.UnitId)?.NameAr, names.Member(c.AssigneeId)))],
+                    c.ReviewNote, c.Drift, c.UnitId, names.Unit(c.UnitId)?.NameEn, names.Unit(c.UnitId)?.NameAr, names.Member(c.AssigneeId),
+                    c.Lock is { } held ? new WorkspaceLock(held.HolderId, names.Member(held.HolderId), held.ExpiresAt, held.Mine) : null))],
                 workbench.Document(post, postFields, query.Culture, null),
                 [.. (postFields.Kind?.Values ?? []).Select(v => new WorkspaceValue(v.Key, v.Label, v.Kind, v.Required, v.SchemaProperty))],
                 styles,
@@ -120,7 +128,7 @@ public sealed class GetWorkspaceHandler(IReadRepository<PostDesign> designs, ICo
 
         var units = (await organization.ListUnitsAsync(ct)).GroupBy(u => u.Id).ToDictionary(g => g.Key, g => g.First());
         var members = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (post.Contents.Any(c => c.AssigneeId is not null))
+        if (post.Contents.Any(c => c.AssigneeId is not null || c.Lock is not null))
             foreach (var unit in unitIds.Where(units.ContainsKey))
                 foreach (var member in await organization.MembersAsync(unit, ct))
                     members.TryAdd(member.UserId, member.DisplayName);

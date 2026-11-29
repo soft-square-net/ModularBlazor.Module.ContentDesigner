@@ -1,6 +1,11 @@
 {
   "ContentDesigner": "مصمم المحتوى",
   "Designer": "المصمم",
+  "Locked by {0} until {1}.": "مقفل بواسطة {0} حتى {1}.",
+  "You hold the lock of this content until {0}.": "أنت تحمل قفل هذا المحتوى حتى {0}.",
+  "You can read it, not change it.": "يمكنك قراءته لا تغييره.",
+  "You no longer hold the lock of this content.": "لم تعد تحمل قفل هذا المحتوى.",
+  "{0} Your text is kept aside to copy from.": "{0} نصك محفوظ جانبًا لتنسخه.",
   "Some files cannot be shown: Storage does not let you read them, or they are gone.": "تعذّر عرض بعض الملفات: لا تسمح لك وحدة التخزين بقراءتها، أو أنها لم تعد موجودة.",
   "Output": "المخرجات",
   "Contents": "المحتويات",

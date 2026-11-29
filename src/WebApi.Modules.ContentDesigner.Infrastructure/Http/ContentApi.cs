@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Text.Json;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.Designs;
 using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Ports;
@@ -14,7 +15,11 @@ public sealed class ContentApi(Gateway gateway) : IContentApi
 
     private sealed record PostContentWire(Guid ContentId, int Order, bool Required, int? PinnedRevision, string NodeId, string FieldKey,
         int FieldVersion, string Stage, int Revision, int? AcceptedRevision, string? SectionId = null, string? AssigneeId = null,
-        string? ReviewNote = null, bool Drift = false, Guid? UnitId = null);
+        string? ReviewNote = null, bool Drift = false, Guid? UnitId = null, LockWire? Lock = null);
+
+    private sealed record LockWire(string HolderId, DateTimeOffset ExpiresAt, bool Mine);
+
+    private sealed record LockStateWire(bool Applies, LockWire? Lock);
 
     private sealed record PostWire(int Id, string Title, int Version, string PublicId, string? Permalink, string SchemaId, int SchemaVersion,
         JsonElement Document, List<PostContentWire>? Contents, string? PostKind = null, string? PressId = null, string? CategoryId = null,
@@ -49,7 +54,7 @@ public sealed class ContentApi(Gateway gateway) : IContentApi
         return new ContentPost(post.Id, post.PublicId, post.Permalink, post.Title, Kind(post.PostKind, schema.Id), schema.Version, post.Version, post.Document,
             [.. (post.Contents ?? []).OrderBy(c => c.Order).Select(c => new PostContentInfo(c.ContentId.ToString(), c.NodeId, c.FieldKey,
                 c.FieldVersion, c.Order, c.Required, c.Revision, c.AcceptedRevision, c.PinnedRevision, c.Stage, c.SectionId, c.AssigneeId,
-                c.ReviewNote, c.Drift, c.UnitId))],
+                c.ReviewNote, c.Drift, c.UnitId, Lock(c.Lock)))],
             post.PressId, Categories(post.CategoryId, post.Categories), post.UnitId, post.UnitPath, post.UrlPrefix, schema.Id, post.CanonicalPath,
             post.Slugs, [.. (post.Translations ?? []).Select(t => t.Language).OfType<string>()]);
     }
@@ -116,6 +121,21 @@ public sealed class ContentApi(Gateway gateway) : IContentApi
         using var response = await gateway.SendAsync(Service, HttpMethod.Put, $"/api/content/contents/{id}", new { version, values }, ct);
         if (!response.IsSuccessStatusCode) throw await Gateway.FailureAsync(Service, response, ct);
     }
+
+    public async Task<ContentLockAnswer> LockContentAsync(string contentId, int postId, bool refresh, CancellationToken ct)
+    {
+        if (!Guid.TryParse(contentId, out var id)) throw new ExternalApiException(Service, 404, $"'{contentId}' is not a content id.");
+        using var response = await gateway.SendAsync(Service, HttpMethod.Post,
+            $"/api/content/contents/{id}/lock{(refresh ? "/refresh" : "")}", refresh ? null : new { postId }, ct);
+        // A Content older than locks has no such route; whether the caller sees the content is checked again by the edit.
+        if (response.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.MethodNotAllowed)
+            return new ContentLockAnswer(false, null);
+        if (!response.IsSuccessStatusCode) throw await Gateway.FailureAsync(Service, response, ct);
+        var state = await response.Content.ReadFromJsonAsync<LockStateWire>(JsonSerializerOptions.Web, ct);
+        return new ContentLockAnswer(state?.Applies ?? false, Lock(state?.Lock));
+    }
+
+    private static ContentLockInfo? Lock(LockWire? wire) => wire is null ? null : new ContentLockInfo(wire.HolderId, wire.ExpiresAt, wire.Mine);
 
     public async Task SetPostRootAsync(int postId, int version, int fieldVersion, JsonElement content, JsonElement style, CancellationToken ct)
     {

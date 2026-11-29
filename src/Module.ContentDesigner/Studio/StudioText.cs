@@ -117,4 +117,18 @@ public static class StudioText
     };
 
     public static string When(DateTimeOffset at) => at.ToLocalTime().ToString("HH:mm:ss");
+
+    /// <summary>A time today as the hour, another day's with its date.</summary>
+    public static string Until(DateTimeOffset at) =>
+        at.ToLocalTime().ToString(at.ToLocalTime().Date == DateTimeOffset.Now.Date ? "HH:mm" : "yyyy-MM-dd HH:mm");
+
+    /// <summary>Who holds a content's lock, and until when without more activity.</summary>
+    public static string Lock(WorkspaceLock held) =>
+        held.Mine
+            ? L["You hold the lock of this content until {0}.", Until(held.ExpiresAt)]
+            : L["Locked by {0} until {1}.", Holder(held), Until(held.ExpiresAt)];
+
+    /// <summary>A lock holder's name; their id's start when Organization did not name them.</summary>
+    public static string Holder(WorkspaceLock held) =>
+        held.HolderName is { Length: > 0 } name ? name : held.HolderId.Length > 8 ? held.HolderId[..8] : held.HolderId;
 }

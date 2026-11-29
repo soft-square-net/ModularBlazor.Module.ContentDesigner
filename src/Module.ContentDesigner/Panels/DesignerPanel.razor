@@ -32,6 +32,10 @@
       @L["The {0} view shows the {1} view's design. An edit here gives it its own copy.", Views.Label(Session.View), Views.Label(from)]
     </p>
   }
+  @if (Session?.LockedByOther(Session.Selected) is { } held)
+  {
+    <p class="cd-banner cd-banner--warn cd-lock" role="status">@StudioText.Lock(held) @L["You can read it, not change it."]</p>
+  }
   @if (Session?.SetAsideText is { } aside)
   {
     <div class="cd-banner cd-banner--warn cd-aside" role="alert">
@@ -49,7 +53,9 @@
     @* The parts being saved show dimmed until Content answers. *@
     <style>@TextSaving.Css(saving.SavingText)</style>
   }
-  <div class="mud-canvas cd-canvas" @ref="_host">
+  @* Double-clicking a content's text starts editing it (the canvas selects it first); typing keeps its lock. *@
+  <div class="mud-canvas cd-canvas" @ref="_host" @ondblclick="() => Session?.StartTextEditAsync(Session.Selected) ?? Task.CompletedTask"
+       @oninput="_ => Session?.KeepTextLockAsync(Session.Selected) ?? Task.CompletedTask">
     <div class="mud-canvas__viewport">
       <div class="mud-canvas__frame">
         <div class="mud-canvas__content">

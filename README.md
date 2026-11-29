@@ -357,6 +357,16 @@ language (`Accept-Language`; without one, the platform's default, Arabic), from
 messages that Content, DynamicFields or another service wrote show as they sent them. A few technical refusals that
 the studio does not provoke stay in English. Tests fail when a text has no Arabic.
 
+### Content locks
+
+Content keeps a lock on each content a workflow run works on (see Content's `docs/workflow-runs.md`). The studio shows
+who holds it and until when, in the Contents tray and above the canvas, and keeps that content's text read only while
+someone else holds it. Double-clicking a content's text takes the caller's lock and typing keeps it, through
+`POST /posts/{postId}/contents/{contentId}/lock { refresh }`, which calls Content with the caller's token. Opening or
+selecting a content takes nothing, and a lock that was lost is not taken again by typing. Arranging the design is not
+held by locks: they are about a content's values. Content refuses a change under another's lock whatever the studio
+shows. With a Content that has no locks, or while the tenant's workflow commands are off, the studio works as before.
+
 ## Building
 
 ```bash

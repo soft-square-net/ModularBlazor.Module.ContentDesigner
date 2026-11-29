@@ -33,6 +33,7 @@ public sealed class ContentDesignerRoutes : ICarterModule
         Designs.LibraryItem.Map(designs);
         Designs.AttachContent.Map(designs);
         Designs.EditText.Map(designs);
+        Designs.LockContent.Map(designs);
         Designs.Kinds.Map(designs);
         Designs.Units.Map(designs);
         Designs.Rights.Map(designs);
