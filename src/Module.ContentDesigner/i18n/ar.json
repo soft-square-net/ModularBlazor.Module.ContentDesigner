@@ -75,6 +75,8 @@
   "Fill the window (Ctrl+Shift+F)": "ملء النافذة (Ctrl+Shift+F)",
   "Exit focus": "إنهاء التركيز",
   "Focus": "تركيز",
+  "Workflow": "سير العمل",
+  "Where the post's workflow run is now (read only)": "أين وصل سير عمل المنشور الآن (للقراءة فقط)",
   "The post's unit and categories": "وحدة المنشور وتصنيفاته",
   "Unit:": "الوحدة:",
   "none yet": "لا توجد بعد",
