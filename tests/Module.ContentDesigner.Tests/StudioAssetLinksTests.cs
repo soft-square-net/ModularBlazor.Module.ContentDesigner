@@ -101,16 +101,18 @@ public class StudioAssetLinksTests
     {
         var (storage, clock) = (new Storage(), new Clock());
         using var links = new StudioAssetLinks(storage.Ask, clock);
-        var changed = 0;
-        links.Changed += () => Interlocked.Increment(ref changed);
+        var changed = new SemaphoreSlim(0);
+        links.Changed += () => changed.Release();
 
         links.Resolve(File)!.Url.ShouldBe(StudioAssetLinks.Waiting);
         links.Resolve(File)!.Url.ShouldBe(StudioAssetLinks.Waiting);
         (await storage.NextAsync()).SetResult(new(Link(clock, "first")));
 
+        // The link shows just before the page is told to render again, so wait for the telling itself.
+        (await changed.WaitAsync(TimeSpan.FromSeconds(10), Ct)).ShouldBeTrue("the page was not asked to render again");
         await Shows(links, "http://api.test/api/storage/links/first");
         storage.Asked.ShouldBe(1);
-        changed.ShouldBe(1);
+        changed.CurrentCount.ShouldBe(0); // told once
     }
 
     [Fact]
