@@ -81,6 +81,15 @@
 .cd-problem--warning .cd-problem__icon { color: var(--mud-palette-warning); }
 .cd-list.is-stale, .cd-budget.is-stale { opacity: .6; } /* the Problems report of views that changed since the Check */
 
+.cd-workflow__facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
+.cd-workflow__facts dt { color: var(--mud-palette-text-secondary); }
+.cd-workflow__facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.cd-workflow__steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cd-workflow__step { display: flex; flex-direction: column; gap: 2px; padding: 4px 8px; border-inline-start: 3px solid var(--mud-palette-lines-default); }
+.cd-workflow__step.is-waiting { border-inline-start-color: var(--mud-palette-info); }
+.cd-workflow__head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
+.cd-workflow__due { color: var(--mud-palette-text-primary); font-weight: 600; }
+
 .cd-tree, .cd-tree ul { list-style: none; margin: 0; padding: 0; }
 .cd-tree ul { padding-inline-start: 14px; border-inline-start: 1px dashed var(--mud-palette-lines-default); margin-inline-start: 6px; }
 .cd-tree__item.is-hidden > .cd-tree__label { opacity: .55; text-decoration: line-through; }

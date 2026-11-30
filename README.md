@@ -310,9 +310,34 @@ sets the page context `content.post` to the post id; every pane finds the open s
 | Toolbox | left | What can go on the canvas in this view: new regions, parts not placed, and the block templates of this view; drag one in, or click to add it to the selected region |
 | Explorer | left | The kind's document templates (apply, make default, save this design as one) and the block templates by field and view (rename, edit inner parts, delete, apply, drag onto a block) |
 | Properties | right | The view's inheritance (give it its own design, or inherit another); for the selection: region, order, span, hidden, tokens, its block template (pick, detach keeping its look, save as one, for this view or all four), copy to another view, take it out |
+| Workflow | right | The post's workflow run: its timeline, and for those who may open the NewsRoom project its facts. See [The Workflow panel](#the-workflow-panel) |
 | JSON-LD | right | The post's JSON-LD, from the last check |
 | Problems | bottom | The checks of the unsaved views, filtered by view, with the AMP CSS budget, joined with what Content refused; a problem selects what it names |
 | Activity | bottom | The post's change feed; the studio reads it on each live message for the post (`content:post:{id}`), or every 4 seconds while visible when live updates are not available, and reloads what the sections change |
+
+### The Workflow panel
+
+It only reads, with the signed-in user's own token, so each module decides what that user gets. This module has no route
+for it and adds no right.
+
+| Part | From | Who gets it |
+| --- | --- | --- |
+| The run's status, start, finish and the time the whole post is due; each step's name, kind, status, start, finish and, while it waits for an answer, due time | Elsa's [run timeline](https://github.com/soft-square-net/ModularBlazor.Module.Elsa/blob/main/src/README.md#decision-tasks-the-run-timeline-and-the-viewer), asked for the run id Content gives with the post | whoever Content lets see the post |
+| The project: state and its reason, post kind, section, who approved, approval number, last update, the chosen workflow's name, definition, version and end time, setup and draft problems; for a project from before workflows were chosen at approval, the unit's binding | NewsRoom (`/api/newsroom/projects?postId=`) | whoever NewsRoom gives the project to; others see no such part |
+| **Diagram**: Elsa Studio's read-only viewer of the run, in a window | the timeline's `diagram` | whoever holds the workflow rights with which Elsa's API gives them the run and its workflow (with the press filter off: `workflow.view`, `workflow.run` and `workflow.design`, each for the whole tenant), may see the post, and has a Studio served at `/studio/elsa/` |
+
+- **Not shown:** who or what a step waits for, past answers, typed notes or fields, the contents' own tasks, and why a
+  run faulted (it only says that it did).
+- **Step names.** Built-in kinds are in English or Arabic by their type; another module's kind shows the name Elsa gives
+  it. The shipped workflows' internal step names are not shown. **A name a workflow's author gives a step is shown to
+  everyone who may see the post.**
+- **Waits on a timer** show no due time: only a step with an open question has one.
+- **No run.** Content names a run only for the run workflows. A post on an older workflow, or with none, shows no
+  timeline; the project part still shows to those NewsRoom gives it to.
+- **No diagram** (no Studio, or a press's user on a tenant-made `system` workflow they cannot read): the timeline is all.
+- **The button is not a lock.** The viewer is not limited to one run, and what its user can read is what Elsa's API gives
+  them, with or without the button.
+- The panel reads again every 10 seconds while the page is visible, and when the post's change feed moves.
 
 **A live message can be ahead of the feed.** Content sends it as soon as a change is committed, but its feed holds rows
 back until they are older than `Content:EventDelay` (2 s by default), so that a client that reads after the last id it

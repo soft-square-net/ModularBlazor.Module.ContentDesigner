@@ -19,7 +19,8 @@ using soft.square.net.Module.ContentDesigner.Studio;
     Area = "left", Icon = "folder-tree", Order = 40)]
 [assembly: DockPanel("properties", "Properties", typeof(PropertiesPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },
     Area = "right", Icon = "sliders-horizontal", Order = 10)]
-
+[assembly: DockPanel("workflow", "Workflow", typeof(WorkflowPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },
+    Area = "right", Icon = "workflow", Order = 20)]
 [assembly: DockPanel("jsonld", "JSON-LD", typeof(JsonLdPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },
     Area = "right", Icon = "braces", Order = 30)]
 [assembly: DockPanel("problems", "Problems", typeof(ProblemsPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },

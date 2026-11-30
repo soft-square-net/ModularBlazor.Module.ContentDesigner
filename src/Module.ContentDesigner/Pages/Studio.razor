@@ -212,7 +212,9 @@
 </div>
 
 @code {
-  private const string LayoutKey = "contentdesigner.studio.layout.v2"; // v2: Toolbox and Explorer, no Templates pane
+  // v3: the Workflow pane (a saved layout is restored as it was, so a new pane would not appear in it); v2: Toolbox and
+  // Explorer, no Templates pane
+  private const string LayoutKey = "contentdesigner.studio.layout.v3";
 
   /// <summary>How often the studio asks for the caller's rights: a shift's rights end and return without a reload.</summary>
   private static readonly TimeSpan RightsEvery = TimeSpan.FromSeconds(15);
