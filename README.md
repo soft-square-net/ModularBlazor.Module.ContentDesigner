@@ -154,6 +154,11 @@ one is set, then as the caller, and believes "no project" only from someone who 
 installed, set up the service client and grant it `newsroom.projects` tenant-wide** (read only) in each tenant; without
 it, only users with such a tenant-wide grant can publish posts that have no visible project.
 
+Make it a client of ContentDesigner's own, never the workflow engine's `elsa-workflows`. It also renders public pages
+for visitors who are not signed in, so grant it `dynamicfields.read` tenant-wide too, with or without NewsRoom: without
+that grant those pages still answer 200, but without JSON-LD. The platform docs describe how to register it
+([Service clients](https://github.com/soft-square-net/ModularBlazor.Platform/blob/main/docs/astro-modular-blazor-docs/curved-chasm/src/content/docs/backend/auth-implementation.md#service-clients)).
+
 `GET /posts/{postId}/rights` and the workspace answer with `publishing` (`allows`, `status`: `no-newsroom`,
 `no-project`, `open`, `closed` or `unknown`, `projectId`, `projectState`, `message`) for a caller who may publish. The
 studio shows the project's state under the toolbar, with a link to its NewsRoom page, disables Publish while the
@@ -261,7 +266,7 @@ Change them on the Host Modules page.
 | `Stylesheets` | MudTail's core and editorial CSS | The responsive page's stylesheets, comma separated |
 | `RenderCacheMinutes` | `10` | How long a public page stays cached (0: not cached) |
 | `UnitlessEditorPermissions` | `newsroom.moderate,content.accept,content.publish` | Who may arrange and publish a post in no unit yet (the moderator and the Desk): any one of these, besides the ContentDesigner permission |
-| `ServiceAuthority`, `ServiceClientId`, `ServiceClientSecret` | (empty) | A client-credentials client for anonymous renders (without it a public page renders without JSON-LD) and, with NewsRoom, for reading post projects ([publishing](#publishing-and-the-newsroom-workflow): grant it `newsroom.projects` tenant-wide) |
+| `ServiceAuthority`, `ServiceClientId`, `ServiceClientSecret` | (empty) | A client-credentials client for anonymous renders (without it a public page renders without JSON-LD) and, with NewsRoom, for reading post projects ([publishing](#publishing-and-the-newsroom-workflow)). A client of its own; grant it `dynamicfields.read` and, with NewsRoom, `newsroom.projects`, tenant-wide |
 
 In the Blazor client, the **ContentDesigner** menu entry opens the Designs page (`/contentdesigner`): the designs a
 page at a time and the document templates, optionally of one kind (picked from DynamicFields' root post fields, with
