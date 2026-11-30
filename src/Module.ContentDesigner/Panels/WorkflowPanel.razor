@@ -1,0 +1,370 @@
+@inherits StudioPanelBase
+@inject IHttpClientFactory HttpClients
+@inject MudTailRuntime MudTail
+@inject IJSRuntime JS
+@using System.Globalization
+@using Microsoft.AspNetCore.Components.Authorization
+
+@*
+  Where the post's workflow run is: its trimmed timeline (Elsa), the project's facts (NewsRoom, only to those it shows
+  the project) and, for who may draw the run, a button that opens Elsa Studio's read-only viewer in a window. Every
+  source decides what the caller sees (WorkflowReader); the pane reads them again every few seconds while the page is
+  visible, and when the studio hears the post changed. It needs the open post only, not the studio's session, so it
+  works also for someone who may see the post but not arrange it.
+*@
+
+<div class="cd-panel cd-workflow" @ref="_host">
+  @if (_postId is null)
+  {
+    <p class="cd-empty">@L["No post is open."]</p>
+  }
+  else if (_snapshot is not { } snapshot)
+  {
+    <p class="cd-empty" role="status">@L["Loading…"]</p>
+  }
+  else
+  {
+    @if (_failed is { } failed)
+    {
+      <p class="cd-warn" role="status">@L["The workflow could not be read just now ({0}).", failed]</p>
+    }
+
+    @if (snapshot.Header is { Project: var project } header)
+    {
+      <section class="cd-section" aria-label="@L["The post's project"]">
+        <h3 class="cd-section__title">@L["The post's project"]</h3>
+        <dl class="cd-workflow__facts">
+          <dt>@L["State"]</dt>
+          <dd><span class="cd-tag">@StudioText.ProjectState(project.State)</span></dd>
+          @if (project.StateReason is { Length: > 0 } reason)
+          {
+            <dt>@L["Reason"]</dt>
+            <dd><bdi>@reason</bdi></dd>
+          }
+          <dt>@L["Post kind"]</dt>
+          <dd><bdi>@header.PostKindName</bdi></dd>
+          <dt>@L["Section"]</dt>
+          <dd><bdi>@header.SectionName</bdi></dd>
+          <dt>@L["Approved by"]</dt>
+          <dd><bdi title="@project.ApprovedBy">@header.ApprovedByName</bdi></dd>
+          <dt>@L["Approval number"]</dt>
+          <dd>@project.ApprovalNumber</dd>
+          <dt>@L["Updated"]</dt>
+          <dd><bdi dir="ltr">@WorkflowText.When(project.UpdatedAt)</bdi></dd>
+          @if (project.PressId is not null)
+          {
+            @if (project.WorkflowDefinitionId is { } definition)
+            {
+              <dt>@L["Chosen workflow"]</dt>
+              <dd><bdi>@ChosenName(project)</bdi></dd>
+              <dt>@L["Definition"]</dt>
+              <dd><bdi dir="ltr">@definition</bdi></dd>
+              <dt>@L["Version"]</dt>
+              <dd>@project.WorkflowDefinitionVersion</dd>
+            }
+            else
+            {
+              <dt>@L["Chosen workflow"]</dt>
+              <dd class="cd-muted">@L["No workflow is chosen."]</dd>
+            }
+            @if (project.EndsAt is { } ends)
+            {
+              <dt>@L["End time"]</dt>
+              <dd><bdi dir="ltr">@WorkflowText.When(ends)</bdi></dd>
+            }
+          }
+          else if (header.Binding is { } binding)
+          {
+            <dt>@L["Bound workflow"]</dt>
+            <dd><bdi dir="ltr">@binding.DefinitionId</bdi></dd>
+            <dt>@L["Version"]</dt>
+            <dd>@(binding.DefinitionVersion?.ToString(CultureInfo.InvariantCulture) ?? L["The latest published"].Value)</dd>
+            <dt>@L["Bound on"]</dt>
+            <dd><bdi>@header.BoundOnName</bdi></dd>
+          }
+        </dl>
+        @if (project.NeedsWorkflow)
+        {
+          <p class="cd-warn">@L["No workflow was chosen for this post, so none can start."]</p>
+        }
+        else if (project.PressId is null && project.SetupError is { Length: > 0 } setup)
+        {
+          <p class="cd-warn"><strong>@L["Setup error: no workflow is bound."]</strong> <bdi dir="ltr">@setup</bdi></p>
+        }
+        else if (header.BindingState == BindingState.Unbound)
+        {
+          <p class="cd-muted">@L["No workflow is bound."]</p>
+        }
+        else if (header.BindingState == BindingState.Unreadable)
+        {
+          <p class="cd-warn">@L["The bound workflow could not be read."]</p>
+        }
+        @if (project.DraftError is { Length: > 0 } draftError)
+        {
+          <p class="cd-error"><bdi dir="auto">@draftError</bdi></p>
+        }
+        @if (project.DraftPending)
+        {
+          <p class="cd-warn">@L["The last request for the draft has no known outcome. The moderator who asked can retry."]</p>
+        }
+        <p class="cd-hint"><a href="newsroom/projects/@project.Id">@L["Open the post project"]</a></p>
+      </section>
+    }
+
+    <section class="cd-section" aria-label="@L["Workflow run"]">
+      <h3 class="cd-section__title">@L["Workflow run"]</h3>
+      @if (snapshot.Timeline is { } timeline)
+      {
+        <div class="cd-toolbar">
+          <span class="@WorkflowText.StatusClass(timeline.Status)">@WorkflowText.Status(timeline.Status)</span>
+          @if (timeline.EndsAt is { } postEnds)
+          {
+            <span><span class="cd-muted">@L["Post due:"]</span> <bdi dir="ltr">@WorkflowText.When(postEnds)</bdi></span>
+          }
+          @if (timeline.Diagram && _viewer is not null)
+          {
+            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small"
+                    title="@L["Elsa's diagram of this run, read only"]" @onclick="ShowDiagramAsync">@L["Diagram"]</button>
+          }
+        </div>
+        <p class="cd-hint">
+          <span class="cd-muted">@L["Started"]</span> <bdi dir="ltr">@WorkflowText.When(timeline.StartedAt)</bdi>
+          @if (timeline.FinishedAt is { } finished)
+          {
+            <text> · </text>
+            <span class="cd-muted">@L["Finished"]</span> <bdi dir="ltr">@WorkflowText.When(finished)</bdi>
+          }
+        </p>
+        @if (timeline.Steps.Count == 0)
+        {
+          <p class="cd-empty">@L["No steps yet."]</p>
+        }
+        else
+        {
+          <ol class="cd-workflow__steps">
+            @foreach (var step in timeline.Steps)
+            {
+              var kind = WorkflowText.Kind(step);
+              <li class="cd-workflow__step @(step.Status == "waiting" ? "is-waiting" : "")">
+                <div class="cd-workflow__head">
+                  <span class="cd-list__title"><bdi>@(step.Name ?? kind)</bdi></span>
+                  <span class="@WorkflowText.StatusClass(step.Status)">@WorkflowText.Status(step.Status)</span>
+                </div>
+                <div class="cd-list__meta cd-muted">
+                  @if (step.Name is not null)
+                  {
+                    <span>@kind</span>
+                  }
+                  <span>@L["Started"] <bdi dir="ltr">@WorkflowText.When(step.StartedAt)</bdi></span>
+                  @if (step.CompletedAt is { } completed)
+                  {
+                    <span>@L["Finished"] <bdi dir="ltr">@WorkflowText.When(completed)</bdi></span>
+                  }
+                  @if (step.DueAt is { } due)
+                  {
+                    <span class="@(due < DateTimeOffset.UtcNow ? "cd-error" : "cd-workflow__due")">@L["Due"] <bdi dir="ltr">@WorkflowText.When(due)</bdi></span>
+                  }
+                </div>
+              </li>
+            }
+          </ol>
+        }
+        @if (timeline.Truncated)
+        {
+          <p class="cd-hint">@L["Only the first {0} steps are shown.", timeline.Steps.Count]</p>
+        }
+      }
+      else
+      {
+        <p class="cd-empty" role="status">@NoTimeline(snapshot.Run)</p>
+      }
+    </section>
+
+    <div class="cd-toolbar">
+      <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" disabled="@_reading" @onclick="RefreshAsync">@L["Reload"]</button>
+    </div>
+  }
+</div>
+
+@code {
+  /// <summary>How often the pane asks again while the page is visible.</summary>
+  private static readonly TimeSpan Every = TimeSpan.FromSeconds(10);
+
+  [CascadingParameter] private Task<AuthenticationState>? Authentication { get; set; }
+
+  private ElementReference _host;
+  private int? _postId;
+  private WorkflowReader? _reader;
+  private WorkflowSnapshot? _snapshot;
+  private int? _failed;
+  private Uri? _viewer;
+  private IJSObjectReference? _window;
+  private string? _windowRun;
+  private long _event;
+  private bool _rendered;
+  private bool _reading;
+  private bool _again;
+  private bool _closed;
+  private readonly CancellationTokenSource _closing = new();
+
+  private static string Language => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+
+  private static string ChosenName(WorkflowProject project) =>
+    (Language == "ar" && !string.IsNullOrWhiteSpace(project.WorkflowNameAr) ? project.WorkflowNameAr : project.WorkflowName)
+    ?? project.WorkflowDefinitionId!;
+
+  private static string NoTimeline(RunAnswer answer) => answer switch
+  {
+    RunAnswer.NoRun => L["No workflow run is recorded for this post."],
+    RunAnswer.PostHidden => L["Content does not show you this post now."],
+    RunAnswer.Unavailable => L["The history of this post's workflow run is not available."],
+    _ => L["The workflow run could not be read."]
+  };
+
+  protected override async Task OnParametersSetAsync()
+  {
+    base.OnParametersSet();
+    await FollowAsync();
+  }
+
+  protected override void OnSessionAttached() => _ = InvokeAsync(FollowAsync);
+
+  /// <summary>The post's change feed moved: the workflow may have too.</summary>
+  protected override void OnSessionChanged()
+  {
+    if (Session is null || Session.LastEvent == _event) return;
+    _event = Session.LastEvent;
+    if (_rendered) _ = RefreshAsync();
+  }
+
+  /// <summary>Takes up the post the studio has open; another one drops everything shown about the last.</summary>
+  private async Task FollowAsync()
+  {
+    var postId = int.TryParse(Context?.ContextValue ?? PageContext.Get(StudioKeys.Post), NumberStyles.None,
+      CultureInfo.InvariantCulture, out var id) && id > 0 ? id : (int?)null;
+    if (postId == _postId || _closed) return;
+    _postId = postId;
+    (_snapshot, _failed, _viewer) = (null, null, null);
+    _event = Session?.LastEvent ?? 0;
+    await CloseDiagramAsync();
+    StateHasChanged();
+    if (_rendered) await RefreshAsync();
+  }
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    _rendered = true;
+    // Before the first await: the dock may remove the pane while it still reads, which disposes the token's source.
+    _ = PollAsync(_closing.Token);
+    await RefreshAsync();
+  }
+
+  private async Task PollAsync(CancellationToken ct)
+  {
+    using var timer = new PeriodicTimer(Every);
+    try
+    {
+      while (await timer.WaitForNextTickAsync(ct))
+        if (!await HiddenAsync()) await InvokeAsync(RefreshAsync);
+    }
+    catch (OperationCanceledException) { }
+  }
+
+  private async Task<bool> HiddenAsync()
+  {
+    try { return await JS.GetValueAsync<bool>("document.hidden"); }
+    catch (JSException) { return false; }
+  }
+
+  /// <summary>One read at a time: a call made while one runs makes it read once more.</summary>
+  private async Task RefreshAsync()
+  {
+    if (_closed) return;
+    if (_reading)
+    {
+      _again = true;
+      return;
+    }
+
+    _reading = true;
+    try
+    {
+      do
+      {
+        _again = false;
+        await ReadAsync();
+      } while (_again && !_closed);
+    }
+    finally
+    {
+      _reading = false;
+      if (!_closed) StateHasChanged();
+    }
+  }
+
+  private async Task ReadAsync()
+  {
+    if (_postId is not { } postId) return;
+    try
+    {
+      _reader ??= new WorkflowReader(HttpClients.CreateClient(HttpClientNames.WebApi), Language);
+      var read = await _reader.ReadAsync(postId, _closing.Token);
+      if (_closed || postId != _postId) return;
+
+      _failed = read.Run == RunAnswer.Failed ? read.FailedStatus : null;
+      // After a failure the last timeline stays; what is refused is not kept. The header is as NewsRoom just answered.
+      _snapshot = read.Run == RunAnswer.Failed && _snapshot is { Timeline: not null } last
+        ? last with { Header = read.Header }
+        : read;
+      _viewer = _snapshot.Timeline is { Diagram: true } shown ? await ViewerAsync(shown.RunId) : null;
+      // A diagram this caller is no longer offered, or of another run, is not left open.
+      if (_window is not null && (_viewer is null || _snapshot.Timeline?.RunId != _windowRun)) await CloseDiagramAsync();
+    }
+    catch (AccessTokenNotAvailableException ex)
+    {
+      ex.Redirect(); // the session ended: sign in again and come back
+    }
+    catch (OperationCanceledException) { }
+  }
+
+  private async Task<Uri?> ViewerAsync(string run) =>
+    Authentication is not null &&
+    (await Authentication).User.FindFirst("tenant")?.Value is { Length: > 0 } tenant &&
+    HttpClients.CreateClient(HttpClientNames.WebApi).BaseAddress is { } gateway
+      ? WorkflowRunViewer.Address(gateway, tenant, run, Language)
+      : null;
+
+  /// <summary>One window: the button brings an open one forward, or opens it again after it was closed.</summary>
+  private async Task ShowDiagramAsync()
+  {
+    if (_viewer is not { } viewer) return;
+    await CloseDiagramAsync();
+    _windowRun = _snapshot?.Timeline?.RunId;
+    _window = await MudTail.CreateAsync("window", _host, new
+    {
+      title = L["Workflow diagram"].Value,
+      html = WorkflowRunViewer.Frame(viewer, L["Workflow diagram"].Value),
+      width = 1100,
+      height = 640
+    });
+  }
+
+  /// <summary>The window lives on the page's body: it does not go with the pane unless it is closed here.</summary>
+  private async Task CloseDiagramAsync()
+  {
+    var window = _window;
+    _window = null;
+    _windowRun = null;
+    await MudTailInterop.DisposeHandleAsync(window);
+  }
+
+  public override void Dispose()
+  {
+    _closed = true;
+    _closing.Cancel();
+    _closing.Dispose();
+    _ = CloseDiagramAsync();
+    base.Dispose();
+  }
+}
