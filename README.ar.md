@@ -161,6 +161,10 @@
   `newsroom.moderate` أو `newsroom.projects` أو `newsroom.workflow` على المستأجر كله، وإلا يُرفض النشر برمز 503.
 - **عند تثبيت NewsRoom** اضبط عميل الخدمة (`ContentDesigner:ServiceAuthority` و `ServiceClientId` و
   `ServiceClientSecret`) وامنحه `newsroom.projects` على المستأجر كله.
+- ليكن عميلا خاصا بـ ContentDesigner، لا عميل محرك سير العمل `elsa-workflows`. وهو نفسه الذي تعرض به الصفحات العامة
+  للزوار الذين لم يسجلوا الدخول، فامنحه `dynamicfields.read` على المستأجر كله أيضا، مع NewsRoom أو من دونه: من دون هذه
+  المنحة تجيب تلك الصفحات 200 لكن بلا JSON-LD. وتشرح وثائق المنصة طريقة تسجيله
+  ([عملاء الخدمة](https://github.com/soft-square-net/ModularBlazor.Platform/blob/main/docs/astro-modular-blazor-docs/curved-chasm/src/content/docs/ar/backend/auth-implementation.md)).
 
 ## التشغيل للتطوير
 
