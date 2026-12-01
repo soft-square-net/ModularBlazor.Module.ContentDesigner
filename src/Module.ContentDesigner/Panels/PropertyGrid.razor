@@ -1,0 +1,105 @@
+@*
+  A property grid, like Visual Studio's Properties window: a header naming the selected object, categories that fold
+  (PropCategory), rows of a name and a value (PropRow) with a divider between the two columns that can be dragged, and a
+  description bar at the bottom with the name and help of the row last focused or clicked. Wide rows (long text, lists)
+  put their value under the name, across the grid.
+*@
+
+<div class="cd-pg" style="--cd-pg-name: @(_nameWidth)px">
+  @if (Title is not null)
+  {
+    <div class="cd-pg__head">
+      <span class="cd-pg__object">@Title</span>
+      @if (Kind is not null)
+      {
+        <span class="cd-pg__kind">@Kind</span>
+      }
+    </div>
+  }
+  <div class="cd-pg__frame">
+    <div class="cd-pg__body">
+      <CascadingValue Value="this" IsFixed="true">
+        @ChildContent
+      </CascadingValue>
+    </div>
+    <div class="cd-pg__divider" role="separator" aria-orientation="vertical" aria-label="@L["Resize the name column"]"
+         title="@L["Drag to resize the name column"]" @onpointerdown="StartDrag"></div>
+  </div>
+  <div class="cd-pg__desc" aria-live="polite">
+    @if (_descName is not null)
+    {
+      <strong>@_descName</strong>
+      @if (_descText is { Length: > 0 })
+      {
+        <p>@_descText</p>
+      }
+    }
+  </div>
+  @if (_dragging)
+  {
+    @* While dragging, a layer over the page takes the pointer, so the drag goes on outside the grid. *@
+    <div class="cd-pg__drag" @onpointermove="Drag" @onpointerup="EndDrag" @onpointerleave="EndDrag"></div>
+  }
+</div>
+
+@code {
+  /// <summary>The selected object's name (null: no header).</summary>
+  [Parameter] public string? Title { get; set; }
+
+  /// <summary>What it is ("Content · Heading", "Region", "View").</summary>
+  [Parameter] public string? Kind { get; set; }
+
+  [Parameter] public RenderFragment? ChildContent { get; set; }
+
+  private static readonly bool Rtl = System.Globalization.CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft;
+  private readonly HashSet<string> _folded = new(StringComparer.Ordinal);
+  private double _nameWidth = 120;
+  private bool _dragging;
+  private double _startX;
+  private double _startWidth;
+  private string? _descName;
+  private string? _descText;
+
+  /// <summary>Whether a category is folded.</summary>
+  public bool IsFolded(string key) => _folded.Contains(key);
+
+  /// <summary>Folds or opens a category.</summary>
+  public void Toggle(string key)
+  {
+    if (!_folded.Remove(key)) _folded.Add(key);
+    StateHasChanged();
+  }
+
+  /// <summary>Folds a category the first time it is shown (one that starts folded).</summary>
+  public void FoldOnce(string key)
+  {
+    if (_seen.Add(key)) _folded.Add(key);
+  }
+
+  private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
+
+  /// <summary>Shows a row's name and help in the description bar.</summary>
+  public void Describe(string name, string? text)
+  {
+    if (_descName == name && _descText == text) return;
+    _descName = name;
+    _descText = text;
+    StateHasChanged();
+  }
+
+  private void StartDrag(PointerEventArgs e)
+  {
+    _dragging = true;
+    _startX = e.ClientX;
+    _startWidth = _nameWidth;
+  }
+
+  private void Drag(PointerEventArgs e)
+  {
+    if (!_dragging) return;
+    var delta = (e.ClientX - _startX) * (Rtl ? -1 : 1);
+    _nameWidth = Math.Clamp(_startWidth + delta, 60, 400);
+  }
+
+  private void EndDrag() => _dragging = false;
+}

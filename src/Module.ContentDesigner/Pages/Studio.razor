@@ -417,8 +417,8 @@
   }
 
   /// <summary>
-  /// The first arrangement: contents, structure, toolbox and explorer on the left; the designer and output in the centre
-  /// over problems and activity; properties and JSON-LD on the right. Other modules' panels join the area they asked for.
+  /// The first arrangement: contents, structure and explorer on the left; the designer (with Properties and Toolbox in
+  /// its own dock) and output in the centre over problems and activity; workflow and JSON-LD on the right. Other modules' panels join the area they asked for.
   /// </summary>
   private static object DefaultLayout(IReadOnlyList<ShellContribution> panels)
   {
@@ -448,6 +448,7 @@
     if (_dock is null) return;
     try { await _dock.InvokeVoidAsync("resetLayout"); }
     catch (JSException) { }
+    await DesignerPanel.RequestResetAsync(); // the Designer panel's own dock (Properties, Toolbox) too
   }
 
   // ───────────── hot reload ─────────────

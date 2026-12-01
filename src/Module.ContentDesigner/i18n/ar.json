@@ -522,5 +522,17 @@
   "The content is removed from the post. It stays in the library.": "أُزيل المحتوى من المنشور. يبقى في المكتبة.",
   "Someone changed this content in Content meanwhile; it is reloaded. Edit it again.": "غيّر شخص ما هذا المحتوى في المحتوى في هذه الأثناء؛ أُعيد تحميله. عدّله مرة أخرى.",
   "Content refused the values: see Problems.": "رفض المحتوى القيم: راجع المشكلات.",
-  "The content is saved.": "حُفظ المحتوى."
+  "The content is saved.": "حُفظ المحتوى.",
+  "No panels to show.": "لا لوحات لعرضها.",
+  "Layout": "التخطيط",
+  "Parent": "الأصل",
+  "Its place among its siblings, in this view only.": "موضعه بين أشقائه، في هذا العرض فقط.",
+  "How many of the 12 columns it takes, in this view.": "كم عمودًا من الأعمدة الاثني عشر يشغل، في هذا العرض.",
+  "Actions": "إجراءات",
+  "View": "العرض",
+  "Part": "جزء",
+  "Show another view's design instead of one of its own.": "اعرض تصميم عرض آخر بدلًا من تصميم خاص به.",
+  "Resize the name column": "تغيير عرض عمود الاسم",
+  "Drag to resize the name column": "اسحب لتغيير عرض عمود الاسم",
+  "Canvas": "لوحة الرسم"
 }
