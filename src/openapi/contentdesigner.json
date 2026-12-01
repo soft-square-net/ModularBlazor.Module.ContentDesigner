@@ -727,6 +727,73 @@
         }
       }
     },
+    "/api/contentdesigner/posts/{postId}/contents/{contentId}": {
+      "delete": {
+        "tags": [
+          "Designs"
+        ],
+        "summary": "Remove a content from the post (Content's detach, at the post's version; 409 when the post changed). The content stays in the library. Returns the workspace.",
+        "operationId": "ContentDesigner_DetachContent",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "contentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "postVersion",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "culture",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/contentdesigner/posts/{postId}/text": {
       "put": {
         "tags": [
@@ -751,6 +818,77 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TextEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contentdesigner/posts/{postId}/contents/{contentId}/values": {
+      "put": {
+        "tags": [
+          "Designs"
+        ],
+        "summary": "Save the values of one content of the post through Content, as one revision (409 when they changed meanwhile). Returns the workspace.",
+        "operationId": "ContentDesigner_EditContentValues",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "contentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentValuesEdit"
               }
             }
           },
@@ -1790,6 +1928,25 @@
           }
         }
       },
+      "ContentValuesEdit": {
+        "required": [
+          "values"
+        ],
+        "type": "object",
+        "properties": {
+          "values": {
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "before": { },
+          "culture": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "style": { }
+        }
+      },
       "DefaultRequest": {
         "type": "object",
         "properties": {
@@ -2161,6 +2318,57 @@
           "more": {
             "type": "boolean"
           }
+        }
+      },
+      "FieldValueForm": {
+        "type": "object",
+        "properties": {
+          "helpText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "maxLength": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "minimum": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "maximum": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "options": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "accept": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "lookup": { }
         }
       },
       "JsonElement": { },
@@ -3186,6 +3394,28 @@
           },
           "label": {
             "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "default": "Text"
+          },
+          "required": {
+            "type": "boolean",
+            "default": false
+          },
+          "multiple": {
+            "type": "boolean",
+            "default": false
+          },
+          "form": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FieldValueForm"
+              }
+            ]
           }
         }
       },

@@ -173,11 +173,20 @@
         </span>
       </section>
 
+      @if (DesignEditor.IsContent(id))
+      {
+        <ContentValuesForm Session="Session" ContentId="@id[8..]" />
+      }
+
       <section class="cd-section">
         @if (isRegion)
         {
           <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small"
                   @onclick="() => Remove(id)">@L["Remove the region"]</button>
+        }
+        else if (DesignEditor.IsContent(id))
+        {
+          @ContentRemoval(id)
         }
         else
         {
@@ -205,6 +214,11 @@
           </div>
         }
       </section>
+      @if (DesignEditor.IsContent(missing) && Session.Workspace?.Contents.Any(c => c.ContentId == missing[8..]) == true)
+      {
+        <ContentValuesForm Session="Session" ContentId="@missing[8..]" />
+        <section class="cd-section">@ContentRemoval(missing)</section>
+      }
     }
     else
     {
@@ -239,6 +253,49 @@
     if (string.IsNullOrEmpty(regionId)) return;
     var view = Session!.View;
     Session.Edit(v => DesignEditor.Place(v, view, part, regionId), part);
+  }
+
+  private string? _confirmDetach;
+
+  /// <summary>
+  /// A content's two ways out: hide it in this view (the other views keep it; Delete on the canvas does the same), or
+  /// remove it from the post (all views; it stays in the library), after a confirm.
+  /// </summary>
+  private RenderFragment ContentRemoval(string id) => __builder =>
+  {
+    var view = Session!.View;
+    <span class="cd-buttons">
+      <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@Session.Locked"
+              title="@L["The other views keep it. Delete on the canvas does the same."]"
+              @onclick="() => Hide(id)">@L["Hide in this view"]</button>
+      @if (_confirmDetach == id)
+      {
+        <span class="cd-confirm" role="alert">
+          @L["Remove it from the post in every view? It stays in the library."]
+          <button type="button" class="mud-button-root mud-button-filled mud-button-error mud-button-small" disabled="@Session.Busy"
+                  @onclick="() => DetachAsync(id)">@L["Remove"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => _confirmDetach = null">@L["Cancel"]</button>
+        </span>
+      }
+      else
+      {
+        <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" disabled="@Session.Locked"
+                @onclick="() => _confirmDetach = id">@L["Remove from the post"]</button>
+      }
+    </span>
+  };
+
+  private void Hide(string id)
+  {
+    var view = Session!.View;
+    if (Session.Edit(v => DesignEditor.Hide(v, view, id))) Session.Select(null);
+  }
+
+  private async Task DetachAsync(string id)
+  {
+    _confirmDetach = null;
+    try { await Session!.DetachAsync(id[8..]); }
+    catch (Exception e) when (e is not OperationCanceledException) { /* the session shows why */ }
   }
 
   private void Remove(string id)

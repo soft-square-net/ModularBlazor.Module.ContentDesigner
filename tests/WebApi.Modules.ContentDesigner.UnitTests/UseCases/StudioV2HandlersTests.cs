@@ -142,7 +142,7 @@ public class StudioV2HandlersTests
     {
         var result = await Workspaces().Handle(new GetWorkspaceQuery(7), Ct);
         var fields = result.Value.BlockFields.ShouldNotBeNull();
-        fields["block.image"].ShouldBe([new WorkspaceBlockValue("image", "Image"), new WorkspaceBlockValue("alt", "Alt")]);
+        fields["block.image"].ShouldBe([new WorkspaceBlockValue("image", "Image", "Asset", Required: true), new WorkspaceBlockValue("alt", "Alt", Required: true)]);
         fields.Keys.ShouldContain("block.video");
     }
 

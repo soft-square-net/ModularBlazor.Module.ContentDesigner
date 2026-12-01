@@ -2,7 +2,10 @@
 @*
   The current view as a tree: regions (section, row, column; four deep at most) and the parts placed in them, in display
   order. Add a region at the top or in the selected one; the parts not placed yet can be placed in the selected region.
-  Mobile, Tablet and Desktop share one structure, so adding, removing or moving there changes all three; AMP has its own.
+  Mobile, Tablet and Desktop share one structure, so adding, removing or moving to another region changes all three; AMP
+  has its own. Reordering is per view: drag a row (onto the top of a row: before it; the bottom of a part: after it; the
+  rest of a region: at its end), or the ↑↓ buttons of the selected row, or Alt+↑/↓. Only the current view changes, so
+  each view with its own design keeps its own order.
 *@
 
 <div class="cd-panel cd-structure">
@@ -25,7 +28,7 @@
       <p class="cd-hint">@L["One structure for Mobile, Tablet and Desktop; each view orders, sizes, hides and styles it."]</p>
     }
 
-    <ul class="cd-tree" role="tree" aria-label="@L["{0} view", Views.Label(Session.View)]">
+    <ul class="cd-tree" role="tree" aria-label="@L["{0} view", Views.Label(Session.View)]" @onkeydown="Key">
       @Children(design, null, 1)
     </ul>
 
@@ -59,14 +62,31 @@
       var region = isRegion ? DesignEditor.FindRegion(design, DesignEditor.RegionId(id)) : null;
       var placement = isRegion ? null : DesignEditor.FindPlacement(design, id);
       var hidden = region?.Hidden ?? placement?.Hidden ?? false;
-      <li class="cd-tree__item @(Session!.Selected == id ? "is-selected" : "") @(hidden ? "is-hidden" : "")" role="treeitem"
-          aria-level="@level" aria-selected="@(Session.Selected == id)">
-        <button type="button" class="cd-tree__label" @onclick="() => Session.Select(id)">
+      var selected = Session!.Selected == id;
+      <li class="cd-tree__item @(selected ? "is-selected" : "") @(hidden ? "is-hidden" : "") @(_over == id ? "is-drop-" + _where : "")" role="treeitem"
+          aria-level="@level" aria-selected="@selected">
+        <div class="cd-tree__row">
+        <button type="button" class="cd-tree__label" draggable="@((!Session.Locked).ToString().ToLowerInvariant())"
+                @onclick="() => Session.Select(id)"
+                @ondragstart="() => _dragged = id" @ondragend="EndDrag"
+                @ondragover="e => Over(id, isRegion, e)" @ondragover:preventDefault="true"
+                @ondragleave="() => { if (_over == id) _over = null; }"
+                @ondrop="() => Drop(id, isRegion)" @ondrop:preventDefault="true">
           <span class="cd-tree__kind">@(isRegion ? StudioText.RegionKind(region!.Kind) : StudioText.PartKind(id))</span>
           @StudioText.Title(Session, id)
           @if (hidden) { <span class="cd-tag">@L["hidden"]</span> }
           @if ((region?.Span ?? placement?.Span) is { } span) { <span class="cd-tag">@L["span {0}", StudioText.Token(span)]</span> }
         </button>
+        @if (selected && !Session.Locked)
+        {
+          <span class="cd-tree__moves">
+            <button type="button" class="cd-icon-button" title="@L["Earlier in this view (Alt+↑)"]" aria-label="@L["Earlier"]"
+                    @onclick="() => Move(id, -1)">↑</button>
+            <button type="button" class="cd-icon-button" title="@L["Later in this view (Alt+↓)"]" aria-label="@L["Later"]"
+                    @onclick="() => Move(id, 1)">↓</button>
+          </span>
+        }
+        </div>
         @if (isRegion)
         {
           <ul role="group">@Children(design, region!.Id, level + 1)</ul>
@@ -74,6 +94,62 @@
       </li>
     }
   };
+
+  // ───────────── reordering (this view only) ─────────────
+
+  private string? _dragged;
+  private string? _over;
+  private string _where = "before";
+
+  private void Move(string id, int by)
+  {
+    var view = Session!.View;
+    Session.Edit(v => DesignEditor.Move(v, view, id, by), id);
+  }
+
+  private void Key(KeyboardEventArgs e)
+  {
+    if (!e.AltKey || Session?.Selected is not { } id || Session.Locked || id.Length == 0) return;
+    if (e.Key == "ArrowUp") Move(id, -1);
+    else if (e.Key == "ArrowDown") Move(id, 1);
+  }
+
+  /// <summary>Where a drop on a row goes: its top quarter before it; else after a part, or at the end of a region.</summary>
+  private void Over(string target, bool isRegion, DragEventArgs e)
+  {
+    if (_dragged is null || _dragged == target) { _over = null; return; }
+    _over = target;
+    _where = e.OffsetY < 7 ? "before" : isRegion ? "inside" : "after";
+  }
+
+  private void EndDrag()
+  {
+    _dragged = null;
+    _over = null;
+  }
+
+  private void Drop(string target, bool isRegion)
+  {
+    var dragged = _dragged;
+    var where = _where;
+    EndDrag();
+    if (dragged is null || dragged == target || Session?.Current is not { } design) return;
+    var view = Session.View;
+    string? parent;
+    int index;
+    if (where == "inside" && isRegion)
+    {
+      parent = DesignEditor.RegionId(target);
+      index = int.MaxValue / 2;
+    }
+    else
+    {
+      parent = DesignEditor.ParentOf(design, target);
+      var siblings = DesignEditor.Children(design, parent).Where(x => x != dragged).ToList();
+      index = siblings.IndexOf(target) + (where == "after" ? 1 : 0);
+    }
+    Session.Edit(v => DesignEditor.MoveTo(v, view, dragged, parent, index), dragged);
+  }
 
   private IEnumerable<string> Unplaced(DView design)
   {

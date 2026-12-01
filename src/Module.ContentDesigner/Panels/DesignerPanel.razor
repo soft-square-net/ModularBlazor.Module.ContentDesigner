@@ -10,7 +10,7 @@
 
   Gestures: a click selects; drag a block or a region to move it (into another region too); drop items from the Toolbox,
   the Contents tray or the library picker (palette items, data-block-new); Alt+↑/↓ reorders in the current view; Delete
-  takes a part out of the views (an empty region is removed); the bottom-right handle sets the span; Ctrl+Z / Ctrl+Y undo
+  hides a part in the current view (the post keeps it; an empty region is removed); the bottom-right handle sets the span; Ctrl+Z / Ctrl+Y undo
   and redo. The page element is the canvas's root block ("page"), so sections can be dropped between sections.
   Double-click the headline, a Text value of the post, or a heading or text block to edit its text in place: Enter or
   leaving it saves it through Content (Escape cancels). Content decides who may; the other values are edited in Content.
@@ -164,9 +164,7 @@
         Session.Edit(v => DesignEditor.Move(v, view, id, by.GetInt32()), id);
         break;
       case "delete" when id is not null && id != DropPlanner.Page:
-        Session.Edit(v => DesignEditor.IsRegion(id)
-          ? DesignEditor.RemoveRegion(v, view, DesignEditor.RegionId(id))
-          : DesignEditor.Unplace(v, view, id));
+        Session.Edit(v => DesignEditor.Delete(v, view, id));
         if (Session.Current is { } current && !DesignEditor.Exists(current, id)) Session.Select(null);
         break;
       case "edit" when id is not null && payload.TryGetProperty("text", out var edited) && edited.ValueKind == JsonValueKind.String:
