@@ -117,8 +117,13 @@ BlockTemplate    per block field (block.video ...) and view: inner part order, s
   - Properties: placement and tokens for the view, "copy to view"; content values via `ContentEditorForm` or the
     field's EditorDialog, for the content's owner only.
   - JSON-LD.
-  - Workflow status (added by NewsRoom through the dock-panel contract; see section 9).
-- **Bottom:** Problems, Activity (the post's change feed).
+  - Workflow (this module's own read-only pane, #20): the run's trimmed timeline from Elsa, due times, the NewsRoom
+    project header for those who can open it, and a Diagram button for Elsa Studio's read-only viewer. It reads with the
+    signed-in user's token, so Content, Elsa and NewsRoom each decide what it shows; it adds no route and no right.
+- **Bottom:** Problems (parts with problems are outlined on the canvas, and selecting one narrows the list),
+  Activity (the post's change feed).
+- **On the canvas:** plain Text values and heading or text blocks are edited in place and saved through Content (#13);
+  a content locked by a workflow run stays read only (#19).
 - **Elsa Studio:** its own app (MudBlazor) shown in an iframe pane, for Admin and Workflow Designer only; added by
   NewsRoom, not by this module.
 - **Hot reload** (phase 6a, done): the studio listens on Content's live topic for the post (`content:post:{id}`) through
@@ -173,13 +178,16 @@ Done:
     in no unit is the moderator's (`newsroom.moderate`) and the Desk's (`content.accept` or `content.publish`).
   - Problems also lists `content.validation-failed` (feed, live and 422 `problems`), joined per node.
   - Not done: document templates scoped by category (optional).
+- **Studio additions:** problem marks on the canvas (#12), DynamicFields v2 warnings shown as warnings (#11), plain
+  text edited in place (#13), content locks (#19).
+- **6c. Newsroom** (done): the studio's Publish follows the post's NewsRoom project (#14, #15), and the Workflow pane
+  (#20, section 6). The Workflow pane ended up in this module rather than added by NewsRoom; it only reads, so the
+  rule below (no Elsa logic here) holds.
+- **Platform:** on preview.16 (both pins; see section 10).
 
 Next. These phases depend on the newsroom design and wait for the newsroom build's waves 4-6 ("P2".."P5" are that
 design's phases; wave 4 is Shifts v2 and Content's newsroom core, wave 5 NewsRoom and Elsa, wave 6 the client and going
 live). Wave 4 needs the Organization module released first, and each wave starts with its own plan for approval.
-- **6c. Newsroom panes** (waits for wave 5: NewsRoom P4 and Elsa P5): NewsRoom adds the Workflow status and Elsa Studio
-  panes to the studio through the dock-panel contract; this module owns no Elsa logic. The studio's Publish follows the
-  PostProject's state (section 9).
 - **8. Going live** (waits for wave 6): Site module, AMP and canonical endpoints from each kind's static URL (with
   redirects when a kind's URL changes), then push updates.
 - **Later**: home and section fronts, data-bound blocks, live presence ("who else is editing").
@@ -188,7 +196,8 @@ live). Wave 4 needs the Organization module released first, and each wave starts
 
 The newsroom design (Organization, Shifts v2, NewsRoom, Elsa, live sync; agreed as v5) changes this plan:
 - **No Elsa or routing in this module.** The newsroom activities, routing and publishing pipeline belong to NewsRoom and
-  Elsa. The studio's Workflow status and Elsa Studio panes are dock panels that NewsRoom adds (phase 6c).
+  Elsa. The studio's Workflow status and Elsa Studio panes are dock panels that NewsRoom adds (phase 6c). (Since
+  changed: the Workflow pane is this module's own read-only pane; see section 6.)
   - Pro: no duplicated workflow logic; the dock-panel contract gets its first outside user.
   - Con: those panes wait for NewsRoom P4 and Elsa P5.
 - **Design published ≠ post published.** The studio's Publish publishes the design only, and is enabled only while the
@@ -215,7 +224,7 @@ The newsroom design (Organization, Shifts v2, NewsRoom, Elsa, live sync; agreed 
 ## 10. Known follow-ups
 
 - ModuleTemplate: `tests/Directory.Build.props` pins its own platform version, apart from `global.json`. Bumping one
-  without the other causes NU1605 downgrade errors. This repo pins both to preview.7.
+  without the other causes NU1605 downgrade errors. This repo pins both to preview.16.
 - The playground does not run Elsa yet: it needs its own database, a service client secret and a workflow pool (needed
   before wave 5).
 - The live topic `content:post:{id}` is Content's; whoever its permissions leave out is polled instead.
