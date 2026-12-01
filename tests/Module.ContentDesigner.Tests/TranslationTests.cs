@@ -76,7 +76,7 @@ public partial class TranslationTests
     {
         var keys = InTheSources().Concat(LookedUpByVariable()).ToHashSet(StringComparer.Ordinal);
         foreach (var panel in Module.GetCustomAttributes<DockPanelAttribute>()) keys.Add(panel.Title);
-        keys.Add(Module.GetCustomAttribute<ClientModuleAttribute>()!.NavTitle!); // the menu entry, read at upload
+        foreach (var link in Module.GetCustomAttributes<MenuLinkAttribute>()) keys.Add(link.Title); // the menu entries, read at upload
         return keys;
     }
 
