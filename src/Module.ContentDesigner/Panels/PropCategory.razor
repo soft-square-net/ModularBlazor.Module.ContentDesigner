@@ -1,0 +1,42 @@
+@* A category of a PropertyGrid: a header that folds it, and its rows. *@
+
+<section class="cd-pg__cat @(Folded ? "is-folded" : "")">
+  <button type="button" class="cd-pg__cat-head" aria-expanded="@((!Folded).ToString().ToLowerInvariant())" @onclick="() => Grid?.Toggle(Key)">
+    <span class="cd-pg__caret" aria-hidden="true">@(Folded ? "▸" : "▾")</span>
+    <span>@Title</span>
+    @if (Note is not null)
+    {
+      <span class="cd-pg__note">@Note</span>
+    }
+  </button>
+  @if (!Folded)
+  {
+    <div class="cd-pg__rows">@ChildContent</div>
+  }
+</section>
+
+@code {
+  [CascadingParameter] public PropertyGrid? Grid { get; set; }
+
+  /// <summary>Its key (what stays folded); by default its title.</summary>
+  [Parameter] public string? Id { get; set; }
+
+  [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+  /// <summary>A note after the title (the view the values are for).</summary>
+  [Parameter] public string? Note { get; set; }
+
+  /// <summary>Starts folded (the first time it is shown).</summary>
+  [Parameter] public bool StartFolded { get; set; }
+
+  [Parameter] public RenderFragment? ChildContent { get; set; }
+
+  private string Key => Id ?? Title;
+
+  private bool Folded => Grid?.IsFolded(Key) == true;
+
+  protected override void OnParametersSet()
+  {
+    if (StartFolded) Grid?.FoldOnce(Key);
+  }
+}

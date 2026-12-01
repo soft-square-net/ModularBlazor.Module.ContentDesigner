@@ -9,6 +9,12 @@ public static class StudioKeys
     /// <summary>The studio key dock panels name in <c>ForStudio</c>.</summary>
     public const string Studio = "contentdesigner";
 
+    /// <summary>
+    /// The studio key of the Designer panel's own dock (DesignerPanel): the canvas, and the panes beside it (Properties
+    /// at the start, Toolbox at the end). Other modules can add panels there too.
+    /// </summary>
+    public const string Designer = "contentdesigner.designer";
+
     /// <summary>The page context key the studio sets to the open post's id (Content owns the entity, so its key).</summary>
     public const string Post = "content.post";
 }

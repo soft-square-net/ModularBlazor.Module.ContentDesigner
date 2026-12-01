@@ -1,8 +1,8 @@
 @using soft.square.net.ModularBlazor.Abstractions.Lookups
 @inject IModuleDialogs Dialogs
 @*
-  The Properties panel's "Content" section: the selected content's values, an input per value of its field
-  (DynamicFields). Text, numbers, dates and options are typed; Asset, Keyword and Term values open their module's picker;
+  The Properties panel's "Content" category (first in its property grid): the selected content's values, a row per value
+  of its field (DynamicFields), the input filling the value column; long text and lists take the whole row. Text, numbers, dates and options are typed; Asset, Keyword and Term values open their module's picker;
   a Lookup value searches its lookup. Apply saves them through Content as one revision (Content decides who may, and
   checks them); Cancel puts the form back. "Open the editor" opens DynamicFields' Edit content dialog (every input,
   pickers and lookups of the field, and the node's style) and saves what it answers, style included. A recursive or picker lookup is edited there.
@@ -10,41 +10,41 @@
 
 @if (_form is { } form)
 {
-  <section class="cd-section cd-values">
-    <h3 class="cd-section__title">@L["Content"] <span class="cd-muted">(@StudioText.Field(form.FieldKey))</span></h3>
+  <PropCategory Id="content" Title="@L["Content"]" Note="@StudioText.Field(form.FieldKey)">
     @if (Session.Locked)
     {
-      <p class="cd-hint">@L["The post is read only now: you may not change it."]</p>
+      <p class="cd-pg__notice">@L["The post is read only now: you may not change it."]</p>
     }
     @foreach (var value in form.Values)
     {
       var def = value.Def;
       var id = $"cd-value-{_uid}-{def.Key}";
       var issue = Issue(def.Key);
-      <div class="cd-value @(issue is null ? "" : "is-invalid")" @key="value">
+      var wide = value.Editable && value.Lookup is null
+        && (value.Kind == "RichText" || (value.Multiple && Picker(value.Kind) is null && value.Kind != "Choice") || (value.Multiple && value.Kind == "Choice"));
+      <PropRow @key="value" Name="@def.Label" For="@id" Required="value.Required" Wide="wide" Invalid="issue is not null"
+               Description="@(issue ?? def.Form?.HelpText)">
         @if (value.Kind == "Boolean" && !value.Multiple)
         {
-          <label class="cd-check"><input id="@id" type="checkbox" checked="@value.Flag" disabled="@ReadOnly"
-                                         @onchange="e => value.Flag = e.Value is true" /> @def.Label</label>
+          <input id="@id" type="checkbox" class="cd-pg__check" checked="@value.Flag" disabled="@ReadOnly"
+                 @onchange="e => value.Flag = e.Value is true" />
         }
-        else
+        else if (!value.Editable)
         {
-          <label class="cd-label" for="@id">@def.Label@(value.Required ? " *" : "")</label>
-          @if (!value.Editable)
-          {
-            <p class="cd-hint">@L["Edit this value in the editor."]</p>
-          }
-          else if (value.Lookup is { } lookup)
-          {
-            var parentKey = lookup.ParentProperty is { } parent ? form.Values.FirstOrDefault(v => v.Def.Key == parent)?.Picked?.Key : null;
-            <LookupAutocomplete Lookup="@lookup.Key" Fields="@lookup.SearchFields" Parent="@parentKey" MinChars="@lookup.MinChars"
-                                Multiple="@value.Multiple" Disabled="@(ReadOnly || (lookup.ParentProperty is not null && parentKey is null))"
-                                Value="@value.Picked" ValueChanged="item => value.Picked = item"
-                                Values="@value.Picks" ValuesChanged="items => value.Picks = items" />
-          }
-          else if (Picker(value.Kind) is not null)
-          {
-            <div class="cd-picks" id="@id">
+          <span class="cd-muted">@L["Edit this value in the editor."]</span>
+        }
+        else if (value.Lookup is { } lookup)
+        {
+          var parentKey = lookup.ParentProperty is { } parent ? form.Values.FirstOrDefault(v => v.Def.Key == parent)?.Picked?.Key : null;
+          <LookupAutocomplete Lookup="@lookup.Key" Fields="@lookup.SearchFields" Parent="@parentKey" MinChars="@lookup.MinChars"
+                              Multiple="@value.Multiple" Disabled="@(ReadOnly || (lookup.ParentProperty is not null && parentKey is null))"
+                              Value="@value.Picked" ValueChanged="item => value.Picked = item"
+                              Values="@value.Picks" ValuesChanged="items => value.Picks = items" />
+        }
+        else if (Picker(value.Kind) is not null)
+        {
+          <div class="cd-pg__picks">
+            <span class="cd-picks" id="@id">
               @foreach (var picked in value.Ids)
               {
                 <span class="cd-tag" title="@picked">@Name(value, picked)</span>
@@ -53,93 +53,87 @@
               {
                 <span class="cd-muted">@L["(none)"]</span>
               }
-            </div>
-            <span class="cd-buttons">
-              <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" disabled="@(ReadOnly || Picker(value.Kind) is not { Length: > 0 })"
-                      title="@(Picker(value.Kind) is { Length: > 0 } ? null : L["No module you can use offers a picker for it."].Value)"
-                      @onclick="() => PickAsync(value)">@L["Choose…"]</button>
-              @if (value.Ids.Count > 0)
-              {
-                <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@ReadOnly"
-                        @onclick="() => value.Pick([])">@L["Clear"]</button>
-              }
             </span>
-          }
-          else if (value.Kind == "Choice" && def.Form?.Options is { } options)
-          {
-            @if (value.Multiple)
+            <button type="button" class="cd-pg__ellipsis" disabled="@(ReadOnly || Picker(value.Kind) is not { Length: > 0 })"
+                    title="@(Picker(value.Kind) is { Length: > 0 } ? L["Choose…"].Value : L["No module you can use offers a picker for it."].Value)"
+                    aria-label="@L["Choose…"]" @onclick="() => PickAsync(value)">…</button>
+            @if (value.Ids.Count > 0)
             {
-              <div class="cd-choices" id="@id">
-                @foreach (var option in options)
-                {
-                  <label class="cd-check"><input type="checkbox" checked="@value.Items.Contains(option)" disabled="@ReadOnly"
-                                                 @onchange="e => Toggle(value, option, e.Value is true)" /> @option</label>
-                }
-              </div>
+              <button type="button" class="cd-pg__ellipsis" disabled="@ReadOnly" title="@L["Clear"]" aria-label="@L["Clear"]"
+                      @onclick="() => value.Pick([])">✕</button>
             }
-            else
-            {
-              <select id="@id" class="cd-select" value="@value.Value" disabled="@ReadOnly" @onchange="e => value.Value = e.Value as string ?? string.Empty">
-                <option value="">@(value.Required ? L["Choose…"] : L["(none)"])</option>
-                @foreach (var option in options)
-                {
-                  <option value="@option">@option</option>
-                }
-              </select>
-            }
-          }
-          else if (value.Multiple)
+          </div>
+        }
+        else if (value.Kind == "Choice" && def.Form?.Options is { } options)
+        {
+          @if (value.Multiple)
           {
-            @for (var i = 0; i < value.Items.Count; i++)
-            {
-              var index = i;
-              <div class="cd-row cd-item">
-                <input class="cd-input" type="@InputType(value.Kind)" step="@Step(value.Kind)" maxlength="@def.Form?.MaxLength" dir="auto"
-                       value="@value.Items[index]" disabled="@ReadOnly" aria-label="@def.Label"
-                       @onchange="e => value.Items[index] = e.Value?.ToString() ?? string.Empty" />
-                <button type="button" class="mud-button-root mud-button-text mud-button-small" aria-label="@L["Remove"]" disabled="@ReadOnly"
-                        @onclick="() => value.Items.RemoveAt(index)">✕</button>
-              </div>
-            }
-            <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" disabled="@ReadOnly"
-                    @onclick="() => value.Items.Add(string.Empty)">@L["Add"]</button>
-          }
-          else if (value.Kind == "RichText")
-          {
-            <textarea id="@id" class="cd-input cd-textarea" rows="4" maxlength="@def.Form?.MaxLength" dir="auto" disabled="@ReadOnly"
-                      @bind="value.Value"></textarea>
+            <div class="cd-choices" id="@id">
+              @foreach (var option in options)
+              {
+                <label class="cd-check"><input type="checkbox" checked="@value.Items.Contains(option)" disabled="@ReadOnly"
+                                               @onchange="e => Toggle(value, option, e.Value is true)" /> @option</label>
+              }
+            </div>
           }
           else
           {
-            <input id="@id" class="cd-input" type="@InputType(value.Kind)" step="@Step(value.Kind)" maxlength="@def.Form?.MaxLength"
-                   min="@def.Form?.Minimum" max="@def.Form?.Maximum" dir="auto" disabled="@ReadOnly" @bind="value.Value" />
+            <select id="@id" class="cd-pg__input" value="@value.Value" disabled="@ReadOnly" @onchange="e => value.Value = e.Value as string ?? string.Empty">
+              <option value="">@(value.Required ? L["Choose…"] : L["(none)"])</option>
+              @foreach (var option in options)
+              {
+                <option value="@option">@option</option>
+              }
+            </select>
           }
+        }
+        else if (value.Multiple)
+        {
+          @for (var i = 0; i < value.Items.Count; i++)
+          {
+            var index = i;
+            <div class="cd-pg__item">
+              <input class="cd-pg__input" type="@InputType(value.Kind)" step="@Step(value.Kind)" maxlength="@def.Form?.MaxLength" dir="auto"
+                     value="@value.Items[index]" disabled="@ReadOnly" aria-label="@def.Label"
+                     @onchange="e => value.Items[index] = e.Value?.ToString() ?? string.Empty" />
+              <button type="button" class="cd-pg__ellipsis" aria-label="@L["Remove"]" title="@L["Remove"]" disabled="@ReadOnly"
+                      @onclick="() => value.Items.RemoveAt(index)">✕</button>
+            </div>
+          }
+          <button type="button" class="cd-pg__add" disabled="@ReadOnly" @onclick="() => value.Items.Add(string.Empty)">+ @L["Add"]</button>
+        }
+        else if (value.Kind == "RichText")
+        {
+          <textarea id="@id" class="cd-pg__input cd-pg__textarea" rows="4" maxlength="@def.Form?.MaxLength" dir="auto" disabled="@ReadOnly"
+                    @bind="value.Value"></textarea>
+        }
+        else
+        {
+          <input id="@id" class="cd-pg__input" type="@InputType(value.Kind)" step="@Step(value.Kind)" maxlength="@def.Form?.MaxLength"
+                 min="@def.Form?.Minimum" max="@def.Form?.Maximum" dir="auto" disabled="@ReadOnly" @bind="value.Value" />
         }
         @if (issue is not null)
         {
-          <p class="cd-error" role="alert">@issue</p>
+          <span class="cd-error cd-pg__issue" role="alert">@issue</span>
         }
-        else if (def.Form?.HelpText is { Length: > 0 } help)
-        {
-          <p class="cd-hint">@help</p>
-        }
-      </div>
+      </PropRow>
+    }
+    @if (Dialogs.IsAvailable(EditorDialog))
+    {
+      @* After the last value, across the grid: DynamicFields' full editor of the content. *@
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small cd-pg__wide-button" disabled="@(ReadOnly || _saving)"
+              title="@L["DynamicFields' editor: every value of the field, with its pickers and lookups"]" @onclick="OpenEditorAsync">@L["Open the editor"]</button>
     }
     @if (_message is { } message)
     {
-      <p class="cd-error" role="alert">@message</p>
+      <p class="cd-error cd-pg__notice" role="alert">@message</p>
     }
-    <span class="cd-buttons">
+    <div class="cd-pg__actions">
       <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small"
               disabled="@(ReadOnly || _saving || !form.Dirty)" @onclick="ApplyAsync">@L["Apply"]</button>
       <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@(_saving || !form.Dirty)" @onclick="Cancel">@L["Cancel"]</button>
-      @if (Dialogs.IsAvailable(EditorDialog))
-      {
-        <button type="button" class="mud-button-root mud-button-outlined mud-button-small" disabled="@(ReadOnly || _saving)"
-                title="@L["DynamicFields' editor: every value of the field, with its pickers and lookups"]" @onclick="OpenEditorAsync">@L["Open the editor"]</button>
-      }
-    </span>
-  </section>
+    </div>
+  </PropCategory>
 }
 
 @code {

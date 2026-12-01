@@ -31,6 +31,9 @@
 .cd-contents__filters { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 4px; }
 .cd-stage--work { border-color: var(--mud-palette-primary); color: var(--mud-palette-primary); }
 .cd-studio__dock > .mud-dock { height: 100%; }
+/* The Designer panel's own dock: canvas, Properties (start), Toolbox (end). */
+.cd-designer-dock { height: 100%; min-height: 0; position: relative; }
+.cd-designer-dock > .mud-dock { height: 100%; }
 .cd-views { display: inline-flex; border: 1px solid var(--mud-palette-lines-default); border-radius: var(--mud-default-borderradius, 8px); overflow: hidden; }
 .cd-views__tab { border: 0; background: transparent; color: inherit; padding: 4px 10px; cursor: pointer; font: inherit; }
 .cd-views__tab + .cd-views__tab { border-inline-start: 1px solid var(--mud-palette-lines-default); }
@@ -111,12 +114,14 @@
 .cd-confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .cd-tree__kind { color: var(--mud-palette-text-secondary); font-size: .75rem; min-width: 5em; }
 
-.cd-designer { display: flex; flex-direction: column; gap: 6px; height: 100%; }
+/* Its own stacking context: the canvas's z-indexes stay inside, under the docks' fly-outs. */
+.cd-designer { display: flex; flex-direction: column; gap: 6px; height: 100%; isolation: isolate; }
 .cd-canvas { flex: 1; min-height: 360px; }
 .cd-code { flex: 1; min-height: 240px; border: 1px solid var(--mud-palette-lines-default); border-radius: 4px; overflow: hidden; }
 .cd-code > .mud-monaco { height: 100%; }
 /* The host's panel root and MudDock's wrapper take the pane's height, so a studio panel fills it. */
-.mud-dock-blazor:has(> .mb-module-panel > .cd-panel), .mb-module-panel:has(> .cd-panel) { height: 100%; }
+.mud-dock-blazor:has(> .mb-module-panel > :is(.cd-panel, .cd-designer, .cd-designer-dock)),
+.mb-module-panel:has(> :is(.cd-panel, .cd-designer, .cd-designer-dock)) { height: 100%; }
 .cd-template { flex-wrap: wrap; }
 .cd-template .cd-list__main { flex-basis: 100%; }
 
@@ -248,3 +253,66 @@ body.mud-canvas-dragging .cd-palette { cursor: grabbing; }
 .cd-chip__kind, .cd-chip__where { font-size: .7rem; color: var(--mud-palette-text-secondary); white-space: nowrap; }
 .cd-chip__kind::before, .cd-chip__where::before { content: "· "; }
 @media (prefers-reduced-motion: reduce) { .cd-tile { transition: none; } }
+
+/* The Properties panel: a property grid in the manner of Visual Studio's (PropertyGrid, PropCategory, PropRow). */
+.cd-panel.cd-properties { padding: 0; gap: 0; overflow: hidden; }
+.cd-pg { display: flex; flex-direction: column; height: 100%; min-height: 0; font-size: .8125rem; }
+.cd-pg__head { display: flex; align-items: baseline; gap: 8px; padding: 6px 8px; border-block-end: 1px solid var(--mud-palette-lines-default);
+  background: var(--mud-palette-background-gray, var(--mud-palette-background)); }
+.cd-pg__object { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-pg__kind { color: var(--mud-palette-text-secondary); font-size: .75rem; }
+.cd-pg__frame { position: relative; flex: 1; min-height: 0; }
+.cd-pg__body { position: absolute; inset: 0; overflow: auto; }
+.cd-pg__divider { position: absolute; inset-block: 0; inset-inline-start: calc(var(--cd-pg-name) - 3px); width: 6px; cursor: col-resize; z-index: 1; }
+.cd-pg__divider:hover { background: var(--mud-palette-primary-hover, rgba(0,0,0,.08)); }
+.cd-pg__drag { position: fixed; inset: 0; z-index: 2000; cursor: col-resize; }
+.cd-pg__cat + .cd-pg__cat { border-block-start: 1px solid var(--mud-palette-lines-default); }
+.cd-pg__cat-head { position: relative; z-index: 2; display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 6px; border: 0; font: inherit; font-weight: 600;
+  text-align: start; cursor: pointer; color: var(--mud-palette-text-primary); background: var(--mud-palette-background-gray, var(--mud-palette-action-default-hover)); }
+.cd-pg__cat-head:hover { background: var(--mud-palette-action-default-hover); }
+.cd-pg__caret { width: 1em; color: var(--mud-palette-text-secondary); }
+.cd-pg__note { margin-inline-start: auto; font-weight: 400; color: var(--mud-palette-text-secondary); font-size: .75rem;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-pg__rows { display: flex; flex-direction: column; }
+.cd-pg__rows > .cd-pg__notice, .cd-pg__rows > .cd-pg__wide-button, .cd-pg__rows > .cd-pg__actions { margin: 4px 6px; }
+.cd-pg__row { display: grid; grid-template-columns: var(--cd-pg-name) minmax(0, 1fr); align-items: stretch; min-height: 26px;
+  border-block-end: 1px solid var(--mud-palette-lines-default); }
+.cd-pg__row:focus-within { background: var(--mud-palette-primary-hover, rgba(0,0,0,.04)); }
+.cd-pg__name { display: flex; align-items: center; padding: 2px 8px 2px 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--mud-palette-text-primary); border-inline-end: 1px solid var(--mud-palette-lines-default); }
+.cd-pg__value { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; padding: 1px 2px; }
+.cd-pg__row--wide { grid-template-columns: minmax(0, 1fr); }
+.cd-pg__row--wide > .cd-pg__name { border-inline-end: 0; padding-block: 4px 0; }
+.cd-pg__row--wide > .cd-pg__value { padding: 2px 6px 6px 22px; }
+.cd-pg__row.is-invalid > .cd-pg__name { color: var(--mud-palette-error); }
+.cd-pg__row.is-invalid .cd-pg__input { outline: 1px solid var(--mud-palette-error); }
+.cd-pg__input { box-sizing: border-box; width: 100%; min-width: 0; font: inherit; padding: 2px 4px; color: var(--mud-palette-text-primary);
+  background: transparent; border: 1px solid transparent; border-radius: 2px; }
+.cd-pg__input:hover { border-color: var(--mud-palette-lines-inputs, var(--mud-palette-lines-default)); }
+.cd-pg__input:focus { outline: none; border-color: var(--mud-palette-primary); background: var(--mud-palette-surface); }
+.cd-pg__input:disabled { color: var(--mud-palette-text-disabled); }
+select.cd-pg__input option { background: var(--mud-palette-surface); color: var(--mud-palette-text-primary); }
+.cd-pg__row--wide .cd-pg__input { border-color: var(--mud-palette-lines-inputs, var(--mud-palette-lines-default)); background: var(--mud-palette-surface); }
+.cd-pg__textarea { resize: vertical; min-height: 4.5em; }
+.cd-pg__check { margin: 0 4px; align-self: flex-start; }
+.cd-pg__text { padding: 2px 4px; color: var(--mud-palette-text-secondary); }
+.cd-pg__picks { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.cd-pg__picks > .cd-picks { flex: 1; min-width: 0; margin: 0; padding-inline-start: 4px; }
+.cd-pg__item { display: flex; align-items: center; gap: 2px; }
+.cd-pg__item > .cd-pg__input { flex: 1; }
+.cd-pg__stepper { display: inline-flex; gap: 2px; }
+.cd-pg__ellipsis { flex: none; min-width: 22px; height: 22px; padding: 0 4px; font: inherit; line-height: 1; cursor: pointer; color: var(--mud-palette-text-primary);
+  background: var(--mud-palette-action-default-hover); border: 1px solid var(--mud-palette-lines-inputs, var(--mud-palette-lines-default)); border-radius: 2px; }
+.cd-pg__ellipsis:hover:not(:disabled) { border-color: var(--mud-palette-primary); }
+.cd-pg__ellipsis:disabled { opacity: .5; cursor: default; }
+.cd-pg__add { align-self: flex-start; padding: 0 4px; border: 0; background: transparent; font: inherit; color: var(--mud-palette-primary); cursor: pointer; }
+.cd-pg__add:disabled { opacity: .5; cursor: default; }
+.cd-pg__wide-button { display: flex; justify-content: center; width: calc(100% - 12px); box-sizing: border-box; }
+.cd-pg__form { display: flex; flex-direction: column; gap: 4px; }
+.cd-pg__form > .cd-pg__wide-button { width: 100%; }
+.cd-pg__issue { font-size: .75rem; padding-inline: 4px; }
+.cd-pg__notice { margin: 4px 6px; color: var(--mud-palette-text-secondary); }
+.cd-pg__actions { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.cd-pg__desc { flex: none; min-height: 3.6em; max-height: 8em; overflow: auto; padding: 4px 8px; border-block-start: 1px solid var(--mud-palette-lines-default);
+  background: var(--mud-palette-background-gray, var(--mud-palette-background)); }
+.cd-pg__desc p { margin: 2px 0 0; color: var(--mud-palette-text-secondary); }
