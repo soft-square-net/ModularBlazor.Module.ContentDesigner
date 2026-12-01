@@ -1,9 +1,10 @@
-@inherits StudioPanelBase
+@inherits ThumbPanelBase
 @*
-  The contents tray: every content attached to the post (Content's shared library) with its unit, stage and
-  assignee (names from Organization), filtered by stage and unit, and whether the current view places it by name, shows it through "items", or not at all; then the post's
-  own values (the kind's root values). Click to select; drag one onto the canvas to place it there. Contents a section
-  changed since the post was opened are marked. "Add existing content…" opens the library picker (Content's shared library).
+  The contents tray: every content attached to the post (Content's shared library) as a tile with its picture (the
+  content rendered alone, as the page draws it), unit, stage and assignee (names from Organization), filtered by stage
+  and unit, and whether the current view places it by name, shows it through "items", or not at all; then the post's
+  own values (the kind's root values) as chips. Click to select; drag one onto the canvas to place it there. Contents a
+  section changed since the post was opened are marked. "Add existing content…" opens the library picker.
 *@
 
 <div class="cd-panel cd-contents">
@@ -46,18 +47,22 @@
           </select>
         </div>
       }
-      <ul class="cd-list" role="listbox" aria-label="@L["Contents"]">
+      <ul class="cd-tiles" role="listbox" aria-label="@L["Contents"]">
         @foreach (var content in workspace.Contents.Where(Shows).OrderBy(c => c.Order))
         {
           var id = "content:" + content.ContentId;
           var placed = DesignEditor.FindPlacement(design, id);
           var where = placed is not null ? (placed.Hidden ? L["hidden here"] : L["in {0}", placed.RegionId]) : itemsPlaced ? L["via items"] : L["not shown"];
-          <li class="cd-list__item @(Session.Selected == id ? "is-selected" : "") @(Session.ChangedContents.Contains(content.ContentId) ? "is-changed" : "")"
-              role="option" aria-selected="@(Session.Selected == id)" tabindex="0" @attributes="Palette.Attributes(Palette.Part(id))"
+          var missing = placed is null && !itemsPlaced;
+          <li class="cd-tile @(Session.Selected == id ? "is-selected" : "") @(Session.ChangedContents.Contains(content.ContentId) ? "is-changed" : "")"
+              role="option" aria-selected="@(Session.Selected == id)" tabindex="0" @key="content.ContentId" @attributes="Palette.Attributes(Palette.Part(id))"
               @onclick="() => Session.Select(id)" @onkeydown="e => Key(e, id)">
-            <span class="cd-list__main">
-              <span class="cd-list__title">@StudioText.Content(Session, content.ContentId)</span>
-              <span class="cd-list__meta">
+            <BlockThumb Page="StudioThumbs.Content(Session.Document, content.ContentId)" Settings="ThumbSettings"
+                        Placeholder="@StudioText.Field(content.FieldKey)" />
+            <span class="cd-tile__body">
+              <span class="cd-tile__title">@StudioText.Content(Session, content.ContentId)</span>
+              <span class="cd-tile__meta">
+                <span class="cd-tile__where @(missing ? "is-warn" : placed is null ? "" : "is-placed")">@where</span>
                 <span class="@StudioText.StageClass(content.Stage)">@StudioText.Stage(content.Stage)</span>
                 @if (content.UnitId is { } unitId)
                 {
@@ -78,7 +83,6 @@
               }
               @if (content.ReviewNote is { Length: > 0 } note) { <span class="cd-list__note">“@note”</span> }
             </span>
-            <span class="cd-list__where @(placed is null && !itemsPlaced ? "cd-warn" : "")">@where</span>
           </li>
         }
       </ul>
@@ -94,22 +98,20 @@
 
     <section class="cd-section">
       <h3 class="cd-section__title">@L["Post values"] <span class="cd-muted">(<bdi dir="ltr">@workspace.Post.Kind v@(workspace.Post.KindVersion)</bdi>)</span></h3>
-      <ul class="cd-list" role="listbox" aria-label="@L["Post values"]">
+      <ul class="cd-chips" role="listbox" aria-label="@L["Post values"]">
         @foreach (var value in workspace.KindValues)
         {
           var id = "prop:" + value.Key;
           var placed = DesignEditor.FindPlacement(design, id);
-          <li class="cd-list__item @(Session.Selected == id ? "is-selected" : "")" role="option" aria-selected="@(Session.Selected == id)" tabindex="0"
-              @attributes="Palette.Attributes(Palette.Part(id))" @onclick="() => Session.Select(id)" @onkeydown="e => Key(e, id)">
-            <span class="cd-list__main">
-              <span class="cd-list__title">@value.Label</span>
-              <span class="cd-list__meta">
-                <span class="cd-muted">@StudioText.ValueKind(value.Kind)</span>
-                @if (value.Required) { <span class="cd-tag">@L["required"]</span> }
-                @if (value.SchemaProperty is { } schema) { <span class="cd-muted"><bdi dir="ltr">schema.org @schema</bdi></span> }
-              </span>
-            </span>
-            <span class="cd-list__where @(placed is null && value.Required ? "cd-warn" : "")">@(placed is null ? L["not placed"] : placed.Hidden ? L["hidden here"] : L["in {0}", placed.RegionId])</span>
+          var where = placed is null ? L["not placed"] : placed.Hidden ? L["hidden here"] : L["in {0}", placed.RegionId];
+          var state = placed is null ? (value.Required ? "is-warn" : "is-unplaced") : placed.Hidden ? "is-hidden" : "is-placed";
+          <li class="cd-chip @state @(Session.Selected == id ? "is-selected" : "")" role="option" aria-selected="@(Session.Selected == id)" tabindex="0"
+              @key="value.Key" @attributes="Palette.Attributes(Palette.Part(id))" @onclick="() => Session.Select(id)" @onkeydown="e => Key(e, id)"
+              title="@($"{StudioText.ValueKind(value.Kind)}{(value.SchemaProperty is { } schema ? " · schema.org " + schema : "")} · {where}")">
+            <span class="cd-chip__dot" aria-hidden="true"></span>
+            <span class="cd-chip__label">@value.Label@(value.Required ? " *" : "")</span>
+            <span class="cd-chip__kind">@StudioText.ValueKind(value.Kind)</span>
+            <span class="cd-chip__where">@where</span>
           </li>
         }
       </ul>

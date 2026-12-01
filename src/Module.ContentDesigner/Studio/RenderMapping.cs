@@ -96,10 +96,13 @@ public static class RenderMapping
         return links is null ? settings : settings with { Resolve = links.Resolve };
     }
 
-    /// <summary>One block alone, as a page (the library picker's preview): a section holding only that block.</summary>
-    public static PageModel Preview(RenderDocument document, RenderBlock block) =>
+    /// <summary>
+    /// One block alone, as a page (the library picker's preview, the Contents and Toolbox tiles): a section holding only
+    /// that block, with <paramref name="template"/> applied when given.
+    /// </summary>
+    public static PageModel Preview(RenderDocument document, RenderBlock block, RenderBlockTemplate? template = null) =>
         ResponsiveMerge.Single(document with { Contents = [block] }, new RenderView(
-            [new RenderRegion("preview", "Section")], [new RenderPlacement("content:" + block.Id, "preview")]));
+            [new RenderRegion("preview", "Section")], [new RenderPlacement("content:" + block.Id, "preview", BlockTemplate: template)]));
 
     /// <summary>"block.video" → "Video".</summary>
     public static string Label(string fieldKey)
