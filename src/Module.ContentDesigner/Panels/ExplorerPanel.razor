@@ -1,11 +1,12 @@
-@inherits StudioPanelBase
+@inherits ThumbPanelBase
 @*
   The Explorer: the templates the studio works with.
   - Document templates of the post's kind: apply one (all views, or the current view only), save this design as a new
     one, make one the kind's default (new designs start from it). Unsaved edits are saved first.
   - Block templates, by block field and view: rename, delete, edit the inner parts (the field's values in order, each
     shown or hidden), apply to the selected block. A template of the current view and of a field the post uses can be
-    dragged onto a block on the canvas. Fields the post does not use are listed greyed.
+    dragged onto a block on the canvas. Fields the post does not use are listed greyed. Each is a card whose picture is
+    the template applied to a block of its field (StudioThumbs).
 *@
 
 <div class="cd-panel cd-explorer">
@@ -90,7 +91,7 @@
           {
             <div class="cd-tree__group">
               <span class="cd-tag @(byView.Key == Session.View ? "cd-tag--ok" : "")">@(byView.Key.Length == 0 ? "?" : Views.Label(byView.Key))</span>
-              <ul class="cd-list">
+              <ul class="cd-list cd-template-cards">
                 @foreach (var template in byView)
                 {
                   // Not while a form is open in it: a draggable element cannot place a text cursor.
@@ -109,6 +110,8 @@
                     }
                     else
                     {
+                      <BlockThumb Large Page="StudioThumbs.Template(Session.Document, template, SelectedContent)" Settings="ThumbSettings"
+                                  Placeholder="@StudioText.Field(template.FieldKey)" />
                       <span class="cd-list__main">
                         <span class="cd-list__title">@template.Name</span>
                         <span class="cd-list__meta">
@@ -193,6 +196,9 @@
 </div>
 
 @code {
+  /// <summary>The content id of the selected block, if a block is selected (the cards' pictures use it).</summary>
+  private string? SelectedContent => Session?.Selected is { } selected && DesignEditor.IsContent(selected) ? selected[8..] : null;
+
   private static readonly IReadOnlyDictionary<string, object> NoAttributes = new Dictionary<string, object>();
 
   private string _name = "";
