@@ -102,6 +102,7 @@ public sealed class GetWorkspaceHandler(IReadRepository<PostDesign> designs, ICo
 
             var names = await NamesAsync(post, ct);
             var categories = await CategoriesAsync(post, ct);
+            var postTerms = await workbench.TermsAsync(post.Document, postFields, query.Culture, ct);
             var postUnit = names.Unit(post.UnitId);
 
             return new WorkspaceDto(
@@ -112,7 +113,7 @@ public sealed class GetWorkspaceHandler(IReadRepository<PostDesign> designs, ICo
                     c.Order, c.Required, c.Stage, c.SectionId, c.AssigneeId, c.Revision, c.AcceptedRevision, c.PinnedRevision,
                     c.ReviewNote, c.Drift, c.UnitId, names.Unit(c.UnitId)?.NameEn, names.Unit(c.UnitId)?.NameAr, names.Member(c.AssigneeId),
                     c.Lock is { } held ? new WorkspaceLock(held.HolderId, names.Member(held.HolderId), held.ExpiresAt, held.Mine) : null))],
-                workbench.Document(post, postFields, query.Culture, null),
+                workbench.Document(post, postFields, query.Culture, null, postTerms),
                 [.. (postFields.Kind?.Values ?? []).Select(v => new WorkspaceValue(v.Key, v.Label, v.Kind, v.Required, v.SchemaProperty))],
                 styles,
                 design is null ? null : PostDesignDto.From(design),

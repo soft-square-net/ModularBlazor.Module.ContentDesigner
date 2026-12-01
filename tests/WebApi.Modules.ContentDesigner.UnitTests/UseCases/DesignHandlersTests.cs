@@ -231,11 +231,11 @@ public class DesignHandlersTests
         {
             await Handler().Handle(new RenderPublishedQuery("pub-7"), Ct);
             await Handler().Handle(new RenderPublishedQuery("pub-7"), Ct);
-            await _fields.ReceivedWithAnyArgs(1).BuildJsonLdAsync(default!, default, default, default, Ct);
+            await _fields.ReceivedWithAnyArgs(1).BuildJsonLdAsync(default!, default, default, default, default, Ct);
 
             _publishedAt = _publishedAt.AddMinutes(5);
             await Handler().Handle(new RenderPublishedQuery("pub-7"), Ct);
-            await _fields.ReceivedWithAnyArgs(2).BuildJsonLdAsync(default!, default, default, default, Ct);
+            await _fields.ReceivedWithAnyArgs(2).BuildJsonLdAsync(default!, default, default, default, default, Ct);
         }
 
         [Fact]

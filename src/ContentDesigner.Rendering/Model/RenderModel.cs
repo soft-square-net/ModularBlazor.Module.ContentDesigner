@@ -58,8 +58,19 @@ public sealed record RenderAsset(string Url, int? Width = null, int? Height = nu
 public sealed record RenderValue(string Kind, string? Label = null, bool Multiple = false);
 
 /// <summary>
+/// A Keywords concept or a Taxonomies term a value names by id: its name in the page's language and, when the site has
+/// pages for them, its address.
+/// </summary>
+public sealed record RenderTerm(string Name, string? Url = null)
+{
+    /// <summary>The key of <see cref="RenderDocument.Terms"/>: the value's kind (Keyword or Term) and the id.</summary>
+    public static string Key(string kind, string id) => kind + ":" + id;
+}
+
+/// <summary>
 /// The post as the renderer gets it: its root values (<see cref="Root"/>, with <see cref="Values"/> describing them
-/// when known), its contents in reading order, its culture and direction, and its URLs and JSON-LD.
+/// when known), its contents in reading order, its culture and direction, and its URLs and JSON-LD. <see cref="Terms"/>:
+/// the names (and addresses) of the Keyword and Term values, by <see cref="RenderTerm.Key"/>; an id not there is left out.
 /// </summary>
 public sealed record RenderDocument(
     string Kind,
@@ -73,7 +84,8 @@ public sealed record RenderDocument(
     string? AmpUrl = null,
     string? JsonLd = null,
     IReadOnlyDictionary<string, RenderValue>? Values = null,
-    IReadOnlyDictionary<string, RenderAsset>? Assets = null)
+    IReadOnlyDictionary<string, RenderAsset>? Assets = null,
+    IReadOnlyDictionary<string, RenderTerm>? Terms = null)
 {
     /// <summary>Arabic, Hebrew, Persian, Urdu and the other right-to-left languages.</summary>
     public static string DirectionOf(string culture)

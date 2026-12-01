@@ -154,13 +154,14 @@ public class StudioHandlersTests
         var fields = Bench.Fields();
         var workbench = new DesignWorkbench(fields, Substitute.For<IReadRepository<soft.square.net.WebApi.Modules.ContentDesigner.Core.TemplateAggregate.BlockTemplate>>(),
             Microsoft.Extensions.Options.Options.Create(new soft.square.net.WebApi.Modules.ContentDesigner.UseCases.ContentDesignerOptions { SiteBaseUrl = "" }), Bench.Renderer(),
-            Bench.Tenant());
+            Bench.Tenant(), Bench.Terms());
 
         var result = await new CheckDesignHandler(_designs, _content, workbench).Handle(new CheckDesignQuery(7), Ct);
 
         result.IsSuccess.ShouldBeTrue();
         await fields.Received().BuildJsonLdAsync(Arg.Any<System.Text.Json.Nodes.JsonNode>(), Arg.Is<string?>(u => u == null), Arg.Any<string?>(),
-            Arg.Any<IReadOnlyDictionary<string, soft.square.net.ContentDesigner.Rendering.Model.RenderAsset>?>(), Arg.Any<CancellationToken>());
+            Arg.Any<IReadOnlyDictionary<string, soft.square.net.ContentDesigner.Rendering.Model.RenderAsset>?>(),
+            Arg.Any<IReadOnlyDictionary<string, string>?>(), Arg.Any<CancellationToken>());
         DesignWorkbench.JsonLdUrl(new PageAddresses("https://news.example/a", "")).ShouldBe("https://news.example/a");
     }
 

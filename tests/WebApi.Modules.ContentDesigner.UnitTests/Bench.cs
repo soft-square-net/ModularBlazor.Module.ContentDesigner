@@ -34,7 +34,8 @@ public static class Bench
                 : Samples.Block(call.ArgAt<string>(0))));
         fields.ValidateAsync(Arg.Any<JsonNode>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(issues ?? (IReadOnlyList<ContentIssue>)[]));
-        fields.BuildJsonLdAsync(Arg.Any<JsonNode>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<IReadOnlyDictionary<string, RenderAsset>?>(), Arg.Any<CancellationToken>())
+        fields.BuildJsonLdAsync(Arg.Any<JsonNode>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<IReadOnlyDictionary<string, RenderAsset>?>(),
+                Arg.Any<IReadOnlyDictionary<string, string>?>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(jsonLd is null ? null : new JsonLdResult(jsonLd, [])));
         return fields;
     }
@@ -93,14 +94,27 @@ public static class Bench
     /// <summary>The design events over an outbox that only records what is published.</summary>
     public static DesignEvents Events(IIntegrationEvents? outbox = null) => new(outbox ?? Substitute.For<IIntegrationEvents>());
 
+    /// <summary>Keywords and Taxonomies that name these concepts and terms (by default none: neither is installed).</summary>
+    public static ITermsApi Terms(IEnumerable<TermInfo>? concepts = null, IEnumerable<TermInfo>? terms = null)
+    {
+        var api = Substitute.For<ITermsApi>();
+        var byConcept = (concepts ?? []).ToDictionary(c => c.Id, StringComparer.Ordinal);
+        var byTerm = (terms ?? []).ToDictionary(t => t.Id, StringComparer.Ordinal);
+        api.ConceptsAsync(default!, default, default).ReturnsForAnyArgs(call => Task.FromResult<IReadOnlyDictionary<string, TermInfo>>(
+            call.ArgAt<IReadOnlyCollection<string>>(0).Where(byConcept.ContainsKey).ToDictionary(id => id, id => byConcept[id], StringComparer.Ordinal)));
+        api.TermsAsync(default!, default).ReturnsForAnyArgs(call => Task.FromResult<IReadOnlyDictionary<string, TermInfo>>(
+            call.ArgAt<IReadOnlyCollection<string>>(0).Where(byTerm.ContainsKey).ToDictionary(id => id, id => byTerm[id], StringComparer.Ordinal)));
+        return api;
+    }
+
     public static DesignWorkbench Workbench(IFieldsApi? fields = null, IReadRepository<BlockTemplate>? blockTemplates = null,
-        ContentDesignerOptions? options = null, ITenantContext? tenant = null)
+        ContentDesignerOptions? options = null, ITenantContext? tenant = null, ITermsApi? terms = null)
     {
         if (blockTemplates is null)
         {
             blockTemplates = Substitute.For<IReadRepository<BlockTemplate>>();
             blockTemplates.ListAsync(Arg.Any<Ardalis.Specification.ISpecification<BlockTemplate>>(), Arg.Any<CancellationToken>()).Returns([]);
         }
-        return new(fields ?? Fields(), blockTemplates, Microsoft.Extensions.Options.Options.Create(options ?? Options), Renderer(), tenant ?? Tenant());
+        return new(fields ?? Fields(), blockTemplates, Microsoft.Extensions.Options.Options.Create(options ?? Options), Renderer(), tenant ?? Tenant(), terms ?? Terms());
     }
 }

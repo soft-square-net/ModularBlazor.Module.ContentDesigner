@@ -72,12 +72,14 @@ public sealed class FieldsApi(Gateway gateway, IMemoryCache cache, ITenantContex
         ];
     }
 
-    public async Task<JsonLdResult?> BuildJsonLdAsync(JsonNode root, string? url, string? language, IReadOnlyDictionary<string, RenderAsset>? assets, CancellationToken ct)
+    public async Task<JsonLdResult?> BuildJsonLdAsync(JsonNode root, string? url, string? language, IReadOnlyDictionary<string, RenderAsset>? assets,
+        IReadOnlyDictionary<string, string>? names, CancellationToken ct)
     {
         var body = new
         {
             root,
             assets = assets?.ToDictionary(a => a.Key, a => new { url = a.Value.Url, width = a.Value.Width, height = a.Value.Height, encodingFormat = a.Value.EncodingFormat }),
+            names = names is { Count: > 0 } ? names : null,
             url,
             language
         };
