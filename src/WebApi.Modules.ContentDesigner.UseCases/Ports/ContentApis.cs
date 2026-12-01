@@ -197,8 +197,27 @@ public interface IFieldsApi
     /// <summary>The issues of a content tree (<c>POST /content/validate</c>); empty when valid.</summary>
     Task<IReadOnlyList<ContentIssue>> ValidateAsync(JsonNode root, CancellationToken ct);
 
-    /// <summary>The tree's JSON-LD (<c>POST /content/jsonld</c>), or null when DynamicFields cannot be read.</summary>
-    Task<JsonLdResult?> BuildJsonLdAsync(JsonNode root, string? url, string? language, IReadOnlyDictionary<string, RenderAsset>? assets, CancellationToken ct);
+    /// <summary>
+    /// The tree's JSON-LD (<c>POST /content/jsonld</c>), or null when DynamicFields cannot be read. <paramref name="names"/>:
+    /// the names of the Keyword concepts and Taxonomy terms the values name, by id (a value without one is left out).
+    /// </summary>
+    Task<JsonLdResult?> BuildJsonLdAsync(JsonNode root, string? url, string? language, IReadOnlyDictionary<string, RenderAsset>? assets,
+        IReadOnlyDictionary<string, string>? names, CancellationToken ct);
+}
+
+/// <summary>A Keywords concept or a Taxonomies term: its name (in the asked language, for a concept), slug and, for a term, its scheme.</summary>
+public sealed record TermInfo(string Id, string Name, string Slug, string? Scheme = null);
+
+/// <summary>
+/// The names of what Keyword and Term values name by id: Keywords' <c>GET /concepts/lookup</c> and Taxonomies'
+/// <c>GET /terms/lookup</c>, through the gateway. Names only, and both modules are optional: an id either cannot name
+/// (not installed, unreachable, refusing the caller, or unknown) is left out of the answer.
+/// </summary>
+public interface ITermsApi
+{
+    Task<IReadOnlyDictionary<string, TermInfo>> ConceptsAsync(IReadOnlyCollection<string> ids, string? language, CancellationToken ct);
+
+    Task<IReadOnlyDictionary<string, TermInfo>> TermsAsync(IReadOnlyCollection<string> ids, CancellationToken ct);
 }
 
 /// <summary>An Organization unit's names.</summary>

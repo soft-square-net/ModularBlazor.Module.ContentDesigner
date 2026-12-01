@@ -3,7 +3,8 @@
 @using soft.square.net.ContentDesigner.Rendering.Blocks
 @*
   One root value of the post (prop:{key}): the headline is the page's h1; an asset an image; a date a <time>; an
-  address a link; anything else its text. The value's kind comes from the document's Values (DynamicFields), else from
+  address a link; keywords and terms their names (a link each where the site has a page for it; an id without a name
+  is left out); anything else its text. The value's kind comes from the document's Values (DynamicFields), else from
   the value itself.
 *@
 @{ var texts = BlockContext.ValueTexts(Page.Document.Root, Node.Key); }
@@ -37,6 +38,32 @@
     {
         <p @attributes="Node.Attributes"><a href="@uri.AbsoluteUri">@texts[0]</a></p>
     }
+    else if (kind is "Keyword" or "Term")
+    {
+        var terms = texts.Select(id => Page.Document.Terms?.GetValueOrDefault(RenderTerm.Key(kind, id))).OfType<RenderTerm>().ToList();
+        if (terms.Count > 0)
+        {
+            var separator = UsesArabicComma(Page.Document.Culture) ? "، " : ", ";
+            <p @attributes="Node.Attributes">
+                @for (var i = 0; i < terms.Count; i++)
+                {
+                    var term = terms[i];
+                    if (i > 0)
+                    {
+                        <text>@separator</text>
+                    }
+                    if (term.Url is { } url)
+                    {
+                        <a href="@url" rel="tag">@term.Name</a>
+                    }
+                    else
+                    {
+                        <text>@term.Name</text>
+                    }
+                }
+            </p>
+        }
+    }
     else
     {
         <p @attributes="Node.Attributes">@string.Join(", ", texts)</p>
@@ -56,4 +83,8 @@
             return value.Length <= 10 ? "Date" : "DateTime";
         return "Text";
     }
+
+    /// <summary>Arabic, Persian, Urdu and the other languages written in Arabic script separate a list with "،".</summary>
+    private static bool UsesArabicComma(string culture) =>
+        culture.Split('-', 2)[0].ToLowerInvariant() is "ar" or "fa" or "ur" or "ps" or "sd" or "ug" or "ckb";
 }

@@ -194,7 +194,7 @@ public class StudioV2HandlersTests
         var renderer = new PageRenderer(new ServiceCollection().BuildServiceProvider(), NullLoggerFactory.Instance, registry);
         var blockTemplates = Substitute.For<IReadRepository<BlockTemplate>>();
         blockTemplates.ListAsync(Arg.Any<ISpecification<BlockTemplate>>(), Arg.Any<CancellationToken>()).Returns([]);
-        var workbench = new DesignWorkbench(Bench.Fields(), blockTemplates, Microsoft.Extensions.Options.Options.Create(Bench.Options), renderer, Bench.Tenant());
+        var workbench = new DesignWorkbench(Bench.Fields(), blockTemplates, Microsoft.Extensions.Options.Options.Create(Bench.Options), renderer, Bench.Tenant(), Bench.Terms());
         Existing();
 
         var report = (await new CheckDesignHandler(_designs, _content, workbench).Handle(new CheckDesignQuery(7), Ct)).Value;
@@ -215,7 +215,7 @@ public class StudioV2HandlersTests
         var renderer = new PageRenderer(new ServiceCollection().BuildServiceProvider(), NullLoggerFactory.Instance, registry);
         var blockTemplates = Substitute.For<IReadRepository<BlockTemplate>>();
         blockTemplates.ListAsync(Arg.Any<ISpecification<BlockTemplate>>(), Arg.Any<CancellationToken>()).Returns([]);
-        var workbench = new DesignWorkbench(Bench.Fields(), blockTemplates, Microsoft.Extensions.Options.Options.Create(Bench.Options), renderer, Bench.Tenant());
+        var workbench = new DesignWorkbench(Bench.Fields(), blockTemplates, Microsoft.Extensions.Options.Options.Create(Bench.Options), renderer, Bench.Tenant(), Bench.Terms());
         Existing();
 
         var preview = (await new PreviewDesignHandler(_designs, _content, workbench).Handle(new PreviewDesignQuery(7, Amp: true), Ct)).Value;

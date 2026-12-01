@@ -38,6 +38,19 @@ public sealed class ContentDesignerOptions
     /// <summary>The URL of an asset (a Storage file id); <c>{id}</c> is the id, <c>{tenant}</c> the tenant's id.</summary>
     public string AssetUrlTemplate { get; set; } = "/api/storage/items/{id}/content";
 
+    /// <summary>
+    /// The address of a keyword's page (a Keywords concept), linked from the keywords a page shows: <c>{slug}</c> is the
+    /// concept's slug, <c>{id}</c> its id, <c>{tenant}</c> the tenant's id; a path goes after <see cref="SiteBaseUrl"/>.
+    /// Empty (the default): keywords show as text.
+    /// </summary>
+    public string KeywordUrlTemplate { get; set; } = "";
+
+    /// <summary>
+    /// The address of a term's page (a Taxonomies term), as <see cref="KeywordUrlTemplate"/>, with <c>{scheme}</c> the
+    /// term's scheme key. Empty (the default): terms show as text.
+    /// </summary>
+    public string TermUrlTemplate { get; set; } = "";
+
     /// <summary>The canonical page's stylesheets, comma separated (MudTail's core and its editorial pack).</summary>
     public string Stylesheets { get; set; } =
         "/_content/soft.square.net.UI.MudTail/css/mudtail.min.css,/_content/soft.square.net.UI.MudTail/css/packs/editorial.min.css";

@@ -118,7 +118,7 @@ public class PublicAddressesTests
         var fields = Bench.Fields();
         string? jsonLdUrl = null;
         IReadOnlyDictionary<string, RenderAsset>? assets = null;
-        fields.BuildJsonLdAsync(default!, default, default, default, TestContext.Current.CancellationToken).ReturnsForAnyArgs(call =>
+        fields.BuildJsonLdAsync(default!, default, default, default, default, TestContext.Current.CancellationToken).ReturnsForAnyArgs(call =>
         {
             jsonLdUrl = call.ArgAt<string?>(1);
             assets = call.ArgAt<IReadOnlyDictionary<string, RenderAsset>?>(3);

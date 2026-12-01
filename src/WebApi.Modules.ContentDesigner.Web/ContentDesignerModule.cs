@@ -23,6 +23,8 @@ public sealed class ContentDesignerModule : IRuntimeModule
             ["ContentDesigner:SiteBaseUrl"] = "",
             ["ContentDesigner:AmpUrlTemplate"] = "/api/contentdesigner/render/{publicId}/amp",
             ["ContentDesigner:AssetUrlTemplate"] = "/api/storage/items/{id}/content",
+            ["ContentDesigner:KeywordUrlTemplate"] = "",
+            ["ContentDesigner:TermUrlTemplate"] = "",
             ["ContentDesigner:Stylesheets"] = "/_content/soft.square.net.UI.MudTail/css/mudtail.min.css,/_content/soft.square.net.UI.MudTail/css/packs/editorial.min.css",
             ["ContentDesigner:RenderCacheMinutes"] = "10",
             ["ContentDesigner:ServiceAuthority"] = "",

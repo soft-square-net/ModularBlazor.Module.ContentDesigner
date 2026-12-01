@@ -156,7 +156,8 @@ it, only users with such a tenant-wide grant can publish posts that have no visi
 
 Make it a client of ContentDesigner's own, never the workflow engine's `elsa-workflows`. It also renders public pages
 for visitors who are not signed in, so grant it `dynamicfields.read` tenant-wide too, with or without NewsRoom: without
-that grant those pages still answer 200, but without JSON-LD. The platform docs describe how to register it
+that grant those pages still answer 200, but without JSON-LD. With the Keywords or Taxonomies module installed, also
+grant it `keywords.read` or `taxonomies.read`: without them public pages leave out the names of keywords and terms. The platform docs describe how to register it
 ([Service clients](https://github.com/soft-square-net/ModularBlazor.Platform/blob/main/docs/astro-modular-blazor-docs/curved-chasm/src/content/docs/backend/auth-implementation.md#service-clients)).
 
 `GET /posts/{postId}/rights` and the workspace answer with `publishing` (`allows`, `status`: `no-newsroom`,
@@ -263,6 +264,8 @@ Change them on the Host Modules page.
 | `SiteBaseUrl` | (empty) | The public site, for the canonical link ([public addresses](#public-addresses)); `{tenant}` |
 | `AmpUrlTemplate` | `/api/contentdesigner/render/{publicId}/amp` | The AMP page's address, for `rel=amphtml`: `{publicId}`, `{slug}`, `{tenant}`; at the default, a site gets `/amp/{publicId}/{slug}` |
 | `AssetUrlTemplate` | `/api/storage/items/{id}/content` | An asset's address on rendered pages: `{id}`, `{tenant}`; the default needs a signed-in caller ([images](#images-on-pages)) |
+| `KeywordUrlTemplate` | (empty) | A keyword's page on the site, linked from the keywords a page shows: `{slug}`, `{id}`, `{tenant}`; a path goes after `SiteBaseUrl`. Empty: keywords show as text ([keywords and terms](#keywords-and-terms)) |
+| `TermUrlTemplate` | (empty) | A Taxonomies term's page, as `KeywordUrlTemplate`, plus `{scheme}` (the term's scheme key) |
 | `Stylesheets` | MudTail's core and editorial CSS | The responsive page's stylesheets, comma separated |
 | `RenderCacheMinutes` | `10` | How long a public page stays cached (0: not cached) |
 | `UnitlessEditorPermissions` | `newsroom.moderate,content.accept,content.publish` | Who may arrange and publish a post in no unit yet (the moderator and the Desk): any one of these, besides the ContentDesigner permission |
@@ -271,6 +274,15 @@ Change them on the Host Modules page.
 In the Blazor client, the **ContentDesigner** menu entry opens the Designs page (`/contentdesigner`): the designs a
 page at a time and the document templates, optionally of one kind (picked from DynamicFields' root post fields, with
 their URL prefixes). A row, or a post id, opens the studio.
+
+### Keywords and terms
+
+Keyword values hold Keywords concept ids and Term values hold Taxonomies term ids. Pages and the studio show their names
+instead, from Keywords' `GET /concepts/lookup` (in the page's language) and Taxonomies' `GET /terms/lookup`, comma
+separated, each a link when `KeywordUrlTemplate` or `TermUrlTemplate` is set. The JSON-LD gets the same names through
+DynamicFields (`keywords` as text, `about` and `mentions` as `Thing`s). An id neither module names (not installed,
+unknown, or not readable by the caller) is left out of both. DynamicFields takes one name per id, so when a concept and a
+term have the same id, the JSON-LD names the concept.
 
 ### Images on pages
 
