@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Ardalis.Specification;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
@@ -209,6 +210,23 @@ public class DesignHandlersTests
             result.IsSuccess.ShouldBeTrue();
             result.Value.Html.ShouldContain("data-mb-block=\"block.image\"");
             result.Value.Html.ShouldContain("<h1 data-mb-prop=\"headline\">Final day at the venue</h1>");
+        }
+
+        [Theory]
+        [InlineData("\"headline\": \"اليوم الأخير\"", "اليوم الأخير")]
+        [InlineData("\"headline\": \" \"", "Final day at the venue")]
+        [InlineData("\"kicker\": \"x\"", "Final day at the venue")]
+        public async Task ThePageTitleIsInTheLanguageOfThePage(string headline, string expected)
+        {
+            // As Content serves a translation: translated values in the document, the post's title in its own language.
+            var translated = JsonDocument.Parse(Samples.Document.GetRawText()
+                .Replace("\"headline\": \"Final day at the venue\"", headline)).RootElement.Clone();
+            _content.GetPublishedAsync("pub-7", Arg.Any<string?>(), Arg.Any<CancellationToken>())
+                .Returns(_ => new PublishedPost(7, "pub-7", "/news/final-day", "Final day at the venue", TestClock.Start, "post.news", 2, translated, ["en", "ar"]));
+
+            var result = await Handler().Handle(new RenderPublishedQuery("pub-7", Culture: "ar"), Ct);
+
+            System.Net.WebUtility.HtmlDecode(result.Value.Html).ShouldContain($"<title>{expected}</title>");
         }
 
         [Fact]
