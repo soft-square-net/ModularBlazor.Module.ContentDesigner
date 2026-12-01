@@ -318,7 +318,7 @@ public sealed class DesignWorkbench(
         var language = culture ?? "en";
         var byNode = post.Contents.GroupBy(c => c.NodeId).ToDictionary(g => g.Key, g => g.First().ContentId, StringComparer.Ordinal);
         var addresses = AddressesOf(post, culture);
-        return new RenderDocument(post.Kind, language, post.Title, PostDocuments.Root(post.Document).Clone(),
+        return new RenderDocument(post.Kind, language, PageTitle(post.Document, post.Title), PostDocuments.Root(post.Document).Clone(),
             PostDocuments.Blocks(post.Document, byNode), RenderDocument.DirectionOf(language),
             Description(post.Document), addresses.Canonical, addresses.Amp, jsonLd, Values(postFields), Terms: postTerms?.Render);
     }
@@ -329,15 +329,25 @@ public sealed class DesignWorkbench(
     {
         var byNode = nodeIds.GroupBy(p => p.Value).ToDictionary(g => g.Key, g => g.First().Key, StringComparer.Ordinal);
         var addresses = AddressesOf(post);
-        return new RenderDocument(post.Kind, culture, post.Title, PostDocuments.Root(post.Document).Clone(),
+        return new RenderDocument(post.Kind, culture, PageTitle(post.Document, post.Title), PostDocuments.Root(post.Document).Clone(),
             PostDocuments.Blocks(post.Document, byNode), RenderDocument.DirectionOf(culture),
             Description(post.Document), addresses.Canonical, addresses.Amp, jsonLd,
             postFields is null ? null : Values(postFields), Terms: postTerms?.Render);
     }
 
-    private static string? Description(JsonElement document) =>
-        PostDocuments.Root(document) is { ValueKind: JsonValueKind.Object } root && root.TryGetProperty("description", out var d) && d.ValueKind == JsonValueKind.String
-            ? d.GetString()
+    /// <summary>
+    /// The page's title in the document's language: its headline, else its title value, else the post's title. A
+    /// translation is in the document's values; the post's own title stays in the post's language.
+    /// </summary>
+    private static string PageTitle(JsonElement document, string postTitle) =>
+        RootText(document, "headline") ?? RootText(document, "title") ?? postTitle;
+
+    private static string? Description(JsonElement document) => RootText(document, "description");
+
+    private static string? RootText(JsonElement document, string key) =>
+        PostDocuments.Root(document) is { ValueKind: JsonValueKind.Object } root && root.TryGetProperty(key, out var value)
+            && value.ValueKind == JsonValueKind.String && value.GetString() is { } text && !string.IsNullOrWhiteSpace(text)
+            ? text
             : null;
 
     private static IReadOnlyDictionary<string, RenderValue>? Values(PostFields postFields) =>
