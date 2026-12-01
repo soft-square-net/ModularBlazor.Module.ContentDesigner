@@ -119,6 +119,8 @@ if (mode == "dev")
     //   Organization   the units: their names in the studio, and where Content files posts and contents. One deployment
     //                  runs it in Central mode with its own connector pointed at itself.
     //   NewsRoom       post projects, whose state opens and closes Publish (needs DynamicFields, Content, Organization).
+    //   Keywords       the names of Keyword values (concepts); without it the page leaves them out
+    //   Taxonomies     the names of Term values
     // Elsa is not wired here yet: it needs its own database, a service client secret and a workflow pool.
     var siblings = new (string Name, string Id, string[] ClientParts, string AdminGrant, string? EditorGrant)[]
     {
@@ -129,6 +131,9 @@ if (mode == "dev")
         ("Organization", "organization", ["WebApi.Modules.Organization.Client", "Module.Organization"], "org.*", "org.read"),
         // editor@ sees every project (read only), so the studio can tell a post with no project from one it may not see.
         ("NewsRoom", "newsroom", ["WebApi.Modules.NewsRoom.Client", "Module.NewsRoom"], "newsroom.*", "newsroom.projects"),
+        // The names (and links) of a post's Keyword and Term values, on the canvas and in the JSON-LD.
+        ("Keywords", "keywords", ["WebApi.Modules.Keywords.Client", "Module.Keywords"], "keywords.*", "keywords.read"),
+        ("Taxonomies", "taxonomies", ["WebApi.Modules.Taxonomies.Client", "Module.Taxonomies"], "taxonomies.*", "taxonomies.read"),
     };
     int adminPermission = 1, editorPermission = 1;
     foreach (var (name, id, clientParts, adminGrant, editorGrant) in siblings)
