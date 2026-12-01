@@ -150,6 +150,9 @@ public interface IContentApi
     /// <summary>Uses a library content in the post (Content's <c>POST /posts/{id}/contents</c>), at the post's version.</summary>
     Task AttachContentAsync(int postId, int postVersion, string contentId, int? index, bool required, CancellationToken ct);
 
+    /// <summary>Stops using a content in the post (Content's <c>DELETE /posts/{id}/contents/{contentId}</c>); it stays in the library.</summary>
+    Task DetachContentAsync(int postId, int postVersion, string contentId, CancellationToken ct);
+
     /// <summary>
     /// New values of a content (Content's <c>PUT /contents/{id}</c>: a new revision, by the stage's editors), at the
     /// version the caller saw; <paramref name="values"/> is the whole node.
@@ -167,7 +170,15 @@ public interface IContentApi
     Task SetPostRootAsync(int postId, int version, int fieldVersion, JsonElement content, JsonElement style, CancellationToken ct);
 }
 
-public sealed record FieldValueInfo(string Key, string Label, string Kind, bool Required, bool Multiple, string? SchemaProperty);
+public sealed record FieldValueInfo(string Key, string Label, string Kind, bool Required, bool Multiple, string? SchemaProperty,
+    FieldValueForm? Form = null);
+
+/// <summary>
+/// What a form needs to edit a value (DynamicFields' property): its help, limits, a Choice's options, the files an Asset
+/// takes, and a Lookup's binding (DynamicFields' JSON, passed on as it is).
+/// </summary>
+public sealed record FieldValueForm(string? HelpText = null, int? MaxLength = null, decimal? Minimum = null, decimal? Maximum = null,
+    IReadOnlyList<string>? Options = null, IReadOnlyList<string>? Accept = null, JsonElement? Lookup = null);
 
 public sealed record FieldStyleInfo(string Key, IReadOnlyList<string> Values, bool Responsive);
 

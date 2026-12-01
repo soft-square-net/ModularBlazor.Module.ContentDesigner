@@ -391,6 +391,60 @@ public sealed partial class StudioSession
         await _toast(L["The content is added to the post."], "success");
     });
 
+    /// <summary>
+    /// Removes a content from the post (it stays in the library), at the post's version, and takes it out of the four
+    /// views. A post that changed meanwhile is reloaded, and nothing is removed.
+    /// </summary>
+    public Task<bool> DetachAsync(string contentId) => RunAsync(async api =>
+    {
+        if (Workspace is null) return;
+        if (Locked) throw new InvalidOperationException(L["You may not change this post now."]);
+        try
+        {
+            Accept(await api.DetachContentAsync(PostId, contentId, Workspace.Post.Version, Culture));
+        }
+        catch (ContentDesignerApiException e) when (e.StatusCode == 409)
+        {
+            Accept(await api.GetWorkspaceAsync(PostId, Culture));
+            throw new InvalidOperationException(L["The post changed in Content meanwhile; it is reloaded. Remove the content again."]);
+        }
+        var part = "content:" + contentId;
+        Edit(v => DesignEditor.Forget(v, part));
+        if (Selected == part) Select(null);
+        await _toast(L["The content is removed from the post. It stays in the library."], "success");
+    });
+
+    /// <summary>
+    /// Saves a content's values (its whole values object) through Content as one revision. <paramref name="before"/> is
+    /// what the form started from: values changed meanwhile reload the post and nothing is saved. A 422 lists Content's
+    /// refusals in Problems. <paramref name="style"/>: the node's style from DynamicFields' editor (null keeps it). True when saved.
+    /// </summary>
+    public Task<bool> EditContentValuesAsync(string contentId, System.Text.Json.JsonElement values, System.Text.Json.JsonElement? before,
+        System.Text.Json.JsonElement? style = null) => RunAsync(async api =>
+    {
+        if (Workspace is null) return;
+        try
+        {
+            Accept(await api.EditContentValuesAsync(PostId, contentId, new ContentValuesEdit { Values = values, Before = before, Culture = Culture, Style = style }));
+            Refusals.Clear(contentId);
+            ChangedContents = new HashSet<string> { contentId };
+        }
+        catch (ContentDesignerApiException e)
+        {
+            switch (e.StatusCode)
+            {
+                case 409:
+                    Accept(await api.GetWorkspaceAsync(PostId, Culture));
+                    throw new InvalidOperationException(L["Someone changed this content in Content meanwhile; it is reloaded. Edit it again."]);
+                case 422 when ContentRefusals.FromAnswer(e.Response, contentId) is { Count: > 0 } problems:
+                    Refusals.Add(contentId, problems);
+                    throw new InvalidOperationException(L["Content refused the values: see Problems."]);
+            }
+            throw;
+        }
+        await _toast(L["The content is saved."], "success");
+    });
+
     // ───────────── block templates ─────────────
 
     /// <summary>

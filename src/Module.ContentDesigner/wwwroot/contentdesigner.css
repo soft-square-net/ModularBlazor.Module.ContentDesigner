@@ -96,6 +96,19 @@
 .cd-tree__label { display: flex; gap: 6px; width: 100%; padding: 3px 6px; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .cd-tree__label:hover { background: var(--mud-palette-action-default-hover); }
 .cd-tree__item.is-selected > .cd-tree__label { outline: 1px solid var(--mud-palette-primary); }
+.cd-tree__row { display: flex; align-items: center; gap: 2px; }
+.cd-tree__row > .cd-tree__label { flex: 1; min-width: 0; }
+.cd-tree__label * { pointer-events: none; }
+.cd-tree__moves { display: inline-flex; }
+.cd-icon-button { border: 0; background: transparent; color: inherit; cursor: pointer; padding: 0 6px; border-radius: 4px; font: inherit; }
+.cd-icon-button:hover { background: var(--mud-palette-action-default-hover); }
+.cd-tree__item.is-drop-before > .cd-tree__row { box-shadow: inset 0 2px 0 var(--mud-palette-primary); }
+.cd-tree__item.is-drop-after > .cd-tree__row { box-shadow: inset 0 -2px 0 var(--mud-palette-primary); }
+.cd-tree__item.is-drop-inside > .cd-tree__row { background: var(--mud-palette-primary-hover); }
+.cd-values .cd-value { margin-block: 6px; }
+.cd-values .cd-value.is-invalid .cd-input, .cd-values .cd-value.is-invalid .cd-select { outline: 1px solid var(--mud-palette-error); }
+.cd-picks { display: flex; flex-wrap: wrap; gap: 4px; margin-block: 2px; }
+.cd-confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .cd-tree__kind { color: var(--mud-palette-text-secondary); font-size: .75rem; min-width: 5em; }
 
 .cd-designer { display: flex; flex-direction: column; gap: 6px; height: 100%; }

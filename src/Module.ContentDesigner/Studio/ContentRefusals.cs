@@ -48,6 +48,12 @@ public sealed partial class ContentRefusals
 
     public void Clear() => _open.Clear();
 
+    /// <summary>Forgets one content's refusals (its values were saved).</summary>
+    public void Clear(string contentId) => _open.Remove(contentId);
+
+    /// <summary>One content's open refusals.</summary>
+    public IReadOnlyList<ContentRefusal> Of(string contentId) => _open.TryGetValue(contentId, out var list) ? list : [];
+
     /// <summary>
     /// Takes one feed row, in the feed's order. True when it is a new refusal. <paramref name="nodeOf"/> gives a
     /// content's node id (for the refusals of the post's check that a change of that content answers).

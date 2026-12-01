@@ -251,6 +251,58 @@ public static class DesignEditor
         return result;
     }
 
+    /// <summary>
+    /// What Delete does in a view: an empty region is removed (from every view that shares the structure); anything else
+    /// is hidden in this view only (<see cref="Hide"/>), so the post keeps it and the other views still show it.
+    /// </summary>
+    public static DViews Delete(DViews views, string view, string id)
+    {
+        if (IsRegion(id))
+        {
+            var (_, targets) = StructureTargets(views, view);
+            var regionId = RegionId(id);
+            var empty = targets.All(t => Resolve(views, t) is var d && (FindRegion(d, regionId) is null || Children(d, regionId).Count == 0));
+            return empty ? RemoveRegion(views, view, regionId) : SetHidden(views, view, id, true);
+        }
+        return Hide(views, view, id);
+    }
+
+    /// <summary>
+    /// Hides a part in one view. A content that shows through <c>items</c> (it has no place of its own) first gets one where
+    /// <c>items</c> is, in every view that shares the structure, so that only this view stops showing it.
+    /// </summary>
+    public static DViews Hide(DViews views, string view, string part)
+    {
+        var shown = Resolve(views, view);
+        if (FindPlacement(shown, part) is not null) return SetHidden(views, view, part, true);
+        if (!IsContent(part) || FindPlacement(shown, "items") is not { } items)
+            throw new EditException(L["'{0}' is not on the page in the {1} view.", part, Views.Label(view)]);
+
+        var result = Place(views, view, part, items.RegionId);
+        var (_, targets) = StructureTargets(views, view);
+        foreach (var target in targets)
+        {
+            var design = result[target];
+            if (FindPlacement(design, "items") is not { } there || FindPlacement(design, part) is null) continue;
+            var siblings = Children(design, there.RegionId).Where(x => x != part).ToList();
+            result = Order(result, target, part, there.RegionId, siblings.IndexOf("items"));
+        }
+        return SetHidden(result, view, part, true);
+    }
+
+    /// <summary>Takes a part out of all four views (a content removed from the post).</summary>
+    public static DViews Forget(DViews views, string part)
+    {
+        var result = views;
+        foreach (var view in Views.All)
+        {
+            var design = result[view];
+            if (design.AllPlacements.Any(p => p.Part == part))
+                result = result.With(view, design with { Placements = [.. design.AllPlacements.Where(p => p.Part != part)] });
+        }
+        return result;
+    }
+
     public static bool IsPart(string text) =>
         text == "items" || (text.StartsWith("prop:", StringComparison.Ordinal) && text.Length > 5) || (text.StartsWith("content:", StringComparison.Ordinal) && text.Length > 8);
 

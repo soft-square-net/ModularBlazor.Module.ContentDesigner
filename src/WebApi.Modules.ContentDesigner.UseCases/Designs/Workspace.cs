@@ -19,8 +19,12 @@ public sealed record WorkspacePost(int Id, string PublicId, string Title, string
 /// <summary>A root value of the post's kind: its key, label, DynamicFields kind and whether the kind requires it.</summary>
 public sealed record WorkspaceValue(string Key, string Label, string Kind, bool Required, string? SchemaProperty);
 
-/// <summary>A value of a block field (its key and label): the inner parts a block template orders and hides.</summary>
-public sealed record WorkspaceBlockValue(string Key, string Label);
+/// <summary>
+/// A value of a block field: the inner parts a block template orders and hides (key and label), and what the studio's
+/// form needs to edit it (its DynamicFields kind, whether it is required or a list, and <see cref="Form"/>).
+/// </summary>
+public sealed record WorkspaceBlockValue(string Key, string Label, string Kind = "Text", bool Required = false, bool Multiple = false,
+    FieldValueForm? Form = null);
 
 /// <summary>
 /// One content of the post for the studio's Contents tray: Content's view of it (unit, stage, section, assignee,
@@ -97,7 +101,7 @@ public sealed class GetWorkspaceHandler(IReadRepository<PostDesign> designs, ICo
                 if (postFields.Block(c.FieldKey, c.FieldVersion) is { } field)
                 {
                     styles.TryAdd(c.FieldKey, field.Styles.ToDictionary(s => s.Key, s => s.Values, StringComparer.Ordinal));
-                    blockFields.TryAdd(c.FieldKey, [.. field.Values.Select(v => new WorkspaceBlockValue(v.Key, v.Label))]);
+                    blockFields.TryAdd(c.FieldKey, [.. field.Values.Select(v => new WorkspaceBlockValue(v.Key, v.Label, v.Kind, v.Required, v.Multiple, v.Form))]);
                 }
 
             var names = await NamesAsync(post, ct);

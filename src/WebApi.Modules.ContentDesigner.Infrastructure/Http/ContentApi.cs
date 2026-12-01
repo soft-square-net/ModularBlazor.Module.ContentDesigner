@@ -115,6 +115,13 @@ public sealed class ContentApi(Gateway gateway) : IContentApi
         if (!response.IsSuccessStatusCode) throw await Gateway.FailureAsync(Service, response, ct);
     }
 
+    public async Task DetachContentAsync(int postId, int postVersion, string contentId, CancellationToken ct)
+    {
+        if (!Guid.TryParse(contentId, out var id)) throw new ExternalApiException(Service, 404, $"'{contentId}' is not a content id.");
+        using var response = await gateway.SendAsync(Service, HttpMethod.Delete, $"/api/content/posts/{postId}/contents/{id}?version={postVersion}", null, ct);
+        if (!response.IsSuccessStatusCode) throw await Gateway.FailureAsync(Service, response, ct);
+    }
+
     public async Task EditContentAsync(string contentId, int version, JsonElement values, CancellationToken ct)
     {
         if (!Guid.TryParse(contentId, out var id)) throw new ExternalApiException(Service, 404, $"'{contentId}' is not a content id.");
