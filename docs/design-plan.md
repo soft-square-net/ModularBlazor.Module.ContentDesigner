@@ -183,7 +183,7 @@ Done:
 - **6c. Newsroom** (done): the studio's Publish follows the post's NewsRoom project (#14, #15), and the Workflow pane
   (#20, section 6). The Workflow pane ended up in this module rather than added by NewsRoom; it only reads, so the
   rule below (no Elsa logic here) holds.
-- **Platform:** on preview.16 (both pins; see section 10).
+- **Platform:** on preview.18 (both pins; see section 10).
 
 Next. These phases depend on the newsroom design and wait for the newsroom build's waves 4-6 ("P2".."P5" are that
 design's phases; wave 4 is Shifts v2 and Content's newsroom core, wave 5 NewsRoom and Elsa, wave 6 the client and going
@@ -224,7 +224,7 @@ The newsroom design (Organization, Shifts v2, NewsRoom, Elsa, live sync; agreed 
 ## 10. Known follow-ups
 
 - ModuleTemplate: `tests/Directory.Build.props` pins its own platform version, apart from `global.json`. Bumping one
-  without the other causes NU1605 downgrade errors. This repo pins both to preview.16.
+  without the other causes NU1605 downgrade errors. This repo pins both to preview.18.
 - The playground does not run Elsa yet: it needs its own database, a service client secret and a workflow pool (needed
   before wave 5).
 - The live topic `content:post:{id}` is Content's; whoever its permissions leave out is polled instead.
