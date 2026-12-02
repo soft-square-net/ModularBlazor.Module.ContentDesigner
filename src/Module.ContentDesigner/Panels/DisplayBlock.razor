@@ -1,0 +1,47 @@
+@using soft.square.net.DynamicFields.Rendering
+@using soft.square.net.DynamicFields.Rendering.Catalog
+@using soft.square.net.DynamicFields.Rendering.Model
+@using CdBlockNode = soft.square.net.ContentDesigner.Rendering.BlockNode
+@*
+  A block on the canvas shown through a display of its field (DynamicFields' <FieldDisplay>): the one its placement
+  names, or the field's default (BlockDisplayChoice). The wrapper carries the block's own attributes (its style tokens,
+  the placement's overrides, and the canvas's selection id), so selecting, dragging and the problem marks work as for
+  any block. The studio shows the display drafts (Drafts), so a design change shows before it is published; a user who
+  may not see drafts gets the published displays. On top of the display: the placement's node overrides for the view
+  (CanvasOverrides.Apply), or, in the edit display mode, the display as edited (Edited).
+*@
+<div @attributes="Node.Attributes" data-cd-display="@Display">
+  <FieldDisplay Content="BlockDisplayChoice.ToContent(Node.Block)" Display="@Display" Device="Device" Drafts="Drafts"
+                Culture="@Culture" Mode="soft.square.net.DynamicFields.Rendering.RenderMode.List" HeadingLevel="2" Catalog="Shown" Preview="true" />
+</div>
+
+@code {
+  [Parameter, EditorRequired] public CdBlockNode Node { get; set; } = default!;
+  [Parameter, EditorRequired] public IRenderCatalog Catalog { get; set; } = default!;
+  [Parameter] public Device Device { get; set; } = Device.Default;
+  [Parameter] public string? Culture { get; set; }
+
+  /// <summary>The display key (the placement's, or the field's default).</summary>
+  [Parameter] public string Display { get; set; } = BlockDisplayChoice.DefaultDisplay;
+
+  /// <summary>Whether the catalog holds display drafts.</summary>
+  [Parameter] public bool Drafts { get; set; } = true;
+
+  /// <summary>The placement in the view shown (its node overrides apply), or null.</summary>
+  [Parameter] public DPlacement? Placement { get; set; }
+
+  /// <summary>The display as edited in the edit display mode (shown instead of the loaded one), or null.</summary>
+  [Parameter] public ResolvedDisplay? Edited { get; set; }
+
+  private IRenderCatalog Shown = default!;
+
+  protected override void OnParametersSet()
+  {
+    var placement = Placement;
+    var edited = Edited;
+    Shown = placement is not { Nodes.Count: > 0 } && edited is null
+      ? Catalog
+      : new OverrideCatalog(Catalog, Node.Block.FieldKey, Node.Block.FieldVersion, Display,
+          display => edited ?? (display is null ? null : CanvasOverrides.Apply(display, placement)));
+  }
+}

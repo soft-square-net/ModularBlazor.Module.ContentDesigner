@@ -4,7 +4,7 @@
   canvas: before, after or inside a block), and its button does the same without a pointer: into the selected region, or
   the region of the selected block, at its end.
   - Regions: a new Section, Row or Column.
-  - Parts: "items" and the post's values and contents this view does not place.
+  - Parts: the body and the post's values and contents this view does not place.
   - Block templates of this view for the block fields the post uses (drop one on a block of its field), as big tiles
     whose picture is the template applied to the selected block of its field, else the post's first one.
 *@
@@ -98,7 +98,7 @@
 
   private static IEnumerable<string> UnplacedParts(WorkspaceDto workspace, DView design)
   {
-    if (DesignEditor.FindPlacement(design, "items") is null) yield return "items";
+    if (DesignEditor.FindPlacement(design, DesignEditor.Body) is null) yield return DesignEditor.Body;
     foreach (var value in workspace.KindValues)
       if (DesignEditor.FindPlacement(design, "prop:" + value.Key) is null) yield return "prop:" + value.Key;
     foreach (var content in workspace.Contents.OrderBy(c => c.Order))

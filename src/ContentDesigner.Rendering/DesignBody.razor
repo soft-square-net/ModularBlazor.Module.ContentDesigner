@@ -7,7 +7,7 @@
 <article data-mb-page="" lang="@Page.Document.Culture" dir="@Page.Document.Direction">
     @foreach (var node in Page.Children)
     {
-        <NodeView Node="node" Page="Page" Settings="Settings" Registry="Registry" />
+        <NodeView Node="node" Page="Page" Settings="Settings" Registry="Registry" Override="Override" />
     }
 </article>
 
@@ -15,4 +15,7 @@
     [Parameter, EditorRequired] public PageModel Page { get; set; } = default!;
     [Parameter] public RenderSettings Settings { get; set; } = new();
     [Parameter] public BlockRendererRegistry Registry { get; set; } = BlockRendererRegistry.Default;
+
+    /// <summary>The studio's own view of a block, tried before <see cref="Registry"/> (see <see cref="BlockOverride"/>).</summary>
+    [Parameter] public BlockOverride? Override { get; set; }
 }

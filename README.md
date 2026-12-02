@@ -41,9 +41,14 @@ The module's id, route prefix and database schema are `contentdesigner`.
 A **post design** belongs to one post (of Content) and has a draft and, once published, a published state. Both hold
 four **views**: Mobile, Tablet, Desktop and AMP. A view is a tree of **regions** (section, row, column; at most four
 deep) and **placements** of the post's parts in them: a root value of the post's kind (`prop:headline`), one content
-(`content:{contentId}`), or `items` (every content not placed by name, in the post's order). Regions and placements
-carry editorial **tokens** (width, align, spacing, tone, size, level, aspect, columns, layout) and a span, an order and
-a hidden flag. A view may inherit another instead (Tablet, Desktop and AMP inherit Mobile in the starter). Mobile,
+(`content:{contentId}`), or the **body** (`body`: the post's body tree, a `block.body` and what it holds, and every
+other content not placed by name, in the post's order; designs saved before Displays D2 call it `items`, which is still
+read). Regions and placements carry editorial **tokens** (width, align, spacing, tone, size, level, aspect, columns,
+layout) and a span, an order and a hidden flag. A content's placement may name a DynamicFields **display** of its field
+(`display`: `card`, `list-item`, ...; none: the field's `default`) and override single **nodes** of that display in the
+view (`nodes`: `[{ node, tokens?, hidden? }]`, by the node's id; see [The canvas toolbar](#the-canvas-toolbar-and-overrides)).
+A placement's tokens may also set `weight` (`normal`, `bold`) and custom colors (`color`, `color-dark`: `#rgb` or
+`#rrggbb`), which only a page sets. A view may inherit another instead (Tablet, Desktop and AMP inherit Mobile in the starter). Mobile,
 Tablet and Desktop share one tree, so a part cannot move to another region between them, only reorder, resize or hide.
 
 A post's **kind** is the key of its DynamicFields root post field (`post.news`, `post.article`, ... or any kind an
@@ -52,9 +57,9 @@ editor adds), which also owns the kind's static URL prefix. Designs and document
 `PhotoStory` → `post.photo-story`, `Other`), and a request that still sends an old name is read as its key.
 
 A **document template** is a design for a kind, made from scratch or saved from a post (the post's own contents fall
-into `items`); one per kind may be the default that new designs start from. A **block template** is how one block
-field shows in a view (part order, hidden parts, tokens and, optionally, starting values); a placement of a content
-can name one.
+into the body); one per kind may be the default that new designs start from. A **block template** is how one block
+field showed in a view (part order, hidden parts, tokens and, optionally, starting values) before displays replaced
+them; see [Displays replace block templates](#displays-replace-block-templates).
 
 **Checks** (`POST .../design/check`, and before every publish): the parts exist; required values and contents show in
 every view; contents' tokens are their fields' styles; block templates fit their contents; web views do not reparent;
@@ -98,6 +103,8 @@ header or the token's tenant). Edits send the `version` they read and get 409 if
 | `POST /posts/{postId}/design/save-as-template` `{ name, description?, makeDefault }` | `templates` | Save the draft as a document template |
 | `GET /block-templates?field=&view=`, `GET /block-templates/{id}` | `read` | Block templates |
 | `POST /block-templates`, `PUT` and `DELETE /block-templates/{id}` | `templates` | Create, edit, delete |
+| `POST /block-templates/migrate-to-displays?dryRun=` | `templates` (+ DynamicFields `dynamicfields.displays`) | The one-time migration of block templates into display drafts or one placement's overrides; idempotent |
+| `POST /block-templates/migrate-to-displays/revert` | `templates` | Put back every placement the migration changed (the display drafts stay) |
 | `GET /library?fieldKey=&stage=&sectionId=&unitId=&skip=&take=` | `read` | Content's shared library: contents to add to a post |
 | `GET /library/{contentId}` | `read` | One library content with its render block (the picker's preview) |
 | `POST /posts/{postId}/contents` `{ postVersion, contentId, index?, required, culture? }` | `arrange` | Add an existing content to the post (not required by default); returns the workspace; 409 if the post moved on |
@@ -206,6 +213,40 @@ official validator (the `amphtml-validator` npm package) runs too when asked; it
 ```powershell
 $env:CONTENTDESIGNER_AMP_VALIDATOR = '1'; dotnet test tests/WebApi.Modules.ContentDesigner.UnitTests --filter TheOfficialValidatorPassesTheAmpPage
 ```
+
+### Displays replace block templates
+
+**On the canvas** (DynamicFields' `<FieldDisplay>`, package `soft.square.net.DynamicFields.Rendering`), a block resolves
+in this order: the display its placement names (the **Display** row in Properties, per view) → a block template its
+placement still names, until the migration below takes it → the field's `default` display → ContentDesigner's block
+renderer for the field → its fallback list of values (the starter layout). A body container (`block.body`,
+`block.section`, a block with children) shows through its `default` display even when the tenant has none, so
+DynamicFields' starter display or starter layout draws its children. The studio loads the display **drafts**, so a design
+change shows before it is published; a user DynamicFields refuses drafts to (no `dynamicfields.displays`) sees the
+published displays. The AMP view keeps ContentDesigner's AMP renderers, and the server's pages still apply block
+templates (a placement keeps its template id).
+
+**The body part.** The Structure panel shows the body tree under the `body` part: what it shows, nested as Content holds
+it. Content owns the body's order, so those rows select (a nested block selects its top-level content) but do not move.
+
+**The SEO checks use the drafts.** While the studio hosts Module.Seo's panel it sets the page-context key
+`contentdesigner.displays` to `draft`: the panel's checks render with the display drafts (Content's
+`GET /posts/{id}/render?displays=draft`). Publishing still checks the published displays.
+
+**The one-time migration** (`POST /block-templates/migrate-to-displays`, `templates` right; the caller also needs
+DynamicFields' `dynamicfields.displays` to write drafts; `?dryRun=true` only reports):
+
+- A template of tokens only, used by exactly one placement, becomes that placement's overrides (its tokens under the
+  placement's own).
+- Any other becomes a **display draft** of its field keyed `template-{id}`: a stack with the template's tokens, holding
+  the field's values in the template's part order without its hidden parts. Its view becomes the device tree of that
+  name, and the Default tree. Every placement that named the template names the display.
+- Only drafts change: post designs' drafts and document templates. Published designs stay as published.
+- It is idempotent: a migrated template is not taken again, and a placement that names it later is pointed at its display
+  on the next run.
+- The way back: the template rows stay (`MigratedTo`, `MigratedAt` and what it changed, `MigrationJson`), placements keep
+  their template id, and `POST /block-templates/migrate-to-displays/revert` puts every placement it changed back (unless
+  an editor changed it since). The display drafts stay in DynamicFields.
 
 ## Public addresses
 
@@ -323,8 +364,8 @@ sets the page context `content.post` to the post id; every pane finds the open s
 | Pane | Where | What it does |
 | --- | --- | --- |
 | Designer | centre | A dock of its own, like an IDE's editor area, with the panes of the studio key `contentdesigner.designer`: the Canvas in the middle, Properties docked open at the start and the Toolbox auto-hidden on the end strip (it flies out on hover or click). Each pane's pin docks it open or auto-hides it on its side's strip, and the panes drag and dock anywhere inside; the arrangement is saved in the browser apart from the studio's, and Reset layout puts both back. Other modules can add panes to it the same way |
-| ↳ Canvas | Designer, centre | MudCanvas over the Rendering components: the post as published, live, in the current view's device frame. Click selects; drag moves a block before, after or into a region (across regions too); Alt+↑/↓ reorders; Delete hides the selection in this view (a content shown through "items" gets a place of its own first; an empty region is removed); the handle sets the span; Ctrl+Z / Ctrl+Y |
-| ↳ Properties | Designer, start | A property grid in the manner of Visual Studio's: a header naming the selection, categories that fold, a name column and a value column with a divider that drags, and a description bar with the help of the row last focused. A content's values come first (Content: a row per DynamicFields value, the input filling its column, long text and lists across the row; Asset, Keyword and Term values through their pickers (…), lookups searched in place; "Open the editor" after the last value opens DynamicFields' editor dialog; Apply saves one Content revision). Then Layout (region, order, span, hidden), Style tokens, Block template (pick, detach keeping its look, save as one, for this view or all four), View (give it its own design, or inherit another; the only category with nothing selected) and Actions (copy to another view; "Hide in this view", "Remove from the post", take it out, remove the region) |
+| ↳ Canvas | Designer, centre | MudCanvas over the Rendering components: the post as published, live, in the current view's device frame. Click selects; drag moves a block before, after or into a region (across regions too); Alt+↑/↓ reorders; Delete hides the selection in this view (a content shown through the body gets a place of its own first; an empty region is removed); the handle sets the span; Ctrl+Z / Ctrl+Y |
+| ↳ Properties | Designer, start | A property grid in the manner of Visual Studio's: a header naming the selection, categories that fold, a name column and a value column with a divider that drags, and a description bar with the help of the row last focused. A content's values come first (Content: a row per DynamicFields value, the input filling its column, long text and lists across the row; Asset, Keyword and Term values through their pickers (…), lookups searched in place; "Open the editor" after the last value opens DynamicFields' editor dialog; Apply saves one Content revision). Then Layout (region, order, span, hidden), Style tokens, Display (the DynamicFields display it shows through in this view; a block template not migrated yet can be detached keeping its look), View (give it its own design, or inherit another; the only category with nothing selected) and Actions (copy to another view; "Hide in this view", "Remove from the post", take it out, remove the region) |
 | ↳ Toolbox | Designer, end | What can go on the canvas in this view: new regions, parts not placed, and the block templates of this view; drag one in, or click to add it to the selected region |
 | Output | centre | The server's responsive or AMP HTML of the unsaved views, again a second after each edit; the AMP CSS against its budget; an AMP issue a block causes selects it |
 | Contents | left | The contents tray: each content's unit, work-item state (assigned, in progress, submitted, in review, accepted, returned), assignee, review note, drift and where it shows, filtered by state and unit; the post's values. Rows drag onto the canvas; "Add existing content…" opens the library picker |
@@ -388,7 +429,7 @@ given its own copy on its first edit. Edits stay in the browser (undo 50 deep) u
 Styling is editorial tokens only.
 
 The library picker is a floating panel: filter Content's shared library by block field, stage (accepted by default) and
-unit, preview a content, and add it (into the selected region, else shown through "items") or drag it onto the
+unit, preview a content, and add it (into the selected region, else shown through the body) or drag it onto the
 canvas. Focus mode (the toolbar's Focus button, or Ctrl+Shift+F; Esc leaves) fills the window with the same studio, so
 unsaved edits and undo stay; `?focus=1` opens the studio in it.
 
@@ -401,6 +442,46 @@ language (`Accept-Language`; without one, the platform's default, Arabic), from
 `WebApi.Modules.ContentDesigner.Core/i18n/ar.json`. Names that come from data (field and value labels, titles) and
 messages that Content, DynamicFields or another service wrote show as they sent them. A few technical refusals that
 the studio does not provoke stay in English. Tests fail when a text has no Arabic.
+
+### The canvas toolbar and overrides
+
+SEO rollout wave 7a. The display is the shared design; a placement **overrides** its look on one page, per view.
+
+- **The toolbar** floats above the selected block (below it near the canvas's top edge). A click inside a block shown
+  through a display picks the node under the pointer (the chip names it; × goes back to the block). It sets tone and
+  color (a theme tone, or a custom color with an optional dark-mode one; a contrast below 4.5:1 warns, here and in the
+  checks), weight, text size, alignment, width, spacing and "hide in this view"; "All views" sets it in every view with
+  a design of its own; "Clear" takes the item's overrides off; "⋯" opens Properties. The block's content values offer only
+  its field's styles; a node takes the shared vocabulary. A node never gets a `level`, and a title, lead image, byline or
+  date (or a node holding one) is never hidden.
+- **Order applied**: the display → its device tree → the placement's overrides for the view. On the canvas, node tokens
+  go into the display before it renders; weight, colors and hidden nodes are a stylesheet for the view shown.
+- **Save to display draft** (Properties, Display): the overrides of every view showing that display move into the
+  display's draft in DynamicFields (as the user; `dynamicfields.displays`), so every page gets them once it is published.
+  The same overrides in every view go into every tree the display has; views that differ each get a device tree of their
+  own. Weight, custom colors, a block's `level` and nodes a tree doesn't have stay on the page (the toast says how many).
+  Taking the moved ones off the placement is a design edit (undo, save). A field whose display is still the library's
+  starter gets a new display of that key.
+- **Edit display** (Properties, Display): the display itself, not the page. Structure shows the tree the current view
+  shows; Properties edits the picked node's tokens, moves it, leaves it out, gives the view a tree of its own or removes
+  it; then save the display's draft or publish it (DynamicFields' rights). The canvas shows the display as edited.
+- **Text formatting**: words selected in a rich text value of a content placed on the page get **bold**, *italic* and
+  link in the toolbar. That edits the content's value, saved through Content at once like Properties' values (Content's
+  rights, locks, review and translation rules), not the design.
+
+### The SEO panel
+
+When the user has Module.Seo, its **SEO** panel sits in the Designer's dock. Module.Seo declares it for the studio key
+`contentdesigner.designer` with the local id `seo`. ContentDesigner doesn't reference Module.Seo: a tenant without it
+has no such panel, and the studio sets nothing for one. The two talk through the page context (`IPageContext`):
+
+| Key | Set by | Value |
+| --- | --- | --- |
+| `contentdesigner.saved` | studio | `"{postId}:{n}"`, new after each save that changes the page (the design, a content's values, text edited in place, a publish). The panel checks then, never while the author types. |
+| `contentdesigner.culture` | studio | The language the studio shows, which the panel checks |
+| `contentdesigner.unsaved` | studio | The post id while there are unsaved edits (Validate checks the saved post) |
+| `seo.goto` | panel | `{"postId","content","property","n"}`, a finding's place. The studio selects the block (a nested node goes to its top-level block) and focuses the value in Properties, or selects a post value placed on the page, and clears the key |
+| `seo.saved` | panel | The post's new version, set and cleared at once after the panel saved the SEO values through Content. The studio reads the post's changes then |
 
 ### Content locks
 

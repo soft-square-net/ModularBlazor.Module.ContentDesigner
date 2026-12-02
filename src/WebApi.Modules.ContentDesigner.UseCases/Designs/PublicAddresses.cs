@@ -57,12 +57,21 @@ public static class PublicAddresses
     }
 
     /// <summary>
-    /// The path a working post will have once Content publishes it as it is, by Content's rule: the kind's URL prefix now
-    /// and the slug of the culture or its parents, else of the first culture (ordinal), else the public id. Without a
-    /// prefix now, the live version's path (null: none yet).
+    /// The path a working post will have once Content publishes it as it is. Content says it (<see cref="ContentPost.PlannedPaths"/>,
+    /// by the kind's URL pattern): the culture's or its parents', else the one of every language. From a Content without URL
+    /// patterns, by its old rule: the kind's URL prefix now and the slug of the culture or its parents, else of the first
+    /// culture (ordinal), else the public id. Without a prefix now, the live version's path (null: none yet).
     /// </summary>
     public static string? SitePathOf(ContentPost post, string? culture)
     {
+        if (post.PlannedPaths is { Count: > 0 } planned)
+        {
+            for (var c = culture; !string.IsNullOrEmpty(c); c = c.LastIndexOf('-') is var cut and > 0 ? c[..cut] : null)
+                if (planned.FirstOrDefault(p => string.Equals(p.Key, c, StringComparison.OrdinalIgnoreCase)) is { Value.Length: > 0 } own)
+                    return own.Value;
+            if (planned.TryGetValue("und", out var shared)) return shared;
+            return planned.OrderBy(p => p.Key, StringComparer.Ordinal).First().Value;
+        }
         if (post.UrlPrefix is not { Length: > 0 } prefix) return post.CanonicalPath;
         var slugs = (post.Slugs ?? new Dictionary<string, string>()).OrderBy(s => s.Key, StringComparer.Ordinal).ToList();
         for (var c = culture; !string.IsNullOrEmpty(c); c = c.LastIndexOf('-') is var dash and > 0 ? c[..dash] : null)

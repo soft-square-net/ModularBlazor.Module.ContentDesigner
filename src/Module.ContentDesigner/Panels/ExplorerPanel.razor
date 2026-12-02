@@ -68,7 +68,7 @@
         <label class="cd-label" for="cd-template-description">@L["Description"]</label>
         <input id="cd-template-description" class="cd-input" @bind="_description" maxlength="1000" />
         <label class="cd-check"><input type="checkbox" @bind="_makeDefault" /> @L["The default for {0}", workspace.Post.Kind]</label>
-        <p class="cd-hint">@L["The post's own contents become \"items\" in the template; values and regions stay."]</p>
+        <p class="cd-hint">@L["The post's own contents go into the body in the template; values and regions stay."]</p>
         <button type="submit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small"
                 disabled="@(Session.Busy || string.IsNullOrWhiteSpace(_name))">@L["Save as template"]</button>
       </form>
@@ -78,7 +78,7 @@
       <summary class="cd-tree__summary">@L["Block templates"] <span class="cd-muted">(@Session.BlockTemplateList.Count)</span></summary>
       @if (Session.BlockTemplateList.Count == 0)
       {
-        <p class="cd-empty">@L["None yet. Select a block and use \"Save as block template\" in Properties."]</p>
+        <p class="cd-empty">@L["None yet. Block templates are replaced by displays: style a block with the canvas toolbar and use \"Save to display draft\" in Properties."]</p>
       }
       @foreach (var field in Session.BlockTemplateList.GroupBy(t => t.FieldKey).OrderByDescending(g => used.Contains(g.Key)).ThenBy(g => g.Key))
       {
@@ -232,7 +232,7 @@
     if (Session.Current is { } design && DesignEditor.Exists(design, part))
       Session.Edit(v => DesignEditor.SetBlockTemplate(v, view, part, template.Id), part);
     else
-      _ = Session.DropAsync(new CanvasDrop("new", null, Palette.Template(template.Id), part, "inside")); // shown through items: place it first
+      _ = Session.DropAsync(new CanvasDrop("new", null, Palette.Template(template.Id), part, "inside")); // shown through the body: place it first
   }
 
   private void StartRename(BlockTemplateDto template) => (_renaming, _newName, _deleting) = (template.Id, template.Name, null);

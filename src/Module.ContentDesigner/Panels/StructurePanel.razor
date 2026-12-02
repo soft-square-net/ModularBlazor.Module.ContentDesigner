@@ -5,13 +5,41 @@
   Mobile, Tablet and Desktop share one structure, so adding, removing or moving to another region changes all three; AMP
   has its own. Reordering is per view: drag a row (onto the top of a row: before it; the bottom of a part: after it; the
   rest of a region: at its end), or the ↑↓ buttons of the selected row, or Alt+↑/↓. Only the current view changes, so
-  each view with its own design keeps its own order.
+  each view with its own design keeps its own order. Under the body part, the body tree (Displays D2): what it shows, nested
+  as Content holds it (Content owns the body's order, so those rows select but do not move).
 *@
 
 <div class="cd-panel cd-structure">
   @if (Session?.Views is null || Session.Current is not { } design)
   {
     <p class="cd-empty">@L["No post is open."]</p>
+  }
+  else if (Session.EditingDisplay is { } edit)
+  {
+    @* The edit display mode (SEO rollout wave 7a): the display's tree for this view instead of the page's. *@
+    var tree = edit.TreeOf(Session.View);
+    <section class="cd-section cd-display-tree">
+      <h3 class="cd-section__title">@L["Display {0} · {1} tree", edit.Key, tree]</h3>
+      @if (!edit.HasOwnTree(Session.View))
+      {
+        <p class="cd-hint">@L["The {0} view has no tree of its own: it shows the {1} tree, and edits change that one.", Views.Label(Session.View), tree]</p>
+      }
+      <ul class="cd-tree" role="tree" aria-label="@L["Display {0}", edit.Key]">
+        @foreach (var row in edit.Outline(Session.View))
+        {
+          var selected = row.Id is not null && row.Id == edit.SelectedNode;
+          <li class="cd-tree__item @(selected ? "is-selected" : "")" role="treeitem" aria-level="@(row.Depth + 1)" aria-selected="@selected"
+              style="padding-inline-start: @(row.Depth * 12)px">
+            <button type="button" class="cd-tree__label" disabled="@(row.Id is null)" title="@(row.Id is null ? L["This node has no id: edit it in the field builder"] : null)"
+                    @onclick="() => Session.PickNode(edit.Part, row.Id, null, row.Property)">
+              <span class="cd-tree__kind">@row.Kind</span>
+              @(row.Property is { } p ? row.As is { } a ? $"{p} · {a}" : p : row.Id)
+              @if (row.HasTokens) { <span class="cd-tag">@L["styled"]</span> }
+            </button>
+          </li>
+        }
+      </ul>
+    </section>
   }
   else
   {
@@ -91,6 +119,34 @@
         {
           <ul role="group">@Children(design, region!.Id, level + 1)</ul>
         }
+        else if (id == DesignEditor.Body && Session.Document is { } document && BodyTree.Of(design, document) is { Count: > 0 } body)
+        {
+          <ul role="group" class="cd-tree--body" aria-label="@L["The body tree"]">@BodyNodes(body, level + 1, true)</ul>
+        }
+      </li>
+    }
+  };
+
+  /// <summary>
+  /// The body tree under the body part (Displays D2): the contents it shows, nested as Content holds them. Content owns
+  /// the body's order, so these rows select but do not move; a nested block selects its top-level content.
+  /// </summary>
+  private RenderFragment BodyNodes(IReadOnlyList<BodyNode> nodes, int level, bool top) => __builder =>
+  {
+    foreach (var node in nodes)
+    {
+      var selected = top && Session!.Selected == node.Select;
+      <li class="cd-tree__item cd-tree__item--body @(selected ? "is-selected" : "")" role="treeitem" aria-level="@level" aria-selected="@selected">
+        <div class="cd-tree__row">
+          <button type="button" class="cd-tree__label" title="@L["In the body; Content sets its order"]" @onclick="() => Session!.Select(node.Select)">
+            <span class="cd-tree__kind">@node.Label</span>
+            @(node.Title ?? "")
+          </button>
+        </div>
+        @if (node.Children.Count > 0)
+        {
+          <ul role="group">@BodyNodes(node.Children, level + 1, false)</ul>
+        }
       </li>
     }
   };
@@ -154,7 +210,7 @@
   private IEnumerable<string> Unplaced(DView design)
   {
     var placed = design.AllPlacements.Select(p => p.Part).ToHashSet(StringComparer.Ordinal);
-    if (!placed.Contains("items")) yield return "items";
+    if (!placed.Contains(DesignEditor.Body)) yield return DesignEditor.Body;
     foreach (var value in Session!.Workspace?.KindValues ?? [])
       if (!placed.Contains("prop:" + value.Key)) yield return "prop:" + value.Key;
     foreach (var content in Session.Workspace?.Contents ?? [])

@@ -122,6 +122,7 @@ public sealed partial class StudioSession
             SavePending = false;
             await DropKeptAsync();
             await _toast(L["Your rights are back, and your unsaved work is saved."], "success");
+            RaiseSaved();
         }
         catch (ContentDesignerApiException e) when (e.StatusCode == 409)
         {
@@ -200,7 +201,7 @@ public sealed partial class StudioSession
 
     private static DViews? Read(StoredDraft draft)
     {
-        try { return JsonSerializer.Deserialize<DViews>(draft.Views, StudioJson.Options); }
+        try { return JsonSerializer.Deserialize<DViews>(draft.Views, StudioJson.Options) is { } views ? StudioJson.Normalized(views) : null; }
         catch (Exception e) when (e is JsonException or NotSupportedException) { return null; }
     }
 

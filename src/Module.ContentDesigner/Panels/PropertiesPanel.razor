@@ -2,8 +2,8 @@
 @*
   The selection in the current view, as a property grid in the manner of Visual Studio's Properties window (PropertyGrid):
   a content's values first (Content), then Layout (region: a structural change applies to every web view; order, span
-  and hidden in this view only), its Style tokens (this view), its Block template (pick, detach, or save how it looks as
-  a new one), the View (inherit another view or have a design of its own) and Actions (copy to another view; hide,
+  and hidden in this view only), its Style tokens (this view: the placement's overrides), its Display (the DynamicFields
+  display it shows through in this view; displays replace block templates), the View (inherit another view or have a design of its own) and Actions (copy to another view; hide,
   remove). With nothing selected: the view itself. Only theme tokens: no classes, no CSS.
 *@
 
@@ -91,41 +91,39 @@
 
         @if (!isRegion && DesignEditor.IsContent(id) && Session.FieldOf(id[8..]) is { } field)
         {
-          var options = Session.BlockTemplateList.Where(t => t.FieldKey == field && t.View?.ToString() == view).ToList();
-          var used = placement!.BlockTemplateId;
-          <PropCategory Id="template" Title="@L["Block template"]" Note="@Views.Label(view)" StartFolded="true">
-            <PropRow Name="@L["Template"]" For="cd-block-template"
-                     Description="@(options.Count == 0 ? L["No templates of the field {0} for this view yet.", StudioText.Field(field)].Value : null)">
-              <select id="cd-block-template" class="cd-pg__input" value="@(used?.ToString() ?? "")"
-                      @onchange="e => Session.Edit(v => DesignEditor.SetBlockTemplate(v, view, id, int.TryParse(e.Value as string, out var t) ? t : null))">
-                <option value="">@L["(none)"]</option>
-                @foreach (var template in options)
+          var shown = placement!.Display;
+          var options = Options.For(field);
+          <PropCategory Id="display" Title="@L["Display"]" Note="@Views.Label(view)">
+            <PropRow Name="@L["Display"]" For="cd-display"
+                     Description="@L["The display of {0} it shows through in this view. The field's default display when none is chosen; the studio shows the drafts.", StudioText.Field(field)].Value">
+              <select id="cd-display" class="cd-pg__input" value="@(shown ?? "")" disabled="@Session.Locked"
+                      @onchange="e => Session.Edit(v => DesignEditor.SetDisplay(v, view, id, Empty(e.Value as string)))">
+                <option value="">@L["(the field's default)"]</option>
+                @foreach (var option in options.Where(o => o.Key != BlockDisplayChoice.DefaultDisplay))
                 {
-                  <option value="@template.Id">@template.Name</option>
+                  <option value="@option.Key">@option.Label</option>
                 }
-                @if (used is { } missingId && options.All(t => t.Id != missingId))
+                @if (shown is not null && options.All(o => o.Key != shown))
                 {
-                  <option value="@missingId">@L["#{0} (not found)", missingId]</option>
+                  <option value="@shown">@L["{0} (not found)", shown]</option>
                 }
               </select>
             </PropRow>
-            @if (used is { } usedId)
+            @if (shown is null && placement.BlockTemplateId is { } usedId)
             {
+              var legacy = Session.BlockTemplate(usedId);
+              <p class="cd-pg__notice">@L["Still shaped by the block template {0} until block templates are migrated to displays.", legacy?.Name ?? "#" + usedId]</p>
               <button type="button" class="mud-button-root mud-button-text mud-button-small cd-pg__wide-button" title="@L["Stop using the template; its tokens are copied onto the block"]"
-                      @onclick="() => Session.Edit(v => DesignEditor.DetachBlockTemplate(v, view, id, Session.BlockTemplate(usedId)?.Tokens is { } tokens ? new Dictionary<string, string>(tokens) : null))">
+                      @onclick="() => Session.Edit(v => DesignEditor.DetachBlockTemplate(v, view, id, legacy?.Tokens is { } tokens ? new Dictionary<string, string>(tokens) : null))">
                 @L["Detach (keep its look)"]
               </button>
             }
-            <PropRow Name="@L["Save as block template"]" Wide="true" For="cd-block-name">
-              <form class="cd-pg__form" @onsubmit="() => SaveBlockAsync(id)" @onsubmit:preventDefault>
-                <input id="cd-block-name" class="cd-pg__input" aria-label="@L["Template name"]" placeholder="@L["Name"]" maxlength="200" @bind="_blockName" @bind:event="oninput" />
-                <label class="cd-check"><input type="checkbox" @bind="_blockAllViews" /> @L["All four views (one template each)"]</label>
-                <label class="cd-check"><input type="checkbox" @bind="_blockWithValues" /> @L["Keep its values"]</label>
-                <button type="submit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small cd-pg__wide-button"
-                        disabled="@(string.IsNullOrWhiteSpace(_blockName) || Session.Busy)">@L["Save template"]</button>
-              </form>
-            </PropRow>
+            @DisplayActions(id, placement)
           </PropCategory>
+          @if (Session.EditingDisplay is { } editing && editing.Part == id)
+          {
+            @DisplayNodeEditor(editing)
+          }
         }
 
         @ViewCategory(view, true)
@@ -167,7 +165,7 @@
           <ContentValuesForm Session="Session" ContentId="@missing[8..]" />
         }
         <PropCategory Id="layout" Title="@L["Layout"]" Note="@Views.Label(view)">
-          <p class="cd-pg__notice">@(missing.StartsWith("content:", StringComparison.Ordinal) ? L["Not placed in the {0} view; it shows through \"items\" if that is placed.", Views.Label(view)] : L["Not placed in the {0} view.", Views.Label(view)])</p>
+          <p class="cd-pg__notice">@(missing.StartsWith("content:", StringComparison.Ordinal) ? L["Not placed in the {0} view; it shows in the body if that is placed.", Views.Label(view)] : L["Not placed in the {0} view.", Views.Label(view)])</p>
           @if (DesignEditor.IsPart(missing) && design.AllRegions.Count > 0)
           {
             <PropRow Name="@L["Place it in"]" For="cd-place">
@@ -199,14 +197,28 @@
 </div>
 
 @code {
-  private string _blockName = "";
-  private bool _blockAllViews;
-  private bool _blockWithValues;
+  [Inject] private IHttpClientFactory HttpClients { get; set; } = default!;
 
-  private async Task SaveBlockAsync(string part)
+  private DisplayOptions? _options;
+
+  /// <summary>The fields' displays the Display row offers (DynamicFields), loaded per field when first shown.</summary>
+  private DisplayOptions Options
   {
-    if (Session is null || string.IsNullOrWhiteSpace(_blockName)) return;
-    if (await Session.SaveBlockAsTemplateAsync(part, _blockName.Trim(), _blockAllViews, _blockWithValues)) _blockName = "";
+    get
+    {
+      if (_options is not null) return _options;
+      _options = new DisplayOptions(HttpClients.CreateClient(HttpClientNames.WebApi));
+      _options.Changed += OnOptionsChanged;
+      return _options;
+    }
+  }
+
+  private void OnOptionsChanged() => _ = InvokeAsync(StateHasChanged);
+
+  public override void Dispose()
+  {
+    base.Dispose();
+    if (_options is not null) _options.Changed -= OnOptionsChanged;
   }
 
   private static string? Empty(string? value) => string.IsNullOrEmpty(value) ? null : value;
@@ -310,6 +322,128 @@
       Session.Select(null);
   }
 
+  // ───────────── overrides and displays (SEO rollout wave 7a) ─────────────
+
+  /// <summary>
+  /// The placement's overrides in this view (how many, clear them), "Save to display draft" (they move into the display's
+  /// draft, for every page using it) and "Edit display" (the display itself, in Structure and here).
+  /// </summary>
+  private RenderFragment DisplayActions(string id, DPlacement placement) => __builder =>
+  {
+    var count = (placement.Tokens?.Count ?? 0) + placement.AllNodes.Count;
+    var editing = Session!.EditingDisplay?.Part == id;
+    <PropRow Name="@L["Overrides"]" Description="@L["This page's look on top of the display, in this view: the block's tokens and its display's parts styled with the canvas toolbar."]">
+      <span class="cd-pg__text">@(count == 0 ? L["none"] : L["{0} in this view", count])</span>
+    </PropRow>
+    @if (Session.DisplayDrafts is not null)
+    {
+      <div class="cd-pg__actions">
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-small" disabled="@(Session.Locked || !HasOverrides(id))"
+                title="@L["Move this block's overrides into its display's draft, so every page using the display gets them once it is published"]"
+                @onclick="() => Session.PromoteAsync(id)">@L["Save to display draft"]</button>
+        @if (editing && _confirmLeave)
+        {
+          <span class="cd-confirm" role="alert">
+            @L["Your changes to the display {0} are not saved; they will be lost.", Session.EditingDisplay!.Key]
+            <button type="button" class="mud-button-root mud-button-filled mud-button-error mud-button-small"
+                    @onclick="() => { _confirmLeave = false; Session.CloseDisplayEdit(); }">@L["Leave the display"]</button>
+            <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => _confirmLeave = false">@L["Cancel"]</button>
+          </span>
+        }
+        else if (editing)
+        {
+          <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="CloseDisplayEdit">@L["Done editing the display"]</button>
+        }
+        else
+        {
+          <button type="button" class="mud-button-root mud-button-text mud-button-small"
+                  title="@L["Edit the display itself (every page using it), not this block's overrides"]"
+                  @onclick="() => OpenDisplayEditAsync(id)">@L["Edit display"]</button>
+        }
+      </div>
+    }
+  };
+
+  private bool HasOverrides(string id) =>
+    Session?.Views is { } views && Views.All.Any(v => DesignEditor.FindPlacement(DesignEditor.Resolve(views, v), id)?.HasOverrides == true);
+
+  private async Task OpenDisplayEditAsync(string id)
+  {
+    if (Session is not null && await Session.OpenDisplayEditAsync(id)) await DesignerPanel.RequestShowAsync("structure");
+  }
+
+  private bool _confirmLeave;
+
+  private void CloseDisplayEdit()
+  {
+    if (Session?.EditingDisplay is not { } edit) return;
+    if (edit.Dirty) _confirmLeave = true;
+    else Session.CloseDisplayEdit();
+  }
+
+  /// <summary>The edit display mode: the selected node of the display's tree (this view's), its tokens and actions; save and publish.</summary>
+  private RenderFragment DisplayNodeEditor(DisplayEdit edit) => __builder =>
+  {
+    var view = Session!.View;
+    var node = edit.SelectedNode;
+    <PropCategory Id="display-edit" Title="@L["Display {0}", edit.Key]" Note="@L["{0} tree", edit.TreeOf(view)]">
+      @if (node is null)
+      {
+        <p class="cd-pg__notice">@L["Pick a part of the block on the canvas or in Structure to style it in the display."]</p>
+      }
+      else
+      {
+        var tokens = edit.TokensOf(view, node);
+        <PropRow Name="@L["Part"]"><span class="cd-pg__text">@node</span></PropRow>
+        @foreach (var token in Tokens.ForNode)
+        {
+          <PropRow Name="@StudioText.Token(token)" For="@($"cd-dnode-{token}")">
+            <select id="@($"cd-dnode-{token}")" class="cd-pg__input" value="@(tokens.GetValueOrDefault(token) ?? "")"
+                    @onchange="e => Session.EditDisplay(d => d.SetToken(view, node, token, Empty(e.Value as string)))">
+              <option value="">@L["(default)"]</option>
+              @foreach (var value in Tokens.Values[token])
+              {
+                <option value="@value">@StudioText.Token(value)</option>
+              }
+            </select>
+          </PropRow>
+        }
+        <div class="cd-pg__actions">
+          <button type="button" class="mud-button-root mud-button-text mud-button-small" title="@L["Earlier"]" aria-label="@L["Earlier"]"
+                  @onclick="() => Session.EditDisplay(d => d.Move(view, node, -1))">↑</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-small" title="@L["Later"]" aria-label="@L["Later"]"
+                  @onclick="() => Session.EditDisplay(d => d.Move(view, node, 1))">↓</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small"
+                  @onclick="() => Session.EditDisplay(d => d.Remove(view, node, Session.Target?.Node == node ? Session.Target.Role : null))">@L["Leave it out of the display"]</button>
+        </div>
+      }
+      <div class="cd-pg__actions">
+        @if (edit.HasOwnTree(view))
+        {
+          <button type="button" class="mud-button-root mud-button-text mud-button-small"
+                  @onclick="() => Session.EditDisplay(d => d.DropOwnTree(view))">@L["Remove the {0} tree", Views.Label(view)]</button>
+        }
+        else
+        {
+          <button type="button" class="mud-button-root mud-button-text mud-button-small"
+                  title="@L["Copy the tree this view shows into a tree of its own, to change this view only"]"
+                  @onclick="() => Session.EditDisplay(d => d.OwnTree(view))">@L["Give {0} its own tree", Views.Label(view)]</button>
+        }
+        <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@(!edit.CanUndo)"
+                @onclick="() => Session.EditDisplay(d => d.Undo())">@L["Undo"]</button>
+        <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@(!edit.Dirty)"
+                @onclick="() => Session.EditDisplay(d => d.Revert())">@L["Revert"]</button>
+      </div>
+      <div class="cd-pg__actions">
+        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" disabled="@(!edit.Dirty && !edit.IsNew)"
+                @onclick="() => Session.SaveDisplayEditAsync()">@L["Save the display's draft"]</button>
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-small"
+                title="@L["Publish the draft: every page showing the display gets it (needs the right to edit displays)"]"
+                @onclick="() => Session.PublishDisplayEditAsync()">@L["Publish the display"]</button>
+      </div>
+    </PropCategory>
+  };
+
   /// <summary>The tokens offered: a region's layout tokens; a content's field styles (DynamicFields); the rest for values.</summary>
   private IEnumerable<(string Token, IReadOnlyList<string> Values)> TokensFor(string id)
   {
@@ -319,7 +453,7 @@
         && Session.Workspace.FieldStyles.TryGetValue(content.FieldKey, out var styles))
       return styles.Where(s => Tokens.Values.ContainsKey(s.Key))
         .Select(s => (s.Key, (IReadOnlyList<string>)[.. s.Value.Where(v => Tokens.IsKnown(s.Key, v))]));
-    string[] keys = id == "items" ? ["width", "spacing"] : ["align", "size", "tone", "spacing", "width", "level"];
+    string[] keys = id == DesignEditor.Body ? ["width", "spacing"] : ["align", "size", "tone", "spacing", "width", "level"];
     return keys.Select(t => (t, Tokens.Values[t]));
   }
 }

@@ -87,7 +87,11 @@ public sealed partial class StudioSession
                     throw;
                 }
             });
-            if (saved) await KeepTextLockAsync(part); // saving is activity too
+            if (saved)
+            {
+                RaiseSaved();
+                await KeepTextLockAsync(part); // saving is activity too
+            }
             return saved;
         }
         finally

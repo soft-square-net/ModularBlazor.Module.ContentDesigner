@@ -56,6 +56,13 @@ public sealed class BlockRendererRegistry
         _renderers.TryGetValue(fieldKey, out var renderer) ? (true, renderer.AmpComponent is not null) : (false, true);
 }
 
+/// <summary>
+/// A host's own way to show a block, tried before the block renderers: the studio shows a block through its field's
+/// <c>default</c> display (DynamicFields) when it has one. Null: the block renderer, as always. The fragment carries the
+/// block's attributes itself (<see cref="BlockNode.Attributes"/>: tokens, and the canvas's selection id).
+/// </summary>
+public delegate RenderFragment? BlockOverride(BlockNode block, bool amp);
+
 /// <summary>The base of a block renderer.</summary>
 public abstract class BlockComponent : ComponentBase
 {

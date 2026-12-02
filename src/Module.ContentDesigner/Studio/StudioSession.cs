@@ -117,6 +117,34 @@ public sealed partial class StudioSession
 
     public void Notify() => Changed?.Invoke();
 
+    /// <summary>
+    /// Raised after a save that changes the post's page: the design (saved, or a document template applied), a content's
+    /// values, a text edited in place, a publish.
+    /// The SEO panel checks then (never while the editor types).
+    /// </summary>
+    public event Action? PageSaved;
+
+    internal void RaiseSaved() => PageSaved?.Invoke();
+
+    /// <summary>A content value to focus in Properties once it shows (a finding's "go to"); taken by the form that shows it.</summary>
+    public (string ContentId, string Property)? FocusValue { get; private set; }
+
+    /// <summary>Selects a part and asks Properties to focus one of a content's values.</summary>
+    public void GoTo(string? select, string? contentId, string? property)
+    {
+        FocusValue = contentId is not null && property is not null ? (contentId, property) : null;
+        if (select is not null && select != Selected) Select(select);
+        else Notify();
+    }
+
+    /// <summary>The value to focus for a content, cleared once taken.</summary>
+    public string? TakeFocusValue(string contentId)
+    {
+        if (FocusValue is not { } focus || focus.ContentId != contentId) return null;
+        FocusValue = null;
+        return focus.Property;
+    }
+
     // ───────────── loading ─────────────
 
     /// <summary>
@@ -158,7 +186,8 @@ public sealed partial class StudioSession
 
     private async Task LoadBlockTemplatesAsync(ContentDesignerClient api)
     {
-        var templates = await api.ListBlockTemplatesAsync();
+        // A template migrated to a display (Displays D2) is gone from the studio: its placements name the display.
+        var templates = (await api.ListBlockTemplatesAsync()).Where(t => t.MigratedTo is null).ToList();
         BlockTemplateList = [.. templates.OrderBy(t => t.FieldKey, StringComparer.Ordinal).ThenBy(t => t.View).ThenBy(t => t.Name, StringComparer.CurrentCulture)];
         BlockTemplates = templates.ToDictionary(t => t.Id, t => new RenderBlockTemplate(t.PartOrder, t.HiddenParts,
             t.Tokens is null ? null : new Dictionary<string, string>(t.Tokens)));
@@ -361,7 +390,7 @@ public sealed partial class StudioSession
 
     /// <summary>
     /// Adds a library content to the post (at the post's version), then places it in a region at a position when one is
-    /// given (otherwise it shows through <c>items</c>). A post that changed meanwhile is reloaded, and nothing is added.
+    /// given (otherwise it shows through the <c>body</c>). A post that changed meanwhile is reloaded, and nothing is added.
     /// </summary>
     public Task<bool> AttachAsync(string contentId, bool required, string? regionId = null, int index = int.MaxValue) => RunAsync(async api =>
     {
@@ -443,6 +472,7 @@ public sealed partial class StudioSession
             throw;
         }
         await _toast(L["The content is saved."], "success");
+        RaiseSaved();
     });
 
     // ───────────── block templates ─────────────
@@ -508,6 +538,7 @@ public sealed partial class StudioSession
             SavePending = false;
             await DropKeptAsync();
             await _toast(L["Design saved."], "success");
+            RaiseSaved();
         });
         if (!saved && Locked && Dirty)
         {
@@ -566,6 +597,7 @@ public sealed partial class StudioSession
             });
             TakeDesign(design, clearHistory: false);
             await _toast(L["Template applied."], "success");
+            RaiseSaved();
         });
     }
 
@@ -593,6 +625,7 @@ public sealed partial class StudioSession
         {
             Design = await api.PublishDesignAsync(PostId, new PublishRequest { Version = Design!.Version, Culture = Culture });
             await _toast(L["Design published."], "success");
+            RaiseSaved();
         });
         // The workflow may have moved since it was last asked: the button follows at once.
         if (!published) await VerifyRightsAsync();

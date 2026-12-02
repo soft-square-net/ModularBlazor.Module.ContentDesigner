@@ -189,7 +189,7 @@ public class StudioV2HandlersTests
     [Fact]
     public async Task AnAmpIssueABlockCausesNamesItsPlacementOnce()
     {
-        // A paragraph renderer whose AMP variant writes a plain <img>: the paragraph shows through "items" (placement 6).
+        // A paragraph renderer whose AMP variant writes a plain <img>: the paragraph shows through the body (placement 6).
         var registry = BlockRendererRegistry.Default.With(new BlockRenderer("block.paragraph", typeof(BadAmpBlock), typeof(BadAmpBlock)));
         var renderer = new PageRenderer(new ServiceCollection().BuildServiceProvider(), NullLoggerFactory.Instance, registry);
         var blockTemplates = Substitute.For<IReadRepository<BlockTemplate>>();
@@ -220,7 +220,7 @@ public class StudioV2HandlersTests
 
         var preview = (await new PreviewDesignHandler(_designs, _content, workbench).Handle(new PreviewDesignQuery(7, Amp: true), Ct)).Value;
 
-        preview.AmpIssues.ShouldHaveSingleItem().Part.ShouldBe("items");
+        preview.AmpIssues.ShouldHaveSingleItem().Part.ShouldBe("body");
     }
 
     [Theory]

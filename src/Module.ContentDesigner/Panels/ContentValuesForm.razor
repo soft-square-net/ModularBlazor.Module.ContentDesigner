@@ -1,5 +1,6 @@
 @using soft.square.net.ModularBlazor.Abstractions.Lookups
 @inject IModuleDialogs Dialogs
+@inject IJSRuntime JS
 @*
   The Properties panel's "Content" category (first in its property grid): the selected content's values, a row per value
   of its field (DynamicFields), the input filling the value column; long text and lists take the whole row. Text, numbers, dates and options are typed; Asset, Keyword and Term values open their module's picker;
@@ -158,6 +159,14 @@
     // A new content, or the post again with this form untouched: load it (an edited form keeps what the user typed).
     if (_form is not null && _form.ContentId == ContentId && (ReferenceEquals(_loadedFrom, Session.Document) || _form.Dirty)) return;
     Load();
+  }
+
+  /// <summary>A finding's "go to" (the SEO panel) asked for one of this content's values: its input gets the focus.</summary>
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (_form is null || Session.TakeFocusValue(ContentId) is not { } key) return;
+    try { await JS.InvokeAsync<bool>("contentDesigner.focusValue", $"cd-value-{_uid}-{key}"); }
+    catch (JSException) { } // the helper is not loaded (an older host): the content is still selected
   }
 
   private void Load()

@@ -115,7 +115,32 @@
 .cd-tree__kind { color: var(--mud-palette-text-secondary); font-size: .75rem; min-width: 5em; }
 
 /* Its own stacking context: the canvas's z-indexes stay inside, under the docks' fly-outs. */
-.cd-designer { display: flex; flex-direction: column; gap: 6px; height: 100%; isolation: isolate; }
+.cd-designer { display: flex; flex-direction: column; gap: 6px; height: 100%; isolation: isolate; position: relative; }
+
+/* The canvas toolbar (SEO rollout wave 7a): floats above the selection; wwwroot/js/module.js sets top and left. */
+.cd-ctb { position: absolute; z-index: 20; visibility: hidden; display: flex; flex-wrap: wrap; align-items: center; gap: 2px;
+  max-width: calc(100% - 8px); padding: 3px 4px; border-radius: var(--mud-default-borderradius, 8px);
+  background: var(--mud-palette-surface); border: 1px solid var(--mud-palette-lines-default);
+  box-shadow: 0 2px 8px rgb(0 0 0 / .18); font-size: .8125rem; }
+.cd-ctb__target { display: inline-flex; align-items: center; gap: 2px; padding: 0 6px; margin-inline-end: 2px; border-radius: 10px;
+  background: var(--mud-palette-action-default-hover); max-width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-ctb__btn { min-width: 26px; height: 26px; padding: 0 4px; border: 0; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
+.cd-ctb__btn--small { min-width: 18px; height: 18px; }
+.cd-ctb__btn:hover:not(:disabled), .cd-ctb__btn:focus-visible { background: var(--mud-palette-action-default-hover); }
+.cd-ctb__btn[aria-pressed="true"] { background: var(--mud-palette-primary); color: var(--mud-palette-primary-text); }
+.cd-ctb__btn:disabled { opacity: .4; cursor: default; }
+.cd-ctb__select { height: 26px; max-width: 8.5em; border: 1px solid var(--mud-palette-lines-default); border-radius: 4px;
+  background: var(--mud-palette-surface); color: inherit; font: inherit; }
+.cd-ctb__color { width: 26px; height: 26px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.cd-ctb__warn { color: var(--mud-palette-warning); cursor: help; }
+.cd-ctb__all { display: inline-flex; align-items: center; gap: 2px; padding: 0 4px; white-space: nowrap; }
+.cd-ctb__sep { width: 1px; align-self: stretch; margin: 0 4px; background: var(--mud-palette-lines-default); }
+.cd-ctb__label, .cd-ctb__note { color: var(--mud-palette-text-secondary); padding: 0 4px; }
+.cd-ctb__note { font-size: .75rem; }
+.cd-ctb__href { height: 26px; width: 14em; border: 1px solid var(--mud-palette-lines-default); border-radius: 4px;
+  background: var(--mud-palette-surface); color: inherit; font: inherit; padding: 0 6px; }
+/* A display's tree in Structure (the edit display mode). */
+.cd-display-tree .cd-tree__label:disabled { opacity: .6; }
 .cd-canvas { flex: 1; min-height: 360px; }
 .cd-code { flex: 1; min-height: 240px; border: 1px solid var(--mud-palette-lines-default); border-radius: 4px; overflow: hidden; }
 .cd-code > .mud-monaco { height: 100%; }
@@ -129,6 +154,9 @@
 
 /* Focus mode: the studio fills the window over the layout's chrome (no layout fills the "blank" role yet). */
 .cd-studio--focus { position: fixed; inset: 0; z-index: 1300; height: auto; min-height: 0; padding: 8px; background: var(--mud-palette-background); }
+/* Icon buttons in the studio bar (focus, full screen): square, the icon centered. */
+.cd-icon-button { min-width: 0; width: 32px; height: 32px; padding: 0; justify-content: center; }
+.cd-icon-button > svg { flex: none; }
 
 /* The canvas's root block (the page element): a drop target for regions at the top. */
 .cd-studio:focus { outline: none; }

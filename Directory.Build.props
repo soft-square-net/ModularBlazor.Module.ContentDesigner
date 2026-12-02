@@ -20,5 +20,7 @@
     <MediatorVersion>3.0.2</MediatorVersion>
     <!-- The Organization service's contracts (IUnitDirectory / HttpUnitDirectory, UnitScopes). -->
     <OrganizationPackagesVersion>1.0.0-preview.1</OrganizationPackagesVersion>
+    <!-- DynamicFields' display renderer (<FieldDisplay>): the studio's canvas shows blocks through their field's default display. -->
+    <DynamicFieldsRenderingVersion>1.0.0-preview.2</DynamicFieldsRenderingVersion>
   </PropertyGroup>
 </Project>

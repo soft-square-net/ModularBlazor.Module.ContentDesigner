@@ -98,11 +98,11 @@ public static class Samples
             new("prop:author", "head", 3),
             new("prop:datePublished", "head", 4),
             new("content:" + Image, "body", 0),
-            new("items", "body", 1)
+            new("body", "body", 1)
         ];
         var desktop = new ViewDesign(
             [.. regions.Select(r => r.Id == "body" ? r with { Tokens = Tokens(("columns", "3")) } : r)],
-            [.. mobile.Select(p => p.Part == "content:" + Image ? p with { Order = 2, Span = "2" } : p.Part == "items" ? p with { Order = 0 } : p)]);
+            [.. mobile.Select(p => p.Part == "content:" + Image ? p with { Order = 2, Span = "2" } : p.Part == "body" ? p with { Order = 0 } : p)]);
         return new DesignViews(new ViewDesign(regions, mobile), ViewDesign.Inherit(ViewKind.Mobile), desktop, ViewDesign.Inherit(ViewKind.Mobile));
     }
 }

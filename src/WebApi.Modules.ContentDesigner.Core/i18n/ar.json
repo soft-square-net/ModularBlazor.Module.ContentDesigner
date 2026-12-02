@@ -25,7 +25,6 @@
   "amp": "AMP",
   "not placed": "غير موضوعة",
   "hidden": "مخفية",
-  "not placed (and the view has no items)": "غير موضوعة (ولا توجد «العناصر» في العرض)",
   "The design needs all four views, each with whole regions and placements; missing or incomplete: {0}.": "يحتاج التصميم إلى العروض الأربعة، كل منها بمناطق ومواضع كاملة. المفقود أو الناقص: {0}.",
   "Post {0} has no design yet; open it in the designer first.": "ليس للمنشور {0} تصميم بعد، فافتحه في المصمم أولاً.",
   "{0} is at version {1}, not {2}; reload it and try again.": "{0} في الإصدار {1} لا {2}. أعد تحميله وحاول مرة أخرى.",
@@ -68,5 +67,10 @@
   "The values are a JSON object.": "القيم كائن JSON.",
   "The field of this content is not known: edit it in Content.": "حقل هذا المحتوى غير معروف: عدّله في المحتوى.",
   "The content changed in Content since the studio showed it; the post is reloaded. Edit it again.": "تغيّر المحتوى في المحتوى منذ أن عرضه الاستوديو؛ أُعيد تحميل المنشور. عدّله مرة أخرى.",
-  "The style is a JSON object.": "النمط كائن JSON."
+  "The style is a JSON object.": "النمط كائن JSON.",
+  "not placed (and the view has no body)": "غير موضوعة (ولا يوجد المتن في العرض)",
+  "{0} new placements now name its display.": "{0} من المواضع الجديدة تسمّي الآن طريقة عرضه.",
+  "DynamicFields has no published field '{0}'.": "لا يوجد في الحقول الديناميكية حقل منشور «{0}».",
+  "The display draft '{0}' stays in DynamicFields; delete it there if it is not wanted.": "تبقى مسودة طريقة العرض «{0}» في الحقول الديناميكية؛ احذفها هناك إن لم تكن مطلوبة.",
+  "The color {0} is hard to read on {1} (contrast {2}:1; at least 4.5:1).": "يصعب قراءة اللون {0} على {1} (التباين {2}:1؛ والحد الأدنى 4.5:1)."
 }

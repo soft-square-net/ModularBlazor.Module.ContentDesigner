@@ -54,6 +54,8 @@ public sealed class ContentDesignerRoutes : ICarterModule
         Templates.EditBlockTemplate.Map(templates);
         Templates.DeleteBlockTemplate.Map(templates);
         Templates.SaveBlockAsTemplate.Map(templates);
+        Templates.MigrateBlockTemplates.Map(templates);
+        Templates.RevertBlockTemplateMigration.Map(templates);
 
         var rendering = app.MapGroup("").WithTags("Rendering").AddEndpointFilter<ContentDesignerProblemsFilter>();
         Rendering.RenderPage.Map(rendering);

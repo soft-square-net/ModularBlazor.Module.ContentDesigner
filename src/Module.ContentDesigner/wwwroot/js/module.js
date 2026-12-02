@@ -1,0 +1,151 @@
+// ContentDesigner's browser helpers, loaded by the module host while the module is active (js/module.js is the entry
+// script modules get without declaring Scripts).
+//
+// contentDesigner.fullscreen: the studio's "Full screen" button. It puts the whole page in the browser's full screen
+// (not only the studio), so menus, popovers and dialogs, which render at the end of <body>, stay visible.
+
+const fullscreen = {
+  /** Whether the page is in full screen now. */
+  isOn: () => document.fullscreenElement != null,
+
+  /** Enters or leaves full screen; answers the new state. */
+  async toggle() {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    return document.fullscreenElement != null;
+  },
+
+  /**
+   * Tells .NET (OnFullscreenChanged(bool)) when full screen starts or ends, also by Esc or the browser's own controls.
+   * Answers a handle whose dispose() stops it.
+   */
+  watch(dotnet) {
+    const changed = () => dotnet.invokeMethodAsync('OnFullscreenChanged', document.fullscreenElement != null).catch(() => { });
+    document.addEventListener('fullscreenchange', changed);
+    return { dispose: () => document.removeEventListener('fullscreenchange', changed) };
+  },
+};
+
+// contentDesigner.focusValue: a finding's "go to" (the SEO panel) focuses the value's input in Properties, by its id.
+/** Scrolls the element into view and focuses it; answers whether it was there. */
+function focusValue(id) {
+  const element = document.getElementById(id);
+  if (!element) return false;
+  element.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  element.focus({ preventScroll: true });
+  return true;
+}
+
+// contentDesigner.toolbar: the canvas toolbar (SEO rollout wave 7a). attach(host, dotnet) answers a handle:
+//  - place(id, node): puts the toolbar ([data-cd-toolbar] in host) above the selected block (its [data-block-id]) or the
+//    node inside it ([data-df-id]), below it near the host's top edge, kept inside the host; again on scroll and resize.
+//  - a click inside a block tells .NET which node of its display was under the pointer:
+//    OnNodePicked(blockId, nodeId | null, role | null, property | null). The role is the node's SEO role (data-df-role),
+//    or one a node inside it has, so a container holding the title is never hidden.
+//  - selecting words inside a value (a [data-df-property] element) tells .NET the value, the range of its text (as
+//    textContent counts) and the words: OnTextSelected(blockId, property, start, end, text); a selection gone: nulls.
+//  - mousedown on a toolbar button keeps the canvas's selection (the button does not take it).
+const escape = (text) => (globalThis.CSS?.escape ? CSS.escape(text) : String(text).replace(/["\\]/g, '\\$&'));
+
+function attachToolbar(host, dotnet) {
+  let last = { id: null, node: null };
+  let reported = null;
+  let timer = 0;
+  const bar = () => host.querySelector('[data-cd-toolbar]');
+
+  function place(id, node) {
+    last = { id, node };
+    const toolbar = bar();
+    if (!toolbar) return;
+    const block = id ? host.querySelector(`[data-block-id="${escape(id)}"]`) : null;
+    const target = block && node ? block.querySelector(`[data-df-id="${escape(node)}"]`) ?? block : block;
+    if (!target) { toolbar.style.visibility = 'hidden'; return; }
+    const area = host.getBoundingClientRect();
+    const rect = target.getBoundingClientRect();
+    const height = toolbar.offsetHeight;
+    let top = rect.top - area.top - height - 6;
+    if (top < 0) top = rect.bottom - area.top + 6;
+    const left = Math.max(0, Math.min(rect.left - area.left, area.width - toolbar.offsetWidth));
+    toolbar.style.top = `${Math.round(top + host.scrollTop)}px`;
+    toolbar.style.left = `${Math.round(left)}px`;
+    toolbar.style.visibility = 'visible';
+  }
+
+  const again = () => place(last.id, last.node);
+
+  function onClick(e) {
+    if (e.target.closest('[data-cd-toolbar]')) return;
+    const block = e.target.closest('[data-block-id]');
+    if (!block || !host.contains(block)) return;
+    const found = e.target.closest('[data-df-id]');
+    const node = found && block.contains(found) ? found : null;
+    const role = node ? (node.dataset.dfRole ?? node.querySelector('[data-df-role]')?.dataset.dfRole ?? null) : null;
+    const property = node ? (node.dataset.dfProperty ?? null) : null;
+    dotnet.invokeMethodAsync('OnNodePicked', block.dataset.blockId, node?.dataset.dfId ?? null, role, property).catch(() => { });
+  }
+
+  function onMouseDown(e) {
+    if (e.target.closest('[data-cd-toolbar] button')) e.preventDefault();
+  }
+
+  function selectionNow() {
+    const selection = document.getSelection();
+    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
+    const range = selection.getRangeAt(0);
+    const start = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+    const value = start?.closest('[data-df-property]');
+    if (!value || !host.contains(value) || !value.contains(range.endContainer)) return null;
+    const block = value.closest('[data-block-id]');
+    if (!block) return null;
+    const before = document.createRange();
+    before.selectNodeContents(value);
+    before.setEnd(range.startContainer, range.startOffset);
+    const text = range.toString();
+    const at = before.toString().length;
+    return { id: block.dataset.blockId, property: value.dataset.dfProperty, start: at, end: at + text.length, text };
+  }
+
+  function onSelection() {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      // Typing a link address in the toolbar moves the selection there: the words stay chosen.
+      if (document.activeElement?.closest?.('[data-cd-toolbar]')) return;
+      const now = selectionNow();
+      const key = now ? `${now.id}|${now.property}|${now.start}|${now.end}` : null;
+      if (key === reported) return;
+      reported = key;
+      dotnet.invokeMethodAsync('OnTextSelected', now?.id ?? null, now?.property ?? null, now?.start ?? 0, now?.end ?? 0, now?.text ?? null)
+        .catch(() => { });
+    }, 150);
+  }
+
+  host.addEventListener('click', onClick, true);
+  host.addEventListener('mousedown', onMouseDown, true);
+  host.addEventListener('scroll', again, true);
+  window.addEventListener('resize', again);
+  document.addEventListener('selectionchange', onSelection);
+  return {
+    place,
+    dispose() {
+      clearTimeout(timer);
+      host.removeEventListener('click', onClick, true);
+      host.removeEventListener('mousedown', onMouseDown, true);
+      host.removeEventListener('scroll', again, true);
+      window.removeEventListener('resize', again);
+      document.removeEventListener('selectionchange', onSelection);
+    },
+  };
+}
+
+const toolbar = { attach: attachToolbar };
+
+export default function init() {
+  globalThis.contentDesigner = Object.assign(globalThis.contentDesigner ?? {}, { fullscreen, focusValue, toolbar });
+  return {
+    dispose() {
+      if (globalThis.contentDesigner?.fullscreen === fullscreen) delete globalThis.contentDesigner.fullscreen;
+      if (globalThis.contentDesigner?.focusValue === focusValue) delete globalThis.contentDesigner.focusValue;
+      if (globalThis.contentDesigner?.toolbar === toolbar) delete globalThis.contentDesigner.toolbar;
+    },
+  };
+}

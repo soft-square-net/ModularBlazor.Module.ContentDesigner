@@ -75,6 +75,7 @@ public sealed class BlockTemplateConfiguration : IEntityTypeConfiguration<BlockT
         template.Property(t => t.PartOrder).AsJson().HasColumnName("PartOrderJson").HasMaxLength(4000);
         template.Property(t => t.HiddenParts).AsJson().HasColumnName("HiddenPartsJson").HasMaxLength(4000);
         template.Property(t => t.Tokens).AsJson().HasColumnName("TokensJson").HasMaxLength(2000);
+        template.Property(t => t.MigratedTo).HasMaxLength(BlockTemplate.MigratedToMaxLength);
         template.Property(t => t.CreatedBy).HasMaxLength(DataSchemaConstants.UserIdLength);
         template.Property(t => t.Version).IsConcurrencyToken();
     }

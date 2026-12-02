@@ -65,6 +65,7 @@ public static class DesignRules
         public const string HeadingLevel = "heading-level";
         public const string AmpRenderer = "amp-renderer";
         public const string Fallback = "fallback";
+        public const string Contrast = "contrast";
     }
 
     public static IReadOnlyList<DesignProblem> Check(DesignViews views, int designKindVersion, DesignContext context, IReadOnlyCollection<ViewKind>? only = null)
@@ -99,6 +100,15 @@ public static class DesignRules
 
     public static bool HasErrors(this IEnumerable<DesignProblem> problems) => problems.Any(p => p.Severity == ProblemSeverity.Error);
 
+    /// <summary>A custom color hard to read against the page's background (light, or dark for <c>color-dark</c>) warns.</summary>
+    private static void Contrast(ViewKind view, string at, IReadOnlyDictionary<string, string>? tokens, List<DesignProblem> problems)
+    {
+        foreach (var (token, color, background, ratio) in OverrideTokens.HardToRead(tokens))
+            problems.Add(new(view, ProblemSeverity.Warning, Codes.Contrast, $"{at}/tokens/{token}",
+                Texts.T("The color {0} is hard to read on {1} (contrast {2}:1; at least 4.5:1).", color, background,
+                    ratio.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))));
+    }
+
     private static void Parts(ViewKind view, ViewDesign design, string path, Dictionary<string, DesignContent> contents,
         Dictionary<string, KindValue> values, DesignContext context, List<DesignProblem> problems)
     {
@@ -107,6 +117,9 @@ public static class DesignRules
             var placement = design.AllPlacements[i];
             var at = $"{path}/placements/{i}";
             var part = PartRef.Parse(placement.Part);
+            Contrast(view, at, placement.Tokens, problems);
+            for (var n = 0; n < placement.AllNodes.Count; n++)
+                Contrast(view, $"{at}/nodes/{n}", placement.AllNodes[n].Tokens, problems);
             switch (part.Kind)
             {
                 // A post without its kind's root has none of the kind's values: the caller reports that once.
@@ -120,12 +133,14 @@ public static class DesignRules
                     var content = contents[part.Key];
                     if (context.FieldStyles.TryGetValue(content.FieldKey, out var styles))
                         foreach (var (token, value) in placement.Tokens ?? StyleTokens.Empty)
-                            if (!styles.TryGetValue(token, out var allowed) || !allowed.Contains(value))
+                            if (!OverrideTokens.PageOnly.Contains(token) && (!styles.TryGetValue(token, out var allowed) || !allowed.Contains(value)))
                                 problems.Add(new(view, ProblemSeverity.Error, Codes.Token, $"{at}/tokens/{token}",
                                     styles.ContainsKey(token)
                                         ? Texts.T("'{0}' allows {1} {2}, not '{3}'.", content.FieldKey, token, string.Join(", ", styles[token]), value)
                                         : Texts.T("'{0}' has no style '{1}'.", content.FieldKey, token)));
-                    if (placement.BlockTemplateId is { } templateId)
+                    // A placement that shows through a display keeps its old template id only as the way back from the
+                    // migration (Displays D2): nothing to check on it then.
+                    if (placement.BlockTemplateId is { } templateId && placement.Display is null)
                     {
                         if (!context.BlockTemplates.TryGetValue(templateId, out var template))
                             problems.Add(new(view, ProblemSeverity.Error, Codes.BlockTemplate, $"{at}/blockTemplateId", Texts.T("Block template {0} does not exist.", templateId)));
@@ -153,19 +168,19 @@ public static class DesignRules
                         Texts.T(placement is null ? "not placed" : "hidden"), ViewName(view))));
         }
 
-        var items = design.PlacementOf(PartRef.Items);
+        var items = design.PlacementOf(PartRef.Body);
         foreach (var content in context.Contents)
         {
             var placement = design.PlacementOf(PartRef.Content(content.Id)) ?? items;
             if (placement is not null && design.Shows(placement)) continue;
-            var how = Texts.T(placement is null ? "not placed (and the view has no items)" : "hidden");
+            var how = Texts.T(placement is null ? "not placed (and the view has no body)" : "hidden");
             problems.Add(content.Required
                 ? new(view, ProblemSeverity.Error, Codes.RequiredHidden, path, Texts.T("The required content {0} ({1}) is {2} in the {3} view.", content.Id, content.FieldKey, how, ViewName(view)))
                 : new(view, ProblemSeverity.Warning, Codes.Unplaced, path, Texts.T("Content {0} ({1}) is {2} in the {3} view.", content.Id, content.FieldKey, how, ViewName(view))));
         }
     }
 
-    /// <summary>The visible parts of a view in visual order: regions by order, depth first; items expanded.</summary>
+    /// <summary>The visible parts of a view in visual order: regions by order, depth first; the body expanded.</summary>
     public static IReadOnlyList<PartRef> VisualOrder(ViewDesign design, IReadOnlyList<DesignContent> contents)
     {
         var explicitContents = design.AllPlacements.Select(p => PartRef.Parse(p.Part)).Where(p => p.Kind == PartKind.Content)
@@ -181,7 +196,7 @@ public static class DesignRules
             {
                 if (child is Region region) { Walk(region.Id); continue; }
                 var part = PartRef.Parse(((Placement)child).Part);
-                if (part.Kind == PartKind.Items)
+                if (part.Kind == PartKind.Body)
                     result.AddRange(contents.OrderBy(c => c.Order).Where(c => !explicitContents.Contains(c.Id)).Select(c => PartRef.Content(c.Id)));
                 else result.Add(part);
             }

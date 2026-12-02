@@ -6,27 +6,37 @@ public enum PartKind
     Prop,
     /// <summary>One content attached to the post (<c>content:{id}</c>).</summary>
     Content,
-    /// <summary>The post's other contents, the ones no placement names, in reading order (<c>items</c>).</summary>
-    Items
+    /// <summary>
+    /// The post's body (<c>body</c>): its body tree (a <c>block.body</c> and what it holds) and the post's other contents
+    /// no placement names, in reading order. Designs saved before Displays D2 name it <c>items</c>, read as the body.
+    /// </summary>
+    Body
 }
 
-/// <summary>What a placement shows: <c>prop:{key}</c>, <c>content:{id}</c> or <c>items</c>.</summary>
+/// <summary>What a placement shows: <c>prop:{key}</c>, <c>content:{id}</c> or <c>body</c> (formerly <c>items</c>).</summary>
 public readonly record struct PartRef(PartKind Kind, string Key)
 {
-    public const string ItemsText = "items";
+    public const string BodyText = "body";
+
+    /// <summary>The body part's name before Displays D2; still read, written as <see cref="BodyText"/>.</summary>
+    public const string LegacyItemsText = "items";
+
     public const int MaxKeyLength = 100;
 
-    public static PartRef Items { get; } = new(PartKind.Items, "");
+    public static PartRef Body { get; } = new(PartKind.Body, "");
 
     public static PartRef Prop(string key) => new(PartKind.Prop, key);
 
     public static PartRef Content(string id) => new(PartKind.Content, id);
 
+    /// <summary>Whether the text names the body part (<c>body</c>, or the legacy <c>items</c>).</summary>
+    public static bool IsBody(string? text) => text is BodyText or LegacyItemsText;
+
     public static bool TryParse(string? text, out PartRef part)
     {
         part = default;
         if (text is null) return false;
-        if (text == ItemsText) { part = Items; return true; }
+        if (IsBody(text)) { part = Body; return true; }
         var colon = text.IndexOf(':');
         if (colon <= 0) return false;
         var key = text[(colon + 1)..];
@@ -40,11 +50,11 @@ public readonly record struct PartRef(PartKind Kind, string Key)
     }
 
     public static PartRef Parse(string text) =>
-        TryParse(text, out var part) ? part : throw new DomainException($"'{text}' is not a part (prop:{{key}}, content:{{id}} or items).");
+        TryParse(text, out var part) ? part : throw new DomainException($"'{text}' is not a part (prop:{{key}}, content:{{id}} or body).");
 
     public override string ToString() => Kind switch
     {
-        PartKind.Items => ItemsText,
+        PartKind.Body => BodyText,
         PartKind.Prop => "prop:" + Key,
         _ => "content:" + Key
     };
