@@ -70,6 +70,13 @@ public sealed record ContentPost(
     public const string LegacyRoot = "legacy.basic";
 
     public bool HasLegacyRoot => DocumentField == LegacyRoot;
+
+    /// <summary>
+    /// The paths Content says a publication now would give the post (its <c>plannedPaths</c>, by its kind's URL pattern):
+    /// culture → path, or <c>und</c> → the one path of every language (dated news: <c>/news/2026/12/02/{publicId}</c>).
+    /// Null from a Content without URL patterns.
+    /// </summary>
+    public IReadOnlyDictionary<string, string>? PlannedPaths { get; init; }
 }
 
 /// <summary>

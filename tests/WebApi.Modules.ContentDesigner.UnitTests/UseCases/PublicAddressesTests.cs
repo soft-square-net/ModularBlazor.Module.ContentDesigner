@@ -97,6 +97,23 @@ public class PublicAddressesTests
     }
 
     [Fact]
+    public void ThePathContentPlansWinsSuchAsADatedNewsAddress()
+    {
+        var slugs = new Dictionary<string, string> { ["en"] = "final-day", ["ar"] = "اليوم" };
+        var dated = Samples.Post() with { Slugs = slugs, PlannedPaths = new Dictionary<string, string> { ["und"] = "/news/2026/12/02/pub-7" } };
+        PublicAddresses.SitePathOf(dated, "ar-EG").ShouldBe("/news/2026/12/02/pub-7"); // one address for every language
+        PublicAddresses.SitePathOf(dated, null).ShouldBe("/news/2026/12/02/pub-7");
+
+        var perLanguage = Samples.Post() with
+        {
+            Slugs = slugs,
+            PlannedPaths = new Dictionary<string, string> { ["ar"] = "/articles/2026/اليوم", ["en"] = "/articles/2026/final-day" }
+        };
+        PublicAddresses.SitePathOf(perLanguage, "en-GB").ShouldBe("/articles/2026/final-day");
+        PublicAddresses.SitePathOf(perLanguage, "fr").ShouldBe("/articles/2026/اليوم"); // the first, as Content picks
+    }
+
+    [Fact]
     public void ADraftWithoutSlugsUsesItsPublicIdAndWithoutAPrefixTheLivePath()
     {
         PublicAddresses.SitePathOf(Samples.Post() with { Slugs = null }, "en").ShouldBe("/news/pub-7");
