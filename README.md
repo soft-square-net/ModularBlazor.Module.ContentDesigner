@@ -207,6 +207,13 @@ official validator (the `amphtml-validator` npm package) runs too when asked; it
 $env:CONTENTDESIGNER_AMP_VALIDATOR = '1'; dotnet test tests/WebApi.Modules.ContentDesigner.UnitTests --filter TheOfficialValidatorPassesTheAmpPage
 ```
 
+**Displays on the canvas.** The studio's canvas shows a block through its field's `default` display (DynamicFields'
+`<FieldDisplay>`, package `soft.square.net.DynamicFields.Rendering`) when the tenant has one, and the block's placement
+names no block template in a web view. A placement's block template still wins, and so do ContentDesigner's block renderers
+for every other block and in the AMP view. The displays are loaded once per field version through DynamicFields'
+API. When it can't be reached, the blocks show as before. The server's pages don't change yet: displays replace block
+templates there in the displays rollout's step D2.
+
 ## Public addresses
 
 Content's `permalink` is the post's address in Content's API. Its place on the public site is Content's `canonicalPath`
@@ -401,6 +408,20 @@ language (`Accept-Language`; without one, the platform's default, Arabic), from
 `WebApi.Modules.ContentDesigner.Core/i18n/ar.json`. Names that come from data (field and value labels, titles) and
 messages that Content, DynamicFields or another service wrote show as they sent them. A few technical refusals that
 the studio does not provoke stay in English. Tests fail when a text has no Arabic.
+
+### The SEO panel
+
+When the user has Module.Seo, its **SEO** panel sits in the Designer's dock. Module.Seo declares it for the studio key
+`contentdesigner.designer` with the local id `seo`. ContentDesigner doesn't reference Module.Seo: a tenant without it
+has no such panel, and the studio sets nothing for one. The two talk through the page context (`IPageContext`):
+
+| Key | Set by | Value |
+| --- | --- | --- |
+| `contentdesigner.saved` | studio | `"{postId}:{n}"`, new after each save that changes the page (the design, a content's values, text edited in place, a publish). The panel checks then, never while the author types. |
+| `contentdesigner.culture` | studio | The language the studio shows, which the panel checks |
+| `contentdesigner.unsaved` | studio | The post id while there are unsaved edits (Validate checks the saved post) |
+| `seo.goto` | panel | `{"postId","content","property","n"}`, a finding's place. The studio selects the block (a nested node goes to its top-level block) and focuses the value in Properties, or selects a post value placed on the page, and clears the key |
+| `seo.saved` | panel | The post's new version, set and cleared at once after the panel saved the SEO values through Content. The studio reads the post's changes then |
 
 ### Content locks
 

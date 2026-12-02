@@ -323,7 +323,12 @@
       new BrowserDraftStore(JS), user);
     session.Changed += OnSessionChanged;
     session.ProblemsWanted += OnProblemsWanted;
+    session.PageSaved += OnPageSaved;
     StudioSessions.Add(session);
+    // The SEO panel (Module.Seo's, when the user has it): told about saves, asks to go to a finding's place.
+    _seo = new PageContextSeoLink(postId, PageContext, () => SeoPanels.Any(Panels.For(StudioKeys.Designer, [StudioKeys.Post])));
+    _seo.GoTo += OnSeoGoTo;
+    _seo.PanelSaved += OnSeoPanelSaved;
     PageContext.Set(StudioKeys.Post, postId.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     var opened = await session.OpenAsync();
@@ -427,7 +432,40 @@
     }
   }
 
-  private void OnSessionChanged() => InvokeAsync(StateHasChanged);
+  private void OnSessionChanged() => InvokeAsync(() =>
+  {
+    if (_session is { } session) _seo?.Show(session.Culture, session.Dirty);
+    StateHasChanged();
+  });
+
+  // ───────────── the SEO panel ─────────────
+
+  private ISeoPanelLink? _seo;
+
+  private void OnPageSaved() => _seo?.Saved();
+
+  /// <summary>The panel saved the SEO values through Content: read the post's changes now (the feed also brings them).</summary>
+  private void OnSeoPanelSaved() => InvokeAsync(() =>
+  {
+    // Through hot reload, which reads the feed one read at a time (a live message may be reading it already).
+    if (_reload is { } reload && _poll is { } poll) _ = reload.CatchUpAsync(poll.Token);
+  });
+
+  /// <summary>A finding's "go to": select its block (or the post value on the page) and bring Properties forward for a block's value.</summary>
+  private void OnSeoGoTo(SeoGoTo goTo) => InvokeAsync(async () =>
+  {
+    if (_session is not { } session || goTo.PostId != session.PostId) return;
+    var target = SeoTargets.Of(goTo, session.Document, session.Current);
+    if (!target.Found)
+    {
+      await MudTail.ToastAsync(goTo.Content is null && goTo.Property is { } property
+        ? L["\"{0}\" is not on the page in this view: edit it in Content.", property].Value
+        : L["That part is not in this post any more."].Value, "info");
+      return;
+    }
+    session.GoTo(target.Select, target.FocusContent, target.FocusProperty);
+    if (target.FocusContent is not null) await DesignerPanel.RequestShowAsync("properties");
+  });
 
   private void OnPanelsChanged() => InvokeAsync(MountDockAsync);
 
@@ -522,6 +560,13 @@
 
   private async Task CloseAsync()
   {
+    if (_seo is not null)
+    {
+      _seo.GoTo -= OnSeoGoTo;
+      _seo.PanelSaved -= OnSeoPanelSaved;
+      _seo.Dispose();
+      _seo = null;
+    }
     // Everything others can see goes at once, before any await: the next page must not meet a half-closed one.
     _poll?.Cancel();
     _poll?.Dispose();
@@ -533,6 +578,7 @@
     {
       _session.Changed -= OnSessionChanged;
       _session.ProblemsWanted -= OnProblemsWanted;
+      _session.PageSaved -= OnPageSaved;
       StudioSessions.Remove(_session);
       _session = null;
     }

@@ -8,7 +8,7 @@
             <section @attributes="region.Attributes">
                 @foreach (var child in region.Children)
                 {
-                    <NodeView Node="child" Page="Page" Settings="Settings" Registry="Registry" />
+                    <NodeView Node="child" Page="Page" Settings="Settings" Registry="Registry" Override="Override" />
                 }
             </section>
         }
@@ -17,13 +17,16 @@
             <div @attributes="region.Attributes">
                 @foreach (var child in region.Children)
                 {
-                    <NodeView Node="child" Page="Page" Settings="Settings" Registry="Registry" />
+                    <NodeView Node="child" Page="Page" Settings="Settings" Registry="Registry" Override="Override" />
                 }
             </div>
         }
         break;
     case PropNode prop:
         <PropView Node="prop" Page="Page" Settings="Settings" />
+        break;
+    case BlockNode block when Override?.Invoke(block, Page.Amp) is { } shown:
+        @shown
         break;
     case BlockNode block when Registry.Resolve(block.Block.FieldKey, Page.Amp) is { } component:
         <DynamicComponent Type="component" Parameters="@(new Dictionary<string, object?> { ["Context"] = new BlockContext(block, Page.Document, Settings, Page.Amp) })" />
@@ -35,4 +38,7 @@
     [Parameter, EditorRequired] public PageModel Page { get; set; } = default!;
     [Parameter, EditorRequired] public RenderSettings Settings { get; set; } = default!;
     [Parameter, EditorRequired] public BlockRendererRegistry Registry { get; set; } = default!;
+
+    /// <summary>A host's own view of a block, tried first (see <see cref="BlockOverride"/>); none on the server.</summary>
+    [Parameter] public BlockOverride? Override { get; set; }
 }

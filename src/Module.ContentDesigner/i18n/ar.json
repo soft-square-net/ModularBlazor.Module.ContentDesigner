@@ -539,5 +539,7 @@
   "Show another view's design instead of one of its own.": "اعرض تصميم عرض آخر بدلًا من تصميم خاص به.",
   "Resize the name column": "تغيير عرض عمود الاسم",
   "Drag to resize the name column": "اسحب لتغيير عرض عمود الاسم",
-  "Canvas": "لوحة الرسم"
+  "Canvas": "لوحة الرسم",
+  "\"{0}\" is not on the page in this view: edit it in Content.": "«{0}» ليست في الصفحة في هذا العرض: حرّرها في المحتوى.",
+  "That part is not in this post any more.": "لم يعد هذا الجزء في هذا المنشور."
 }

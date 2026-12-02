@@ -34,11 +34,17 @@
 
   internal static Task RequestResetAsync() => ResetRequested?.Invoke() ?? Task.CompletedTask;
 
+  /// <summary>Brings one of the Designer's panes forward, by its local id ("properties"); opened if it was closed.</summary>
+  private static event Func<string, Task>? ShowRequested;
+
+  internal static Task RequestShowAsync(string localId) => ShowRequested?.Invoke(localId) ?? Task.CompletedTask;
+
   protected override void OnInitialized()
   {
     base.OnInitialized();
     Panels.Changed += OnPanelsChanged;
     ResetRequested += ResetLayoutAsync;
+    ShowRequested += ShowAsync;
   }
 
   protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -114,11 +120,20 @@
     catch (JSException) { }
   });
 
+  private Task ShowAsync(string localId) => InvokeAsync(async () =>
+  {
+    var panel = Panels.For(StudioKeys.Designer, [StudioKeys.Post]).FirstOrDefault(p => p.Id.EndsWith(":" + localId, StringComparison.Ordinal));
+    if (_dock is null || panel is null) return;
+    try { await _dock.InvokeVoidAsync("show", panel.Id); }
+    catch (JSException) { }
+  });
+
   public async ValueTask DisposeAsync()
   {
     _disposed = true;
     Panels.Changed -= OnPanelsChanged;
     ResetRequested -= ResetLayoutAsync;
+    ShowRequested -= ShowAsync;
     await MudTailInterop.DisposeHandleAsync(_dock);
     _dock = null;
     Dispose();

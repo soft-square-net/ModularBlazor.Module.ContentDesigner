@@ -122,6 +122,7 @@ public sealed partial class StudioSession
             SavePending = false;
             await DropKeptAsync();
             await _toast(L["Your rights are back, and your unsaved work is saved."], "success");
+            RaiseSaved();
         }
         catch (ContentDesignerApiException e) when (e.StatusCode == 409)
         {

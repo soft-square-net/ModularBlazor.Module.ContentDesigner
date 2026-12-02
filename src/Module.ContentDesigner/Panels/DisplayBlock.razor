@@ -1,0 +1,21 @@
+@using soft.square.net.DynamicFields.Rendering
+@using soft.square.net.DynamicFields.Rendering.Catalog
+@using soft.square.net.DynamicFields.Rendering.Model
+@using CdBlockNode = soft.square.net.ContentDesigner.Rendering.BlockNode
+@*
+  A block on the canvas shown through its field's default display (DynamicFields' <FieldDisplay>), when the canvas
+  chose that (BlockDisplayChoice). The wrapper carries the block's own attributes (its style tokens and the canvas's
+  selection id), so selecting, dragging and the problem marks work as for any block. Drafts are not shown: the
+  published default display, like the page readers get.
+*@
+<div @attributes="Node.Attributes" data-cd-display="@BlockDisplayChoice.DefaultDisplay">
+  <FieldDisplay Content="BlockDisplayChoice.ToContent(Node.Block)" Display="@BlockDisplayChoice.DefaultDisplay" Device="Device"
+                Culture="@Culture" Mode="soft.square.net.DynamicFields.Rendering.RenderMode.List" HeadingLevel="2" Catalog="Catalog" Preview="true" />
+</div>
+
+@code {
+  [Parameter, EditorRequired] public CdBlockNode Node { get; set; } = default!;
+  [Parameter, EditorRequired] public IRenderCatalog Catalog { get; set; } = default!;
+  [Parameter] public Device Device { get; set; } = Device.Default;
+  [Parameter] public string? Culture { get; set; }
+}

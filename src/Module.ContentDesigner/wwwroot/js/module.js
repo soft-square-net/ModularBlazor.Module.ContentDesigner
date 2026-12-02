@@ -26,11 +26,22 @@ const fullscreen = {
   },
 };
 
+// contentDesigner.focusValue: a finding's "go to" (the SEO panel) focuses the value's input in Properties, by its id.
+/** Scrolls the element into view and focuses it; answers whether it was there. */
+function focusValue(id) {
+  const element = document.getElementById(id);
+  if (!element) return false;
+  element.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  element.focus({ preventScroll: true });
+  return true;
+}
+
 export default function init() {
-  globalThis.contentDesigner = Object.assign(globalThis.contentDesigner ?? {}, { fullscreen });
+  globalThis.contentDesigner = Object.assign(globalThis.contentDesigner ?? {}, { fullscreen, focusValue });
   return {
     dispose() {
       if (globalThis.contentDesigner?.fullscreen === fullscreen) delete globalThis.contentDesigner.fullscreen;
+      if (globalThis.contentDesigner?.focusValue === focusValue) delete globalThis.contentDesigner.focusValue;
     },
   };
 }
