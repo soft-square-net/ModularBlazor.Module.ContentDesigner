@@ -118,6 +118,11 @@
       <button type="button" class="mud-button-root mud-button-text mud-button-small"
               disabled="@(_session.Busy || !_session.CanPublish)" title="@RightHint" @onclick="() => _session!.UnpublishAsync()">@L["Unpublish"]</button>
     }
+    @if (_viewer is not null)
+    {
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-small" title="@L["Where the post's workflow run is now (read only)"]"
+              @onclick="ShowWorkflowAsync">@L["Workflow"]</button>
+    }
     <button type="button" class="mud-button-root mud-button-text mud-button-small" title="@L["The panes back where they started"]"
             disabled="@(_dock is null)" @onclick="ResetLayoutAsync">@L["Reset layout"]</button>
     @* Icon buttons (Lucide "focus", "maximize", "minimize"): their names are in aria-label and the tooltip. *@
@@ -265,6 +270,9 @@
   private IJSObjectReference? _fullscreenWatch;
   private DotNetObjectReference<Studio>? _self;
 
+  private Uri? _viewer;
+  private IJSObjectReference? _viewerWindow;
+
   private string Title => _session?.Workspace?.Post.Title is { Length: > 0 } title ? title : L["Post {0}", PostId];
 
   private string? RightHint => _session is { CanPublish: false, Rights: not null } ? L["You may not publish this post's design now"].Value : null;
@@ -316,9 +324,11 @@
     var postId = _openedFor = PostId;
     await CloseAsync();
     var user = await SignedInUserAsync();
+    var viewer = await ViewerAddressAsync();
     // The page may have been left, or have moved to another post, while it waited: then it opens nothing here.
     if (_disposed || _openedFor != postId || _session is not null) return;
 
+    _viewer = viewer;
     var session = _session = new StudioSession(postId, () => Api, Describe, (message, kind) => MudTail.ToastAsync(message, kind),
       new BrowserDraftStore(JS), user);
     // Display drafts ("Save to display draft", the edit display mode) go to DynamicFields as the signed-in user.
@@ -358,6 +368,30 @@
   {
     Panels.Changed += OnPanelsChanged;
     _focus = FocusInAddress(Navigation.Uri);
+  }
+
+  // ───────────── the workflow run (trial) ─────────────
+
+  /// <summary>The viewer of the run the address names, for the signed-in tenant; null shows no button.</summary>
+  private async Task<Uri?> ViewerAddressAsync() =>
+    WorkflowRunViewer.RunInAddress(Navigation.Uri) is { } run && Authentication is not null &&
+    (await Authentication).User.FindFirst("tenant")?.Value is { Length: > 0 } tenant &&
+    HttpClients.CreateClient(soft.square.net.ModularBlazor.Abstractions.HttpClientNames.WebApi).BaseAddress is { } gateway
+      ? WorkflowRunViewer.Address(gateway, tenant, run, System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName)
+      : null;
+
+  /// <summary>One window: the button brings an open one forward, or opens it again after it was closed.</summary>
+  private async Task ShowWorkflowAsync()
+  {
+    if (_viewer is not { } viewer) return;
+    await MudTailInterop.DisposeHandleAsync(_viewerWindow);
+    _viewerWindow = await MudTail.CreateAsync("window", _host, new
+    {
+      title = L["Workflow"].Value,
+      html = WorkflowRunViewer.Frame(viewer, L["Workflow"].Value),
+      width = 1100,
+      height = 640
+    });
   }
 
   // ───────────── focus mode ─────────────
@@ -587,6 +621,11 @@
       _session = null;
     }
     if (reload is not null) await reload.DisposeAsync();
+    // A window lives on the page's body: it does not go with the studio unless it is closed here.
+    var window = _viewerWindow;
+    _viewerWindow = null;
+    _viewer = null;
+    await MudTailInterop.DisposeHandleAsync(window);
   }
 
   public async ValueTask DisposeAsync()
