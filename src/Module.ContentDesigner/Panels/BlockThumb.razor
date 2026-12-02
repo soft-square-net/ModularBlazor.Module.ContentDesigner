@@ -1,0 +1,25 @@
+@*
+  The picture of a tile: a block rendered alone by the page renderer (StudioThumbs), drawn at several times the tile's
+  width and scaled down, so the editorial pack lays it out as on a page. Inert: nothing in it can be clicked or focused,
+  so the tile around it stays one button. Without a page (a template of a block the post does not have), a placeholder
+  with the field's name.
+*@
+<div class="cd-thumb cd-thumb--@(Large ? "large" : "small") @(Page is null ? "is-empty" : "")" aria-hidden="true" inert>
+  @if (Page is not null)
+  {
+    <div class="cd-thumb__stage">
+      <DesignBody Page="Page" Settings="Settings" />
+    </div>
+  }
+  else
+  {
+    <span class="cd-thumb__placeholder">@Placeholder</span>
+  }
+</div>
+
+@code {
+  [Parameter] public PageModel? Page { get; set; }
+  [Parameter] public RenderSettings Settings { get; set; } = new();
+  [Parameter] public bool Large { get; set; }
+  [Parameter] public string? Placeholder { get; set; }
+}

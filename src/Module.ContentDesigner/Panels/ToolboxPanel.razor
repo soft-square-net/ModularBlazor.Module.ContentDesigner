@@ -1,11 +1,12 @@
-@inherits StudioPanelBase
+@inherits ThumbPanelBase
 @*
   The Toolbox: what can go on the canvas in the current view. Every item is a MudCanvas palette item (drag it onto the
   canvas: before, after or inside a block), and its button does the same without a pointer: into the selected region, or
   the region of the selected block, at its end.
   - Regions: a new Section, Row or Column.
   - Parts: "items" and the post's values and contents this view does not place.
-  - Block templates of this view for the block fields the post uses (drop one on a block of its field).
+  - Block templates of this view for the block fields the post uses (drop one on a block of its field), as big tiles
+    whose picture is the template applied to the selected block of its field, else the post's first one.
 *@
 
 <div class="cd-panel cd-toolbox">
@@ -63,15 +64,20 @@
       {
         <p class="cd-empty">@L["None for this view's blocks."]</p>
       }
-      <ul class="cd-palette-list">
+      <ul class="cd-tiles cd-tiles--large">
         @foreach (var template in templates)
         {
           var applies = Applies(template);
-          <li class="cd-palette @(applies ? "" : "is-disabled")" role="button" tabindex="0" aria-disabled="@(!applies)" @key="template.Id"
+          <li class="cd-tile cd-palette @(applies ? "is-ready" : "is-disabled")" role="button" tabindex="0" aria-disabled="@(!applies)" @key="template.Id"
               @attributes="Palette.Attributes(Palette.Template(template.Id))"
               title="@(applies ? L["Click to apply it to the selected block, or drag it onto a block"] : L["Drag it onto a block of this field: {0}", StudioText.Field(template.FieldKey)])"
               @onclick="() => Apply(template)" @onkeydown="e => Key(e, () => Apply(template))">
-            <span class="cd-tag">@StudioText.Field(template.FieldKey)</span> @template.Name
+            <BlockThumb Large Page="StudioThumbs.Template(Session.Document, template, SelectedContent)" Settings="ThumbSettings"
+                        Placeholder="@StudioText.Field(template.FieldKey)" />
+            <span class="cd-tile__body">
+              <span class="cd-tile__title">@template.Name</span>
+              <span class="cd-tile__meta"><span class="cd-tag">@StudioText.Field(template.FieldKey)</span></span>
+            </span>
           </li>
         }
       </ul>
@@ -121,6 +127,9 @@
     var view = Session.View;
     Session.Edit(v => DesignEditor.PlaceAt(v, view, part, region, int.MaxValue), part);
   }
+
+  /// <summary>The content id of the selected block, if a block is selected.</summary>
+  private string? SelectedContent => Session?.Selected is { } selected && DesignEditor.IsContent(selected) ? selected[8..] : null;
 
   private bool Applies(BlockTemplateDto template) =>
     Session?.Selected is { } selected && DesignEditor.IsContent(selected) && Session.FieldOf(selected[8..]) == template.FieldKey;

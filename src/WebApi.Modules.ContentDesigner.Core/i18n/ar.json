@@ -64,5 +64,9 @@
   "Block template {0}": "قالب الكتلة {0}",
   "Document template {0}": "قالب المستند {0}",
   "Document template {0} does not exist.": "قالب المستند {0} غير موجود.",
-  "Someone else changed this first; reload it and try again.": "غيّره شخص آخر قبلك. أعد تحميله وحاول مرة أخرى."
+  "Someone else changed this first; reload it and try again.": "غيّره شخص آخر قبلك. أعد تحميله وحاول مرة أخرى.",
+  "The values are a JSON object.": "القيم كائن JSON.",
+  "The field of this content is not known: edit it in Content.": "حقل هذا المحتوى غير معروف: عدّله في المحتوى.",
+  "The content changed in Content since the studio showed it; the post is reloaded. Edit it again.": "تغيّر المحتوى في المحتوى منذ أن عرضه الاستوديو؛ أُعيد تحميل المنشور. عدّله مرة أخرى.",
+  "The style is a JSON object.": "النمط كائن JSON."
 }

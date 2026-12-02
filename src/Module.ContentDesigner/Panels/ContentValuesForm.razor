@@ -1,0 +1,303 @@
+@using soft.square.net.ModularBlazor.Abstractions.Lookups
+@inject IModuleDialogs Dialogs
+@*
+  The Properties panel's "Content" category (first in its property grid): the selected content's values, a row per value
+  of its field (DynamicFields), the input filling the value column; long text and lists take the whole row. Text, numbers, dates and options are typed; Asset, Keyword and Term values open their module's picker;
+  a Lookup value searches its lookup. Apply saves them through Content as one revision (Content decides who may, and
+  checks them); Cancel puts the form back. "Open the editor" opens DynamicFields' Edit content dialog (every input,
+  pickers and lookups of the field, and the node's style) and saves what it answers, style included. A recursive or picker lookup is edited there.
+*@
+
+@if (_form is { } form)
+{
+  <PropCategory Id="content" Title="@L["Content"]" Note="@StudioText.Field(form.FieldKey)">
+    @if (Session.Locked)
+    {
+      <p class="cd-pg__notice">@L["The post is read only now: you may not change it."]</p>
+    }
+    @foreach (var value in form.Values)
+    {
+      var def = value.Def;
+      var id = $"cd-value-{_uid}-{def.Key}";
+      var issue = Issue(def.Key);
+      var wide = value.Editable && value.Lookup is null
+        && (value.Kind == "RichText" || (value.Multiple && Picker(value.Kind) is null && value.Kind != "Choice") || (value.Multiple && value.Kind == "Choice"));
+      <PropRow @key="value" Name="@def.Label" For="@id" Required="value.Required" Wide="wide" Invalid="issue is not null"
+               Description="@(issue ?? def.Form?.HelpText)">
+        @if (value.Kind == "Boolean" && !value.Multiple)
+        {
+          <input id="@id" type="checkbox" class="cd-pg__check" checked="@value.Flag" disabled="@ReadOnly"
+                 @onchange="e => value.Flag = e.Value is true" />
+        }
+        else if (!value.Editable)
+        {
+          <span class="cd-muted">@L["Edit this value in the editor."]</span>
+        }
+        else if (value.Lookup is { } lookup)
+        {
+          var parentKey = lookup.ParentProperty is { } parent ? form.Values.FirstOrDefault(v => v.Def.Key == parent)?.Picked?.Key : null;
+          <LookupAutocomplete Lookup="@lookup.Key" Fields="@lookup.SearchFields" Parent="@parentKey" MinChars="@lookup.MinChars"
+                              Multiple="@value.Multiple" Disabled="@(ReadOnly || (lookup.ParentProperty is not null && parentKey is null))"
+                              Value="@value.Picked" ValueChanged="item => value.Picked = item"
+                              Values="@value.Picks" ValuesChanged="items => value.Picks = items" />
+        }
+        else if (Picker(value.Kind) is not null)
+        {
+          <div class="cd-pg__picks">
+            <span class="cd-picks" id="@id">
+              @foreach (var picked in value.Ids)
+              {
+                <span class="cd-tag" title="@picked">@Name(value, picked)</span>
+              }
+              @if (value.Ids.Count == 0)
+              {
+                <span class="cd-muted">@L["(none)"]</span>
+              }
+            </span>
+            <button type="button" class="cd-pg__ellipsis" disabled="@(ReadOnly || Picker(value.Kind) is not { Length: > 0 })"
+                    title="@(Picker(value.Kind) is { Length: > 0 } ? L["Choose…"].Value : L["No module you can use offers a picker for it."].Value)"
+                    aria-label="@L["Choose…"]" @onclick="() => PickAsync(value)">…</button>
+            @if (value.Ids.Count > 0)
+            {
+              <button type="button" class="cd-pg__ellipsis" disabled="@ReadOnly" title="@L["Clear"]" aria-label="@L["Clear"]"
+                      @onclick="() => value.Pick([])">✕</button>
+            }
+          </div>
+        }
+        else if (value.Kind == "Choice" && def.Form?.Options is { } options)
+        {
+          @if (value.Multiple)
+          {
+            <div class="cd-choices" id="@id">
+              @foreach (var option in options)
+              {
+                <label class="cd-check"><input type="checkbox" checked="@value.Items.Contains(option)" disabled="@ReadOnly"
+                                               @onchange="e => Toggle(value, option, e.Value is true)" /> @option</label>
+              }
+            </div>
+          }
+          else
+          {
+            <select id="@id" class="cd-pg__input" value="@value.Value" disabled="@ReadOnly" @onchange="e => value.Value = e.Value as string ?? string.Empty">
+              <option value="">@(value.Required ? L["Choose…"] : L["(none)"])</option>
+              @foreach (var option in options)
+              {
+                <option value="@option">@option</option>
+              }
+            </select>
+          }
+        }
+        else if (value.Multiple)
+        {
+          @for (var i = 0; i < value.Items.Count; i++)
+          {
+            var index = i;
+            <div class="cd-pg__item">
+              <input class="cd-pg__input" type="@InputType(value.Kind)" step="@Step(value.Kind)" maxlength="@def.Form?.MaxLength" dir="auto"
+                     value="@value.Items[index]" disabled="@ReadOnly" aria-label="@def.Label"
+                     @onchange="e => value.Items[index] = e.Value?.ToString() ?? string.Empty" />
+              <button type="button" class="cd-pg__ellipsis" aria-label="@L["Remove"]" title="@L["Remove"]" disabled="@ReadOnly"
+                      @onclick="() => value.Items.RemoveAt(index)">✕</button>
+            </div>
+          }
+          <button type="button" class="cd-pg__add" disabled="@ReadOnly" @onclick="() => value.Items.Add(string.Empty)">+ @L["Add"]</button>
+        }
+        else if (value.Kind == "RichText")
+        {
+          <textarea id="@id" class="cd-pg__input cd-pg__textarea" rows="4" maxlength="@def.Form?.MaxLength" dir="auto" disabled="@ReadOnly"
+                    @bind="value.Value"></textarea>
+        }
+        else
+        {
+          <input id="@id" class="cd-pg__input" type="@InputType(value.Kind)" step="@Step(value.Kind)" maxlength="@def.Form?.MaxLength"
+                 min="@def.Form?.Minimum" max="@def.Form?.Maximum" dir="auto" disabled="@ReadOnly" @bind="value.Value" />
+        }
+        @if (issue is not null)
+        {
+          <span class="cd-error cd-pg__issue" role="alert">@issue</span>
+        }
+      </PropRow>
+    }
+    @if (Dialogs.IsAvailable(EditorDialog))
+    {
+      @* After the last value, across the grid: DynamicFields' full editor of the content. *@
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small cd-pg__wide-button" disabled="@(ReadOnly || _saving)"
+              title="@L["DynamicFields' editor: every value of the field, with its pickers and lookups"]" @onclick="OpenEditorAsync">@L["Open the editor"]</button>
+    }
+    @if (_message is { } message)
+    {
+      <p class="cd-error cd-pg__notice" role="alert">@message</p>
+    }
+    <div class="cd-pg__actions">
+      <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small"
+              disabled="@(ReadOnly || _saving || !form.Dirty)" @onclick="ApplyAsync">@L["Apply"]</button>
+      <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@(_saving || !form.Dirty)" @onclick="Cancel">@L["Cancel"]</button>
+    </div>
+  </PropCategory>
+}
+
+@code {
+  /// <summary>DynamicFields' editor of one content node.</summary>
+  public const string EditorDialog = "Module.DynamicFields/edit-content";
+
+  [Parameter, EditorRequired] public StudioSession Session { get; set; } = default!;
+
+  /// <summary>The content (its id, without "content:").</summary>
+  [Parameter, EditorRequired] public string ContentId { get; set; } = "";
+
+  private readonly string _uid = Guid.NewGuid().ToString("N")[..6];
+  private ContentValues? _form;
+  private RenderDocument? _loadedFrom;
+  private bool _saving;
+  private string? _message;
+
+  private bool ReadOnly => Session.Locked || _saving || Session.LockedByOther("content:" + ContentId) is not null;
+
+  protected override void OnParametersSet()
+  {
+    // A new content, or the post again with this form untouched: load it (an edited form keeps what the user typed).
+    if (_form is not null && _form.ContentId == ContentId && (ReferenceEquals(_loadedFrom, Session.Document) || _form.Dirty)) return;
+    Load();
+  }
+
+  private void Load()
+  {
+    _message = null;
+    _loadedFrom = Session.Document;
+    var content = Session.Workspace?.Contents.FirstOrDefault(c => c.ContentId == ContentId);
+    if (content is null || Session.Document is not { } document || Session.Workspace?.BlockFields is not { } fields || !fields.TryGetValue(content.FieldKey, out var defs) || defs.Count == 0)
+    {
+      _form = null;
+      return;
+    }
+    var values = StudioThumbs.Block(document, ContentId)?.Content ?? default;
+    _form = ContentValues.Load(ContentId, content.FieldKey, content.FieldVersion, [.. defs], values);
+  }
+
+  private string? Issue(string key) =>
+    Session.Refusals.Of(ContentId).FirstOrDefault(r => r.Path is { } path && (path == "/content/" + key || path.StartsWith("/content/" + key + "/", StringComparison.Ordinal)))?.Message;
+
+  private void Cancel() => Load();
+
+  private async Task ApplyAsync()
+  {
+    if (_form is not { } form) return;
+    if (form.MissingRequired.FirstOrDefault() is { } missing)
+    {
+      _message = L["{0} is required.", missing.Def.Label];
+      return;
+    }
+    await SaveAsync(form, JsonSerializer.SerializeToElement(form.ToJson()));
+  }
+
+  private async Task SaveAsync(ContentValues form, JsonElement values, JsonElement? style = null)
+  {
+    _saving = true;
+    _message = null;
+    try
+    {
+      if (await Session.EditContentValuesAsync(ContentId, values, form.Before, style)) Load();
+    }
+    finally
+    {
+      _saving = false;
+    }
+  }
+
+  private async Task OpenEditorAsync()
+  {
+    if (_form is not { } form) return;
+    var node = Session.Document is { } document ? StudioThumbs.Block(document, ContentId) : null;
+    var nodeId = Session.Workspace?.Contents.FirstOrDefault(c => c.ContentId == ContentId)?.NodeId;
+    DialogResult result;
+    try
+    {
+      result = await Dialogs.ShowAsync(EditorDialog, new
+      {
+        field = form.FieldKey,
+        version = form.FieldVersion,
+        content = form.ToJson(),
+        style = node?.Style is { ValueKind: JsonValueKind.Object } style ? style : (JsonElement?)null,
+        nodeId
+      });
+    }
+    catch (ModuleDialogException e)
+    {
+      _message = e.Message;
+      return;
+    }
+    if (result.Canceled || result.Data is not { ValueKind: JsonValueKind.Object } data || !data.TryGetProperty("content", out var content)) return;
+    var newStyle = data.TryGetProperty("style", out var s) && s.ValueKind == JsonValueKind.Object ? s.Clone() : (JsonElement?)null;
+    await SaveAsync(form, content.ValueKind == JsonValueKind.Object ? content.Clone() : JsonSerializer.SerializeToElement(new { }), newStyle);
+  }
+
+  // ───────────── pickers ─────────────
+
+  /// <summary>The picker dialog of a kind ("" when the kind has one but no module offers it; null: not a picked kind).</summary>
+  private string? Picker(string kind) => kind switch
+  {
+    "Asset" => First("Module.Media/pick-asset", "Module.Storage/pick-files") ?? Dialogs.FindProvider(PickerCapabilities.Asset) ?? "",
+    "Keyword" => First("Module.Keywords/pick-concepts") ?? Dialogs.FindProvider(PickerCapabilities.Keyword) ?? "",
+    "Term" => First("Module.Taxonomies/pick-terms") ?? Dialogs.FindProvider(PickerCapabilities.Term) ?? "",
+    _ => null
+  };
+
+  private string? First(params string[] ids) => ids.FirstOrDefault(Dialogs.IsAvailable);
+
+  private async Task PickAsync(ContentValues.ValueState value)
+  {
+    if (Picker(value.Kind) is not { Length: > 0 } picker) return;
+    DialogResult result;
+    try
+    {
+      var accept = value.Def.Form?.Accept is { Count: > 0 } list ? list : null;
+      result = await Dialogs.ShowAsync(picker, new { multiple = value.Multiple, selected = value.Ids, accept, publicOnly = (bool?)null });
+    }
+    catch (ModuleDialogException e)
+    {
+      _message = e.Message;
+      return;
+    }
+    if (result.Canceled || result.Data is not { ValueKind: JsonValueKind.Object } data) return;
+    value.Pick(Picked(data));
+  }
+
+  /// <summary>What a picker answered: its ids, named from the items it sent (concepts, terms, files or items).</summary>
+  internal static IReadOnlyList<(string Id, string? Name)> Picked(JsonElement data)
+  {
+    var names = new Dictionary<string, string>(StringComparer.Ordinal);
+    foreach (var (list, nameKey) in new[] { ("concepts", "name"), ("terms", "name"), ("files", "name"), ("items", "text") })
+      if (data.TryGetProperty(list, out var items) && items.ValueKind == JsonValueKind.Array)
+        foreach (var item in items.EnumerateArray())
+          if (item.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String
+              && item.TryGetProperty(nameKey, out var name) && name.ValueKind == JsonValueKind.String)
+            names[id.GetString()!] = name.GetString()!;
+    if (!data.TryGetProperty("ids", out var ids) || ids.ValueKind != JsonValueKind.Array) return [];
+    return [.. ids.EnumerateArray().Where(i => i.ValueKind == JsonValueKind.String)
+      .Select(i => (i.GetString()!, names.TryGetValue(i.GetString()!, out var n) ? n : null))];
+  }
+
+  /// <summary>A picked id's name: from the picker, else the canvas's names of keywords and terms, else the id.</summary>
+  private string Name(ContentValues.ValueState value, string id)
+  {
+    if (value.Names.TryGetValue(id, out var name)) return name;
+    if (value.Kind is "Keyword" or "Term" && Session.Document?.Terms?.GetValueOrDefault(soft.square.net.ContentDesigner.Rendering.Model.RenderTerm.Key(value.Kind, id)) is { } term) return term.Name;
+    return id.Length > 13 ? id[..8] + "…" : id;
+  }
+
+  private static void Toggle(ContentValues.ValueState value, string option, bool on)
+  {
+    value.Items.Remove(option);
+    if (on) value.Items.Add(option);
+  }
+
+  private static string InputType(string kind) => kind switch
+  {
+    "Integer" or "Decimal" => "number",
+    "Date" => "date",
+    "Url" => "url",
+    _ => "text"
+  };
+
+  private static string? Step(string kind) => kind switch { "Integer" => "1", "Decimal" => "any", _ => null };
+}

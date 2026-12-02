@@ -32,6 +32,7 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<IContentApi, ContentApi>();
         services.AddScoped<IFieldsApi, FieldsApi>();
         services.AddScoped<INewsRoomApi, NewsRoomApi>();
+        services.AddScoped<ITermsApi, TermsApi>();
         services.AddHttpClient(OrganizationApi.ClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
         services.AddScoped<IOrganizationApi, OrganizationApi>();
         return services;

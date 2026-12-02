@@ -101,6 +101,8 @@ header or the token's tenant). Edits send the `version` they read and get 409 if
 | `GET /library?fieldKey=&stage=&sectionId=&unitId=&skip=&take=` | `read` | Content's shared library: contents to add to a post |
 | `GET /library/{contentId}` | `read` | One library content with its render block (the picker's preview) |
 | `POST /posts/{postId}/contents` `{ postVersion, contentId, index?, required, culture? }` | `arrange` | Add an existing content to the post (not required by default); returns the workspace; 409 if the post moved on |
+| `DELETE /posts/{postId}/contents/{contentId}?postVersion=&culture=` | `arrange` | Remove a content from the post (it stays in Content's library); returns the workspace; 409 if the post moved on |
+| `PUT /posts/{postId}/contents/{contentId}/values` `{ values, before?, style?, culture? }` | `read` | Save a content's values (the field's whole values object, and the node's style when sent) through Content as one revision; Content decides who may and checks them (422 names what it refused); 409 when Content's values differ from `before`; returns the workspace |
 | `PUT /posts/{postId}/text` `{ part, key?, text, expected?, culture? }` | `read` | Edit one plain text value in place (`prop:{key}`, or `content:{id}` with its key) through Content, which decides who may; DynamicFields Text values only (one line); 409 when the text changed since `expected`; returns the workspace |
 | `POST /posts/{postId}/design/views/{view}/save-block-as-template` `{ part, name, withContent, design? }` | `templates` | Save how a content shows in a view as a block template (from the unsaved views when `design` is sent) |
 | `GET /render/{publicId}?culture=` | anonymous | The published post as its responsive HTML page |
@@ -153,6 +155,12 @@ one is set, then as the caller, and believes "no project" only from someone who 
 `newsroom.projects` or `newsroom.workflow` on the whole tenant (`GET /api/newsroom/access/mine`). **With NewsRoom
 installed, set up the service client and grant it `newsroom.projects` tenant-wide** (read only) in each tenant; without
 it, only users with such a tenant-wide grant can publish posts that have no visible project.
+
+Make it a client of ContentDesigner's own, never the workflow engine's `elsa-workflows`. It also renders public pages
+for visitors who are not signed in, so grant it `dynamicfields.read` tenant-wide too, with or without NewsRoom: without
+that grant those pages still answer 200, but without JSON-LD. With the Keywords or Taxonomies module installed, also
+grant it `keywords.read` or `taxonomies.read`: without them public pages leave out the names of keywords and terms. The platform docs describe how to register it
+([Service clients](https://github.com/soft-square-net/ModularBlazor.Platform/blob/main/docs/astro-modular-blazor-docs/curved-chasm/src/content/docs/backend/auth-implementation.md#service-clients)).
 
 `GET /posts/{postId}/rights` and the workspace answer with `publishing` (`allows`, `status`: `no-newsroom`,
 `no-project`, `open`, `closed` or `unknown`, `projectId`, `projectState`, `message`) for a caller who may publish. The
@@ -258,14 +266,25 @@ Change them on the Host Modules page.
 | `SiteBaseUrl` | (empty) | The public site, for the canonical link ([public addresses](#public-addresses)); `{tenant}` |
 | `AmpUrlTemplate` | `/api/contentdesigner/render/{publicId}/amp` | The AMP page's address, for `rel=amphtml`: `{publicId}`, `{slug}`, `{tenant}`; at the default, a site gets `/amp/{publicId}/{slug}` |
 | `AssetUrlTemplate` | `/api/storage/items/{id}/content` | An asset's address on rendered pages: `{id}`, `{tenant}`; the default needs a signed-in caller ([images](#images-on-pages)) |
+| `KeywordUrlTemplate` | (empty) | A keyword's page on the site, linked from the keywords a page shows: `{slug}`, `{id}`, `{tenant}`; a path goes after `SiteBaseUrl`. Empty: keywords show as text ([keywords and terms](#keywords-and-terms)) |
+| `TermUrlTemplate` | (empty) | A Taxonomies term's page, as `KeywordUrlTemplate`, plus `{scheme}` (the term's scheme key) |
 | `Stylesheets` | MudTail's core and editorial CSS | The responsive page's stylesheets, comma separated |
 | `RenderCacheMinutes` | `10` | How long a public page stays cached (0: not cached) |
 | `UnitlessEditorPermissions` | `newsroom.moderate,content.accept,content.publish` | Who may arrange and publish a post in no unit yet (the moderator and the Desk): any one of these, besides the ContentDesigner permission |
-| `ServiceAuthority`, `ServiceClientId`, `ServiceClientSecret` | (empty) | A client-credentials client for anonymous renders (without it a public page renders without JSON-LD) and, with NewsRoom, for reading post projects ([publishing](#publishing-and-the-newsroom-workflow): grant it `newsroom.projects` tenant-wide) |
+| `ServiceAuthority`, `ServiceClientId`, `ServiceClientSecret` | (empty) | A client-credentials client for anonymous renders (without it a public page renders without JSON-LD) and, with NewsRoom, for reading post projects ([publishing](#publishing-and-the-newsroom-workflow)). A client of its own; grant it `dynamicfields.read` and, with NewsRoom, `newsroom.projects`, tenant-wide |
 
 In the Blazor client, the **ContentDesigner** menu entry opens the Designs page (`/contentdesigner`): the designs a
 page at a time and the document templates, optionally of one kind (picked from DynamicFields' root post fields, with
 their URL prefixes). A row, or a post id, opens the studio.
+
+### Keywords and terms
+
+Keyword values hold Keywords concept ids and Term values hold Taxonomies term ids. Pages and the studio show their names
+instead, from Keywords' `GET /concepts/lookup` (in the page's language) and Taxonomies' `GET /terms/lookup`, comma
+separated, each a link when `KeywordUrlTemplate` or `TermUrlTemplate` is set. The JSON-LD gets the same names through
+DynamicFields (`keywords` as text, `about` and `mentions` as `Thing`s). An id neither module names (not installed,
+unknown, or not readable by the caller) is left out of both. DynamicFields takes one name per id, so when a concept and a
+term have the same id, the JSON-LD names the concept.
 
 ### Images on pages
 
@@ -303,16 +322,42 @@ sets the page context `content.post` to the post id; every pane finds the open s
 
 | Pane | Where | What it does |
 | --- | --- | --- |
-| Designer | centre | MudCanvas over the Rendering components: the post as published, live, in the current view's device frame. Click selects; drag moves a block before, after or into a region (across regions too); Alt+↑/↓ reorders; Delete takes a part out; the handle sets the span; Ctrl+Z / Ctrl+Y |
+| Designer | centre | A dock of its own, like an IDE's editor area, with the panes of the studio key `contentdesigner.designer`: the Canvas in the middle, Properties docked open at the start and the Toolbox auto-hidden on the end strip (it flies out on hover or click). Each pane's pin docks it open or auto-hides it on its side's strip, and the panes drag and dock anywhere inside; the arrangement is saved in the browser apart from the studio's, and Reset layout puts both back. Other modules can add panes to it the same way |
+| ↳ Canvas | Designer, centre | MudCanvas over the Rendering components: the post as published, live, in the current view's device frame. Click selects; drag moves a block before, after or into a region (across regions too); Alt+↑/↓ reorders; Delete hides the selection in this view (a content shown through "items" gets a place of its own first; an empty region is removed); the handle sets the span; Ctrl+Z / Ctrl+Y |
+| ↳ Properties | Designer, start | A property grid in the manner of Visual Studio's: a header naming the selection, categories that fold, a name column and a value column with a divider that drags, and a description bar with the help of the row last focused. A content's values come first (Content: a row per DynamicFields value, the input filling its column, long text and lists across the row; Asset, Keyword and Term values through their pickers (…), lookups searched in place; "Open the editor" after the last value opens DynamicFields' editor dialog; Apply saves one Content revision). Then Layout (region, order, span, hidden), Style tokens, Block template (pick, detach keeping its look, save as one, for this view or all four), View (give it its own design, or inherit another; the only category with nothing selected) and Actions (copy to another view; "Hide in this view", "Remove from the post", take it out, remove the region) |
+| ↳ Toolbox | Designer, end | What can go on the canvas in this view: new regions, parts not placed, and the block templates of this view; drag one in, or click to add it to the selected region |
 | Output | centre | The server's responsive or AMP HTML of the unsaved views, again a second after each edit; the AMP CSS against its budget; an AMP issue a block causes selects it |
 | Contents | left | The contents tray: each content's unit, work-item state (assigned, in progress, submitted, in review, accepted, returned), assignee, review note, drift and where it shows, filtered by state and unit; the post's values. Rows drag onto the canvas; "Add existing content…" opens the library picker |
-| Structure | left | The region tree of the current view: add sections, rows and columns; place what is not placed |
-| Toolbox | left | What can go on the canvas in this view: new regions, parts not placed, and the block templates of this view; drag one in, or click to add it to the selected region |
+| Structure | left | The region tree of the current view: add sections, rows and columns; place what is not placed. Reorder in this view only: drag a row (onto a row's top: before it; a part's bottom: after it; a region: at its end), the ↑↓ of the selected row, or Alt+↑/↓ |
 | Explorer | left | The kind's document templates (apply, make default, save this design as one) and the block templates by field and view (rename, edit inner parts, delete, apply, drag onto a block) |
-| Properties | right | The view's inheritance (give it its own design, or inherit another); for the selection: region, order, span, hidden, tokens, its block template (pick, detach keeping its look, save as one, for this view or all four), copy to another view, take it out |
+| Workflow | right | The post's workflow run: its timeline, and for those who may open the NewsRoom project its facts. See [The Workflow panel](#the-workflow-panel) |
 | JSON-LD | right | The post's JSON-LD, from the last check |
 | Problems | bottom | The checks of the unsaved views, filtered by view, with the AMP CSS budget, joined with what Content refused; a problem selects what it names |
 | Activity | bottom | The post's change feed; the studio reads it on each live message for the post (`content:post:{id}`), or every 4 seconds while visible when live updates are not available, and reloads what the sections change |
+
+### The Workflow panel
+
+It only reads, with the signed-in user's own token, so each module decides what that user gets. This module has no route
+for it and adds no right.
+
+| Part | From | Who gets it |
+| --- | --- | --- |
+| The run's status, start, finish and the time the whole post is due; each step's name, kind, status, start, finish and, while it waits for an answer, due time | Elsa's [run timeline](https://github.com/soft-square-net/ModularBlazor.Module.Elsa/blob/main/src/README.md#decision-tasks-the-run-timeline-and-the-viewer), asked for the run id Content gives with the post | whoever Content lets see the post |
+| The project: state and its reason, post kind, section, who approved, approval number, last update, the chosen workflow's name, definition, version and end time, setup and draft problems; for a project from before workflows were chosen at approval, the unit's binding | NewsRoom (`/api/newsroom/projects?postId=`) | whoever NewsRoom gives the project to; others see no such part |
+| **Diagram**: Elsa Studio's read-only viewer of the run, in a window | the timeline's `diagram` | whoever holds the workflow rights with which Elsa's API gives them the run and its workflow (with the press filter off: `workflow.view`, `workflow.run` and `workflow.design`, each for the whole tenant), may see the post, and has a Studio served at `/studio/elsa/` |
+
+- **Not shown:** who or what a step waits for, past answers, typed notes or fields, the contents' own tasks, and why a
+  run faulted (it only says that it did).
+- **Step names.** Built-in kinds are in English or Arabic by their type; another module's kind shows the name Elsa gives
+  it. The shipped workflows' internal step names are not shown. **A name a workflow's author gives a step is shown to
+  everyone who may see the post.**
+- **Waits on a timer** show no due time: only a step with an open question has one.
+- **No run.** Content names a run only for the run workflows. A post on an older workflow, or with none, shows no
+  timeline; the project part still shows to those NewsRoom gives it to.
+- **No diagram** (no Studio, or a press's user on a tenant-made `system` workflow they cannot read): the timeline is all.
+- **The button is not a lock.** The viewer is not limited to one run, and what its user can read is what Elsa's API gives
+  them, with or without the button.
+- The panel reads again every 10 seconds while the page is visible, and when the post's change feed moves.
 
 **A live message can be ahead of the feed.** Content sends it as soon as a change is committed, but its feed holds rows
 back until they are older than `Content:EventDelay` (2 s by default), so that a client that reads after the last id it
@@ -356,6 +401,16 @@ language (`Accept-Language`; without one, the platform's default, Arabic), from
 `WebApi.Modules.ContentDesigner.Core/i18n/ar.json`. Names that come from data (field and value labels, titles) and
 messages that Content, DynamicFields or another service wrote show as they sent them. A few technical refusals that
 the studio does not provoke stay in English. Tests fail when a text has no Arabic.
+
+### Content locks
+
+Content keeps a lock on each content a workflow run works on (see Content's `docs/workflow-runs.md`). The studio shows
+who holds it and until when, in the Contents tray and above the canvas, and keeps that content's text read only while
+someone else holds it. Double-clicking a content's text takes the caller's lock and typing keeps it, through
+`POST /posts/{postId}/contents/{contentId}/lock { refresh }`, which calls Content with the caller's token. Opening or
+selecting a content takes nothing, and a lock that was lost is not taken again by typing. Arranging the design is not
+held by locks: they are about a content's values. Content refuses a change under another's lock whatever the studio
+shows. With a Content that has no locks, or while the tenant's workflow commands are off, the studio works as before.
 
 ## Building
 

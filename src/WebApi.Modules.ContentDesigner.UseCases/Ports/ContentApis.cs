@@ -19,7 +19,20 @@ public sealed record PostContentInfo(
     string? AssigneeId = null,
     string? ReviewNote = null,
     bool Drift = false,
-    Guid? UnitId = null);
+    Guid? UnitId = null,
+    ContentLockInfo? Lock = null);
+
+/// <summary>
+/// A lock of a content that a workflow run works on, as Content tells the caller: who holds it, until when without more
+/// activity, and whether that is the caller (<see cref="Mine"/>).
+/// </summary>
+public sealed record ContentLockInfo(string HolderId, DateTimeOffset ExpiresAt, bool Mine);
+
+/// <summary>
+/// Content's answer to taking or refreshing a lock. <see cref="Applies"/> false: this content has no locks (no workflow run
+/// works on it, the tenant's workflow commands are off, or this Content is older than locks).
+/// </summary>
+public sealed record ContentLockAnswer(bool Applies, ContentLockInfo? Lock);
 
 /// <summary>
 /// A post as the designer needs it (Content's <c>GET /posts/{id}</c>): its kind (a DynamicFields root post field key),
@@ -137,17 +150,35 @@ public interface IContentApi
     /// <summary>Uses a library content in the post (Content's <c>POST /posts/{id}/contents</c>), at the post's version.</summary>
     Task AttachContentAsync(int postId, int postVersion, string contentId, int? index, bool required, CancellationToken ct);
 
+    /// <summary>Stops using a content in the post (Content's <c>DELETE /posts/{id}/contents/{contentId}</c>); it stays in the library.</summary>
+    Task DetachContentAsync(int postId, int postVersion, string contentId, CancellationToken ct);
+
     /// <summary>
     /// New values of a content (Content's <c>PUT /contents/{id}</c>: a new revision, by the stage's editors), at the
     /// version the caller saw; <paramref name="values"/> is the whole node.
     /// </summary>
     Task EditContentAsync(string contentId, int version, JsonElement values, CancellationToken ct);
 
+    /// <summary>
+    /// Takes the caller's lock of a content for work on this post (Content's <c>POST /contents/{id}/lock</c>), or keeps the
+    /// one they hold (<paramref name="refresh"/>: <c>.../lock/refresh</c>, which never takes a lock again once it is lost).
+    /// 409 while someone else holds it.
+    /// </summary>
+    Task<ContentLockAnswer> LockContentAsync(string contentId, int postId, bool refresh, CancellationToken ct);
+
     /// <summary>The values of the post's kind (Content's <c>PUT /posts/{id}/root</c>), with the root's style kept.</summary>
     Task SetPostRootAsync(int postId, int version, int fieldVersion, JsonElement content, JsonElement style, CancellationToken ct);
 }
 
-public sealed record FieldValueInfo(string Key, string Label, string Kind, bool Required, bool Multiple, string? SchemaProperty);
+public sealed record FieldValueInfo(string Key, string Label, string Kind, bool Required, bool Multiple, string? SchemaProperty,
+    FieldValueForm? Form = null);
+
+/// <summary>
+/// What a form needs to edit a value (DynamicFields' property): its help, limits, a Choice's options, the files an Asset
+/// takes, and a Lookup's binding (DynamicFields' JSON, passed on as it is).
+/// </summary>
+public sealed record FieldValueForm(string? HelpText = null, int? MaxLength = null, decimal? Minimum = null, decimal? Maximum = null,
+    IReadOnlyList<string>? Options = null, IReadOnlyList<string>? Accept = null, JsonElement? Lookup = null);
 
 public sealed record FieldStyleInfo(string Key, IReadOnlyList<string> Values, bool Responsive);
 
@@ -177,8 +208,27 @@ public interface IFieldsApi
     /// <summary>The issues of a content tree (<c>POST /content/validate</c>); empty when valid.</summary>
     Task<IReadOnlyList<ContentIssue>> ValidateAsync(JsonNode root, CancellationToken ct);
 
-    /// <summary>The tree's JSON-LD (<c>POST /content/jsonld</c>), or null when DynamicFields cannot be read.</summary>
-    Task<JsonLdResult?> BuildJsonLdAsync(JsonNode root, string? url, string? language, IReadOnlyDictionary<string, RenderAsset>? assets, CancellationToken ct);
+    /// <summary>
+    /// The tree's JSON-LD (<c>POST /content/jsonld</c>), or null when DynamicFields cannot be read. <paramref name="names"/>:
+    /// the names of the Keyword concepts and Taxonomy terms the values name, by id (a value without one is left out).
+    /// </summary>
+    Task<JsonLdResult?> BuildJsonLdAsync(JsonNode root, string? url, string? language, IReadOnlyDictionary<string, RenderAsset>? assets,
+        IReadOnlyDictionary<string, string>? names, CancellationToken ct);
+}
+
+/// <summary>A Keywords concept or a Taxonomies term: its name (in the asked language, for a concept), slug and, for a term, its scheme.</summary>
+public sealed record TermInfo(string Id, string Name, string Slug, string? Scheme = null);
+
+/// <summary>
+/// The names of what Keyword and Term values name by id: Keywords' <c>GET /concepts/lookup</c> and Taxonomies'
+/// <c>GET /terms/lookup</c>, through the gateway. Names only, and both modules are optional: an id either cannot name
+/// (not installed, unreachable, refusing the caller, or unknown) is left out of the answer.
+/// </summary>
+public interface ITermsApi
+{
+    Task<IReadOnlyDictionary<string, TermInfo>> ConceptsAsync(IReadOnlyCollection<string> ids, string? language, CancellationToken ct);
+
+    Task<IReadOnlyDictionary<string, TermInfo>> TermsAsync(IReadOnlyCollection<string> ids, CancellationToken ct);
 }
 
 /// <summary>An Organization unit's names.</summary>

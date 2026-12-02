@@ -431,3 +431,6 @@ FodyWeavers.xsd
 # ContentDesigner playground: module catalog and other local data
 playground/.data/
 playground/out/
+
+# Six Labors (ImageSharp) licence: keep it out of git; CI reads it from the SIXLABORS_LICENSE_KEY secret.
+sixlabors.lic

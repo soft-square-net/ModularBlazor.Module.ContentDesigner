@@ -1,0 +1,30 @@
+@*
+  A row of a PropertyGrid: the name, then the value (the input fills its column). Wide: the value goes under the name,
+  across the grid (long text, lists, a small form). Focusing or clicking it shows its name and description at the bottom.
+*@
+
+<div class="cd-pg__row @(Wide ? "cd-pg__row--wide" : "") @(Invalid ? "is-invalid" : "") @Class"
+     @onfocusin="Describe" @onclick="Describe">
+  <label class="cd-pg__name" for="@For" title="@Name">@Name@(Required ? " *" : "")</label>
+  <div class="cd-pg__value">@ChildContent</div>
+</div>
+
+@code {
+  [CascadingParameter] public PropertyGrid? Grid { get; set; }
+
+  [Parameter, EditorRequired] public string Name { get; set; } = "";
+
+  /// <summary>The id of the value's input (the name is its label).</summary>
+  [Parameter] public string? For { get; set; }
+
+  /// <summary>Shown in the description bar.</summary>
+  [Parameter] public string? Description { get; set; }
+
+  [Parameter] public bool Required { get; set; }
+  [Parameter] public bool Wide { get; set; }
+  [Parameter] public bool Invalid { get; set; }
+  [Parameter] public string? Class { get; set; }
+  [Parameter] public RenderFragment? ChildContent { get; set; }
+
+  private void Describe() => Grid?.Describe(Name, Description);
+}

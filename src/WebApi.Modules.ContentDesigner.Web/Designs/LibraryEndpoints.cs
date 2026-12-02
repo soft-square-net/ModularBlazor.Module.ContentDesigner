@@ -48,3 +48,18 @@ public sealed class AttachContent : IEndpoint
     private static async Task<Results<Ok<WorkspaceDto>, ProblemHttpResult>> HandleAsync(int postId, AttachRequest r, ISender sender, CancellationToken ct) =>
         (await sender.Send(new AttachContentCommand(postId, r.PostVersion, r.ContentId, r.Index, r.Required, r.Culture), ct)).ToOkResult();
 }
+
+/// <summary>DELETE /posts/{postId}/contents/{contentId}?postVersion=: stop using a content in the post (it stays in the library); answers the workspace.</summary>
+public sealed class DetachContent : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
+        app.MapDelete("/posts/{postId:int}/contents/{contentId}", HandleAsync)
+            .RequirePermission(ContentDesignerPermissions.Arrange)
+            .WithName("ContentDesigner_DetachContent")
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .WithSummary("Remove a content from the post (Content's detach, at the post's version; 409 when the post changed). The content stays in the library. Returns the workspace.");
+
+    private static async Task<Results<Ok<WorkspaceDto>, ProblemHttpResult>> HandleAsync(int postId, string contentId, int postVersion, string? culture,
+        ISender sender, CancellationToken ct) =>
+        (await sender.Send(new DetachContentCommand(postId, postVersion, contentId, culture), ct)).ToOkResult();
+}

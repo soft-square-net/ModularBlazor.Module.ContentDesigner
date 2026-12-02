@@ -20,6 +20,15 @@ public sealed record PostFields(FieldVersionInfo? Kind, IReadOnlyDictionary<stri
 }
 
 /// <summary>
+/// The names of a post's Keyword and Term values: for the renderer by <see cref="RenderTerm.Key"/> (with their
+/// addresses), and for DynamicFields' JSON-LD by id (a concept's name before a term's of the same id).
+/// </summary>
+public sealed record PostTerms(IReadOnlyDictionary<string, RenderTerm> Render, IReadOnlyDictionary<string, string> Names)
+{
+    public static PostTerms Empty { get; } = new(new Dictionary<string, RenderTerm>(), new Dictionary<string, string>());
+}
+
+/// <summary>
 /// What the design use cases share: gathering the field versions a post uses (DynamicFields), the checks (the design
 /// rules, DynamicFields validation, JSON-LD essentials, the AMP page), and rendering a design to HTML or AMP.
 /// </summary>
@@ -28,7 +37,8 @@ public sealed class DesignWorkbench(
     IReadRepository<BlockTemplate> blockTemplates,
     IOptions<ContentDesignerOptions> options,
     PageRenderer renderer,
-    ITenantContext tenant)
+    ITenantContext tenant,
+    ITermsApi terms)
 {
     public static class Codes
     {
@@ -127,7 +137,8 @@ public sealed class DesignWorkbench(
             problems.Add(new(null, issue.Warning ? ProblemSeverity.Warning : ProblemSeverity.Error, Codes.Content, issue.Path, issue.Message,
                 PostDocuments.NodeAt(post.Document, issue.Path)));
 
-        var jsonLd = await fields.BuildJsonLdAsync(tree, JsonLdUrl(AddressesOf(post, culture)), culture, Assets(post.Document, postFields), ct);
+        var postTerms = await TermsAsync(post.Document, postFields, culture, ct);
+        var jsonLd = await fields.BuildJsonLdAsync(tree, JsonLdUrl(AddressesOf(post, culture)), culture, Assets(post.Document, postFields), postTerms.Names, ct);
         if (jsonLd is null)
             problems.Add(new(null, ProblemSeverity.Warning, Codes.JsonLd, "", Texts.T("DynamicFields built no JSON-LD for the post.")));
         else
@@ -137,7 +148,7 @@ public sealed class DesignWorkbench(
         int? cssBytes = null;
         if (only is not { Count: > 0 } || only.Contains(ViewKind.Amp))
         {
-            var amp = await RenderAmpCheckedAsync(views, Document(post, postFields, culture, null), ct);
+            var amp = await RenderAmpCheckedAsync(views, Document(post, postFields, culture, null, postTerms), ct);
             cssBytes = amp.CssBytes;
             problems.AddRange(AmpProblems(views, amp));
         }
@@ -236,9 +247,19 @@ public sealed class DesignWorkbench(
     public IReadOnlyDictionary<string, RenderAsset> Assets(JsonElement document, PostFields postFields)
     {
         var settings = Settings;
+        return ValueIds(document, postFields, "Asset").ToDictionary(id => id, id =>
+        {
+            var url = settings.Asset(id, null).Url;
+            return new RenderAsset(PublicAddresses.Absolute(SiteBaseUrl, url) ?? url);
+        }, StringComparer.Ordinal);
+    }
+
+    /// <summary>The ids the document's values of a kind (Asset, Keyword, Term) name, root and blocks, each once.</summary>
+    public static IReadOnlyList<string> ValueIds(JsonElement document, PostFields postFields, string valueKind)
+    {
         var ids = new List<string>();
         if (postFields.Kind is { } kind)
-            ids.AddRange(PostDocuments.AssetIds(PostDocuments.Root(document), kind.Values.Where(v => v.Kind == "Asset").Select(v => v.Key)));
+            ids.AddRange(PostDocuments.AssetIds(PostDocuments.Root(document), kind.Values.Where(v => v.Kind == valueKind).Select(v => v.Key)));
 
         void Walk(JsonElement node)
         {
@@ -246,43 +267,87 @@ public sealed class DesignWorkbench(
             {
                 if (postFields.Block(PostDocuments.Str(child, "schemaId") ?? "", PostDocuments.Int(child, "schemaVersion")) is { } field &&
                     child.TryGetProperty("content", out var content))
-                    ids.AddRange(PostDocuments.AssetIds(content, field.Values.Where(v => v.Kind == "Asset").Select(v => v.Key)));
+                    ids.AddRange(PostDocuments.AssetIds(content, field.Values.Where(v => v.Kind == valueKind).Select(v => v.Key)));
                 Walk(child);
             }
         }
         Walk(document);
-        return ids.Distinct(StringComparer.Ordinal).ToDictionary(id => id, id =>
-        {
-            var url = settings.Asset(id, null).Url;
-            return new RenderAsset(PublicAddresses.Absolute(SiteBaseUrl, url) ?? url);
-        }, StringComparer.Ordinal);
+        return [.. ids.Distinct(StringComparer.Ordinal)];
+    }
+
+    /// <summary>
+    /// The names of the document's Keyword values (Keywords, in the page's language) and Term values (Taxonomies), with
+    /// their addresses from <see cref="ContentDesignerOptions.KeywordUrlTemplate"/> and
+    /// <see cref="ContentDesignerOptions.TermUrlTemplate"/>. An id neither module names is left out.
+    /// </summary>
+    public async Task<PostTerms> TermsAsync(JsonElement document, PostFields postFields, string? culture, CancellationToken ct)
+    {
+        var keywordIds = ValueIds(document, postFields, "Keyword");
+        var termIds = ValueIds(document, postFields, "Term");
+        if (keywordIds.Count == 0 && termIds.Count == 0) return PostTerms.Empty;
+
+        var concepts = keywordIds.Count == 0 ? new Dictionary<string, TermInfo>() : await terms.ConceptsAsync(keywordIds, culture, ct);
+        var taxonomy = termIds.Count == 0 ? new Dictionary<string, TermInfo>() : await terms.TermsAsync(termIds, ct);
+
+        var render = new Dictionary<string, RenderTerm>(StringComparer.Ordinal);
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (kind, found, template) in new[] { ("Keyword", concepts, options.Value.KeywordUrlTemplate), ("Term", taxonomy, options.Value.TermUrlTemplate) })
+            foreach (var info in found.Values)
+            {
+                render[RenderTerm.Key(kind, info.Id)] = new RenderTerm(info.Name, TermUrl(template, info));
+                names.TryAdd(info.Id, info.Name); // DynamicFields takes one name per id
+            }
+        return new PostTerms(render, names);
+    }
+
+    /// <summary>A concept's or term's page on the site; null when the setting is empty, or needs a scheme the value has none of.</summary>
+    private string? TermUrl(string template, TermInfo info)
+    {
+        if (string.IsNullOrWhiteSpace(template)) return null;
+        if (info.Scheme is null && template.Contains("{scheme}", StringComparison.Ordinal)) return null;
+        var url = PublicAddresses.ForTenant(template.Trim(), tenant)
+            .Replace("{id}", Uri.EscapeDataString(info.Id), StringComparison.Ordinal)
+            .Replace("{slug}", Uri.EscapeDataString(info.Slug), StringComparison.Ordinal)
+            .Replace("{scheme}", Uri.EscapeDataString(info.Scheme ?? ""), StringComparison.Ordinal);
+        return SiteBaseUrl.Length > 0 ? PublicAddresses.Absolute(SiteBaseUrl, url) : url;
     }
 
     /// <summary>The renderer's document of a working post (the draft preview and the checks).</summary>
-    public RenderDocument Document(ContentPost post, PostFields postFields, string? culture, string? jsonLd)
+    public RenderDocument Document(ContentPost post, PostFields postFields, string? culture, string? jsonLd, PostTerms? postTerms = null)
     {
         var language = culture ?? "en";
         var byNode = post.Contents.GroupBy(c => c.NodeId).ToDictionary(g => g.Key, g => g.First().ContentId, StringComparer.Ordinal);
         var addresses = AddressesOf(post, culture);
-        return new RenderDocument(post.Kind, language, post.Title, PostDocuments.Root(post.Document).Clone(),
+        return new RenderDocument(post.Kind, language, PageTitle(post.Document, post.Title), PostDocuments.Root(post.Document).Clone(),
             PostDocuments.Blocks(post.Document, byNode), RenderDocument.DirectionOf(language),
-            Description(post.Document), addresses.Canonical, addresses.Amp, jsonLd, Values(postFields));
+            Description(post.Document), addresses.Canonical, addresses.Amp, jsonLd, Values(postFields), Terms: postTerms?.Render);
     }
 
     /// <summary>The renderer's document of a published post; <paramref name="nodeIds"/> maps the design's content ids to node ids.</summary>
-    public RenderDocument Document(PublishedPost post, IReadOnlyDictionary<string, string> nodeIds, PostFields? postFields, string culture, string? jsonLd)
+    public RenderDocument Document(PublishedPost post, IReadOnlyDictionary<string, string> nodeIds, PostFields? postFields, string culture, string? jsonLd,
+        PostTerms? postTerms = null)
     {
         var byNode = nodeIds.GroupBy(p => p.Value).ToDictionary(g => g.Key, g => g.First().Key, StringComparer.Ordinal);
         var addresses = AddressesOf(post);
-        return new RenderDocument(post.Kind, culture, post.Title, PostDocuments.Root(post.Document).Clone(),
+        return new RenderDocument(post.Kind, culture, PageTitle(post.Document, post.Title), PostDocuments.Root(post.Document).Clone(),
             PostDocuments.Blocks(post.Document, byNode), RenderDocument.DirectionOf(culture),
             Description(post.Document), addresses.Canonical, addresses.Amp, jsonLd,
-            postFields is null ? null : Values(postFields));
+            postFields is null ? null : Values(postFields), Terms: postTerms?.Render);
     }
 
-    private static string? Description(JsonElement document) =>
-        PostDocuments.Root(document) is { ValueKind: JsonValueKind.Object } root && root.TryGetProperty("description", out var d) && d.ValueKind == JsonValueKind.String
-            ? d.GetString()
+    /// <summary>
+    /// The page's title in the document's language: its headline, else its title value, else the post's title. A
+    /// translation is in the document's values; the post's own title stays in the post's language.
+    /// </summary>
+    private static string PageTitle(JsonElement document, string postTitle) =>
+        RootText(document, "headline") ?? RootText(document, "title") ?? postTitle;
+
+    private static string? Description(JsonElement document) => RootText(document, "description");
+
+    private static string? RootText(JsonElement document, string key) =>
+        PostDocuments.Root(document) is { ValueKind: JsonValueKind.Object } root && root.TryGetProperty(key, out var value)
+            && value.ValueKind == JsonValueKind.String && value.GetString() is { } text && !string.IsNullOrWhiteSpace(text)
+            ? text
             : null;
 
     private static IReadOnlyDictionary<string, RenderValue>? Values(PostFields postFields) =>
@@ -318,9 +383,10 @@ public sealed class DesignWorkbench(
     public async Task<RenderedPage> RenderDraftAsync(DesignViews views, ContentPost post, bool amp, string? culture, CancellationToken ct)
     {
         var postFields = await FieldsAsync(post.DocumentField, post.KindVersion, BlockFields(post.Document), ct);
+        var postTerms = await TermsAsync(post.Document, postFields, culture, ct);
         var jsonLd = await fields.BuildJsonLdAsync(PostDocuments.ToFieldsTree(post.Document), JsonLdUrl(AddressesOf(post, culture)), culture,
-            Assets(post.Document, postFields), ct);
-        var document = Document(post, postFields, culture, jsonLd?.JsonLd);
+            Assets(post.Document, postFields), postTerms.Names, ct);
+        var document = Document(post, postFields, culture, jsonLd?.JsonLd, postTerms);
         return amp ? await RenderAmpCheckedAsync(views, document, ct) : await RenderAsync(views, document, amp: false, ct);
     }
 
@@ -331,14 +397,16 @@ public sealed class DesignWorkbench(
     public async Task<RenderedPage> RenderPublishedAsync(PublishedDesign design, PublishedPost post, bool amp, string culture, CancellationToken ct)
     {
         PostFields? postFields = null;
+        PostTerms? postTerms = null;
         JsonLdResult? jsonLd = null;
         try
         {
             postFields = await FieldsAsync(post.DocumentField, post.KindVersion, BlockFields(post.Document), ct);
+            postTerms = await TermsAsync(post.Document, postFields, culture, ct);
             jsonLd = await fields.BuildJsonLdAsync(PostDocuments.ToFieldsTree(post.Document), JsonLdUrl(AddressesOf(post)), culture,
-                Assets(post.Document, postFields), ct);
+                Assets(post.Document, postFields), postTerms.Names, ct);
         }
         catch (ExternalApiException) { }
-        return await RenderAsync(design.Views, Document(post, design.NodeIds, postFields, culture, jsonLd?.JsonLd), amp, ct);
+        return await RenderAsync(design.Views, Document(post, design.NodeIds, postFields, culture, jsonLd?.JsonLd, postTerms), amp, ct);
     }
 }

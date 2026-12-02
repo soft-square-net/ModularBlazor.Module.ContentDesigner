@@ -17,7 +17,9 @@ public sealed class FieldsApi(Gateway gateway, IMemoryCache cache, ITenantContex
 {
     private const string Service = "DynamicFields";
 
-    private sealed record PropertyWire(string Key, string? Label, JsonElement Kind, bool Required, bool Multiple, string? SchemaProperty);
+    private sealed record PropertyWire(string Key, string? Label, JsonElement Kind, bool Required, bool Multiple, string? SchemaProperty,
+        string? HelpText = null, int? MaxLength = null, decimal? Minimum = null, decimal? Maximum = null, List<string>? Options = null,
+        List<string>? Accept = null, JsonElement? Lookup = null);
 
     private sealed record StyleWire(string Key, List<string>? Values, bool Responsive);
 
@@ -51,7 +53,9 @@ public sealed class FieldsApi(Gateway gateway, IMemoryCache cache, ITenantContex
         if (wire?.Field is not { } field) return null;
 
         var info = new FieldVersionInfo(field.Key, field.Version, field.SchemaType ?? "",
-            [.. (field.Properties ?? []).Select(p => new FieldValueInfo(p.Key, p.Label ?? p.Key, Kind(p.Kind), p.Required, p.Multiple, p.SchemaProperty))],
+            [.. (field.Properties ?? []).Select(p => new FieldValueInfo(p.Key, p.Label ?? p.Key, Kind(p.Kind), p.Required, p.Multiple, p.SchemaProperty,
+                new FieldValueForm(p.HelpText, p.MaxLength, p.Minimum, p.Maximum, p.Options, p.Accept,
+                    p.Lookup is { ValueKind: JsonValueKind.Object } lookup ? lookup.Clone() : null)))],
             [.. (field.Style ?? []).Select(s => new FieldStyleInfo(s.Key, s.Values ?? [], s.Responsive))],
             string.IsNullOrWhiteSpace(field.Title) ? null : field.Title);
         if (version > 0)
@@ -72,12 +76,14 @@ public sealed class FieldsApi(Gateway gateway, IMemoryCache cache, ITenantContex
         ];
     }
 
-    public async Task<JsonLdResult?> BuildJsonLdAsync(JsonNode root, string? url, string? language, IReadOnlyDictionary<string, RenderAsset>? assets, CancellationToken ct)
+    public async Task<JsonLdResult?> BuildJsonLdAsync(JsonNode root, string? url, string? language, IReadOnlyDictionary<string, RenderAsset>? assets,
+        IReadOnlyDictionary<string, string>? names, CancellationToken ct)
     {
         var body = new
         {
             root,
             assets = assets?.ToDictionary(a => a.Key, a => new { url = a.Value.Url, width = a.Value.Width, height = a.Value.Height, encodingFormat = a.Value.EncodingFormat }),
+            names = names is { Count: > 0 } ? names : null,
             url,
             language
         };
@@ -96,7 +102,7 @@ public sealed class FieldsApi(Gateway gateway, IMemoryCache cache, ITenantContex
         JsonValueKind.Number when kind.TryGetInt32(out var n) => n switch
         {
             0 => "Text", 1 => "RichText", 2 => "Integer", 3 => "Decimal", 4 => "Boolean", 5 => "Date", 6 => "DateTime",
-            7 => "Url", 8 => "Choice", 9 => "Asset", 10 => "Keyword", 11 => "Term", _ => "Text"
+            7 => "Url", 8 => "Choice", 9 => "Asset", 10 => "Keyword", 11 => "Term", 12 => "Lookup", _ => "Text"
         },
         _ => "Text"
     };

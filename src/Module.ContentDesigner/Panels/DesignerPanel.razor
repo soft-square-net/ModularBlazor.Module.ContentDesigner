@@ -1,189 +1,126 @@
 @inherits StudioPanelBase
+@using soft.square.net.ModularBlazor.Abstractions.Shell
+@using soft.square.net.Share.All
 @implements IAsyncDisposable
 @inject MudTailRuntime MudTail
-@inject IHttpClientFactory HttpClients
+@inject IStudioPanels Panels
+@inject IJSRuntime JS
 @*
-  The design surface: MudCanvas (pack "designer", with the "editorial" token styles) decorating this Blazor markup
-  (adopt mode). The page inside is ContentDesigner.Rendering's DesignBody, the same components the server renders, so
-  the canvas shows the post as published, live. The web views share one responsive page and the device frame's width
-  picks the breakpoint (container queries); the AMP tab shows the AMP view's own arrangement.
-
-  Gestures: a click selects; drag a block or a region to move it (into another region too); drop items from the Toolbox,
-  the Contents tray or the library picker (palette items, data-block-new); Alt+↑/↓ reorders in the current view; Delete
-  takes a part out of the views (an empty region is removed); the bottom-right handle sets the span; Ctrl+Z / Ctrl+Y undo
-  and redo. The page element is the canvas's root block ("page"), so sections can be dropped between sections.
-  Double-click the headline, a Text value of the post, or a heading or text block to edit its text in place: Enter or
-  leaving it saves it through Content (Escape cancels). Content decides who may; the other values are edited in Content.
+  The Designer panel: a dock of its own (MudDock), like the editor area of an IDE. The canvas (CanvasPanel) is in the
+  middle; the panes for the studio key "contentdesigner.designer" sit beside it: those of area "left" docked open at the
+  start (Properties), those of area "right" auto-hidden on the end strip (Toolbox), flying out on hover or click. Each
+  pane's pin docks it open or auto-hides it, and the panes can be dragged and docked anywhere in it, as in the studio's
+  outer dock; the arrangement is saved in the browser apart from the outer one. Other modules can add panes here too.
 *@
 
-<div class="cd-designer">
-  @* The parts with problems in this view, outlined in the error or warning color (the last check's findings). *@
-  @if (_marks.Length > 0)
-  {
-    <style>@_marks</style>
-  }
-  @if (Session is null || Session.Document is null || Session.Views is null)
-  {
-    <p class="cd-empty" role="status">@(Session?.Error ?? L["Opening the post…"].Value)</p>
-  }
-  else if (Session.InheritsFrom is { } from)
-  {
-    <p class="cd-banner" role="note">
-      @L["The {0} view shows the {1} view's design. An edit here gives it its own copy.", Views.Label(Session.View), Views.Label(from)]
-    </p>
-  }
-  @if (Session?.SetAsideText is { } aside)
-  {
-    <div class="cd-banner cd-banner--warn cd-aside" role="alert">
-      <span>@L["Your text was not saved: it changed in Content meanwhile. Copy it from here:"]</span>
-      <input class="cd-aside__text" readonly value="@aside.Text" aria-label="@L["Your text"]" dir="auto" />
-      <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="Session.ClearSetAsideText">@L["Dismiss"]</button>
-    </div>
-  }
-  @if (_links?.AnyRefused == true)
-  {
-    <p class="cd-banner cd-banner--warn" role="status">@L["Some files cannot be shown: Storage does not let you read them, or they are gone."]</p>
-  }
-  @if (Session is { SavingText.Count: > 0 } saving)
-  {
-    @* The parts being saved show dimmed until Content answers. *@
-    <style>@TextSaving.Css(saving.SavingText)</style>
-  }
-  <div class="mud-canvas cd-canvas" @ref="_host">
-    <div class="mud-canvas__viewport">
-      <div class="mud-canvas__frame">
-        <div class="mud-canvas__content">
-          @if (_page is not null)
-          {
-            <div class="cd-page-root" data-block-id="@DropPlanner.Page" data-block-type="page" data-block-label="@L["Page"]"
-                 data-container="true" data-empty="@(_page.Children.Count == 0 ? "true" : null)">
-              <DesignBody Page="_page" Settings="_settings" />
-            </div>
-          }
-        </div>
-      </div>
-      <div class="mud-canvas__overlay"></div>
-    </div>
-  </div>
-</div>
+<div class="cd-designer-dock" @ref="_host"></div>
+@if (_noPanels)
+{
+  <p class="cd-empty">@L["No panels to show."]</p>
+}
 
 @code {
-  private ElementReference _host;
-  private DesignCanvas? _canvas;
-  private DotNetObjectReference<DesignerPanel>? _self;
-  private PageModel? _page;
-  private RenderSettings _settings = new();
-  private StudioAssetLinks? _links;
+  /// <summary>Where the browser keeps this dock's arrangement.</summary>
+  public const string LayoutKey = "contentdesigner.studio.designer.layout.v1";
 
-  // What the page was built from, to build it again only when one of them changes.
-  private (DViews? Views, RenderDocument? Document, bool Web, IReadOnlyDictionary<int, RenderBlockTemplate>? Templates, string? Text, string? Language) _built;
+  private ElementReference _host;
+  private IJSObjectReference? _dock;
+  private string? _mounted;
+  private bool _noPanels;
+  private bool _disposed;
+
+  /// <summary>The studio's Reset layout puts the Designer's arrangement back too.</summary>
+  internal static event Func<Task>? ResetRequested;
+
+  internal static Task RequestResetAsync() => ResetRequested?.Invoke() ?? Task.CompletedTask;
+
   protected override void OnInitialized()
   {
     base.OnInitialized();
-    _links = new StudioAssetLinks(StudioAssetLinks.FromStorage(() => HttpClients.CreateClient(HttpClientNames.WebApi)));
-    _links.Changed += OnLinksChanged;
-    _settings = RenderMapping.Settings(HttpClients.CreateClient(HttpClientNames.WebApi).BaseAddress, _links);
-  }
-
-  private void OnLinksChanged() => _ = InvokeAsync(StateHasChanged);
-
-  private string _marks = "";
-
-  protected override void OnSessionAttached() => Build();
-
-  protected override void OnSessionChanged() => Build();
-
-  private void Mark() =>
-    _marks = Session is { Views: not null } session
-      ? ProblemTargets.Css(ProblemTargets.Marks(session.Problems, session.View, session.Views, session.Document))
-      : "";
-
-  private void Build()
-  {
-    Mark();
-    if (Session?.Document is not { } document || Session.Views is not { } views) { _page = null; return; }
-    var web = Views.IsWeb(Session.View);
-    var text = Session.TextState;
-    var language = System.Globalization.CultureInfo.CurrentUICulture.Name; // the blocks' labels are in it
-    if (ReferenceEquals(_built.Views, views) && ReferenceEquals(_built.Document, document) && _built.Web == web
-        && ReferenceEquals(_built.Templates, Session.BlockTemplates) && _built.Text == text && _built.Language == language && _page is not null) return;
-    _built = (views, document, web, Session.BlockTemplates, text, language);
-    _page = RenderMapping.Page(document, RenderMapping.Design(views, Session.BlockTemplates), Session.View, Session.CanEditText);
+    Panels.Changed += OnPanelsChanged;
+    ResetRequested += ResetLayoutAsync;
   }
 
   protected override async Task OnAfterRenderAsync(bool firstRender)
   {
-    _canvas ??= new DesignCanvas(CreateCanvasAsync, CanvasNow);
-    await _canvas.SyncAsync();
+    if (firstRender) await MountAsync();
   }
 
-  /// <summary>What the canvas should show; null while the panel has no open design. Read anew after every await.</summary>
-  private CanvasState? CanvasNow() =>
-    Session is { Views: not null } session
-      ? new CanvasState(session.View, session.ShowHidden, session.Direction, session.Culture, session.Selected)
-      : null;
+  private void OnPanelsChanged() => InvokeAsync(MountAsync);
 
-  private ValueTask<IJSObjectReference?> CreateCanvasAsync(CanvasState state)
+  /// <summary>Creates the dock with the Designer's panels; again when the list changed (a module came or went).</summary>
+  private async Task MountAsync()
   {
-    _self ??= DotNetObjectReference.Create(this);
-    return MudTail.CreateAsync("canvas", _host, new
+    if (_disposed) return;
+    var panels = Panels.For(StudioKeys.Designer, [StudioKeys.Post]);
+    var ids = System.Globalization.CultureInfo.CurrentUICulture.Name + "|" + string.Join('|', panels.Select(p => p.Id));
+    var none = panels.Count == 0;
+    if (none != _noPanels)
     {
-      adopt = true,
-      device = Views.Device(state.View),
-      showHidden = state.ShowHidden,
-      dir = state.Direction,
-      lang = state.Culture,
-      autoDraggable = true,
-    }, _self);
-  }
-
-  /// <summary>MudCanvas's gestures, one call per finished gesture.</summary>
-  [JSInvokable]
-  public Task OnMudEvent(string name, JsonElement payload)
-  {
-    if (Session?.Views is null) return Task.CompletedTask;
-    var id = payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("id", out var i) && i.ValueKind == JsonValueKind.String ? i.GetString() : null;
-    var view = Session.View;
-    switch (name)
-    {
-      case "select":
-        if (id == DropPlanner.Page) id = null; // the page is the canvas's root, not something to edit
-        _canvas?.Selected(id);
-        Session.Select(id);
-        break;
-      case "drop":
-        return Session.DropAsync(new CanvasDrop(
-          Str(payload, "kind") ?? "", Str(payload, "id"), Str(payload, "key"), Str(payload, "targetId"), Str(payload, "position")));
-      case "move" when id is not null && payload.TryGetProperty("by", out var by):
-        Session.Edit(v => DesignEditor.Move(v, view, id, by.GetInt32()), id);
-        break;
-      case "delete" when id is not null && id != DropPlanner.Page:
-        Session.Edit(v => DesignEditor.IsRegion(id)
-          ? DesignEditor.RemoveRegion(v, view, DesignEditor.RegionId(id))
-          : DesignEditor.Unplace(v, view, id));
-        if (Session.Current is { } current && !DesignEditor.Exists(current, id)) Session.Select(null);
-        break;
-      case "edit" when id is not null && payload.TryGetProperty("text", out var edited) && edited.ValueKind == JsonValueKind.String:
-        return Session.EditTextAsync(id, edited.GetString() ?? "");
-      case "resize" when id is not null && payload.TryGetProperty("span", out var span) && span.TryGetInt32(out var columns) && columns > 0:
-        Session.Edit(v => DesignEditor.SetSpan(v, view, id, Math.Min(columns, 12).ToString()), id);
-        break;
-      case "command" when payload.TryGetProperty("name", out var command):
-        if (command.GetString() == "undo") Session.Undo();
-        else if (command.GetString() == "redo") Session.Redo();
-        break;
+      _noPanels = none;
+      StateHasChanged();
     }
-    return Task.CompletedTask;
+    if (ids == _mounted && _dock is not null) return;
+    _mounted = ids;
+
+    await MudTailInterop.DisposeHandleAsync(_dock);
+    _dock = null;
+    if (none) return;
+
+    var definitions = panels.Select(p => new
+    {
+      key = p.Id,
+      title = p.LocalTitle,
+      icon = StudioIcons.Svg(p.Icon),
+      document = p.Document,
+      component = StudioPanels.RootComponent,
+    }).ToList();
+    await DockLayouts.RetitleSavedAsync(JS, LayoutKey, panels.ToDictionary(p => p.Id, p => p.LocalTitle, StringComparer.Ordinal));
+    _dock = await MudTail.CreateAsync("dock", _host, new { storageKey = LayoutKey, layout = DefaultLayout(panels), definitions });
   }
 
-  private static string? Str(JsonElement payload, string name) =>
-    payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+  /// <summary>
+  /// The first arrangement: the start panes (area "left") docked open beside the canvas, the canvas in the middle, the
+  /// end panes (area "right" or "bottom") auto-hidden on the end strip.
+  /// </summary>
+  internal static object DefaultLayout(IReadOnlyList<ShellContribution> panels)
+  {
+    object Group(IEnumerable<ShellContribution> items, double weight) =>
+      new { type = "group", weight, panels = items.Select(p => new { key = p.Id, title = p.LocalTitle }).ToList() };
+
+    var documents = panels.Where(p => p.Document).ToList();
+    var tools = panels.Where(p => !p.Document).ToList();
+    var start = tools.Where(p => p.Area == DockPanelAreas.Left).ToList();
+    var end = tools.Except(start).ToList();
+
+    var row = new List<object>();
+    if (start.Count > 0) row.Add(Group(start, 1));
+    if (documents.Count > 0) row.Add(Group(documents, 2.6));
+
+    return new
+    {
+      version = 1,
+      root = row.Count == 0 ? null : new { type = "split", direction = "row", weight = 1, children = row },
+      left = Array.Empty<object>(),
+      right = end.Count == 0 ? Array.Empty<object>() : [Group(end, 1)],
+    };
+  }
+
+  /// <summary>Puts the Designer's arrangement back to the first one (the studio's Reset layout).</summary>
+  private Task ResetLayoutAsync() => InvokeAsync(async () =>
+  {
+    if (_dock is null) return;
+    try { await _dock.InvokeVoidAsync("resetLayout"); }
+    catch (JSException) { }
+  });
 
   public async ValueTask DisposeAsync()
   {
+    _disposed = true;
+    Panels.Changed -= OnPanelsChanged;
+    ResetRequested -= ResetLayoutAsync;
+    await MudTailInterop.DisposeHandleAsync(_dock);
+    _dock = null;
     Dispose();
-    _links?.Dispose();
-    if (_canvas is not null) await _canvas.DisposeAsync();
-    _self?.Dispose();
   }
 }

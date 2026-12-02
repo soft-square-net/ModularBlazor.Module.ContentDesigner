@@ -118,7 +118,7 @@ public class PublicAddressesTests
         var fields = Bench.Fields();
         string? jsonLdUrl = null;
         IReadOnlyDictionary<string, RenderAsset>? assets = null;
-        fields.BuildJsonLdAsync(default!, default, default, default, TestContext.Current.CancellationToken).ReturnsForAnyArgs(call =>
+        fields.BuildJsonLdAsync(default!, default, default, default, default, TestContext.Current.CancellationToken).ReturnsForAnyArgs(call =>
         {
             jsonLdUrl = call.ArgAt<string?>(1);
             assets = call.ArgAt<IReadOnlyDictionary<string, RenderAsset>?>(3);
@@ -126,8 +126,10 @@ public class PublicAddressesTests
         });
         var workbench = Bench.Workbench(fields, options: PerTenant, tenant: Bench.Tenant("globex"));
         // Content's data is never a template: a "{tenant}" in it stays as it is.
+        var document = System.Text.Json.JsonDocument.Parse(Samples.Document.GetRawText()
+            .Replace("\"headline\": \"Final day at the venue\"", "\"headline\": \"A {tenant} story\"")).RootElement.Clone();
         var post = new PublishedPost(7, "pub-7", Samples.Permalink, "A {tenant} story", TestClock.Start, "post.news", 2,
-            Samples.Document, ["en"], CanonicalPath: Samples.SitePath);
+            document, ["en"], CanonicalPath: Samples.SitePath);
         var design = new PublishedDesign(1, Samples.Design(), 2,
             Samples.Post().Contents.ToDictionary(c => c.ContentId, c => c.Revision),
             Samples.Post().Contents.ToDictionary(c => c.ContentId, c => c.NodeId), "desk", TestClock.Start);

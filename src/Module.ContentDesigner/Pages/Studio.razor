@@ -217,7 +217,9 @@
 </div>
 
 @code {
-  private const string LayoutKey = "contentdesigner.studio.layout.v2"; // v2: Toolbox and Explorer, no Templates pane
+  // v3: the Workflow pane (a saved layout is restored as it was, so a new pane would not appear in it); v2: Toolbox and
+  // Explorer, no Templates pane
+  private const string LayoutKey = "contentdesigner.studio.layout.v3";
 
   /// <summary>How often the studio asks for the caller's rights: a shift's rights end and return without a reload.</summary>
   private static readonly TimeSpan RightsEvery = TimeSpan.FromSeconds(15);
@@ -449,8 +451,8 @@
   }
 
   /// <summary>
-  /// The first arrangement: contents, structure, toolbox and explorer on the left; the designer and output in the centre
-  /// over problems and activity; properties and JSON-LD on the right. Other modules' panels join the area they asked for.
+  /// The first arrangement: contents, structure and explorer on the left; the designer (with Properties and Toolbox in
+  /// its own dock) and output in the centre over problems and activity; workflow and JSON-LD on the right. Other modules' panels join the area they asked for.
   /// </summary>
   private static object DefaultLayout(IReadOnlyList<ShellContribution> panels)
   {
@@ -480,6 +482,7 @@
     if (_dock is null) return;
     try { await _dock.InvokeVoidAsync("resetLayout"); }
     catch (JSException) { }
+    await DesignerPanel.RequestResetAsync(); // the Designer panel's own dock (Properties, Toolbox) too
   }
 
   // ───────────── hot reload ─────────────

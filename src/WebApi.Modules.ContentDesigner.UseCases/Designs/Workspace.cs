@@ -19,8 +19,12 @@ public sealed record WorkspacePost(int Id, string PublicId, string Title, string
 /// <summary>A root value of the post's kind: its key, label, DynamicFields kind and whether the kind requires it.</summary>
 public sealed record WorkspaceValue(string Key, string Label, string Kind, bool Required, string? SchemaProperty);
 
-/// <summary>A value of a block field (its key and label): the inner parts a block template orders and hides.</summary>
-public sealed record WorkspaceBlockValue(string Key, string Label);
+/// <summary>
+/// A value of a block field: the inner parts a block template orders and hides (key and label), and what the studio's
+/// form needs to edit it (its DynamicFields kind, whether it is required or a list, and <see cref="Form"/>).
+/// </summary>
+public sealed record WorkspaceBlockValue(string Key, string Label, string Kind = "Text", bool Required = false, bool Multiple = false,
+    FieldValueForm? Form = null);
 
 /// <summary>
 /// One content of the post for the studio's Contents tray: Content's view of it (unit, stage, section, assignee,
@@ -46,7 +50,14 @@ public sealed record WorkspaceContent(
     Guid? UnitId = null,
     string? UnitNameEn = null,
     string? UnitNameAr = null,
-    string? AssigneeName = null);
+    string? AssigneeName = null,
+    WorkspaceLock? Lock = null);
+
+/// <summary>
+/// Who holds a content's lock (their name from Organization, null when it does not know it), until when without more
+/// activity, and whether that is the caller. While another holds it, the studio shows the content read only.
+/// </summary>
+public sealed record WorkspaceLock(string HolderId, string? HolderName, DateTimeOffset ExpiresAt, bool Mine);
 
 /// <summary>
 /// Everything the studio needs to open a post, in one call: the post, its contents, the renderer's document (the canvas
@@ -90,11 +101,12 @@ public sealed class GetWorkspaceHandler(IReadRepository<PostDesign> designs, ICo
                 if (postFields.Block(c.FieldKey, c.FieldVersion) is { } field)
                 {
                     styles.TryAdd(c.FieldKey, field.Styles.ToDictionary(s => s.Key, s => s.Values, StringComparer.Ordinal));
-                    blockFields.TryAdd(c.FieldKey, [.. field.Values.Select(v => new WorkspaceBlockValue(v.Key, v.Label))]);
+                    blockFields.TryAdd(c.FieldKey, [.. field.Values.Select(v => new WorkspaceBlockValue(v.Key, v.Label, v.Kind, v.Required, v.Multiple, v.Form))]);
                 }
 
             var names = await NamesAsync(post, ct);
             var categories = await CategoriesAsync(post, ct);
+            var postTerms = await workbench.TermsAsync(post.Document, postFields, query.Culture, ct);
             var postUnit = names.Unit(post.UnitId);
 
             return new WorkspaceDto(
@@ -103,8 +115,9 @@ public sealed class GetWorkspaceHandler(IReadRepository<PostDesign> designs, ICo
                 [.. post.Contents.Select(c => new WorkspaceContent(c.ContentId, c.NodeId, c.FieldKey, c.FieldVersion,
                     postFields.Block(c.FieldKey, c.FieldVersion)?.Title ?? Label(c.FieldKey),
                     c.Order, c.Required, c.Stage, c.SectionId, c.AssigneeId, c.Revision, c.AcceptedRevision, c.PinnedRevision,
-                    c.ReviewNote, c.Drift, c.UnitId, names.Unit(c.UnitId)?.NameEn, names.Unit(c.UnitId)?.NameAr, names.Member(c.AssigneeId)))],
-                workbench.Document(post, postFields, query.Culture, null),
+                    c.ReviewNote, c.Drift, c.UnitId, names.Unit(c.UnitId)?.NameEn, names.Unit(c.UnitId)?.NameAr, names.Member(c.AssigneeId),
+                    c.Lock is { } held ? new WorkspaceLock(held.HolderId, names.Member(held.HolderId), held.ExpiresAt, held.Mine) : null))],
+                workbench.Document(post, postFields, query.Culture, null, postTerms),
                 [.. (postFields.Kind?.Values ?? []).Select(v => new WorkspaceValue(v.Key, v.Label, v.Kind, v.Required, v.SchemaProperty))],
                 styles,
                 design is null ? null : PostDesignDto.From(design),
@@ -120,7 +133,7 @@ public sealed class GetWorkspaceHandler(IReadRepository<PostDesign> designs, ICo
 
         var units = (await organization.ListUnitsAsync(ct)).GroupBy(u => u.Id).ToDictionary(g => g.Key, g => g.First());
         var members = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (post.Contents.Any(c => c.AssigneeId is not null))
+        if (post.Contents.Any(c => c.AssigneeId is not null || c.Lock is not null))
             foreach (var unit in unitIds.Where(units.ContainsKey))
                 foreach (var member in await organization.MembersAsync(unit, ct))
                     members.TryAdd(member.UserId, member.DisplayName);

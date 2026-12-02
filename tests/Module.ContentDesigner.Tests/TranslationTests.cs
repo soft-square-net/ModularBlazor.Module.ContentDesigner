@@ -46,6 +46,8 @@ public partial class TranslationTests
         foreach (var stage in new[] { "review", "published", "approved", "rejected", "draft" }) yield return stage;
         foreach (var state in new[] { "In production", "Needs moderation", "Ready for desk", "Scheduled", "Published", "Approved", "Killed" }) yield return state;
         foreach (var kind in StudioText.ValueKinds.Values) yield return kind;
+        foreach (var kind in WorkflowText.StepTypes.Values) yield return kind;
+        foreach (var status in WorkflowText.Statuses.Values) yield return status;
         foreach (var (token, values) in Tokens.Values)
         {
             yield return token;
@@ -74,7 +76,7 @@ public partial class TranslationTests
     {
         var keys = InTheSources().Concat(LookedUpByVariable()).ToHashSet(StringComparer.Ordinal);
         foreach (var panel in Module.GetCustomAttributes<DockPanelAttribute>()) keys.Add(panel.Title);
-        keys.Add(Module.GetCustomAttribute<ClientModuleAttribute>()!.NavTitle!); // the menu entry, read at upload
+        foreach (var link in Module.GetCustomAttributes<MenuLinkAttribute>()) keys.Add(link.Title); // the menu entries, read at upload
         return keys;
     }
 

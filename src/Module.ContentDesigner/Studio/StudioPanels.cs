@@ -5,6 +5,8 @@ using soft.square.net.Module.ContentDesigner.Studio;
 // The studio's own panes, declared like any other module's (the dock-panel contract): the studio lists every panel for
 // "contentdesigner" (IStudioPanels) and mounts each through the host's mb-module-panel root component, so its own and
 // other modules' panels (a workflow status, an Elsa Studio pane) are arranged, saved and restored the same way.
+// The Designer panel holds a dock of its own (StudioKeys.Designer): the canvas in the middle, Properties docked at the
+// start and Toolbox auto-hidden on the end strip; each can be pinned open or auto-hidden like the studio's outer panes.
 [assembly: DockPanel("designer", "Designer", typeof(DesignerPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },
     Document = true, Icon = "layout-template", Order = 10)]
 [assembly: DockPanel("output", "Output", typeof(OutputPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },
@@ -13,16 +15,21 @@ using soft.square.net.Module.ContentDesigner.Studio;
     Area = "left", Icon = "layers", Order = 10)]
 [assembly: DockPanel("structure", "Structure", typeof(StructurePanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },
     Area = "left", Icon = "list-tree", Order = 20)]
-[assembly: DockPanel("toolbox", "Toolbox", typeof(ToolboxPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },
-    Area = "left", Icon = "shapes", Order = 30)]
 [assembly: DockPanel("explorer", "Explorer", typeof(ExplorerPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },
     Area = "left", Icon = "folder-tree", Order = 40)]
-[assembly: DockPanel("properties", "Properties", typeof(PropertiesPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },
-    Area = "right", Icon = "sliders-horizontal", Order = 10)]
-
+[assembly: DockPanel("workflow", "Workflow", typeof(WorkflowPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },
+    Area = "right", Icon = "workflow", Order = 20)]
 [assembly: DockPanel("jsonld", "JSON-LD", typeof(JsonLdPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },
     Area = "right", Icon = "braces", Order = 30)]
 [assembly: DockPanel("problems", "Problems", typeof(ProblemsPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },
     Area = "bottom", Icon = "circle-alert", Order = 10)]
 [assembly: DockPanel("activity", "Activity", typeof(ActivityPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },
     Area = "bottom", Icon = "activity", Order = 20)]
+
+// Inside the Designer panel.
+[assembly: DockPanel("canvas", "Canvas", typeof(CanvasPanel), ForStudio = StudioKeys.Designer, ForContext = new[] { StudioKeys.Post },
+    Document = true, Icon = "layout-template", Order = 10)]
+[assembly: DockPanel("properties", "Properties", typeof(PropertiesPanel), ForStudio = StudioKeys.Designer, ForContext = new[] { StudioKeys.Post },
+    Area = "left", Icon = "sliders-horizontal", Order = 10)]
+[assembly: DockPanel("toolbox", "Toolbox", typeof(ToolboxPanel), ForStudio = StudioKeys.Designer, ForContext = new[] { StudioKeys.Post },
+    Area = "right", Icon = "shapes", Order = 10)]
