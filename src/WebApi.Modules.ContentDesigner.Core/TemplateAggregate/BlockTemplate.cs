@@ -27,6 +27,21 @@ public sealed class BlockTemplate : AggregateRoot<int>, ITenantOwned
     /// <summary>The block's content as a JSON node, or null.</summary>
     public string? ContentJson { get; private set; }
 
+    /// <summary>
+    /// Where the one-time migration to displays (Displays D2) took the template: <c>display:{key}</c> (a draft display
+    /// of its field) or <c>overrides</c> (folded into the one placement that used it); null while it is not migrated.
+    /// The row itself is kept, so the migration can be undone.
+    /// </summary>
+    public string? MigratedTo { get; private set; }
+
+    public DateTimeOffset? MigratedAt { get; private set; }
+
+    /// <summary>What the migration changed (JSON), so <see cref="Unmigrate"/> can put it back; null while not migrated.</summary>
+    public string? MigrationJson { get; private set; }
+
+    public const int MigratedToMaxLength = 100;
+    public const int MigrationMaxLength = 256 * 1024;
+
     public string CreatedBy { get; private set; } = "";
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -48,6 +63,24 @@ public sealed class BlockTemplate : AggregateRoot<int>, ITenantOwned
         Set(name, partOrder, hiddenParts, tokens, contentJson);
         UpdatedAt = now;
         Version++;
+    }
+
+    /// <summary>Records where the migration took the template and what it changed (the way back).</summary>
+    public void Migrate(string to, string? changes, DateTimeOffset now)
+    {
+        if (string.IsNullOrWhiteSpace(to) || to.Length > MigratedToMaxLength) throw new DomainException("A migrated block template names where it went.");
+        if (changes is { Length: > MigrationMaxLength }) throw new DomainException($"A block template's migration record is at most {MigrationMaxLength / 1024} KB.");
+        MigratedTo = to;
+        MigrationJson = changes;
+        MigratedAt = now;
+    }
+
+    /// <summary>Forgets the migration (after its changes were put back): the template counts as not migrated again.</summary>
+    public void Unmigrate()
+    {
+        MigratedTo = null;
+        MigrationJson = null;
+        MigratedAt = null;
     }
 
     private void Set(string name, IReadOnlyList<string>? partOrder, IReadOnlyList<string>? hiddenParts,

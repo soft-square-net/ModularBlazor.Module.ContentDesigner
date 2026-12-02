@@ -16,7 +16,7 @@ public class ContentEditingTests
     {
         var mobile = new DView(
             [new DRegion(Body, "Section")],
-            [new DPlacement("prop:headline", Body, 0), new DPlacement(Heading, Body, 1), new DPlacement("items", Body, 2)]);
+            [new DPlacement("prop:headline", Body, 0), new DPlacement(Heading, Body, 1), new DPlacement(DesignEditor.Body, Body, 2)]);
         return new DViews(mobile, DView.Inherit(Views.Mobile), DView.Inherit(Views.Tablet), mobile);
     }
 
@@ -30,16 +30,16 @@ public class ContentEditingTests
     }
 
     [Fact]
-    public void Hiding_a_content_shown_through_items_places_it_where_items_is_and_hides_it_here()
+    public void Hiding_a_content_shown_through_the_body_places_it_where_the_body_is_and_hides_it_here()
     {
         var views = DesignEditor.Hide(Sample(), Views.Desktop, Loose);
 
         var desktop = DesignEditor.Resolve(views, Views.Desktop);
         DesignEditor.FindPlacement(desktop, Loose)!.Hidden.ShouldBeTrue();
-        DesignEditor.Children(desktop, Body).ShouldBe(["prop:headline", Heading, Loose, "items"]);
+        DesignEditor.Children(desktop, Body).ShouldBe(["prop:headline", Heading, Loose, DesignEditor.Body]);
         var mobile = DesignEditor.Resolve(views, Views.Mobile);
         DesignEditor.FindPlacement(mobile, Loose)!.Hidden.ShouldBeFalse();
-        DesignEditor.Children(mobile, Body).ShouldBe(["prop:headline", Heading, Loose, "items"]);
+        DesignEditor.Children(mobile, Body).ShouldBe(["prop:headline", Heading, Loose, DesignEditor.Body]);
     }
 
     [Fact]

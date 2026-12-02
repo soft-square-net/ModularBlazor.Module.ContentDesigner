@@ -17,7 +17,7 @@ public sealed record DRegion(
     string? Span = null,
     IReadOnlyDictionary<string, string>? Tokens = null);
 
-/// <summary>Where a part (<c>prop:{key}</c>, <c>content:{id}</c>, <c>items</c>) shows in a view.</summary>
+/// <summary>Where a part (<c>prop:{key}</c>, <c>content:{id}</c>, <c>body</c>) shows in a view.</summary>
 public sealed record DPlacement(
     string Part,
     string RegionId,
@@ -25,7 +25,8 @@ public sealed record DPlacement(
     bool Hidden = false,
     string? Span = null,
     IReadOnlyDictionary<string, string>? Tokens = null,
-    int? BlockTemplateId = null);
+    int? BlockTemplateId = null,
+    string? Display = null);
 
 /// <summary>One view: its regions and placements, or the view it inherits (then it has neither).</summary>
 public sealed record DView(IReadOnlyList<DRegion>? Regions = null, IReadOnlyList<DPlacement>? Placements = null, string? InheritsFrom = null)
@@ -123,7 +124,17 @@ public static class StudioJson
         JsonSerializer.Deserialize<TTo>(JsonSerializer.Serialize(value, value.GetType(), Options), Options)
         ?? throw new JsonException($"Could not read a {typeof(TTo).Name}.");
 
-    public static DViews From(DesignViews views) => Convert<DViews>(views);
+    public static DViews From(DesignViews views) => Normalized(Convert<DViews>(views));
+
+    /// <summary>The views with the body part under its current name (designs saved before Displays D2 call it <c>items</c>).</summary>
+    public static DViews Normalized(DViews views)
+    {
+        static DView View(DView view) =>
+            view.AllPlacements.Any(p => p.Part == DesignEditor.LegacyItems)
+                ? view with { Placements = [.. view.AllPlacements.Select(p => p.Part == DesignEditor.LegacyItems ? p with { Part = DesignEditor.Body } : p)] }
+                : view;
+        return new DViews(View(views.Mobile), View(views.Tablet), View(views.Desktop), View(views.Amp));
+    }
 
     public static DesignViews ToApi(DViews views) => Convert<DesignViews>(views);
 }

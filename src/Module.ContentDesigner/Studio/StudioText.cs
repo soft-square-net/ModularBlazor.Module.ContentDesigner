@@ -15,7 +15,7 @@ public static class StudioText
             var region = session.Current is { } view ? DesignEditor.FindRegion(view, regionId) : null;
             return region is null ? L["Region {0}", regionId] : $"{RegionKind(region.Kind)} · {region.Id}";
         }
-        if (id == "items") return L["Items (the other contents, in reading order)"];
+        if (id == DesignEditor.Body) return L["Body (the body tree and the other contents, in reading order)"];
         if (id.StartsWith("prop:", StringComparison.Ordinal))
         {
             var key = id["prop:".Length..];

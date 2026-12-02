@@ -52,7 +52,7 @@ public class DesignRulesTests
     {
         var views = Samples.Design();
         // Hiding the items hides the required paragraph, which no placement names.
-        var desktop = views.Desktop with { Placements = [.. views.Desktop.AllPlacements.Select(p => p.Part == "items" ? p with { Hidden = true } : p)] };
+        var desktop = views.Desktop with { Placements = [.. views.Desktop.AllPlacements.Select(p => p.Part == "body" ? p with { Hidden = true } : p)] };
         var problems = Check(views with { Desktop = desktop });
         problems.ShouldContain(p => p.Code == DesignRules.Codes.RequiredHidden && p.Message.Contains(Samples.Paragraph));
         problems.ShouldContain(p => p.Code == DesignRules.Codes.Unplaced && p.Severity == ProblemSeverity.Warning && p.Message.Contains(Samples.Gallery));
@@ -83,6 +83,19 @@ public class DesignRulesTests
         var context = Context(blockTemplates: new Dictionary<int, BlockTemplateRef> { [5] = new("block.video", ViewKind.Mobile) });
         Check(views with { Mobile = mobile, Desktop = ViewDesign.Inherit(ViewKind.Mobile) }, context)
             .ShouldContain(p => p.Code == DesignRules.Codes.BlockTemplate && p.Severity == ProblemSeverity.Error);
+    }
+
+    [Fact]
+    public void APlacementShowingThroughADisplayKeepsItsOldTemplateIdUnchecked()
+    {
+        // After the migration to displays, a placement keeps its template id as the way back, even once the template is gone.
+        var views = Samples.Design();
+        var mobile = views.Mobile with
+        {
+            Placements = [.. views.Mobile.AllPlacements.Select(p => p.Part == "content:" + Samples.Image ? p with { BlockTemplateId = 99, Display = "template-99" } : p)]
+        };
+        Check(views with { Mobile = mobile, Desktop = ViewDesign.Inherit(ViewKind.Mobile) })
+            .ShouldNotContain(p => p.Code == DesignRules.Codes.BlockTemplate);
     }
 
     [Fact]

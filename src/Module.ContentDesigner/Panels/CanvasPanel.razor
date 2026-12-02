@@ -101,8 +101,9 @@
   private BlockOverride? _override;
 
   /// <summary>
-  /// The canvas shows a block through its field's default display (DynamicFields) when it has one and its placement
-  /// names no block template (BlockDisplayChoice); the rest as before. Loading the displays never holds the canvas up.
+  /// The canvas shows a block through the display its placement names, else its field's default display (DynamicFields,
+  /// drafts first), when the field has it; a block template not migrated yet, a custom renderer or the starter layout
+  /// otherwise (BlockDisplayChoice). Loading the displays never holds the canvas up.
   /// </summary>
   private void StartDisplays()
   {
@@ -117,7 +118,7 @@
   private RenderFragment? ShowBlock(BlockNode node, bool amp)
   {
     if (_displays is not { } displays || Session is not { } session
-        || displays.Choose(node.Block, amp, _templated) != BlockRendering.Display) return null;
+        || displays.Choose(node.Block, amp, node.Display, _templated) is not { Rendering: BlockRendering.Display, Display: { } display }) return null;
     var device = BlockDisplayChoice.DeviceOf(session.View);
     var culture = _page?.Document.Culture;
     return builder =>
@@ -127,6 +128,8 @@
       builder.AddComponentParameter(2, nameof(DisplayBlock.Catalog), displays.Catalog);
       builder.AddComponentParameter(3, nameof(DisplayBlock.Device), device);
       builder.AddComponentParameter(4, nameof(DisplayBlock.Culture), culture);
+      builder.AddComponentParameter(5, nameof(DisplayBlock.Display), display);
+      builder.AddComponentParameter(6, nameof(DisplayBlock.Drafts), displays.Drafts);
       builder.SetKey(node.Block.Id);
       builder.CloseComponent();
     };
@@ -155,7 +158,7 @@
     _built = (views, document, web, Session.BlockTemplates, text, language);
     StartDisplays();
     _templated = BlockDisplayChoice.Templated(views);
-    _ = _displays!.LoadAsync(document);
+    _ = _displays!.LoadAsync(document, BlockDisplayChoice.Named(views));
     _page = RenderMapping.Page(document, RenderMapping.Design(views, Session.BlockTemplates), Session.View, Session.CanEditText);
   }
 

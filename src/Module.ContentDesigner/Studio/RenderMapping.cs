@@ -9,7 +9,7 @@ namespace soft.square.net.Module.ContentDesigner.Studio;
 /// </summary>
 public static class RenderMapping
 {
-    /// <summary>The four views with their inheritance resolved and their block templates attached.</summary>
+    /// <summary>The four views with their inheritance resolved, their displays named and their (not migrated) block templates attached.</summary>
     public static RenderDesign Design(DViews views, IReadOnlyDictionary<int, RenderBlockTemplate>? blockTemplates = null)
     {
         RenderView View(string view)
@@ -18,7 +18,9 @@ public static class RenderMapping
             return new RenderView(
                 [.. design.AllRegions.Select(r => new RenderRegion(r.Id, r.Kind, r.ParentId, r.Order, r.Hidden, r.Span, r.Tokens))],
                 [.. design.AllPlacements.Select(p => new RenderPlacement(p.Part, p.RegionId, p.Order, p.Hidden, p.Span, p.Tokens,
-                    p.BlockTemplateId is { } id && blockTemplates?.TryGetValue(id, out var t) == true ? t : null))]);
+                    // A placement that names a display shows through it: its old block template is only the migration's way back.
+                    p.Display is null && p.BlockTemplateId is { } id && blockTemplates?.TryGetValue(id, out var t) == true ? t : null,
+                    p.Display))]);
         }
         return new RenderDesign(View(Views.Mobile), View(Views.Tablet), View(Views.Desktop), View(Views.Amp));
     }
@@ -34,7 +36,7 @@ public static class RenderMapping
     /// <summary>
     /// Adds MudCanvas's attributes to every node, so a click selects it: <c>data-block-id</c> (the selection id:
     /// <c>region:{id}</c>, <c>prop:{key}</c>, <c>content:{id}</c>), <c>data-block-type</c> and <c>data-block-label</c> (the chip),
-    /// <c>data-container</c> on regions. Blocks that come through <c>items</c> name their content too. A part whose element is
+    /// <c>data-container</c> on regions. Blocks that come through the <c>body</c> name their content too. A part whose element is
     /// one plain text value (<see cref="TextParts"/>) that <paramref name="editable"/> allows gets <c>data-has-text</c>, so a
     /// double-click edits it in place, and <c>data-edit-key</c>, the value's key.
     /// </summary>

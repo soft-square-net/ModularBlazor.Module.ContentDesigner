@@ -368,7 +368,7 @@ public sealed class DesignWorkbench(
             return new RenderView(
                 [.. view.AllRegions.Select(r => new RenderRegion(r.Id, r.Kind.ToString(), r.ParentId, r.Order, r.Hidden, r.Span, r.Tokens))],
                 [.. view.AllPlacements.Select(p => new RenderPlacement(p.Part, p.RegionId, p.Order, p.Hidden, p.Span, p.Tokens,
-                    p.BlockTemplateId is { } id ? templates.GetValueOrDefault(id) : null))]);
+                    p.BlockTemplateId is { } id ? templates.GetValueOrDefault(id) : null, p.Display))]);
         }
         return new RenderDesign(View(ViewKind.Mobile), View(ViewKind.Tablet), View(ViewKind.Desktop), View(ViewKind.Amp));
     }

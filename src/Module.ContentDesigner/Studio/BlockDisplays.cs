@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using soft.square.net.DynamicFields.Rendering.Catalog;
 using soft.square.net.DynamicFields.Rendering.Model;
 using CdBlock = soft.square.net.ContentDesigner.Rendering.Model.RenderBlock;
@@ -9,45 +10,84 @@ namespace soft.square.net.Module.ContentDesigner.Studio;
 /// <summary>How the canvas shows one block.</summary>
 public enum BlockRendering
 {
-    /// <summary>ContentDesigner's block renderer for its field (or the fallback list of values).</summary>
+    /// <summary>ContentDesigner's block renderer for its field (a custom renderer), or its fallback list of values (the starter layout).</summary>
     Renderer,
 
-    /// <summary>ContentDesigner's block renderer, shaped by the block template its placement names.</summary>
+    /// <summary>ContentDesigner's block renderer, shaped by a block template its placement still names (not migrated yet).</summary>
     Template,
 
-    /// <summary>DynamicFields' <c>&lt;FieldDisplay&gt;</c> with the field's <c>default</c> display.</summary>
+    /// <summary>DynamicFields' <c>&lt;FieldDisplay&gt;</c> with a display of the field (<see cref="BlockChoice.Display"/>).</summary>
     Display
 }
 
+/// <summary>How a block shows, and through which display when it shows through one.</summary>
+public readonly record struct BlockChoice(BlockRendering Rendering, string? Display = null);
+
 /// <summary>
-/// Which way the canvas shows a block (SEO rollout wave 4b, the step before displays replace block templates, D2):
+/// Which way the canvas shows a block (Displays D2, SEO rollout wave 6b: displays replace block templates):
 /// <list type="number">
-///   <item>a block template the placement names (in any web view) keeps the block as the author shaped it;</item>
-///   <item>otherwise the field's own <c>default</c> display, when the tenant has one;</item>
-///   <item>otherwise ContentDesigner's block renderer, as before.</item>
+///   <item>the display its placement names, when the field has it (a draft counts: the studio shows drafts);</item>
+///   <item>a block template its placement still names (one the migration has not taken yet);</item>
+///   <item>the field's own <c>default</c> display, when the tenant has one;</item>
+///   <item>a container of the body tree (<c>block.body</c>, <c>block.section</c>, any block with children): its field's
+///   <c>default</c> display all the same, which DynamicFields fills from its starter display or starter layout;</item>
+///   <item>otherwise ContentDesigner's block renderer for the field (a custom renderer), else its fallback, the starter layout.</item>
 /// </list>
 /// The AMP view keeps ContentDesigner's AMP renderers.
 /// </summary>
-public static class BlockDisplayChoice
+public static partial class BlockDisplayChoice
 {
-    /// <summary>The display key the canvas uses.</summary>
+    /// <summary>The display key the canvas uses when a placement names none.</summary>
     public const string DefaultDisplay = "default";
 
-    public static BlockRendering Choose(bool amp, bool hasTemplate, bool hasDefaultDisplay) =>
-        hasTemplate ? BlockRendering.Template
-        : !amp && hasDefaultDisplay ? BlockRendering.Display
-        : BlockRendering.Renderer;
+    [GeneratedRegex("^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")]
+    private static partial Regex KeyPattern();
 
-    /// <summary>The contents (their ids, without "content:") whose placement names a block template in a web view.</summary>
+    /// <summary>A display key: lowercase words joined by '-' (DynamicFields' rule).</summary>
+    public static bool IsKey(string? key) => key is { Length: > 0 and <= 64 } && KeyPattern().IsMatch(key);
+
+    /// <summary>Whether the block holds part of the body tree (its children render through its display).</summary>
+    public static bool IsContainer(CdBlock block) =>
+        block.FieldKey is "block.body" or "block.section" || block.Children is { Count: > 0 };
+
+    public static BlockChoice Choose(bool amp, string? placementDisplay, bool hasPlacementDisplay, bool hasTemplate, bool hasDefaultDisplay,
+        bool container = false)
+    {
+        if (!amp && placementDisplay is not null && hasPlacementDisplay) return new(BlockRendering.Display, placementDisplay);
+        if (hasTemplate) return new(BlockRendering.Template);
+        if (!amp && (hasDefaultDisplay || container)) return new(BlockRendering.Display, DefaultDisplay);
+        return new(BlockRendering.Renderer);
+    }
+
+    /// <summary>
+    /// The contents (their ids, without "content:") whose placement still names a block template, and no display, in a
+    /// web view: the canvas shapes those with the template (the migration has not taken it yet).
+    /// </summary>
     public static IReadOnlySet<string> Templated(DViews? views)
     {
         var templated = new HashSet<string>(StringComparer.Ordinal);
         if (views is null) return templated;
         foreach (var view in Views.Web)
             foreach (var placement in DesignEditor.Resolve(views, view).AllPlacements)
-                if (placement.BlockTemplateId is not null && DesignEditor.IsContent(placement.Part))
+                if (placement.BlockTemplateId is not null && placement.Display is null && DesignEditor.IsContent(placement.Part))
                     templated.Add(placement.Part["content:".Length..]);
         return templated;
+    }
+
+    /// <summary>The display keys placements name, by content id (without "content:"), in every view.</summary>
+    public static IReadOnlyDictionary<string, IReadOnlySet<string>> Named(DViews? views)
+    {
+        var named = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        if (views is not null)
+            foreach (var view in Views.All)
+                foreach (var placement in DesignEditor.Resolve(views, view).AllPlacements)
+                    if (placement.Display is { } display && DesignEditor.IsContent(placement.Part))
+                    {
+                        var id = placement.Part["content:".Length..];
+                        if (!named.TryGetValue(id, out var keys)) named[id] = keys = new HashSet<string>(StringComparer.Ordinal);
+                        keys.Add(display);
+                    }
+        return named.ToDictionary(n => n.Key, n => (IReadOnlySet<string>)n.Value, StringComparer.Ordinal);
     }
 
     /// <summary>The display tree a studio view shows (the AMP view keeps ContentDesigner's renderers).</summary>
@@ -68,46 +108,81 @@ public static class BlockDisplayChoice
 }
 
 /// <summary>
-/// The fields and <c>default</c> displays of the post's blocks, loaded once per field version from DynamicFields (through
-/// the given source) into one catalog the canvas's <c>&lt;FieldDisplay&gt;</c> components share. What can't be loaded
-/// (DynamicFields down, no right to read it) counts as "no display": the block shows as before.
+/// The fields and displays of the post's blocks (their <c>default</c> display and every display a placement names),
+/// loaded once per field version and key from DynamicFields (through the given source) into one catalog the canvas's
+/// <c>&lt;FieldDisplay&gt;</c> components share. The studio asks for the display <b>drafts</b>, so a design change shows
+/// before it is published; a user DynamicFields refuses drafts to (no <c>dynamicfields.displays</c>) gets the published
+/// displays instead. What can't be loaded (DynamicFields down, no right to read it) counts as "no display": the block
+/// shows as before.
 /// </summary>
 public sealed class StudioDisplays(IRenderCatalogSource source)
 {
-    private readonly RenderCatalogLoader _loader = new(source);
-    private readonly HashSet<(string Field, int Version)> _asked = [];
+    private readonly RenderCatalogLoader _drafts = new(source) { Drafts = true };
+    private readonly RenderCatalogLoader _published = new(source);
+    private readonly HashSet<(string Field, int Version, string Display)> _asked = [];
 
     public RenderCatalog Catalog { get; } = new();
+
+    /// <summary>Whether the catalog holds display drafts (false once DynamicFields refused them to this user).</summary>
+    public bool Drafts { get; private set; } = true;
 
     /// <summary>Raised when a load found something new to show.</summary>
     public event Action? Changed;
 
-    /// <summary>Whether the block's field (at its version) has a <c>default</c> display, as far as loaded.</summary>
-    public bool HasDefault(CdBlock block) =>
-        Catalog.Display(block.FieldKey, block.FieldVersion, BlockDisplayChoice.DefaultDisplay) is not null;
+    /// <summary>Whether the block's field (at its version) has the display, as far as loaded.</summary>
+    public bool Has(CdBlock block, string display) => Catalog.Display(block.FieldKey, block.FieldVersion, display) is not null;
 
-    /// <summary>Loads what the document's blocks need that is not loaded yet; true when a block got a display.</summary>
-    public async Task<bool> LoadAsync(CdDocument document, CancellationToken ct = default)
+    /// <summary>Whether the block's field (at its version) has a <c>default</c> display, as far as loaded.</summary>
+    public bool HasDefault(CdBlock block) => Has(block, BlockDisplayChoice.DefaultDisplay);
+
+    /// <summary>
+    /// Loads what the document's blocks need that is not loaded yet: each block's <c>default</c> display and the displays
+    /// its placements name (<paramref name="named"/>, by content id); true when a block got a display.
+    /// </summary>
+    public async Task<bool> LoadAsync(CdDocument document, IReadOnlyDictionary<string, IReadOnlySet<string>>? named = null, CancellationToken ct = default)
     {
         var found = false;
         foreach (var block in document.Contents)
         {
-            if (!_asked.Add((block.FieldKey, block.FieldVersion))) continue;
-            try
+            var keys = new List<string> { BlockDisplayChoice.DefaultDisplay };
+            if (named?.GetValueOrDefault(block.Id) is { } more) keys.AddRange(more.Where(k => k != BlockDisplayChoice.DefaultDisplay));
+            foreach (var key in keys)
             {
-                await _loader.LoadAsync(BlockDisplayChoice.ToContent(block), BlockDisplayChoice.DefaultDisplay, Device.Default, ct, Catalog);
-                found |= HasDefault(block);
-            }
-            catch (Exception e) when (e is HttpRequestException or JsonException or NotSupportedException)
-            {
-                // No display then: the block renderer shows it. Asked again when the studio opens anew.
+                if (!_asked.Add((block.FieldKey, block.FieldVersion, key))) continue;
+                try
+                {
+                    await LoadOneAsync(block, key, ct);
+                    found |= Has(block, key);
+                }
+                catch (Exception e) when (e is HttpRequestException or JsonException or NotSupportedException)
+                {
+                    // No display then: the block shows as before. Asked again when the studio opens anew.
+                }
             }
         }
         if (found) Changed?.Invoke();
         return found;
     }
 
-    /// <summary>How the canvas shows a block now.</summary>
-    public BlockRendering Choose(CdBlock block, bool amp, IReadOnlySet<string> templated) =>
-        BlockDisplayChoice.Choose(amp, templated.Contains(block.Id), HasDefault(block));
+    private async Task LoadOneAsync(CdBlock block, string key, CancellationToken ct)
+    {
+        if (Drafts)
+        {
+            try
+            {
+                await _drafts.LoadAsync(BlockDisplayChoice.ToContent(block), key, Device.Default, ct, Catalog);
+                return;
+            }
+            catch (HttpRequestException e) when (e.StatusCode is System.Net.HttpStatusCode.Forbidden)
+            {
+                Drafts = false; // DynamicFields shows drafts only to who may edit displays: the published ones, then.
+            }
+        }
+        await _published.LoadAsync(BlockDisplayChoice.ToContent(block), key, Device.Default, ct, Catalog);
+    }
+
+    /// <summary>How the canvas shows a block now, given the display its placement names (null: none).</summary>
+    public BlockChoice Choose(CdBlock block, bool amp, string? placementDisplay, IReadOnlySet<string> templated) =>
+        BlockDisplayChoice.Choose(amp, placementDisplay, placementDisplay is not null && Has(block, placementDisplay),
+            templated.Contains(block.Id), HasDefault(block), BlockDisplayChoice.IsContainer(block));
 }

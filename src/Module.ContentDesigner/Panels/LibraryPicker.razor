@@ -5,7 +5,7 @@
   "Add existing content": Content's shared library, filtered by block field, stage and unit, without the contents
   the post has already. A floating panel, not a modal: its rows are palette items, so one can be dragged straight onto
   the canvas (added to the post, then placed where it lands). Selecting a row previews it with its block renderer; "Add"
-  puts it in the post, unplaced (it shows through "items") or in the selected region. Not required by default.
+  puts it in the post, unplaced (it shows through the body) or in the selected region. Not required by default.
 *@
 
 <section class="cd-floating cd-library" role="dialog" aria-modal="false" aria-labelledby="cd-library-title" @onkeydown="OnKey">
@@ -90,7 +90,7 @@
     </div>
     <div class="cd-library__add">
       <label class="cd-check"><input type="checkbox" @bind="_required" /> @L["The post needs it (required)"]</label>
-      <span class="cd-muted">@(Region is { } region ? L["Goes into {0}", region] : L["Shows through \"items\" until you place it"])</span>
+      <span class="cd-muted">@(Region is { } region ? L["Goes into {0}", region] : L["Shows in the body until you place it"])</span>
       <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" disabled="@Session.Busy" @onclick="AddAsync">@L["Add to the post"]</button>
     </div>
   }

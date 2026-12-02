@@ -187,6 +187,16 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Mig
                         .HasColumnType("varchar(4000)")
                         .HasColumnName("HiddenPartsJson");
 
+                    b.Property<DateTime?>("MigratedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("MigratedTo")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("MigrationJson")
+                        .HasColumnType("longtext");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)

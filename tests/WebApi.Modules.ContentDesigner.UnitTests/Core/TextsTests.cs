@@ -46,7 +46,7 @@ public partial class TextsTests
         // Looked up by a variable: the views, the words for a part that does not show, the newsroom states and the two
         // texts a condition chooses between.
         var byVariable = ViewKinds.All.Select(v => v.Key())
-            .Concat(["not placed", "hidden", "not placed (and the view has no items)"])
+            .Concat(["not placed", "hidden", "not placed (and the view has no body)"])
             .Concat(["InProduction", "ReadyForDesk", "Published", "Approved", "NeedsModeration", "Scheduled", "Killed"])
             .Concat([
                 "'{0}' is in another region than in the mobile view; web views share one tree.",

@@ -39,7 +39,7 @@ public partial class TranslationTests
     {
         foreach (var view in Views.All.Where(v => v != Views.Amp)) yield return view;
         foreach (var kind in new[] { "Section", "Row", "Column" }) yield return kind; // regions
-        foreach (var part in new[] { "prop", "content", "items" }) yield return part;
+        foreach (var part in new[] { "prop", "content", "body" }) yield return part;
         foreach (var field in new[] { "Audio", "Gallery", "Heading", "Image", "Paragraph", "Quote", "Text", "Video" }) yield return field;
         foreach (var what in new[] { "updated", "changed", "state changed", "deleted", "detached", "attached", "created" }) yield return what; // feed events
         foreach (var stage in StudioText.Stages) yield return stage.Replace('-', ' ');

@@ -20,8 +20,8 @@ public sealed record DropPlan(Func<DViews, (DViews Views, string? Select)>? Edit
 /// <summary>
 /// Turns a canvas drop into one edit (pure, so the rules are tested without a browser). The canvas sends where the
 /// pointer was (before, after or inside a block); the planner finds the region and the position among the region's
-/// children in the design. Blocks shown through <c>items</c> are not placed themselves: a drop next to one lands next to
-/// <c>items</c>, and dragging one places it. A drop the rules refuse throws <see cref="EditException"/> with the reason.
+/// children in the design. Blocks shown through the <c>body</c> are not placed themselves: a drop next to one lands next to
+/// the <c>body</c>, and dragging one places it. A drop the rules refuse throws <see cref="EditException"/> with the reason.
 /// </summary>
 public static class DropPlanner
 {
@@ -37,7 +37,7 @@ public static class DropPlanner
             if (id == Page) throw new EditException(L["The page itself does not move."]);
             var (parent, index) = Where(design, drop, id);
             if (DesignEditor.Exists(design, id)) return Edit(v => DesignEditor.MoveTo(v, view, id, parent, index), id);
-            if (DesignEditor.IsContent(id)) return Edit(v => DesignEditor.PlaceAt(v, view, id, Region(parent), index), id); // out of "items"
+            if (DesignEditor.IsContent(id)) return Edit(v => DesignEditor.PlaceAt(v, view, id, Region(parent), index), id); // out of the body
             throw new EditException(L["The {0} view has no '{1}'.", Views.Label(view), id]);
         }
 
@@ -73,9 +73,9 @@ public static class DropPlanner
                         : L["A {0} template goes on a {1} block, not on a {2} block.", Label(info.FieldKey), Label(info.FieldKey).ToLowerInvariant(), Label(field).ToLowerInvariant()]);
                 if (info.View != view) throw new EditException(L["This template is for the {0} view.", Views.Label(info.View)]);
                 if (DesignEditor.Exists(design, part)) return Edit(v => DesignEditor.SetBlockTemplate(v, view, part, info.Id), part);
-                // Shown through "items": place it where items is, then apply the template.
-                var items = DesignEditor.FindPlacement(design, "items") ?? throw new EditException(L["'{0}' is not shown in the {1} view.", part, Views.Label(view)]);
-                var at = DesignEditor.Children(design, items.RegionId).ToList().IndexOf("items");
+                // Shown through the body: place it where the body is, then apply the template.
+                var items = DesignEditor.FindPlacement(design, DesignEditor.Body) ?? throw new EditException(L["'{0}' is not shown in the {1} view.", part, Views.Label(view)]);
+                var at = DesignEditor.Children(design, items.RegionId).ToList().IndexOf(DesignEditor.Body);
                 return Edit(v => DesignEditor.SetBlockTemplate(DesignEditor.PlaceAt(v, view, part, items.RegionId, at), view, part, info.Id), part);
             }
             case PaletteKind.Library:
@@ -107,12 +107,12 @@ public static class DropPlanner
         return (parent, drop.Position == "after" ? at + 1 : at);
     }
 
-    /// <summary>The design child the target stands for: itself, or "items" for a block shown through it.</summary>
+    /// <summary>The design child the target stands for: itself, or the body for a block shown through it.</summary>
     private static string Anchor(DView design, string target)
     {
         if (target == Page) throw new EditException(L["Drop it in a region."]);
         if (DesignEditor.Exists(design, target)) return target;
-        if (DesignEditor.IsContent(target) && DesignEditor.FindPlacement(design, "items") is not null) return "items";
+        if (DesignEditor.IsContent(target) && DesignEditor.FindPlacement(design, DesignEditor.Body) is not null) return DesignEditor.Body;
         throw new EditException(L["'{0}' is not in this view.", target]);
     }
 

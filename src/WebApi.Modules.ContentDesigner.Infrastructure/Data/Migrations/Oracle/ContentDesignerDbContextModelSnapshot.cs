@@ -194,6 +194,16 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Mig
                         .HasColumnType("NCLOB")
                         .HasColumnName("HiddenPartsJson");
 
+                    b.Property<DateTimeOffset?>("MigratedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("MigratedTo")
+                        .HasMaxLength(100)
+                        .HasColumnType("NVARCHAR2(100)");
+
+                    b.Property<string>("MigrationJson")
+                        .HasColumnType("NVARCHAR2(2000)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)

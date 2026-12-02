@@ -125,7 +125,9 @@ public static class DesignRules
                                     styles.ContainsKey(token)
                                         ? Texts.T("'{0}' allows {1} {2}, not '{3}'.", content.FieldKey, token, string.Join(", ", styles[token]), value)
                                         : Texts.T("'{0}' has no style '{1}'.", content.FieldKey, token)));
-                    if (placement.BlockTemplateId is { } templateId)
+                    // A placement that shows through a display keeps its old template id only as the way back from the
+                    // migration (Displays D2): nothing to check on it then.
+                    if (placement.BlockTemplateId is { } templateId && placement.Display is null)
                     {
                         if (!context.BlockTemplates.TryGetValue(templateId, out var template))
                             problems.Add(new(view, ProblemSeverity.Error, Codes.BlockTemplate, $"{at}/blockTemplateId", Texts.T("Block template {0} does not exist.", templateId)));
@@ -153,19 +155,19 @@ public static class DesignRules
                         Texts.T(placement is null ? "not placed" : "hidden"), ViewName(view))));
         }
 
-        var items = design.PlacementOf(PartRef.Items);
+        var items = design.PlacementOf(PartRef.Body);
         foreach (var content in context.Contents)
         {
             var placement = design.PlacementOf(PartRef.Content(content.Id)) ?? items;
             if (placement is not null && design.Shows(placement)) continue;
-            var how = Texts.T(placement is null ? "not placed (and the view has no items)" : "hidden");
+            var how = Texts.T(placement is null ? "not placed (and the view has no body)" : "hidden");
             problems.Add(content.Required
                 ? new(view, ProblemSeverity.Error, Codes.RequiredHidden, path, Texts.T("The required content {0} ({1}) is {2} in the {3} view.", content.Id, content.FieldKey, how, ViewName(view)))
                 : new(view, ProblemSeverity.Warning, Codes.Unplaced, path, Texts.T("Content {0} ({1}) is {2} in the {3} view.", content.Id, content.FieldKey, how, ViewName(view))));
         }
     }
 
-    /// <summary>The visible parts of a view in visual order: regions by order, depth first; items expanded.</summary>
+    /// <summary>The visible parts of a view in visual order: regions by order, depth first; the body expanded.</summary>
     public static IReadOnlyList<PartRef> VisualOrder(ViewDesign design, IReadOnlyList<DesignContent> contents)
     {
         var explicitContents = design.AllPlacements.Select(p => PartRef.Parse(p.Part)).Where(p => p.Kind == PartKind.Content)
@@ -181,7 +183,7 @@ public static class DesignRules
             {
                 if (child is Region region) { Walk(region.Id); continue; }
                 var part = PartRef.Parse(((Placement)child).Part);
-                if (part.Kind == PartKind.Items)
+                if (part.Kind == PartKind.Body)
                     result.AddRange(contents.OrderBy(c => c.Order).Where(c => !explicitContents.Contains(c.Id)).Select(c => PartRef.Content(c.Id)));
                 else result.Add(part);
             }

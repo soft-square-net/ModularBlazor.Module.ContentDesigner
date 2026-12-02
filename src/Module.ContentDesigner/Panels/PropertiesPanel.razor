@@ -2,8 +2,8 @@
 @*
   The selection in the current view, as a property grid in the manner of Visual Studio's Properties window (PropertyGrid):
   a content's values first (Content), then Layout (region: a structural change applies to every web view; order, span
-  and hidden in this view only), its Style tokens (this view), its Block template (pick, detach, or save how it looks as
-  a new one), the View (inherit another view or have a design of its own) and Actions (copy to another view; hide,
+  and hidden in this view only), its Style tokens (this view: the placement's overrides), its Display (the DynamicFields
+  display it shows through in this view; displays replace block templates), the View (inherit another view or have a design of its own) and Actions (copy to another view; hide,
   remove). With nothing selected: the view itself. Only theme tokens: no classes, no CSS.
 *@
 
@@ -91,40 +91,33 @@
 
         @if (!isRegion && DesignEditor.IsContent(id) && Session.FieldOf(id[8..]) is { } field)
         {
-          var options = Session.BlockTemplateList.Where(t => t.FieldKey == field && t.View?.ToString() == view).ToList();
-          var used = placement!.BlockTemplateId;
-          <PropCategory Id="template" Title="@L["Block template"]" Note="@Views.Label(view)" StartFolded="true">
-            <PropRow Name="@L["Template"]" For="cd-block-template"
-                     Description="@(options.Count == 0 ? L["No templates of the field {0} for this view yet.", StudioText.Field(field)].Value : null)">
-              <select id="cd-block-template" class="cd-pg__input" value="@(used?.ToString() ?? "")"
-                      @onchange="e => Session.Edit(v => DesignEditor.SetBlockTemplate(v, view, id, int.TryParse(e.Value as string, out var t) ? t : null))">
-                <option value="">@L["(none)"]</option>
-                @foreach (var template in options)
+          var shown = placement!.Display;
+          var options = Options.For(field);
+          <PropCategory Id="display" Title="@L["Display"]" Note="@Views.Label(view)">
+            <PropRow Name="@L["Display"]" For="cd-display"
+                     Description="@L["The display of {0} it shows through in this view. The field's default display when none is chosen; the studio shows the drafts.", StudioText.Field(field)].Value">
+              <select id="cd-display" class="cd-pg__input" value="@(shown ?? "")" disabled="@Session.Locked"
+                      @onchange="e => Session.Edit(v => DesignEditor.SetDisplay(v, view, id, Empty(e.Value as string)))">
+                <option value="">@L["(the field's default)"]</option>
+                @foreach (var option in options.Where(o => o.Key != BlockDisplayChoice.DefaultDisplay))
                 {
-                  <option value="@template.Id">@template.Name</option>
+                  <option value="@option.Key">@option.Label</option>
                 }
-                @if (used is { } missingId && options.All(t => t.Id != missingId))
+                @if (shown is not null && options.All(o => o.Key != shown))
                 {
-                  <option value="@missingId">@L["#{0} (not found)", missingId]</option>
+                  <option value="@shown">@L["{0} (not found)", shown]</option>
                 }
               </select>
             </PropRow>
-            @if (used is { } usedId)
+            @if (shown is null && placement.BlockTemplateId is { } usedId)
             {
+              var legacy = Session.BlockTemplate(usedId);
+              <p class="cd-pg__notice">@L["Still shaped by the block template {0} until block templates are migrated to displays.", legacy?.Name ?? "#" + usedId]</p>
               <button type="button" class="mud-button-root mud-button-text mud-button-small cd-pg__wide-button" title="@L["Stop using the template; its tokens are copied onto the block"]"
-                      @onclick="() => Session.Edit(v => DesignEditor.DetachBlockTemplate(v, view, id, Session.BlockTemplate(usedId)?.Tokens is { } tokens ? new Dictionary<string, string>(tokens) : null))">
+                      @onclick="() => Session.Edit(v => DesignEditor.DetachBlockTemplate(v, view, id, legacy?.Tokens is { } tokens ? new Dictionary<string, string>(tokens) : null))">
                 @L["Detach (keep its look)"]
               </button>
             }
-            <PropRow Name="@L["Save as block template"]" Wide="true" For="cd-block-name">
-              <form class="cd-pg__form" @onsubmit="() => SaveBlockAsync(id)" @onsubmit:preventDefault>
-                <input id="cd-block-name" class="cd-pg__input" aria-label="@L["Template name"]" placeholder="@L["Name"]" maxlength="200" @bind="_blockName" @bind:event="oninput" />
-                <label class="cd-check"><input type="checkbox" @bind="_blockAllViews" /> @L["All four views (one template each)"]</label>
-                <label class="cd-check"><input type="checkbox" @bind="_blockWithValues" /> @L["Keep its values"]</label>
-                <button type="submit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small cd-pg__wide-button"
-                        disabled="@(string.IsNullOrWhiteSpace(_blockName) || Session.Busy)">@L["Save template"]</button>
-              </form>
-            </PropRow>
           </PropCategory>
         }
 
@@ -167,7 +160,7 @@
           <ContentValuesForm Session="Session" ContentId="@missing[8..]" />
         }
         <PropCategory Id="layout" Title="@L["Layout"]" Note="@Views.Label(view)">
-          <p class="cd-pg__notice">@(missing.StartsWith("content:", StringComparison.Ordinal) ? L["Not placed in the {0} view; it shows through \"items\" if that is placed.", Views.Label(view)] : L["Not placed in the {0} view.", Views.Label(view)])</p>
+          <p class="cd-pg__notice">@(missing.StartsWith("content:", StringComparison.Ordinal) ? L["Not placed in the {0} view; it shows in the body if that is placed.", Views.Label(view)] : L["Not placed in the {0} view.", Views.Label(view)])</p>
           @if (DesignEditor.IsPart(missing) && design.AllRegions.Count > 0)
           {
             <PropRow Name="@L["Place it in"]" For="cd-place">
@@ -199,14 +192,28 @@
 </div>
 
 @code {
-  private string _blockName = "";
-  private bool _blockAllViews;
-  private bool _blockWithValues;
+  [Inject] private IHttpClientFactory HttpClients { get; set; } = default!;
 
-  private async Task SaveBlockAsync(string part)
+  private DisplayOptions? _options;
+
+  /// <summary>The fields' displays the Display row offers (DynamicFields), loaded per field when first shown.</summary>
+  private DisplayOptions Options
   {
-    if (Session is null || string.IsNullOrWhiteSpace(_blockName)) return;
-    if (await Session.SaveBlockAsTemplateAsync(part, _blockName.Trim(), _blockAllViews, _blockWithValues)) _blockName = "";
+    get
+    {
+      if (_options is not null) return _options;
+      _options = new DisplayOptions(HttpClients.CreateClient(HttpClientNames.WebApi));
+      _options.Changed += OnOptionsChanged;
+      return _options;
+    }
+  }
+
+  private void OnOptionsChanged() => _ = InvokeAsync(StateHasChanged);
+
+  public override void Dispose()
+  {
+    base.Dispose();
+    if (_options is not null) _options.Changed -= OnOptionsChanged;
   }
 
   private static string? Empty(string? value) => string.IsNullOrEmpty(value) ? null : value;
@@ -319,7 +326,7 @@
         && Session.Workspace.FieldStyles.TryGetValue(content.FieldKey, out var styles))
       return styles.Where(s => Tokens.Values.ContainsKey(s.Key))
         .Select(s => (s.Key, (IReadOnlyList<string>)[.. s.Value.Where(v => Tokens.IsKnown(s.Key, v))]));
-    string[] keys = id == "items" ? ["width", "spacing"] : ["align", "size", "tone", "spacing", "width", "level"];
+    string[] keys = id == DesignEditor.Body ? ["width", "spacing"] : ["align", "size", "tone", "spacing", "width", "level"];
     return keys.Select(t => (t, Tokens.Values[t]));
   }
 }

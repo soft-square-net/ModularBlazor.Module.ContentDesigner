@@ -10,12 +10,16 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Templates;
 
 public sealed record BlockTemplateDto(int Id, string Name, string FieldKey, ViewKind View, IReadOnlyList<string> PartOrder,
     IReadOnlyList<string> HiddenParts, IReadOnlyDictionary<string, string> Tokens, JsonElement? Content, int Version,
-    string CreatedBy, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt)
+    string CreatedBy, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, string? MigratedTo = null)
 {
+    /// <summary>
+    /// <see cref="MigratedTo"/>: where the migration to displays took it (<c>display:{key}</c> or <c>overrides</c>); null
+    /// while not migrated. The studio no longer applies a migrated template.
+    /// </summary>
     public static BlockTemplateDto From(BlockTemplate t) =>
         new(t.Id, t.Name, t.FieldKey, t.View, t.PartOrder, t.HiddenParts, t.Tokens,
             t.ContentJson is null ? null : JsonDocument.Parse(t.ContentJson).RootElement.Clone(),
-            t.Version, t.CreatedBy, t.CreatedAt, t.UpdatedAt);
+            t.Version, t.CreatedBy, t.CreatedAt, t.UpdatedAt, t.MigratedTo);
 }
 
 /// <summary>The tenant's block templates; optionally of one block field and one view (the studio's toolbox).</summary>

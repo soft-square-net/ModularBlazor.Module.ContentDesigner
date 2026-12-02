@@ -186,7 +186,8 @@ public sealed partial class StudioSession
 
     private async Task LoadBlockTemplatesAsync(ContentDesignerClient api)
     {
-        var templates = await api.ListBlockTemplatesAsync();
+        // A template migrated to a display (Displays D2) is gone from the studio: its placements name the display.
+        var templates = (await api.ListBlockTemplatesAsync()).Where(t => t.MigratedTo is null).ToList();
         BlockTemplateList = [.. templates.OrderBy(t => t.FieldKey, StringComparer.Ordinal).ThenBy(t => t.View).ThenBy(t => t.Name, StringComparer.CurrentCulture)];
         BlockTemplates = templates.ToDictionary(t => t.Id, t => new RenderBlockTemplate(t.PartOrder, t.HiddenParts,
             t.Tokens is null ? null : new Dictionary<string, string>(t.Tokens)));
@@ -389,7 +390,7 @@ public sealed partial class StudioSession
 
     /// <summary>
     /// Adds a library content to the post (at the post's version), then places it in a region at a position when one is
-    /// given (otherwise it shows through <c>items</c>). A post that changed meanwhile is reloaded, and nothing is added.
+    /// given (otherwise it shows through the <c>body</c>). A post that changed meanwhile is reloaded, and nothing is added.
     /// </summary>
     public Task<bool> AttachAsync(string contentId, bool required, string? regionId = null, int index = int.MaxValue) => RunAsync(async api =>
     {

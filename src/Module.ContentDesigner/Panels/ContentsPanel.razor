@@ -2,7 +2,7 @@
 @*
   The contents tray: every content attached to the post (Content's shared library) as a tile with its picture (the
   content rendered alone, as the page draws it), unit, stage and assignee (names from Organization), filtered by stage
-  and unit, and whether the current view places it by name, shows it through "items", or not at all; then the post's
+  and unit, and whether the current view places it by name, shows it through the body, or not at all; then the post's
   own values (the kind's root values) as chips. Click to select; drag one onto the canvas to place it there. Contents a
   section changed since the post was opened are marked. "Add existing content…" opens the library picker.
 *@
@@ -14,7 +14,7 @@
   }
   else
   {
-    var itemsPlaced = DesignEditor.FindPlacement(design, "items") is not null;
+    var itemsPlaced = DesignEditor.FindPlacement(design, DesignEditor.Body) is not null;
     <section class="cd-section">
       <div class="cd-section__head">
         <h3 class="cd-section__title">@L["Contents"] <span class="cd-muted">(@workspace.Contents.Count)</span></h3>
@@ -52,7 +52,7 @@
         {
           var id = "content:" + content.ContentId;
           var placed = DesignEditor.FindPlacement(design, id);
-          var where = placed is not null ? (placed.Hidden ? L["hidden here"] : L["in {0}", placed.RegionId]) : itemsPlaced ? L["via items"] : L["not shown"];
+          var where = placed is not null ? (placed.Hidden ? L["hidden here"] : L["in {0}", placed.RegionId]) : itemsPlaced ? L["via the body"] : L["not shown"];
           var missing = placed is null && !itemsPlaced;
           <li class="cd-tile @(Session.Selected == id ? "is-selected" : "") @(Session.ChangedContents.Contains(content.ContentId) ? "is-changed" : "")"
               role="option" aria-selected="@(Session.Selected == id)" tabindex="0" @key="content.ContentId" @attributes="Palette.Attributes(Palette.Part(id))"
