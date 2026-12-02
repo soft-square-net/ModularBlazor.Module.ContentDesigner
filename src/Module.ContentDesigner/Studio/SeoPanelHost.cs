@@ -11,7 +11,8 @@ namespace soft.square.net.Module.ContentDesigner.Studio;
 //   [assembly: DockPanel("seo", "SEO", typeof(SeoPanel), ForStudio = "contentdesigner.designer", ForContext = new[] { "content.post" })]
 // so the studio lists and mounts it like its own panes, and a tenant without Module.Seo simply has no such panel. The
 // two talk through the page context both already share (IPageContext): the studio says when it saved (the panel checks
-// then) and in which language it shows the post; the panel asks the studio to "go to" a finding's place.
+// then), in which language it shows the post and that its checks use the display drafts; the panel asks the studio to
+// "go to" a finding's place.
 
 /// <summary>The page-context keys of the studio ↔ SEO panel contract.</summary>
 public static class SeoKeys
@@ -27,6 +28,17 @@ public static class SeoKeys
 
     /// <summary>Set by the studio to the post id while it has unsaved edits (Validate checks the saved post); cleared otherwise.</summary>
     public const string Unsaved = "contentdesigner.unsaved";
+
+    /// <summary>
+    /// Set by the studio to <see cref="DraftDisplays"/> while it hosts the panel (SEO rollout wave 6b): the panel's checks
+    /// render with the display <b>drafts</b> (Content's <c>GET /posts/{id}/render?displays=draft</c>, DynamicFields'
+    /// draft resolve), so a design change shows in the checks before it is published. Publishing still checks the
+    /// published displays. Absent: the published displays.
+    /// </summary>
+    public const string Displays = "contentdesigner.displays";
+
+    /// <summary>The value of <see cref="Displays"/> (and of Content's <c>displays</c> query) for the drafts.</summary>
+    public const string DraftDisplays = "draft";
 
     /// <summary>Set by the panel: <see cref="SeoGoTo"/> as JSON. The studio goes there and clears it.</summary>
     public const string GoTo = "seo.goto";
@@ -127,6 +139,7 @@ public sealed class PageContextSeoLink : ISeoPanelLink
     private (string? Culture, bool Unsaved)? _shown;
     private long _lastGoTo = -1;
     private string? _lastPanelSave;
+    private bool _drafts;
 
     /// <param name="present">Whether the SEO panel is there now (asked each time: modules load and unload).</param>
     public PageContextSeoLink(int postId, IPageContext context, Func<bool> present)
@@ -146,12 +159,21 @@ public sealed class PageContextSeoLink : ISeoPanelLink
     public void Saved()
     {
         if (!Present) return;
+        AskDrafts();
         _context.Set(SeoKeys.Saved, $"{Id}:{++_saves}");
+    }
+
+    /// <summary>The studio's checks use the display drafts (set before the first "check now", so that check uses them too).</summary>
+    private void AskDrafts()
+    {
+        if (_context.Get(SeoKeys.Displays) != SeoKeys.DraftDisplays) _context.Set(SeoKeys.Displays, SeoKeys.DraftDisplays);
+        _drafts = true;
     }
 
     public void Show(string? culture, bool unsaved)
     {
         if (!Present) return;
+        if (!_drafts) AskDrafts();
         culture = string.IsNullOrWhiteSpace(culture) ? null : culture;
         if (_shown == (culture, unsaved)) return;
         _shown = (culture, unsaved);
@@ -180,7 +202,8 @@ public sealed class PageContextSeoLink : ISeoPanelLink
     public void Dispose()
     {
         _context.Changed -= OnContextChanged;
-        if (_shown is null && _saves == 0) return; // it set nothing
+        if (_shown is null && _saves == 0 && !_drafts) return; // it set nothing
+        if (_drafts && _context.Get(SeoKeys.Displays) == SeoKeys.DraftDisplays) _context.Clear(SeoKeys.Displays);
         // The keys go with the studio (the post id key is cleared by the page; another studio may have set them since).
         if (_context.Get(SeoKeys.Saved)?.StartsWith(Id + ":", StringComparison.Ordinal) == true) _context.Clear(SeoKeys.Saved);
         if (_context.Get(SeoKeys.Unsaved) == Id) _context.Clear(SeoKeys.Unsaved);

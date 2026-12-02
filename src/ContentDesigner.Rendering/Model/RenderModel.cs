@@ -18,7 +18,10 @@ public sealed record RenderBlockTemplate(
     IReadOnlyList<string>? HiddenParts = null,
     IReadOnlyDictionary<string, string>? Tokens = null);
 
-/// <summary>Where one part (<c>prop:{key}</c>, <c>content:{id}</c>, <c>items</c>) shows in a view.</summary>
+/// <summary>
+/// Where one part (<c>prop:{key}</c>, <c>content:{id}</c>, <c>body</c>; <c>items</c> is the body's old name) shows in a
+/// view. <see cref="Display"/>: the DynamicFields display a content shows through (null: its field's default).
+/// </summary>
 public sealed record RenderPlacement(
     string Part,
     string RegionId,
@@ -26,7 +29,15 @@ public sealed record RenderPlacement(
     bool Hidden = false,
     string? Span = null,
     IReadOnlyDictionary<string, string>? Tokens = null,
-    RenderBlockTemplate? BlockTemplate = null);
+    RenderBlockTemplate? BlockTemplate = null,
+    string? Display = null)
+{
+    public const string Body = "body";
+    public const string LegacyItems = "items";
+
+    /// <summary>Whether a part names the body (<c>body</c>, or <c>items</c> in designs saved before Displays D2).</summary>
+    public static bool IsBody(string? part) => part is Body or LegacyItems;
+}
 
 /// <summary>One view, inheritance already resolved.</summary>
 public sealed record RenderView(IReadOnlyList<RenderRegion> Regions, IReadOnlyList<RenderPlacement> Placements)

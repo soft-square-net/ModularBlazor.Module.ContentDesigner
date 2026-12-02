@@ -5,7 +5,10 @@ using RenderDocument = soft.square.net.ContentDesigner.Rendering.Model.RenderDoc
 
 namespace soft.square.net.Module.ContentDesigner.Tests;
 
-/// <summary>The canvas shows a block through its field's default display when it has one; block templates still work.</summary>
+/// <summary>
+/// The canvas's resolution (Displays D2): the placement's display → a block template not migrated yet → the field's
+/// default display → a custom renderer → the starter layout.
+/// </summary>
 public class BlockDisplayTests
 {
     private static readonly JsonElement Empty = JsonDocument.Parse("{}").RootElement;
@@ -16,11 +19,63 @@ public class BlockDisplayTests
     [InlineData(false, false, false, BlockRendering.Renderer)]
     [InlineData(false, false, true, BlockRendering.Display)]
     [InlineData(false, true, false, BlockRendering.Template)]
-    [InlineData(false, true, true, BlockRendering.Template)] // the author's template on this placement wins
+    [InlineData(false, true, true, BlockRendering.Template)] // a template the migration has not taken yet still shapes it
     [InlineData(true, false, true, BlockRendering.Renderer)] // the AMP view keeps ContentDesigner's AMP renderers
     [InlineData(true, true, true, BlockRendering.Template)]
-    public void Template_then_default_display_then_renderer(bool amp, bool hasTemplate, bool hasDefault, BlockRendering expected) =>
-        BlockDisplayChoice.Choose(amp, hasTemplate, hasDefault).ShouldBe(expected);
+    public void Without_a_placement_display_template_then_default_display_then_renderer(bool amp, bool hasTemplate, bool hasDefault, BlockRendering expected) =>
+        BlockDisplayChoice.Choose(amp, null, false, hasTemplate, hasDefault).Rendering.ShouldBe(expected);
+
+    [Fact]
+    public void The_placement_s_display_comes_first_when_the_field_has_it()
+    {
+        BlockDisplayChoice.Choose(false, "card", true, hasTemplate: true, hasDefaultDisplay: true).ShouldBe(new BlockChoice(BlockRendering.Display, "card"));
+        // A display the field does not have (yet): the next step, as if the placement named none.
+        BlockDisplayChoice.Choose(false, "card", false, hasTemplate: false, hasDefaultDisplay: true).ShouldBe(new BlockChoice(BlockRendering.Display, "default"));
+        BlockDisplayChoice.Choose(false, "card", false, hasTemplate: false, hasDefaultDisplay: false).ShouldBe(new BlockChoice(BlockRendering.Renderer));
+        BlockDisplayChoice.Choose(true, "card", true, hasTemplate: false, hasDefaultDisplay: true).ShouldBe(new BlockChoice(BlockRendering.Renderer));
+    }
+
+    [Fact]
+    public void A_body_container_shows_through_its_default_display_even_without_one_of_the_tenant()
+    {
+        BlockDisplayChoice.Choose(false, null, false, false, false, container: true).ShouldBe(new BlockChoice(BlockRendering.Display, "default"));
+        BlockDisplayChoice.IsContainer(Block("a", "block.body")).ShouldBeTrue();
+        BlockDisplayChoice.IsContainer(Block("a", "block.section")).ShouldBeTrue();
+        BlockDisplayChoice.IsContainer(Block("a", "block.quote")).ShouldBeFalse();
+        BlockDisplayChoice.IsContainer(Block("a", "block.gallery") with { Children = [Block("b", "block.image")] }).ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("card", true)]
+    [InlineData("list-item", true)]
+    [InlineData("template-12", true)]
+    [InlineData("Card", false)]
+    [InlineData("card--x", false)]
+    [InlineData("", false)]
+    public void Display_keys_follow_DynamicFields_rule(string key, bool valid) => BlockDisplayChoice.IsKey(key).ShouldBe(valid);
+
+    [Fact]
+    public void Named_displays_are_gathered_per_content_from_every_view()
+    {
+        var mobile = new DView([new DRegion("body", "Section")],
+            [new DPlacement("content:a", "body", 0, Display: "card"), new DPlacement("content:b", "body", 1), new DPlacement("prop:headline", "body", 2)]);
+        var desktop = new DView([new DRegion("body", "Section")], [new DPlacement("content:a", "body", 0, Display: "teaser")]);
+
+        var named = BlockDisplayChoice.Named(new DViews(mobile, DView.Inherit(Views.Mobile), desktop, DView.Inherit(Views.Mobile)));
+
+        named.Keys.ShouldBe(["a"]);
+        named["a"].ShouldBe(["card", "teaser"], ignoreOrder: true);
+    }
+
+    [Fact]
+    public void A_placement_with_a_display_is_not_shaped_by_its_old_template()
+    {
+        var mobile = new DView([new DRegion("body", "Section")],
+            [new DPlacement("content:a", "body", 0, BlockTemplateId: 4, Display: "template-4"), new DPlacement("content:b", "body", 1, BlockTemplateId: 5)]);
+
+        BlockDisplayChoice.Templated(new DViews(mobile, DView.Inherit(Views.Mobile), DView.Inherit(Views.Mobile), DView.Inherit(Views.Mobile)))
+            .ShouldBe(["b"]);
+    }
 
     [Fact]
     public void A_template_in_any_web_view_counts_and_inheritance_is_followed()
@@ -67,6 +122,14 @@ public class BlockDisplayTests
         public int Resolves { get; private set; }
         public bool Fail { get; init; }
 
+        /// <summary>Refuse draft asks (a user without dynamicfields.displays).</summary>
+        public bool RefuseDrafts { get; init; }
+
+        /// <summary>Other displays the fields have: "field/key".</summary>
+        public string[] Others { get; init; } = [];
+
+        public List<DisplayRequest> Asked { get; } = [];
+
         public Task<RenderField?> FieldAsync(string key, int version, CancellationToken ct = default) =>
             Fail ? throw new HttpRequestException("down")
                 : Task.FromResult<RenderField?>(new RenderField(key, version, key, "Thing", []));
@@ -74,9 +137,11 @@ public class BlockDisplayTests
         public Task<IReadOnlyList<DisplayResolution>> ResolveAsync(IReadOnlyList<DisplayRequest> requests, CancellationToken ct = default)
         {
             Resolves++;
+            Asked.AddRange(requests);
+            if (RefuseDrafts && requests.Any(r => r.Draft)) throw new HttpRequestException("no drafts", null, System.Net.HttpStatusCode.Forbidden);
             IReadOnlyList<DisplayResolution> answers = [.. requests.Select(r => new DisplayResolution(r.Field, r.Version, r.Display, true,
-                withDefault.Contains(r.Field) && r.Display == "default"
-                    ? [new ResolvedDisplay("default", 1, null, null, new DisplayTrees(new DisplayNode { Kind = "stack" }))]
+                (withDefault.Contains(r.Field) && r.Display == "default") || Others.Contains(r.Field + "/" + r.Display)
+                    ? [new ResolvedDisplay(r.Display, 1, null, null, new DisplayTrees(new DisplayNode { Kind = "stack" }))]
                     : []))];
             return Task.FromResult(answers);
         }
@@ -98,10 +163,10 @@ public class BlockDisplayTests
         (await displays.LoadAsync(Document(quote, text))).ShouldBeTrue();
 
         changed.ShouldBe(1);
-        displays.Choose(quote, amp: false, new HashSet<string>()).ShouldBe(BlockRendering.Display);
-        displays.Choose(text, amp: false, new HashSet<string>()).ShouldBe(BlockRendering.Renderer);
-        displays.Choose(quote, amp: false, new HashSet<string> { "a" }).ShouldBe(BlockRendering.Template);
-        displays.Choose(quote, amp: true, new HashSet<string>()).ShouldBe(BlockRendering.Renderer);
+        displays.Choose(quote, amp: false, null, new HashSet<string>()).ShouldBe(new BlockChoice(BlockRendering.Display, "default"));
+        displays.Choose(text, amp: false, null, new HashSet<string>()).ShouldBe(new BlockChoice(BlockRendering.Renderer));
+        displays.Choose(quote, amp: false, null, new HashSet<string> { "a" }).Rendering.ShouldBe(BlockRendering.Template);
+        displays.Choose(quote, amp: true, null, new HashSet<string>()).Rendering.ShouldBe(BlockRendering.Renderer);
     }
 
     [Fact]
@@ -125,7 +190,37 @@ public class BlockDisplayTests
 
         (await displays.LoadAsync(Document(quote))).ShouldBeFalse();
 
-        displays.Choose(quote, amp: false, new HashSet<string>()).ShouldBe(BlockRendering.Renderer);
+        displays.Choose(quote, amp: false, null, new HashSet<string>()).Rendering.ShouldBe(BlockRendering.Renderer);
+    }
+
+    [Fact]
+    public async Task The_displays_placements_name_are_loaded_as_drafts_and_chosen_first()
+    {
+        var source = new FakeSource("block.quote") { Others = ["block.quote/card"] };
+        var displays = new StudioDisplays(source);
+        var quote = Block("a", "block.quote");
+
+        await displays.LoadAsync(Document(quote), new Dictionary<string, IReadOnlySet<string>> { ["a"] = new HashSet<string> { "card", "teaser" } });
+
+        source.Asked.Select(r => r.Display).Distinct().ShouldBe(["default", "card", "teaser"], ignoreOrder: true);
+        source.Asked.ShouldAllBe(r => r.Draft);
+        displays.Drafts.ShouldBeTrue();
+        displays.Choose(quote, false, "card", new HashSet<string> { "a" }).ShouldBe(new BlockChoice(BlockRendering.Display, "card"));
+        displays.Choose(quote, false, "teaser", new HashSet<string>()).ShouldBe(new BlockChoice(BlockRendering.Display, "default")); // no teaser: the default
+    }
+
+    [Fact]
+    public async Task A_user_refused_drafts_gets_the_published_displays()
+    {
+        var source = new FakeSource("block.quote") { RefuseDrafts = true };
+        var displays = new StudioDisplays(source);
+        var quote = Block("a", "block.quote");
+
+        (await displays.LoadAsync(Document(quote))).ShouldBeTrue();
+
+        displays.Drafts.ShouldBeFalse();
+        source.Asked.ShouldContain(r => !r.Draft);
+        displays.HasDefault(quote).ShouldBeTrue();
     }
 }
 

@@ -11,11 +11,18 @@ public sealed class EditException(string message) : Exception(message);
 /// <item><b>Per view</b> (order, hidden, span, tokens): only the view being edited. A view that inherits another is
 /// detached first (it takes a copy of what it showed).</item>
 /// </list>
-/// Selection ids: a region is <c>region:{id}</c>, a part its own text (<c>prop:headline</c>, <c>content:{id}</c>, <c>items</c>).
+/// Selection ids: a region is <c>region:{id}</c>, a part its own text (<c>prop:headline</c>, <c>content:{id}</c>, <c>body</c>).
 /// </summary>
 public static class DesignEditor
 {
     public const string RegionPrefix = "region:";
+
+    /// <summary>The body part: the post's body tree and its contents no placement names (Displays D2; formerly <c>items</c>).</summary>
+    public const string Body = "body";
+
+    /// <summary>The body part's name in designs saved before Displays D2; read as <see cref="Body"/>.</summary>
+    public const string LegacyItems = "items";
+
     public const int MaxDepth = 4;
     public const int MaxOrder = 24;
 
@@ -221,7 +228,7 @@ public static class DesignEditor
     /// <summary>Places a part in a region (at the end), or moves it there when it is placed already.</summary>
     public static DViews Place(DViews views, string view, string part, string regionId)
     {
-        if (!IsPart(part)) throw new EditException(L["'{0}' is not a part (a post value, a content or the items).", part]);
+        if (!IsPart(part)) throw new EditException(L["'{0}' is not a part (a post value, a content or the body).", part]);
         var (result, targets) = StructureTargets(views, view);
         foreach (var target in targets)
         {
@@ -239,7 +246,7 @@ public static class DesignEditor
         return result;
     }
 
-    /// <summary>Takes a part out of the views (a content then shows through <c>items</c>, if that is placed).</summary>
+    /// <summary>Takes a part out of the views (a content then shows through the <c>body</c>, if that is placed).</summary>
     public static DViews Unplace(DViews views, string view, string part)
     {
         var (result, targets) = StructureTargets(views, view);
@@ -268,14 +275,14 @@ public static class DesignEditor
     }
 
     /// <summary>
-    /// Hides a part in one view. A content that shows through <c>items</c> (it has no place of its own) first gets one where
-    /// <c>items</c> is, in every view that shares the structure, so that only this view stops showing it.
+    /// Hides a part in one view. A content that shows through the <c>body</c> (it has no place of its own) first gets one where
+    /// the <c>body</c> is, in every view that shares the structure, so that only this view stops showing it.
     /// </summary>
     public static DViews Hide(DViews views, string view, string part)
     {
         var shown = Resolve(views, view);
         if (FindPlacement(shown, part) is not null) return SetHidden(views, view, part, true);
-        if (!IsContent(part) || FindPlacement(shown, "items") is not { } items)
+        if (!IsContent(part) || FindPlacement(shown, Body) is not { } items)
             throw new EditException(L["'{0}' is not on the page in the {1} view.", part, Views.Label(view)]);
 
         var result = Place(views, view, part, items.RegionId);
@@ -283,9 +290,9 @@ public static class DesignEditor
         foreach (var target in targets)
         {
             var design = result[target];
-            if (FindPlacement(design, "items") is not { } there || FindPlacement(design, part) is null) continue;
+            if (FindPlacement(design, Body) is not { } there || FindPlacement(design, part) is null) continue;
             var siblings = Children(design, there.RegionId).Where(x => x != part).ToList();
-            result = Order(result, target, part, there.RegionId, siblings.IndexOf("items"));
+            result = Order(result, target, part, there.RegionId, siblings.IndexOf(Body));
         }
         return SetHidden(result, view, part, true);
     }
@@ -304,7 +311,7 @@ public static class DesignEditor
     }
 
     public static bool IsPart(string text) =>
-        text == "items" || (text.StartsWith("prop:", StringComparison.Ordinal) && text.Length > 5) || (text.StartsWith("content:", StringComparison.Ordinal) && text.Length > 8);
+        text == Body || (text.StartsWith("prop:", StringComparison.Ordinal) && text.Length > 5) || (text.StartsWith("content:", StringComparison.Ordinal) && text.Length > 8);
 
     public static bool IsContent(string text) => text.StartsWith("content:", StringComparison.Ordinal) && text.Length > 8;
 
@@ -357,6 +364,18 @@ public static class DesignEditor
     {
         var (result, id) = AddRegion(views, view, kind, parentId);
         return (Order(result, view, RegionPrefix + id, parentId, index), id);
+    }
+
+    /// <summary>
+    /// The DynamicFields display a content shows through in one view (null: its field's <c>default</c>). A display is not
+    /// checked here: a key the field has no display for shows the field's default (or the block renderer) on the canvas.
+    /// </summary>
+    public static DViews SetDisplay(DViews views, string view, string part, string? display)
+    {
+        if (!IsContent(part)) throw new EditException(L["Only a content shows through a display."]);
+        if (display is not null && !BlockDisplayChoice.IsKey(display))
+            throw new EditException(L["'{0}' is not a display key (lowercase words joined by '-', such as card).", display]);
+        return SetPlacement(views, view, part, p => p with { Display = display });
     }
 
     /// <summary>A content's block template in one view (null: none).</summary>

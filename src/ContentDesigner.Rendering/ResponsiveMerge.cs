@@ -12,7 +12,8 @@ namespace soft.square.net.ContentDesigner.Rendering;
 /// <item><see cref="Amp"/>: the AMP view alone, base values only (the AMP page has no container queries).</item>
 /// </list>
 /// A content's own style (from DynamicFields) is the start; block template tokens, then placement tokens, override
-/// it in their view. <c>items</c> expands into the contents no placement names, in reading order.
+/// it in their view. The <c>body</c> (formerly <c>items</c>) expands into the contents no placement names, in reading
+/// order: the post's body tree (<c>block.body</c>) and any other content not placed by name.
 /// </summary>
 public static class ResponsiveMerge
 {
@@ -109,9 +110,9 @@ public static class ResponsiveMerge
                     return map;
                 }
 
-                if (placement.Part == "items")
+                if (RenderPlacement.IsBody(placement.Part))
                 {
-                    foreach (var block in rest) nodes.Add(Block(block, Placed(block), perView, breakpoints));
+                    foreach (var block in rest) nodes.Add(Block(block, Placed(block), perView, breakpoints, inBody: true));
                 }
                 else if (placement.Part.StartsWith("prop:", StringComparison.Ordinal))
                 {
@@ -137,7 +138,7 @@ public static class ResponsiveMerge
         return children.FindIndex(c => c.Key == key) is var i and >= 0 ? Math.Min(i, MaxOrder) : 0;
     }
 
-    private static BlockNode Block(RenderBlock block, TokenMap map, RenderPlacement[] perView, int[] breakpoints)
+    private static BlockNode Block(RenderBlock block, TokenMap map, RenderPlacement[] perView, int[] breakpoints, bool inBody = false)
     {
         var attributes = map.Attributes();
         attributes["data-mb-block"] = block.FieldKey;
@@ -159,6 +160,8 @@ public static class ResponsiveMerge
             else parts[key] = partMap.Attributes();
         }
         var order = perView.Select(p => p.BlockTemplate?.PartOrder).FirstOrDefault(o => o is { Count: > 0 }) ?? [];
-        return new BlockNode(block, attributes, order, parts, everywhere);
+        // A content shows through one display on the page: the first view's that names one (inBody: the body's own, none).
+        var display = inBody ? null : perView.Select(p => p.Display).FirstOrDefault(d => d is not null);
+        return new BlockNode(block, attributes, order, parts, everywhere) { Display = display, InBody = inBody };
     }
 }

@@ -3,13 +3,14 @@
 @using soft.square.net.DynamicFields.Rendering.Model
 @using CdBlockNode = soft.square.net.ContentDesigner.Rendering.BlockNode
 @*
-  A block on the canvas shown through its field's default display (DynamicFields' <FieldDisplay>), when the canvas
-  chose that (BlockDisplayChoice). The wrapper carries the block's own attributes (its style tokens and the canvas's
-  selection id), so selecting, dragging and the problem marks work as for any block. Drafts are not shown: the
-  published default display, like the page readers get.
+  A block on the canvas shown through a display of its field (DynamicFields' <FieldDisplay>): the one its placement
+  names, or the field's default (BlockDisplayChoice). The wrapper carries the block's own attributes (its style tokens,
+  the placement's overrides, and the canvas's selection id), so selecting, dragging and the problem marks work as for
+  any block. The studio shows the display drafts (Drafts), so a design change shows before it is published; a user who
+  may not see drafts gets the published displays.
 *@
-<div @attributes="Node.Attributes" data-cd-display="@BlockDisplayChoice.DefaultDisplay">
-  <FieldDisplay Content="BlockDisplayChoice.ToContent(Node.Block)" Display="@BlockDisplayChoice.DefaultDisplay" Device="Device"
+<div @attributes="Node.Attributes" data-cd-display="@Display">
+  <FieldDisplay Content="BlockDisplayChoice.ToContent(Node.Block)" Display="@Display" Device="Device" Drafts="Drafts"
                 Culture="@Culture" Mode="soft.square.net.DynamicFields.Rendering.RenderMode.List" HeadingLevel="2" Catalog="Catalog" Preview="true" />
 </div>
 
@@ -18,4 +19,10 @@
   [Parameter, EditorRequired] public IRenderCatalog Catalog { get; set; } = default!;
   [Parameter] public Device Device { get; set; } = Device.Default;
   [Parameter] public string? Culture { get; set; }
+
+  /// <summary>The display key (the placement's, or the field's default).</summary>
+  [Parameter] public string Display { get; set; } = BlockDisplayChoice.DefaultDisplay;
+
+  /// <summary>Whether the catalog holds display drafts.</summary>
+  [Parameter] public bool Drafts { get; set; } = true;
 }

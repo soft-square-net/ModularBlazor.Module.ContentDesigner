@@ -153,7 +153,8 @@ public class DesignEditorTests
     }
 
     [Theory]
-    [InlineData("items", true)]
+    [InlineData("body", true)]
+    [InlineData("items", false)] // the old name: designs are normalized to "body" when the studio reads them
     [InlineData("prop:headline", true)]
     [InlineData("content:abc", true)]
     [InlineData("prop:", false)]

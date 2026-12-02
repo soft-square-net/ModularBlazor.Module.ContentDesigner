@@ -186,3 +186,27 @@ public sealed class SaveBlockAsTemplate : IEndpoint
             ? Problems.UnknownView(view)
             : (await sender.Send(new SaveBlockAsTemplateCommand(postId, kind, r.Part, r.Name, r.WithContent, r.Design), ct)).ToCreatedResult(t => $"block-templates/{t.Id}");
 }
+
+public sealed class MigrateBlockTemplates : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
+        app.MapPost("/block-templates/migrate-to-displays", HandleAsync)
+            .RequirePermission(ContentDesignerPermissions.Templates)
+            .WithName("ContentDesigner_MigrateBlockTemplates")
+            .WithSummary("The one-time migration of block templates into DynamicFields display drafts (or one placement's overrides); idempotent. dryRun=true only reports. Writing drafts needs dynamicfields.displays.");
+
+    private static async Task<Results<Ok<BlockTemplateMigrationReport>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct, bool dryRun = false) =>
+        (await sender.Send(new MigrateBlockTemplatesCommand(dryRun), ct)).ToOkResult();
+}
+
+public sealed class RevertBlockTemplateMigration : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
+        app.MapPost("/block-templates/migrate-to-displays/revert", HandleAsync)
+            .RequirePermission(ContentDesignerPermissions.Templates)
+            .WithName("ContentDesigner_RevertBlockTemplateMigration")
+            .WithSummary("Undo the block template migration: placements it changed (and not changed since) go back; the display drafts stay in DynamicFields.");
+
+    private static async Task<Results<Ok<BlockTemplateMigrationReport>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct) =>
+        (await sender.Send(new RevertBlockTemplateMigrationCommand(), ct)).ToOkResult();
+}

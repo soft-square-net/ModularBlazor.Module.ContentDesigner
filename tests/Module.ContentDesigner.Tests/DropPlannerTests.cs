@@ -19,7 +19,7 @@ public class DropPlannerTests
         var mobile = new DView(
             [new DRegion(Head, "Section", Order: 0), new DRegion(Body, "Section", Order: 1), new DRegion(Aside, "Section", Order: 2),
              new DRegion("list", "Row", Aside, 0)],
-            [new DPlacement("prop:headline", Head, 0), new DPlacement(Heading, Body, 0), new DPlacement(Paragraph, Body, 1), new DPlacement("items", Body, 2)]);
+            [new DPlacement("prop:headline", Head, 0), new DPlacement(Heading, Body, 0), new DPlacement(Paragraph, Body, 1), new DPlacement(DesignEditor.Body, Body, 2)]);
         return new DViews(mobile, DView.Inherit(Views.Mobile), mobile, mobile);
     }
 
@@ -43,10 +43,10 @@ public class DropPlannerTests
     [Fact]
     public void Moving_within_a_region_reorders_this_view_only()
     {
-        var views = DesignEditor.MoveTo(Sample(), Views.Desktop, "items", Body, 0);
+        var views = DesignEditor.MoveTo(Sample(), Views.Desktop, DesignEditor.Body, Body, 0);
 
-        Children(views, Views.Desktop, Body).ShouldBe(["items", Heading, Paragraph]);
-        Children(views, Views.Mobile, Body).ShouldBe([Heading, Paragraph, "items"]);
+        Children(views, Views.Desktop, Body).ShouldBe([DesignEditor.Body, Heading, Paragraph]);
+        Children(views, Views.Mobile, Body).ShouldBe([Heading, Paragraph, DesignEditor.Body]);
     }
 
     [Fact]
@@ -75,8 +75,8 @@ public class DropPlannerTests
         var views = DesignEditor.MoveTo(Sample(), Views.Tablet, Paragraph, Body, 0);
 
         views.Tablet.Inherits.ShouldBeFalse();
-        Children(views, Views.Tablet, Body).ShouldBe([Paragraph, Heading, "items"]);
-        Children(views, Views.Mobile, Body).ShouldBe([Heading, Paragraph, "items"]);
+        Children(views, Views.Tablet, Body).ShouldBe([Paragraph, Heading, DesignEditor.Body]);
+        Children(views, Views.Mobile, Body).ShouldBe([Heading, Paragraph, DesignEditor.Body]);
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public class DropPlannerTests
         Children(views, Views.Mobile, null).ShouldBe(["region:list", "region:" + Head, "region:" + Body, "region:" + Aside]);
 
         views = DesignEditor.MoveTo(views, Views.Mobile, "region:" + Aside, Body, 1);
-        Children(views, Views.Mobile, Body).ShouldBe([Heading, "region:" + Aside, Paragraph, "items"]);
+        Children(views, Views.Mobile, Body).ShouldBe([Heading, "region:" + Aside, Paragraph, DesignEditor.Body]);
         DesignEditor.FindRegion(views.Desktop, Aside)!.ParentId.ShouldBe(Body);
     }
 
@@ -112,7 +112,7 @@ public class DropPlannerTests
     public void Placing_and_adding_at_a_position()
     {
         var views = DesignEditor.PlaceAt(Sample(), Views.Mobile, Image, Body, 1);
-        Children(views, Views.Mobile, Body).ShouldBe([Heading, Image, Paragraph, "items"]);
+        Children(views, Views.Mobile, Body).ShouldBe([Heading, Image, Paragraph, DesignEditor.Body]);
 
         var (added, id) = DesignEditor.AddRegionAt(views, Views.Mobile, "Row", Body, 0);
         Children(added, Views.Mobile, Body)[0].ShouldBe("region:" + id);
@@ -139,7 +139,7 @@ public class DropPlannerTests
 
     [Theory]
     [InlineData("part:content:x", PaletteKind.Part, "content:x")]
-    [InlineData("part:items", PaletteKind.Part, "items")]
+    [InlineData("part:body", PaletteKind.Part, "body")]
     [InlineData("new-region:Row", PaletteKind.Region, "Row")]
     [InlineData("template:12", PaletteKind.Template, "12")]
     [InlineData("library:abc", PaletteKind.Library, "abc")]
@@ -171,7 +171,7 @@ public class DropPlannerTests
     public void A_block_dropped_before_another_lands_before_it()
     {
         var (views, select) = Run(Sample(), Views.Mobile, new CanvasDrop("move", Paragraph, null, Heading, "before"));
-        Children(views, Views.Mobile, Body).ShouldBe([Paragraph, Heading, "items"]);
+        Children(views, Views.Mobile, Body).ShouldBe([Paragraph, Heading, DesignEditor.Body]);
         select.ShouldBe(Paragraph);
     }
 
@@ -207,22 +207,22 @@ public class DropPlannerTests
     public void A_block_shown_through_items_is_placed_when_dragged()
     {
         var (views, select) = Run(Sample(), Views.Mobile, new CanvasDrop("move", Image, null, Heading, "before"));
-        Children(views, Views.Mobile, Body).ShouldBe([Image, Heading, Paragraph, "items"]);
+        Children(views, Views.Mobile, Body).ShouldBe([Image, Heading, Paragraph, DesignEditor.Body]);
         select.ShouldBe(Image);
     }
 
     [Fact]
-    public void A_drop_next_to_a_block_shown_through_items_lands_next_to_items()
+    public void A_drop_next_to_a_block_shown_through_the_body_lands_next_to_the_body()
     {
         var (views, _) = Run(Sample(), Views.Mobile, new CanvasDrop("move", Heading, null, Image, "after"));
-        Children(views, Views.Mobile, Body).ShouldBe([Paragraph, "items", Heading]);
+        Children(views, Views.Mobile, Body).ShouldBe([Paragraph, DesignEditor.Body, Heading]);
     }
 
     [Fact]
     public void Parts_and_regions_come_from_the_palette()
     {
         var (placed, _) = Run(Sample(), Views.Mobile, new CanvasDrop("new", null, Palette.Part(Image), Paragraph, "before"));
-        Children(placed, Views.Mobile, Body).ShouldBe([Heading, Image, Paragraph, "items"]);
+        Children(placed, Views.Mobile, Body).ShouldBe([Heading, Image, Paragraph, DesignEditor.Body]);
 
         var (added, select) = Run(Sample(), Views.Mobile, new CanvasDrop("new", null, Palette.Region("Row"), "region:" + Body, "inside"));
         select.ShouldNotBeNull().ShouldStartWith("region:row-");
@@ -240,7 +240,7 @@ public class DropPlannerTests
     {
         var (views, _) = Run(Sample(), Views.Mobile, new CanvasDrop("new", null, Palette.Template(7), Image, "inside"));
         DesignEditor.FindPlacement(views.Mobile, Image)!.BlockTemplateId.ShouldBe(7); // placed where items is, then styled
-        Children(views, Views.Mobile, Body).ShouldBe([Heading, Paragraph, Image, "items"]);
+        Children(views, Views.Mobile, Body).ShouldBe([Heading, Paragraph, Image, DesignEditor.Body]);
 
         Should.Throw<EditException>(() => Run(Sample(), Views.Mobile, new CanvasDrop("new", null, Palette.Template(7), Heading, "inside")))
             .Message.ShouldContain("image block");

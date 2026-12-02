@@ -31,6 +31,7 @@ public static class InfrastructureServiceExtensions
         services.AddHttpClient<Gateway>(client => client.Timeout = TimeSpan.FromSeconds(15));
         services.AddScoped<IContentApi, ContentApi>();
         services.AddScoped<IFieldsApi, FieldsApi>();
+        services.AddScoped<IDisplaysApi, DisplaysApi>();
         services.AddScoped<INewsRoomApi, NewsRoomApi>();
         services.AddScoped<ITermsApi, TermsApi>();
         services.AddHttpClient(OrganizationApi.ClientName, client => client.Timeout = TimeSpan.FromSeconds(10));

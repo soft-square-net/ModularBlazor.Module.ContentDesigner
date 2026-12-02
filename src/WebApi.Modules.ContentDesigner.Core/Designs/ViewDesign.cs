@@ -25,7 +25,11 @@ public sealed record Region(
 
 /// <summary>
 /// Where one part shows in a view: its region, its order among the region's children, whether the view hides it, the
-/// columns it spans, its style tokens, and optionally a block template (for a content).
+/// columns it spans, its style tokens (the placement's overrides) and, for a content, the DynamicFields
+/// <see cref="Display"/> of its field it shows through (null: the field's <c>default</c> display). A content resolves:
+/// the placement's display → the field's <c>default</c> display → a custom block renderer → the starter layout.
+/// <see cref="BlockTemplateId"/> is the block template it named before displays replaced them (Displays D2): kept as
+/// the way back from the one-time migration, and still applied by the server's page renderer.
 /// </summary>
 public sealed record Placement(
     string Part,
@@ -34,7 +38,8 @@ public sealed record Placement(
     bool Hidden = false,
     string? Span = null,
     IReadOnlyDictionary<string, string>? Tokens = null,
-    int? BlockTemplateId = null);
+    int? BlockTemplateId = null,
+    string? Display = null);
 
 /// <summary>
 /// One view's arrangement of a post: regions and the placements of its parts. A view that
@@ -65,7 +70,7 @@ public sealed record ViewDesign(
     /// <summary>One section with every content in reading order: what a post with no template starts with.</summary>
     public static ViewDesign Starter { get; } = new(
         [new Region("main", RegionKind.Section, Tokens: new Dictionary<string, string> { ["layout"] = "standard" })],
-        [new Placement("prop:headline", "main", 0), new Placement(PartRef.ItemsText, "main", 1)]);
+        [new Placement("prop:headline", "main", 0), new Placement(PartRef.BodyText, "main", 1)]);
 
     public static ViewDesign Inherit(ViewKind from) => new(InheritsFrom: from);
 
@@ -117,6 +122,10 @@ public sealed record ViewDesign(
             if (!StyleTokens.IsSpan(placement.Span)) throw new DomainException($"{where}: '{part}' spans 1 to {StyleTokens.MaxSpan} columns or 'full'.");
             if (placement.BlockTemplateId is not null && part.Kind != PartKind.Content)
                 throw new DomainException($"{where}: only a content takes a block template, not '{part}'.");
+            if (placement.Display is not null && part.Kind != PartKind.Content)
+                throw new DomainException($"{where}: only a content shows through a display, not '{part}'.");
+            if (placement.Display is not null && !DisplayKeys.IsKey(placement.Display))
+                throw new DomainException($"{where}: '{placement.Display}' is not a display key (lowercase words joined by '-', such as card or list-item).");
             checkedPlacements.Add(placement with { Part = part.ToString(), Tokens = StyleTokens.Checked(placement.Tokens, $"{where}, '{part}'") });
         }
         return new ViewDesign(checkedRegions, checkedPlacements);

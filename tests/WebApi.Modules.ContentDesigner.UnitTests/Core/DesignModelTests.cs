@@ -11,7 +11,7 @@ public class DesignModelTests
     [Theory]
     [InlineData("prop:headline", PartKind.Prop, "headline")]
     [InlineData("content:abc", PartKind.Content, "abc")]
-    [InlineData("items", PartKind.Items, "")]
+    [InlineData("body", PartKind.Body, "")]
     public void PartsParseAndPrint(string text, PartKind kind, string key)
     {
         PartRef.TryParse(text, out var part).ShouldBeTrue();
