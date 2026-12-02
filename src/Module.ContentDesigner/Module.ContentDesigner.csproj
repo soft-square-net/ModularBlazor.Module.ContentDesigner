@@ -21,8 +21,21 @@
     <ProjectReference Include="..\WebApi.Modules.ContentDesigner.Client\WebApi.Modules.ContentDesigner.Client.csproj" Private="false" />
     <ProjectReference Include="..\ContentDesigner.Rendering\ContentDesigner.Rendering.csproj" />
     <!-- Private, like ContentDesigner.Rendering: copied into the module's folder. -->
-    <PackageReference Include="soft.square.net.DynamicFields.Rendering" Version="$(DynamicFieldsRenderingVersion)" />
+    <PackageReference Include="soft.square.net.DynamicFields.Rendering" Version="$(DynamicFieldsRenderingVersion)" GeneratePathProperty="true" />
   </ItemGroup>
+
+  <!--
+    A class library does not copy its packages' assemblies into its output (only project references), so the package's
+    assembly is copied here: without it the studio's canvas cannot load DynamicFields.Rendering unless another module
+    happened to load it first.
+  -->
+  <Target Name="CopyDynamicFieldsRendering" AfterTargets="Build">
+    <ItemGroup>
+      <_DynamicFieldsRendering Include="$(Pkgsoft_square_net_DynamicFields_Rendering)\lib\net10.0\soft.square.net.DynamicFields.Rendering.dll" />
+    </ItemGroup>
+    <Error Condition="!Exists('@(_DynamicFieldsRendering)')" Text="soft.square.net.DynamicFields.Rendering.dll not found in the package ($(Pkgsoft_square_net_DynamicFields_Rendering))." />
+    <Copy SourceFiles="@(_DynamicFieldsRendering)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
 
   <ItemGroup>
     <InternalsVisibleTo Include="soft.square.net.Module.ContentDesigner.Tests" />
