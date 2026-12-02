@@ -129,6 +129,9 @@
 
 /* Focus mode: the studio fills the window over the layout's chrome (no layout fills the "blank" role yet). */
 .cd-studio--focus { position: fixed; inset: 0; z-index: 1300; height: auto; min-height: 0; padding: 8px; background: var(--mud-palette-background); }
+/* Icon buttons in the studio bar (focus, full screen): square, the icon centered. */
+.cd-icon-button { min-width: 0; width: 32px; height: 32px; padding: 0; justify-content: center; }
+.cd-icon-button > svg { flex: none; }
 
 /* The canvas's root block (the page element): a drop target for regions at the top. */
 .cd-studio:focus { outline: none; }
