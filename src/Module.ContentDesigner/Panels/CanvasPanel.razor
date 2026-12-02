@@ -2,6 +2,7 @@
 @implements IAsyncDisposable
 @inject MudTailRuntime MudTail
 @inject IHttpClientFactory HttpClients
+@using soft.square.net.DynamicFields.Rendering.Catalog
 @*
   The design surface (the Designer panel's centre, see DesignerPanel): MudCanvas (pack "designer", with the "editorial" token styles) decorating this Blazor markup
   (adopt mode). The page inside is ContentDesigner.Rendering's DesignBody, the same components the server renders, so
@@ -63,7 +64,7 @@
           {
             <div class="cd-page-root" data-block-id="@DropPlanner.Page" data-block-type="page" data-block-label="@L["Page"]"
                  data-container="true" data-empty="@(_page.Children.Count == 0 ? "true" : null)">
-              <DesignBody Page="_page" Settings="_settings" />
+              <DesignBody Page="_page" Settings="_settings" Override="_override" />
             </div>
           }
         </div>
@@ -93,6 +94,44 @@
 
   private void OnLinksChanged() => _ = InvokeAsync(StateHasChanged);
 
+  // ───────────── blocks through their field's default display ─────────────
+
+  private StudioDisplays? _displays;
+  private IReadOnlySet<string> _templated = new HashSet<string>();
+  private BlockOverride? _override;
+
+  /// <summary>
+  /// The canvas shows a block through its field's default display (DynamicFields) when it has one and its placement
+  /// names no block template (BlockDisplayChoice); the rest as before. Loading the displays never holds the canvas up.
+  /// </summary>
+  private void StartDisplays()
+  {
+    if (_displays is not null) return;
+    _displays = new StudioDisplays(new HttpRenderCatalogSource(HttpClients.CreateClient(HttpClientNames.WebApi)));
+    _displays.Changed += OnDisplaysChanged;
+    _override = ShowBlock;
+  }
+
+  private void OnDisplaysChanged() => _ = InvokeAsync(StateHasChanged);
+
+  private RenderFragment? ShowBlock(BlockNode node, bool amp)
+  {
+    if (_displays is not { } displays || Session is not { } session
+        || displays.Choose(node.Block, amp, _templated) != BlockRendering.Display) return null;
+    var device = BlockDisplayChoice.DeviceOf(session.View);
+    var culture = _page?.Document.Culture;
+    return builder =>
+    {
+      builder.OpenComponent<DisplayBlock>(0);
+      builder.AddComponentParameter(1, nameof(DisplayBlock.Node), node);
+      builder.AddComponentParameter(2, nameof(DisplayBlock.Catalog), displays.Catalog);
+      builder.AddComponentParameter(3, nameof(DisplayBlock.Device), device);
+      builder.AddComponentParameter(4, nameof(DisplayBlock.Culture), culture);
+      builder.SetKey(node.Block.Id);
+      builder.CloseComponent();
+    };
+  }
+
   private string _marks = "";
 
   protected override void OnSessionAttached() => Build();
@@ -114,6 +153,9 @@
     if (ReferenceEquals(_built.Views, views) && ReferenceEquals(_built.Document, document) && _built.Web == web
         && ReferenceEquals(_built.Templates, Session.BlockTemplates) && _built.Text == text && _built.Language == language && _page is not null) return;
     _built = (views, document, web, Session.BlockTemplates, text, language);
+    StartDisplays();
+    _templated = BlockDisplayChoice.Templated(views);
+    _ = _displays!.LoadAsync(document);
     _page = RenderMapping.Page(document, RenderMapping.Design(views, Session.BlockTemplates), Session.View, Session.CanEditText);
   }
 
@@ -187,6 +229,7 @@
   {
     Dispose();
     _links?.Dispose();
+    if (_displays is not null) _displays.Changed -= OnDisplaysChanged;
     if (_canvas is not null) await _canvas.DisposeAsync();
     _self?.Dispose();
   }
