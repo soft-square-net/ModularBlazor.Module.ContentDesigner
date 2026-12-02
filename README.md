@@ -421,6 +421,7 @@ has no such panel, and the studio sets nothing for one. The two talk through the
 | `contentdesigner.culture` | studio | The language the studio shows, which the panel checks |
 | `contentdesigner.unsaved` | studio | The post id while there are unsaved edits (Validate checks the saved post) |
 | `seo.goto` | panel | `{"postId","content","property","n"}`, a finding's place. The studio selects the block (a nested node goes to its top-level block) and focuses the value in Properties, or selects a post value placed on the page, and clears the key |
+| `seo.saved` | panel | The post's new version, set and cleared at once after the panel saved the SEO values through Content. The studio reads the post's changes then |
 
 ### Content locks
 

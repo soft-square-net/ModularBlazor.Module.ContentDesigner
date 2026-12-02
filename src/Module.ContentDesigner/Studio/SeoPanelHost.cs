@@ -30,6 +30,12 @@ public static class SeoKeys
 
     /// <summary>Set by the panel: <see cref="SeoGoTo"/> as JSON. The studio goes there and clears it.</summary>
     public const string GoTo = "seo.goto";
+
+    /// <summary>
+    /// Set (and cleared at once) by the panel after it saved the post's SEO values through Content: "{new version}". The
+    /// studio reads the post's changes then, without waiting for the live message or the next poll.
+    /// </summary>
+    public const string PanelSaved = "seo.saved";
 }
 
 /// <summary>A finding's "go to": the post, and the content (Content's id or a node id) and/or the value it is about.</summary>
@@ -103,6 +109,9 @@ public interface ISeoPanelLink : IDisposable
 
     /// <summary>The panel asks to go to a finding's place (for this post only).</summary>
     event Action<SeoGoTo>? GoTo;
+
+    /// <summary>The panel saved the post's SEO values through Content: the studio catches up.</summary>
+    event Action? PanelSaved;
 }
 
 /// <summary>
@@ -117,6 +126,7 @@ public sealed class PageContextSeoLink : ISeoPanelLink
     private long _saves;
     private (string? Culture, bool Unsaved)? _shown;
     private long _lastGoTo = -1;
+    private string? _lastPanelSave;
 
     /// <param name="present">Whether the SEO panel is there now (asked each time: modules load and unload).</param>
     public PageContextSeoLink(int postId, IPageContext context, Func<bool> present)
@@ -130,6 +140,8 @@ public sealed class PageContextSeoLink : ISeoPanelLink
     public bool Present => _present();
 
     public event Action<SeoGoTo>? GoTo;
+
+    public event Action? PanelSaved;
 
     public void Saved()
     {
@@ -153,6 +165,11 @@ public sealed class PageContextSeoLink : ISeoPanelLink
 
     private void OnContextChanged()
     {
+        if (_context.Get(SeoKeys.PanelSaved) is { Length: > 0 } version && version != _lastPanelSave)
+        {
+            _lastPanelSave = version;
+            PanelSaved?.Invoke();
+        }
         if (SeoGoTo.Parse(_context.Get(SeoKeys.GoTo)) is not { } goTo || goTo.PostId != _postId) return;
         if (goTo.N == _lastGoTo) return; // the same request, seen again while it is being cleared
         _lastGoTo = goTo.N;

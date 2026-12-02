@@ -172,6 +172,25 @@ public class SeoPanelHostTests
         SeoGoTo.Parse(null).ShouldBeNull();
     }
 
+    [Fact]
+    public void A_save_by_the_panel_tells_the_studio_once()
+    {
+        var context = new FakePageContext();
+        using var link = new PageContextSeoLink(12, context, () => true);
+        var saves = 0;
+        link.PanelSaved += () => saves++;
+
+        context.Set(SeoKeys.PanelSaved, "8"); // the panel sets it and clears it at once
+        context.Clear(SeoKeys.PanelSaved);
+        saves.ShouldBe(1);
+
+        context.Set(SeoKeys.Culture, "ar"); // another key changing is not a save
+        saves.ShouldBe(1);
+
+        context.Set(SeoKeys.PanelSaved, "9");
+        saves.ShouldBe(2);
+    }
+
     private static DView Placed(params string[] parts) =>
         new([new DRegion("body", "Section")], [.. parts.Select((p, i) => new DPlacement(p, "body", i))]);
 

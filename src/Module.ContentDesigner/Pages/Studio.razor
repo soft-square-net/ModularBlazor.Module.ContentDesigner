@@ -328,6 +328,7 @@
     // The SEO panel (Module.Seo's, when the user has it): told about saves, asks to go to a finding's place.
     _seo = new PageContextSeoLink(postId, PageContext, () => SeoPanels.Any(Panels.For(StudioKeys.Designer, [StudioKeys.Post])));
     _seo.GoTo += OnSeoGoTo;
+    _seo.PanelSaved += OnSeoPanelSaved;
     PageContext.Set(StudioKeys.Post, postId.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     var opened = await session.OpenAsync();
@@ -443,6 +444,13 @@
 
   private void OnPageSaved() => _seo?.Saved();
 
+  /// <summary>The panel saved the SEO values through Content: read the post's changes now (the feed also brings them).</summary>
+  private void OnSeoPanelSaved() => InvokeAsync(() =>
+  {
+    // Through hot reload, which reads the feed one read at a time (a live message may be reading it already).
+    if (_reload is { } reload && _poll is { } poll) _ = reload.CatchUpAsync(poll.Token);
+  });
+
   /// <summary>A finding's "go to": select its block (or the post value on the page) and bring Properties forward for a block's value.</summary>
   private void OnSeoGoTo(SeoGoTo goTo) => InvokeAsync(async () =>
   {
@@ -555,6 +563,7 @@
     if (_seo is not null)
     {
       _seo.GoTo -= OnSeoGoTo;
+      _seo.PanelSaved -= OnSeoPanelSaved;
       _seo.Dispose();
       _seo = null;
     }
