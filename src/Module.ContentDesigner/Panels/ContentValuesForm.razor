@@ -227,7 +227,10 @@
         version = form.FieldVersion,
         content = form.ToJson(),
         style = node?.Style is { ValueKind: JsonValueKind.Object } style ? style : (JsonElement?)null,
-        nodeId
+        nodeId,
+        // The post and the language edited: the Keyword and Term pickers show the post's suggested concepts.
+        postId = Session.PostId,
+        culture = Session.Culture
       });
     }
     catch (ModuleDialogException e)
