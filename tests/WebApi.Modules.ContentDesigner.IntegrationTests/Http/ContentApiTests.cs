@@ -41,7 +41,7 @@ public class ContentApiTests
         var post = await Api("""
             {"id":7,"title":"T","version":3,"publicId":"pub-7","permalink":"/api/content/public/pub-7","schemaId":"post.news","schemaVersion":2,
              "document":{},"urlPrefix":"news","canonicalPath":"/news/live","slugs":{"en":"live","ar":"مباشر"},
-             "translations":[{"language":"ar","title":"x"}]}
+             "translations":[{"language":"ar","title":"x"}],"plannedPaths":{"und":"/news/2026/12/02/pub-7"}}
             """).GetPostAsync(7, Ct);
 
         post.ShouldNotBeNull();
@@ -49,6 +49,7 @@ public class ContentApiTests
         post.CanonicalPath.ShouldBe("/news/live");
         post.Slugs.ShouldNotBeNull()["ar"].ShouldBe("مباشر");
         post.Translations.ShouldBe(["ar"]);
+        post.PlannedPaths.ShouldNotBeNull()["und"].ShouldBe("/news/2026/12/02/pub-7");
     }
 
     [Theory]

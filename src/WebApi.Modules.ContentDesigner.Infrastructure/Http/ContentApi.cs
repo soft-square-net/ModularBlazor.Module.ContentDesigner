@@ -24,7 +24,7 @@ public sealed class ContentApi(Gateway gateway) : IContentApi
     private sealed record PostWire(int Id, string Title, int Version, string PublicId, string? Permalink, string SchemaId, int SchemaVersion,
         JsonElement Document, List<PostContentWire>? Contents, string? PostKind = null, string? PressId = null, string? CategoryId = null,
         List<string>? Categories = null, Guid? UnitId = null, string? UnitPath = null, string? UrlPrefix = null, string? CanonicalPath = null,
-        Dictionary<string, string>? Slugs = null, List<TranslationWire>? Translations = null);
+        Dictionary<string, string>? Slugs = null, List<TranslationWire>? Translations = null, Dictionary<string, string>? PlannedPaths = null);
 
     private sealed record TranslationWire(string? Language);
 
@@ -56,7 +56,10 @@ public sealed class ContentApi(Gateway gateway) : IContentApi
                 c.FieldVersion, c.Order, c.Required, c.Revision, c.AcceptedRevision, c.PinnedRevision, c.Stage, c.SectionId, c.AssigneeId,
                 c.ReviewNote, c.Drift, c.UnitId, Lock(c.Lock)))],
             post.PressId, Categories(post.CategoryId, post.Categories), post.UnitId, post.UnitPath, post.UrlPrefix, schema.Id, post.CanonicalPath,
-            post.Slugs, [.. (post.Translations ?? []).Select(t => t.Language).OfType<string>()]);
+            post.Slugs, [.. (post.Translations ?? []).Select(t => t.Language).OfType<string>()])
+        {
+            PlannedPaths = post.PlannedPaths is { Count: > 0 } planned ? planned : null
+        };
     }
 
     public async Task<PublishedPost?> GetPublishedAsync(string publicId, string? culture, CancellationToken ct)
