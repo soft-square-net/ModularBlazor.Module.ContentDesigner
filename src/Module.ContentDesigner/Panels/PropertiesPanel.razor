@@ -118,7 +118,12 @@
                 @L["Detach (keep its look)"]
               </button>
             }
+            @DisplayActions(id, placement)
           </PropCategory>
+          @if (Session.EditingDisplay is { } editing && editing.Part == id)
+          {
+            @DisplayNodeEditor(editing)
+          }
         }
 
         @ViewCategory(view, true)
@@ -316,6 +321,128 @@
     if (Session.Edit(v => DesignEditor.IsRegion(id) ? DesignEditor.RemoveRegion(v, view, DesignEditor.RegionId(id)) : DesignEditor.Unplace(v, view, id)))
       Session.Select(null);
   }
+
+  // ───────────── overrides and displays (SEO rollout wave 7a) ─────────────
+
+  /// <summary>
+  /// The placement's overrides in this view (how many, clear them), "Save to display draft" (they move into the display's
+  /// draft, for every page using it) and "Edit display" (the display itself, in Structure and here).
+  /// </summary>
+  private RenderFragment DisplayActions(string id, DPlacement placement) => __builder =>
+  {
+    var count = (placement.Tokens?.Count ?? 0) + placement.AllNodes.Count;
+    var editing = Session!.EditingDisplay?.Part == id;
+    <PropRow Name="@L["Overrides"]" Description="@L["This page's look on top of the display, in this view: the block's tokens and its display's parts styled with the canvas toolbar."]">
+      <span class="cd-pg__text">@(count == 0 ? L["none"] : L["{0} in this view", count])</span>
+    </PropRow>
+    @if (Session.DisplayDrafts is not null)
+    {
+      <div class="cd-pg__actions">
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-small" disabled="@(Session.Locked || !HasOverrides(id))"
+                title="@L["Move this block's overrides into its display's draft, so every page using the display gets them once it is published"]"
+                @onclick="() => Session.PromoteAsync(id)">@L["Save to display draft"]</button>
+        @if (editing && _confirmLeave)
+        {
+          <span class="cd-confirm" role="alert">
+            @L["Your changes to the display {0} are not saved; they will be lost.", Session.EditingDisplay!.Key]
+            <button type="button" class="mud-button-root mud-button-filled mud-button-error mud-button-small"
+                    @onclick="() => { _confirmLeave = false; Session.CloseDisplayEdit(); }">@L["Leave the display"]</button>
+            <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => _confirmLeave = false">@L["Cancel"]</button>
+          </span>
+        }
+        else if (editing)
+        {
+          <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="CloseDisplayEdit">@L["Done editing the display"]</button>
+        }
+        else
+        {
+          <button type="button" class="mud-button-root mud-button-text mud-button-small"
+                  title="@L["Edit the display itself (every page using it), not this block's overrides"]"
+                  @onclick="() => OpenDisplayEditAsync(id)">@L["Edit display"]</button>
+        }
+      </div>
+    }
+  };
+
+  private bool HasOverrides(string id) =>
+    Session?.Views is { } views && Views.All.Any(v => DesignEditor.FindPlacement(DesignEditor.Resolve(views, v), id)?.HasOverrides == true);
+
+  private async Task OpenDisplayEditAsync(string id)
+  {
+    if (Session is not null && await Session.OpenDisplayEditAsync(id)) await DesignerPanel.RequestShowAsync("structure");
+  }
+
+  private bool _confirmLeave;
+
+  private void CloseDisplayEdit()
+  {
+    if (Session?.EditingDisplay is not { } edit) return;
+    if (edit.Dirty) _confirmLeave = true;
+    else Session.CloseDisplayEdit();
+  }
+
+  /// <summary>The edit display mode: the selected node of the display's tree (this view's), its tokens and actions; save and publish.</summary>
+  private RenderFragment DisplayNodeEditor(DisplayEdit edit) => __builder =>
+  {
+    var view = Session!.View;
+    var node = edit.SelectedNode;
+    <PropCategory Id="display-edit" Title="@L["Display {0}", edit.Key]" Note="@L["{0} tree", edit.TreeOf(view)]">
+      @if (node is null)
+      {
+        <p class="cd-pg__notice">@L["Pick a part of the block on the canvas or in Structure to style it in the display."]</p>
+      }
+      else
+      {
+        var tokens = edit.TokensOf(view, node);
+        <PropRow Name="@L["Part"]"><span class="cd-pg__text">@node</span></PropRow>
+        @foreach (var token in Tokens.ForNode)
+        {
+          <PropRow Name="@StudioText.Token(token)" For="@($"cd-dnode-{token}")">
+            <select id="@($"cd-dnode-{token}")" class="cd-pg__input" value="@(tokens.GetValueOrDefault(token) ?? "")"
+                    @onchange="e => Session.EditDisplay(d => d.SetToken(view, node, token, Empty(e.Value as string)))">
+              <option value="">@L["(default)"]</option>
+              @foreach (var value in Tokens.Values[token])
+              {
+                <option value="@value">@StudioText.Token(value)</option>
+              }
+            </select>
+          </PropRow>
+        }
+        <div class="cd-pg__actions">
+          <button type="button" class="mud-button-root mud-button-text mud-button-small" title="@L["Earlier"]" aria-label="@L["Earlier"]"
+                  @onclick="() => Session.EditDisplay(d => d.Move(view, node, -1))">↑</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-small" title="@L["Later"]" aria-label="@L["Later"]"
+                  @onclick="() => Session.EditDisplay(d => d.Move(view, node, 1))">↓</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small"
+                  @onclick="() => Session.EditDisplay(d => d.Remove(view, node, Session.Target?.Node == node ? Session.Target.Role : null))">@L["Leave it out of the display"]</button>
+        </div>
+      }
+      <div class="cd-pg__actions">
+        @if (edit.HasOwnTree(view))
+        {
+          <button type="button" class="mud-button-root mud-button-text mud-button-small"
+                  @onclick="() => Session.EditDisplay(d => d.DropOwnTree(view))">@L["Remove the {0} tree", Views.Label(view)]</button>
+        }
+        else
+        {
+          <button type="button" class="mud-button-root mud-button-text mud-button-small"
+                  title="@L["Copy the tree this view shows into a tree of its own, to change this view only"]"
+                  @onclick="() => Session.EditDisplay(d => d.OwnTree(view))">@L["Give {0} its own tree", Views.Label(view)]</button>
+        }
+        <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@(!edit.CanUndo)"
+                @onclick="() => Session.EditDisplay(d => d.Undo())">@L["Undo"]</button>
+        <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@(!edit.Dirty)"
+                @onclick="() => Session.EditDisplay(d => d.Revert())">@L["Revert"]</button>
+      </div>
+      <div class="cd-pg__actions">
+        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" disabled="@(!edit.Dirty && !edit.IsNew)"
+                @onclick="() => Session.SaveDisplayEditAsync()">@L["Save the display's draft"]</button>
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-small"
+                title="@L["Publish the draft: every page showing the display gets it (needs the right to edit displays)"]"
+                @onclick="() => Session.PublishDisplayEditAsync()">@L["Publish the display"]</button>
+      </div>
+    </PropCategory>
+  };
 
   /// <summary>The tokens offered: a region's layout tokens; a content's field styles (DynamicFields); the rest for values.</summary>
   private IEnumerable<(string Token, IReadOnlyList<string> Values)> TokensFor(string id)

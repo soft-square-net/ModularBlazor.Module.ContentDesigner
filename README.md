@@ -45,7 +45,10 @@ deep) and **placements** of the post's parts in them: a root value of the post's
 other content not placed by name, in the post's order; designs saved before Displays D2 call it `items`, which is still
 read). Regions and placements carry editorial **tokens** (width, align, spacing, tone, size, level, aspect, columns,
 layout) and a span, an order and a hidden flag. A content's placement may name a DynamicFields **display** of its field
-(`display`: `card`, `list-item`, ...; none: the field's `default`). A view may inherit another instead (Tablet, Desktop and AMP inherit Mobile in the starter). Mobile,
+(`display`: `card`, `list-item`, ...; none: the field's `default`) and override single **nodes** of that display in the
+view (`nodes`: `[{ node, tokens?, hidden? }]`, by the node's id; see [The canvas toolbar](#the-canvas-toolbar-and-overrides)).
+A placement's tokens may also set `weight` (`normal`, `bold`) and custom colors (`color`, `color-dark`: `#rgb` or
+`#rrggbb`), which only a page sets. A view may inherit another instead (Tablet, Desktop and AMP inherit Mobile in the starter). Mobile,
 Tablet and Desktop share one tree, so a part cannot move to another region between them, only reorder, resize or hide.
 
 A post's **kind** is the key of its DynamicFields root post field (`post.news`, `post.article`, ... or any kind an
@@ -439,6 +442,32 @@ language (`Accept-Language`; without one, the platform's default, Arabic), from
 `WebApi.Modules.ContentDesigner.Core/i18n/ar.json`. Names that come from data (field and value labels, titles) and
 messages that Content, DynamicFields or another service wrote show as they sent them. A few technical refusals that
 the studio does not provoke stay in English. Tests fail when a text has no Arabic.
+
+### The canvas toolbar and overrides
+
+SEO rollout wave 7a. The display is the shared design; a placement **overrides** its look on one page, per view.
+
+- **The toolbar** floats above the selected block (below it near the canvas's top edge). A click inside a block shown
+  through a display picks the node under the pointer (the chip names it; × goes back to the block). It sets tone and
+  color (a theme tone, or a custom color with an optional dark-mode one; a contrast below 4.5:1 warns, here and in the
+  checks), weight, text size, alignment, width, spacing and "hide in this view"; "All views" sets it in every view with
+  a design of its own; "Clear" takes the item's overrides off; "⋯" opens Properties. The block's content values offer only
+  its field's styles; a node takes the shared vocabulary. A node never gets a `level`, and a title, lead image, byline or
+  date (or a node holding one) is never hidden.
+- **Order applied**: the display → its device tree → the placement's overrides for the view. On the canvas, node tokens
+  go into the display before it renders; weight, colors and hidden nodes are a stylesheet for the view shown.
+- **Save to display draft** (Properties, Display): the overrides of every view showing that display move into the
+  display's draft in DynamicFields (as the user; `dynamicfields.displays`), so every page gets them once it is published.
+  The same overrides in every view go into every tree the display has; views that differ each get a device tree of their
+  own. Weight, custom colors, a block's `level` and nodes a tree doesn't have stay on the page (the toast says how many).
+  Taking the moved ones off the placement is a design edit (undo, save). A field whose display is still the library's
+  starter gets a new display of that key.
+- **Edit display** (Properties, Display): the display itself, not the page. Structure shows the tree the current view
+  shows; Properties edits the picked node's tokens, moves it, leaves it out, gives the view a tree of its own or removes
+  it; then save the display's draft or publish it (DynamicFields' rights). The canvas shows the display as edited.
+- **Text formatting**: words selected in a rich text value of a content placed on the page get **bold**, *italic* and
+  link in the toolbar. That edits the content's value, saved through Content at once like Properties' values (Content's
+  rights, locks, review and translation rules), not the design.
 
 ### The SEO panel
 

@@ -321,6 +321,10 @@
 
     var session = _session = new StudioSession(postId, () => Api, Describe, (message, kind) => MudTail.ToastAsync(message, kind),
       new BrowserDraftStore(JS), user);
+    // Display drafts ("Save to display draft", the edit display mode) go to DynamicFields as the signed-in user.
+    session.DisplayDrafts = Services.GetService(typeof(IHttpClientFactory)) is IHttpClientFactory clients
+      ? new HttpDisplayDrafts(clients.CreateClient(HttpClientNames.WebApi))
+      : null;
     session.Changed += OnSessionChanged;
     session.ProblemsWanted += OnProblemsWanted;
     session.PageSaved += OnPageSaved;
