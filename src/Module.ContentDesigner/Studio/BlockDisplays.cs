@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using soft.square.net.DynamicFields.Rendering.Catalog;
 using soft.square.net.DynamicFields.Rendering.Model;
+using soft.square.net.DynamicFields.Rendering.Starters;
 using CdBlock = soft.square.net.ContentDesigner.Rendering.Model.RenderBlock;
 using CdDocument = soft.square.net.ContentDesigner.Rendering.Model.RenderDocument;
 
@@ -179,6 +180,46 @@ public sealed class StudioDisplays(IRenderCatalogSource source)
             }
         }
         await _published.LoadAsync(BlockDisplayChoice.ToContent(block), key, Device.Default, ct, Catalog);
+    }
+
+    /// <summary>
+    /// What a block shows through a display key: the tenant's display (its draft first), else the library's starter
+    /// display of that key, else (for <c>default</c>) the field's starter layout as a display; null when the field isn't loaded.
+    /// </summary>
+    public ResolvedDisplay? Shown(CdBlock block, string key)
+    {
+        if (Catalog.Display(block.FieldKey, block.FieldVersion, key) is { } display) return display;
+        if (Catalog.Field(block.FieldKey, block.FieldVersion) is not { } field) return null;
+        if (StarterDisplays.For(field, key) is { } starter) return starter;
+        return key == BlockDisplayChoice.DefaultDisplay
+            ? new ResolvedDisplay(key, 0, new Dictionary<string, string> { ["en"] = "Default" }, null, new DisplayTrees(StarterDisplays.Layout(field)), Starter: true)
+            : null;
+    }
+
+    /// <summary>
+    /// Loads one display of a field again (its draft was saved here), for every block of that field the document holds,
+    /// and tells the canvas.
+    /// </summary>
+    public async Task ReloadAsync(CdDocument document, string field, string key, CancellationToken ct = default)
+    {
+        var changed = false;
+        foreach (var version in document.Contents.Where(b => b.FieldKey == field).Select(b => b.FieldVersion).Distinct())
+        {
+            var block = document.Contents.First(b => b.FieldKey == field && b.FieldVersion == version);
+            var fresh = new RenderCatalog();
+            try
+            {
+                await (Drafts ? _drafts : _published).LoadAsync(BlockDisplayChoice.ToContent(block) with { Children = null }, key, Device.Default, ct, fresh);
+            }
+            catch (Exception e) when (e is HttpRequestException or JsonException or NotSupportedException)
+            {
+                continue; // the canvas keeps what it showed
+            }
+            Catalog.Add(field, version, key, fresh.Display(field, version, key));
+            _asked.Add((field, version, key));
+            changed = true;
+        }
+        if (changed) Changed?.Invoke();
     }
 
     /// <summary>How the canvas shows a block now, given the display its placement names (null: none).</summary>

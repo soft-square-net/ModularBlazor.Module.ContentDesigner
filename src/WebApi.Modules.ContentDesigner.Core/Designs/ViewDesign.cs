@@ -30,6 +30,10 @@ public sealed record Region(
 /// the placement's display → the field's <c>default</c> display → a custom block renderer → the starter layout.
 /// <see cref="BlockTemplateId"/> is the block template it named before displays replaced them (Displays D2): kept as
 /// the way back from the one-time migration, and still applied by the server's page renderer.
+/// <see cref="Nodes"/> are the overrides of single nodes inside the content's display (the canvas toolbar, SEO rollout
+/// wave 7a), applied after the display and its device tree: <c>{ placement, view, node, tokens }</c>, the view being
+/// the <see cref="ViewDesign"/> that holds the placement. <see cref="Tokens"/> may set the override tokens
+/// (<see cref="OverrideTokens"/>: weight and custom colors too).
 /// </summary>
 public sealed record Placement(
     string Part,
@@ -39,7 +43,34 @@ public sealed record Placement(
     string? Span = null,
     IReadOnlyDictionary<string, string>? Tokens = null,
     int? BlockTemplateId = null,
-    string? Display = null);
+    string? Display = null,
+    IReadOnlyList<NodeOverride>? Nodes = null)
+{
+    public const int MaxNodes = 100;
+
+    [JsonIgnore] public IReadOnlyList<NodeOverride> AllNodes => Nodes ?? [];
+
+    /// <summary>The override of one node of the display, or null.</summary>
+    public NodeOverride? NodeOf(string node) => AllNodes.FirstOrDefault(n => n.Node == node);
+}
+
+/// <summary>
+/// The look of one node inside a content's display on this page, in one view: its style <see cref="Tokens"/> (any
+/// override token but <c>level</c>) and whether this view <see cref="Hidden"/> hides it. <see cref="Node"/> is the
+/// node's stable <c>id</c> in the display (DynamicFields keeps it across revisions). Role nodes (title, lead image,
+/// byline, date) are never hidden: the studio refuses it, as it knows the display.
+/// </summary>
+public sealed record NodeOverride(string Node, IReadOnlyDictionary<string, string>? Tokens = null, bool Hidden = false)
+{
+    public const int MaxNodeIdLength = 64;
+
+    /// <summary>A node id DynamicFields would keep: 1 to 64 characters, no spaces, no quotes, no '&lt;'.</summary>
+    public static bool IsNodeId(string? id) =>
+        id is { Length: > 0 and <= MaxNodeIdLength } && id.All(c => !char.IsWhiteSpace(c) && c is not ('"' or '\'' or '<' or '>' or '\\'));
+
+    /// <summary>An override that changes nothing.</summary>
+    [JsonIgnore] public bool IsEmpty => !Hidden && (Tokens is null || Tokens.Count == 0);
+}
 
 /// <summary>
 /// One view's arrangement of a post: regions and the placements of its parts. A view that
@@ -126,9 +157,33 @@ public sealed record ViewDesign(
                 throw new DomainException($"{where}: only a content shows through a display, not '{part}'.");
             if (placement.Display is not null && !DisplayKeys.IsKey(placement.Display))
                 throw new DomainException($"{where}: '{placement.Display}' is not a display key (lowercase words joined by '-', such as card or list-item).");
-            checkedPlacements.Add(placement with { Part = part.ToString(), Tokens = StyleTokens.Checked(placement.Tokens, $"{where}, '{part}'") });
+            checkedPlacements.Add(placement with
+            {
+                Part = part.ToString(),
+                Tokens = OverrideTokens.Checked(placement.Tokens, $"{where}, '{part}'"),
+                Nodes = CheckedNodes(placement, part, where)
+            });
         }
         return new ViewDesign(checkedRegions, checkedPlacements);
+    }
+
+    private static IReadOnlyList<NodeOverride>? CheckedNodes(Placement placement, PartRef part, string where)
+    {
+        if (placement.AllNodes.Count == 0) return null;
+        if (part.Kind != PartKind.Content) throw new DomainException($"{where}: only a content has nodes to override, not '{part}'.");
+        if (placement.AllNodes.Count > Placement.MaxNodes) throw new DomainException($"{where}: '{part}' overrides more than {Placement.MaxNodes} nodes.");
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var nodes = new List<NodeOverride>();
+        foreach (var node in placement.AllNodes)
+        {
+            if (node is null || !NodeOverride.IsNodeId(node.Node))
+                throw new DomainException($"{where}: '{part}' names a node without an id (1 to {NodeOverride.MaxNodeIdLength} characters, no spaces or quotes).");
+            if (!seen.Add(node.Node)) throw new DomainException($"{where}: '{part}' overrides the node '{node.Node}' twice.");
+            var tokens = OverrideTokens.Checked(node.Tokens, $"{where}, '{part}', node '{node.Node}'", node: true);
+            if (!node.Hidden && tokens.Count == 0) continue; // an empty override is dropped
+            nodes.Add(node with { Tokens = tokens.Count == 0 ? null : tokens });
+        }
+        return nodes.Count == 0 ? null : nodes;
     }
 
     public Placement? PlacementOf(PartRef part)

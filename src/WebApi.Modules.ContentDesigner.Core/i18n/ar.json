@@ -71,5 +71,6 @@
   "not placed (and the view has no body)": "غير موضوعة (ولا يوجد المتن في العرض)",
   "{0} new placements now name its display.": "{0} من المواضع الجديدة تسمّي الآن طريقة عرضه.",
   "DynamicFields has no published field '{0}'.": "لا يوجد في الحقول الديناميكية حقل منشور «{0}».",
-  "The display draft '{0}' stays in DynamicFields; delete it there if it is not wanted.": "تبقى مسودة طريقة العرض «{0}» في الحقول الديناميكية؛ احذفها هناك إن لم تكن مطلوبة."
+  "The display draft '{0}' stays in DynamicFields; delete it there if it is not wanted.": "تبقى مسودة طريقة العرض «{0}» في الحقول الديناميكية؛ احذفها هناك إن لم تكن مطلوبة.",
+  "The color {0} is hard to read on {1} (contrast {2}:1; at least 4.5:1).": "يصعب قراءة اللون {0} على {1} (التباين {2}:1؛ والحد الأدنى 4.5:1)."
 }

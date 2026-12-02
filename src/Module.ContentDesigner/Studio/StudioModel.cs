@@ -17,7 +17,10 @@ public sealed record DRegion(
     string? Span = null,
     IReadOnlyDictionary<string, string>? Tokens = null);
 
-/// <summary>Where a part (<c>prop:{key}</c>, <c>content:{id}</c>, <c>body</c>) shows in a view.</summary>
+/// <summary>
+/// Where a part (<c>prop:{key}</c>, <c>content:{id}</c>, <c>body</c>) shows in a view; for a content, also the
+/// overrides of single nodes of its display (<see cref="Nodes"/>, by node id).
+/// </summary>
 public sealed record DPlacement(
     string Part,
     string RegionId,
@@ -26,7 +29,22 @@ public sealed record DPlacement(
     string? Span = null,
     IReadOnlyDictionary<string, string>? Tokens = null,
     int? BlockTemplateId = null,
-    string? Display = null);
+    string? Display = null,
+    IReadOnlyList<DNode>? Nodes = null)
+{
+    [JsonIgnore] public IReadOnlyList<DNode> AllNodes => Nodes ?? [];
+
+    public DNode? NodeOf(string node) => AllNodes.FirstOrDefault(n => n.Node == node);
+
+    /// <summary>Whether the placement overrides anything a display could hold (its tokens or a node's).</summary>
+    [JsonIgnore] public bool HasOverrides => Tokens is { Count: > 0 } || AllNodes.Count > 0;
+}
+
+/// <summary>The look of one node of a content's display on this page, in one view (Core's NodeOverride).</summary>
+public sealed record DNode(string Node, IReadOnlyDictionary<string, string>? Tokens = null, bool Hidden = false)
+{
+    [JsonIgnore] public bool IsEmpty => !Hidden && (Tokens is null || Tokens.Count == 0);
+}
 
 /// <summary>One view: its regions and placements, or the view it inherits (then it has neither).</summary>
 public sealed record DView(IReadOnlyList<DRegion>? Regions = null, IReadOnlyList<DPlacement>? Placements = null, string? InheritsFrom = null)
@@ -109,6 +127,30 @@ public static class Tokens
 
     public static bool IsSpan(string? span) =>
         span is null || span == "full" || (int.TryParse(span, out var n) && n is >= 1 and <= 12 && n.ToString() == span);
+
+    // ───────────── overrides (the canvas toolbar) ─────────────
+
+    public const string Weight = "weight";
+    public const string Color = "color";
+    public const string ColorDark = "color-dark";
+
+    /// <summary>The weights an override may set (not in the shared vocabulary yet: the page alone styles it).</summary>
+    public static IReadOnlyList<string> Weights { get; } = ["normal", "bold"];
+
+    /// <summary>Tokens only a page's overrides hold: a display's tree can't (DynamicFields refuses them).</summary>
+    public static IReadOnlySet<string> PageOnly { get; } = new HashSet<string>(StringComparer.Ordinal) { Weight, Color, ColorDark };
+
+    /// <summary>The tokens the toolbar sets on a node of a display: the shared ones a node takes, and the page's own.</summary>
+    public static IReadOnlyList<string> ForNode { get; } = ["tone", "size", "align", "width", "spacing"];
+
+    /// <summary>A custom color: <c>#rgb</c> or <c>#rrggbb</c>, lowercase (as the server checks).</summary>
+    public static bool IsColor(string? value) =>
+        value is { Length: 4 or 7 } && value[0] == '#' && value.Skip(1).All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
+
+    /// <summary>Whether an override may set the token to the value; inside a display (<paramref name="node"/>) never <c>level</c>.</summary>
+    public static bool IsOverride(string token, string value, bool node = false) =>
+        !(node && token == "level")
+        && (IsKnown(token, value) || (token == Weight && Weights.Contains(value)) || (token is Color or ColorDark && IsColor(value)));
 }
 
 /// <summary>JSON between the generated client's types and the studio's.</summary>

@@ -78,7 +78,7 @@
       <summary class="cd-tree__summary">@L["Block templates"] <span class="cd-muted">(@Session.BlockTemplateList.Count)</span></summary>
       @if (Session.BlockTemplateList.Count == 0)
       {
-        <p class="cd-empty">@L["None yet. Select a block and use \"Save as block template\" in Properties."]</p>
+        <p class="cd-empty">@L["None yet. Block templates are replaced by displays: style a block with the canvas toolbar and use \"Save to display draft\" in Properties."]</p>
       }
       @foreach (var field in Session.BlockTemplateList.GroupBy(t => t.FieldKey).OrderByDescending(g => used.Contains(g.Key)).ThenBy(g => g.Key))
       {

@@ -13,7 +13,7 @@ public sealed class EditException(string message) : Exception(message);
 /// </list>
 /// Selection ids: a region is <c>region:{id}</c>, a part its own text (<c>prop:headline</c>, <c>content:{id}</c>, <c>body</c>).
 /// </summary>
-public static class DesignEditor
+public static partial class DesignEditor
 {
     public const string RegionPrefix = "region:";
 
@@ -157,7 +157,7 @@ public static class DesignEditor
         return detached.With(view, Renumber(design, siblings));
     }
 
-    /// <summary>Copies a region's or a part's settings (order, hidden, span, tokens) from one view to another.</summary>
+    /// <summary>Copies a region's or a part's settings (order, hidden, span, tokens, node overrides) from one view to another.</summary>
     public static DViews CopyTo(DViews views, string from, string to, string id)
     {
         if (from == to) return views;
@@ -172,7 +172,7 @@ public static class DesignEditor
             return SetRegion(detached, to, r.Id, x => x with { Order = r.Order, Hidden = r.Hidden, Span = r.Span, Tokens = r.Tokens });
         }
         var p = FindPlacement(source, id)!;
-        return SetPlacement(detached, to, id, x => x with { Order = p.Order, Hidden = p.Hidden, Span = p.Span, Tokens = p.Tokens });
+        return SetPlacement(detached, to, id, x => x with { Order = p.Order, Hidden = p.Hidden, Span = p.Span, Tokens = p.Tokens, Nodes = p.Nodes });
     }
 
     // ───────────── structure ─────────────

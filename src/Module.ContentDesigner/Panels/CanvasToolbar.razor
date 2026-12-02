@@ -1,0 +1,170 @@
+@*
+  The canvas toolbar (SEO rollout wave 7a): a small floating bar above the selected item (below it near the canvas's
+  top edge; wwwroot/js/module.js places it), like a WYSIWYG editor's. It acts on the selection as a whole or on the one
+  node inside its display the pointer picked (the chip says which; × goes back to the block), and sets the placement's
+  overrides in the current view, or in every view with "All views": tone and color (a theme tone, or a custom color
+  with an optional dark-mode one; a hard-to-read color warns), weight, size, alignment, width, spacing and "hide in this
+  view", which a title, lead image, byline or date never offers (SEO). "Clear" takes the target's overrides off; "⋯" opens
+  Properties. Words selected in a rich text value add bold, italic and link: those edit the content's value, through
+  Content, at once. The buttons keep the canvas's text selection (mousedown does not take the focus).
+*@
+
+@if (Session?.Target is { } target && Session.Current is { } design && DesignEditor.FindPlacement(design, target.Part) is not null)
+{
+  var tokens = DesignEditor.OverridesOf(design, target);
+  var hidden = DesignEditor.HiddenIn(design, target);
+  var role = target.Role is { } r && DesignEditor.SeoRoles.Contains(r);
+  var selection = Session.Selection is { } s && s.Part == target.Part && Session.IsRichText(s.Part, s.Property) ? s : null;
+  var locked = Session.Locked;
+  <div class="cd-ctb" role="toolbar" aria-label="@L["Style toolbar"]" data-cd-toolbar aria-orientation="horizontal">
+    <span class="cd-ctb__target" title="@(target.Node is null ? L["The whole block"] : L["One part of the block's display: {0}", target.Node])">
+      @(target.Node is null ? L["Block"] : (target.Property ?? target.Node))
+      @if (target.Node is not null)
+      {
+        <button type="button" class="cd-ctb__btn cd-ctb__btn--small" title="@L["Back to the whole block"]" aria-label="@L["Back to the whole block"]"
+                @onclick="() => Session.PickNode(target.Part, null, null, null)">×</button>
+      }
+    </span>
+
+    @* Tone and color *@
+    <select class="cd-ctb__select" title="@L["Tone and color"]" aria-label="@L["Tone and color"]" disabled="@locked"
+            value="@(tokens.ContainsKey(Tokens.Color) ? Custom : tokens.GetValueOrDefault("tone") ?? "")" @onchange="e => ToneAsync(e.Value as string)">
+      <option value="">@L["(default)"]</option>
+      @foreach (var tone in Session.OverrideValues(target, "tone"))
+      {
+        <option value="@tone">@StudioText.Token(tone)</option>
+      }
+      <option value="@Custom">@L["Custom color…"]</option>
+    </select>
+    @if (tokens.GetValueOrDefault(Tokens.Color) is { } color)
+    {
+      <input type="color" class="cd-ctb__color" value="@color" title="@L["Color"]" aria-label="@L["Color"]" disabled="@locked"
+             @onchange="e => Set(Tokens.Color, (e.Value as string)?.ToLowerInvariant())" />
+      <input type="color" class="cd-ctb__color" value="@(tokens.GetValueOrDefault(Tokens.ColorDark) ?? color)" disabled="@locked"
+             title="@L["Color in dark mode"]" aria-label="@L["Color in dark mode"]" @onchange="e => Set(Tokens.ColorDark, (e.Value as string)?.ToLowerInvariant())" />
+      @foreach (var (token, _, background, ratio) in Contrast(tokens))
+      {
+        <span class="cd-ctb__warn" role="status"
+              title="@L["Hard to read on {0}: contrast {1}:1 (at least 4.5:1).", background, ratio.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)]">⚠</span>
+      }
+    }
+
+    @* Weight *@
+    <button type="button" class="cd-ctb__btn" aria-pressed="@(tokens.GetValueOrDefault(Tokens.Weight) == "bold" ? "true" : "false")"
+            title="@L["Bold (the whole item)"]" aria-label="@L["Bold (the whole item)"]" disabled="@locked"
+            @onclick="@(() => Set(Tokens.Weight, tokens.GetValueOrDefault(Tokens.Weight) == "bold" ? null : "bold"))"><b>B</b></button>
+
+    @Choice(target, tokens, "size", L["Text size"], locked)
+
+    @* Alignment *@
+    @foreach (var (value, glyph, name) in Aligns)
+    {
+      var on = tokens.GetValueOrDefault("align") == value;
+      <button type="button" class="cd-ctb__btn" aria-pressed="@(on ? "true" : "false")" title="@name" aria-label="@name"
+              disabled="@(locked || !Session.OverrideValues(target, "align").Contains(value))"
+              @onclick="@(() => Set("align", on ? null : value))">@glyph</button>
+    }
+
+    @Choice(target, tokens, "width", L["Width"], locked)
+    @Choice(target, tokens, "spacing", L["Spacing"], locked)
+
+    @* Hide in this view *@
+    <button type="button" class="cd-ctb__btn" aria-pressed="@(hidden ? "true" : "false")" disabled="@(locked || (role && !hidden))"
+            title="@(role ? L["Part of the page's SEO: it can't be hidden"] : L["Hide in this view"])"
+            aria-label="@L["Hide in this view"]" @onclick="() => Session.SetTargetHidden(!hidden)">@(hidden ? "◌" : "◉")</button>
+
+    <label class="cd-ctb__all" title="@L["Set it in every view, not only {0}", Views.Label(Session.View)]">
+      <input type="checkbox" checked="@Session.AllViews" @onchange="e => Session.SetAllViews(e.Value is true)" />
+      @L["All views"]
+    </label>
+
+    <button type="button" class="cd-ctb__btn" title="@L["Clear this item's overrides"]" aria-label="@L["Clear this item's overrides"]"
+            disabled="@(locked || (tokens.Count == 0 && !hidden))" @onclick="() => Session.ClearOverrides()">↺</button>
+    <button type="button" class="cd-ctb__btn" title="@L["All properties"]" aria-label="@L["All properties"]"
+            @onclick='() => DesignerPanel.RequestShowAsync("properties")'>⋯</button>
+
+    @if (selection is not null)
+    {
+      <span class="cd-ctb__sep" aria-hidden="true"></span>
+      <span class="cd-ctb__label">@L["Text"]</span>
+      <button type="button" class="cd-ctb__btn" aria-pressed="@(Session.SelectionHas(TextFormat.Bold) ? "true" : "false")"
+              title="@L["Bold the selected words"]" aria-label="@L["Bold the selected words"]"
+              @onclick="() => Session.FormatTextAsync(TextFormat.Bold)"><strong>B</strong></button>
+      <button type="button" class="cd-ctb__btn" aria-pressed="@(Session.SelectionHas(TextFormat.Italic) ? "true" : "false")"
+              title="@L["Italicize the selected words"]" aria-label="@L["Italicize the selected words"]"
+              @onclick="() => Session.FormatTextAsync(TextFormat.Italic)"><em>I</em></button>
+      <button type="button" class="cd-ctb__btn" aria-pressed="@(_linking ? "true" : "false")"
+              title="@L["Link the selected words"]" aria-label="@L["Link the selected words"]" @onclick="() => _linking = !_linking">🔗</button>
+      @if (_linking)
+      {
+        <input class="cd-ctb__href" type="url" placeholder="https://" aria-label="@L["Link address"]" @bind="_href" @bind:event="oninput"
+               @onkeydown="OnHrefKeyAsync" dir="ltr" />
+        <button type="button" class="cd-ctb__btn" title="@L["Add the link"]" aria-label="@L["Add the link"]" @onclick="LinkAsync">✓</button>
+        @if (Session.SelectionHas(TextFormat.Link))
+        {
+          <button type="button" class="cd-ctb__btn" title="@L["Remove the link"]" aria-label="@L["Remove the link"]"
+                  @onclick="UnlinkAsync">⊘</button>
+        }
+      }
+      <span class="cd-ctb__note">@L["Saved through Content"]</span>
+    }
+  </div>
+}
+
+@code {
+  [Parameter, EditorRequired] public StudioSession? Session { get; set; }
+
+  private const string Custom = "#custom";
+
+  private static (string Value, string Glyph, string Name)[] Aligns =>
+    [("start", "⇤", L["Align to the start"]), ("center", "↔", L["Center"]), ("end", "⇥", L["Align to the end"])];
+
+  private bool _linking;
+  private string? _href;
+
+  private void Set(string token, string? value) => Session?.SetOverride(token, value);
+
+  private Task ToneAsync(string? value)
+  {
+    if (Session is null) return Task.CompletedTask;
+    if (value == Custom)
+    {
+      Session.SetOverride(Tokens.Color, "#1a73e8");
+      return Task.CompletedTask;
+    }
+    Session.SetOverride(Tokens.Color, null);
+    Session.SetOverride(Tokens.ColorDark, null);
+    Session.SetOverride("tone", string.IsNullOrEmpty(value) ? null : value);
+    return Task.CompletedTask;
+  }
+
+  private static IEnumerable<(string Token, string Color, string Background, double Ratio)> Contrast(IReadOnlyDictionary<string, string> tokens) =>
+    ColorContrast.HardToRead(tokens);
+
+  private async Task LinkAsync()
+  {
+    if (Session is null || string.IsNullOrWhiteSpace(_href)) return;
+    if (await Session.FormatTextAsync(TextFormat.Link, _href.Trim())) (_linking, _href) = (false, null);
+  }
+
+  private Task OnHrefKeyAsync(KeyboardEventArgs e) => e.Key == "Enter" ? LinkAsync() : Task.CompletedTask;
+
+  private async Task UnlinkAsync()
+  {
+    if (Session is not null && await Session.FormatTextAsync(TextFormat.Link, null)) (_linking, _href) = (false, null);
+  }
+
+  private RenderFragment Choice(OverrideTarget target, IReadOnlyDictionary<string, string> tokens, string token, string name, bool locked) => __builder =>
+  {
+    var values = Session!.OverrideValues(target, token);
+    if (values.Count == 0) return;
+    <select class="cd-ctb__select" title="@name" aria-label="@name" disabled="@locked" value="@(tokens.GetValueOrDefault(token) ?? "")"
+            @onchange="e => Set(token, string.IsNullOrEmpty(e.Value as string) ? null : (string)e.Value!)">
+      <option value="">@name</option>
+      @foreach (var value in values)
+      {
+        <option value="@value">@StudioText.Token(value)</option>
+      }
+    </select>
+  };
+}

@@ -15,13 +15,29 @@
   and redo. The page element is the canvas's root block ("page"), so sections can be dropped between sections.
   Double-click the headline, a Text value of the post, or a heading or text block to edit its text in place: Enter or
   leaving it saves it through Content (Escape cancels). Content decides who may; the other values are edited in Content.
+
+  The toolbar (CanvasToolbar, SEO rollout wave 7a) floats above the selection: a click inside a block picks the node of
+  its display under the pointer, and the toolbar sets that node's (or the block's) overrides in this view; words selected
+  in a rich text value get bold, italic and link. The overrides show here as the page will: node tokens through the
+  display (DisplayBlock), weight, colors and hidden nodes as a small stylesheet (CanvasOverrides.Css). In the edit
+  display mode the block being edited shows its display as edited.
 *@
 
-<div class="cd-designer">
+<div class="cd-designer" @ref="_designer">
   @* The parts with problems in this view, outlined in the error or warning color (the last check's findings). *@
   @if (_marks.Length > 0)
   {
     <style>@_marks</style>
+  }
+  @if (CanvasOverrides.Css(Session?.Current, Session?.ShowHidden ?? true) is { Length: > 0 } looks)
+  {
+    <style>@looks</style>
+  }
+  @if (Session?.EditingDisplay is { } editing)
+  {
+    <p class="cd-banner" role="status">
+      @L["Editing the display {0} of {1}: changes go to its draft and show on every page using it once published.", editing.Key, StudioText.Field(editing.Field)]
+    </p>
   }
   @if (Session is null || Session.Document is null || Session.Views is null)
   {
@@ -55,6 +71,7 @@
     <style>@TextSaving.Css(saving.SavingText)</style>
   }
   @* Double-clicking a content's text starts editing it (the canvas selects it first); typing keeps its lock. *@
+  <CanvasToolbar Session="Session" />
   <div class="mud-canvas cd-canvas" @ref="_host" @ondblclick="() => Session?.StartTextEditAsync(Session.Selected) ?? Task.CompletedTask"
        @oninput="_ => Session?.KeepTextLockAsync(Session.Selected) ?? Task.CompletedTask">
     <div class="mud-canvas__viewport">
@@ -76,6 +93,7 @@
 
 @code {
   private ElementReference _host;
+  private ElementReference _designer;
   private DesignCanvas? _canvas;
   private DotNetObjectReference<CanvasPanel>? _self;
   private PageModel? _page;
@@ -107,20 +125,40 @@
   /// </summary>
   private void StartDisplays()
   {
-    if (_displays is not null) return;
-    _displays = new StudioDisplays(new HttpRenderCatalogSource(HttpClients.CreateClient(HttpClientNames.WebApi)));
+    if (Session is not { } session || (_displays is not null && ReferenceEquals(_displays, session.Displays))) return;
+    if (_displays is not null) _displays.Changed -= OnDisplaysChanged;
+    if (_savedFrom is not null) _savedFrom.DisplaySaved -= OnDisplaySaved;
+    // The session keeps the catalog, so a draft saved from Properties or the toolbar shows here at once.
+    _displays = session.Displays ??= new StudioDisplays(new HttpRenderCatalogSource(HttpClients.CreateClient(HttpClientNames.WebApi)));
     _displays.Changed += OnDisplaysChanged;
+    _savedFrom = session;
+    session.DisplaySaved += OnDisplaySaved;
     _override = ShowBlock;
   }
 
+  private StudioSession? _savedFrom;
+
   private void OnDisplaysChanged() => _ = InvokeAsync(StateHasChanged);
+
+  private void OnDisplaySaved(string field, string key)
+  {
+    if (_displays is { } displays && Session?.Document is { } document) _ = displays.ReloadAsync(document, field, key);
+  }
 
   private RenderFragment? ShowBlock(BlockNode node, bool amp)
   {
-    if (_displays is not { } displays || Session is not { } session
-        || displays.Choose(node.Block, amp, node.Display, _templated) is not { Rendering: BlockRendering.Display, Display: { } display }) return null;
+    if (_displays is not { } displays || Session is not { } session) return null;
+    var part = "content:" + node.Block.Id;
+    // The display being edited shows as edited, even while it is still the field's starter.
+    var editing = !amp && session.EditingDisplay is { } edit && edit.Part == part ? edit : null;
+    string display;
+    if (editing is not null) display = editing.Key;
+    else if (displays.Choose(node.Block, amp, node.Display, _templated) is { Rendering: BlockRendering.Display, Display: { } chosen }) display = chosen;
+    else return null;
     var device = BlockDisplayChoice.DeviceOf(session.View);
     var culture = _page?.Document.Culture;
+    var placement = session.Current is { } current ? DesignEditor.FindPlacement(current, part) : null;
+    var edited = editing?.ToRendered();
     return builder =>
     {
       builder.OpenComponent<DisplayBlock>(0);
@@ -130,6 +168,8 @@
       builder.AddComponentParameter(4, nameof(DisplayBlock.Culture), culture);
       builder.AddComponentParameter(5, nameof(DisplayBlock.Display), display);
       builder.AddComponentParameter(6, nameof(DisplayBlock.Drafts), displays.Drafts);
+      builder.AddComponentParameter(7, nameof(DisplayBlock.Placement), placement);
+      builder.AddComponentParameter(8, nameof(DisplayBlock.Edited), edited);
       builder.SetKey(node.Block.Id);
       builder.CloseComponent();
     };
@@ -166,7 +206,44 @@
   {
     _canvas ??= new DesignCanvas(CreateCanvasAsync, CanvasNow);
     await _canvas.SyncAsync();
+    await PlaceToolbarAsync();
   }
+
+  // ───────────── the toolbar ─────────────
+
+  [Inject] private IJSRuntime JS { get; set; } = default!;
+  private IJSObjectReference? _toolbar;
+  private bool _toolbarMissing;
+
+  /// <summary>Attaches the toolbar's helper once (wwwroot/js/module.js), then places the toolbar on the selection.</summary>
+  private async Task PlaceToolbarAsync()
+  {
+    if (_toolbarMissing || Session is null) return;
+    try
+    {
+      _self ??= DotNetObjectReference.Create(this);
+      _toolbar ??= await JS.InvokeAsync<IJSObjectReference>("contentDesigner.toolbar.attach", _designer, _self);
+      var target = Session.Target;
+      await _toolbar.InvokeVoidAsync("place", target?.Part, target?.Node);
+    }
+    catch (JSException) { _toolbarMissing = true; } // an older host without the helper: Properties still edits everything
+    catch (JSDisconnectedException) { }
+  }
+
+  /// <summary>A click inside a block picked a node of its display (null: the block itself).</summary>
+  [JSInvokable]
+  public Task OnNodePicked(string blockId, string? node, string? role, string? property)
+  {
+    if (Session is null || blockId == DropPlanner.Page) return Task.CompletedTask;
+    return InvokeAsync(() => Session.PickNode(blockId, node, role, property));
+  }
+
+  /// <summary>Words selected in a value of a block, or none (null block).</summary>
+  [JSInvokable]
+  public Task OnTextSelected(string? blockId, string? property, int start, int end, string? text) =>
+    InvokeAsync(() => Session?.SelectText(blockId is null || property is null || string.IsNullOrEmpty(text)
+      ? null
+      : new TextSelection(blockId, property, start, end, text)));
 
   /// <summary>What the canvas should show; null while the panel has no open design. Read anew after every await.</summary>
   private CanvasState? CanvasNow() =>
@@ -233,6 +310,8 @@
     Dispose();
     _links?.Dispose();
     if (_displays is not null) _displays.Changed -= OnDisplaysChanged;
+    if (_savedFrom is not null) _savedFrom.DisplaySaved -= OnDisplaySaved;
+    await MudTailInterop.DisposeHandleAsync(_toolbar);
     if (_canvas is not null) await _canvas.DisposeAsync();
     _self?.Dispose();
   }

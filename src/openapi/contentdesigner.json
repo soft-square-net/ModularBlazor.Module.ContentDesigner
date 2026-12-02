@@ -2628,6 +2628,30 @@
           }
         }
       },
+      "NodeOverride": {
+        "required": [
+          "node"
+        ],
+        "type": "object",
+        "properties": {
+          "node": {
+            "type": "string"
+          },
+          "tokens": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "hidden": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
       "Placement": {
         "required": [
           "part",
@@ -2677,6 +2701,15 @@
               "null",
               "string"
             ]
+          },
+          "nodes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/NodeOverride"
+            }
           }
         }
       },
