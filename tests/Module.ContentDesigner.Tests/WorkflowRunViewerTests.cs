@@ -16,16 +16,16 @@ public class WorkflowRunViewerTests
 
     [Fact]
     public void A_longer_value_than_an_id_is_nothing() =>
-        WorkflowRunViewer.RunInAddress("http://host/s/1?workflowRun=" + new string('a', 65)).ShouldBeNull();
+        WorkflowRunViewer.RunInAddress("http://host/s/1?workflowRun=" + new string('a', 129)).ShouldBeNull();
 
     [Fact]
     public void The_frame_shows_that_run_as_the_viewer_of_this_tenant()
     {
-        var address = WorkflowRunViewer.Address(new Uri("http://gateway:1/"), "acme", "d6a23d089dad27a");
+        var address = WorkflowRunViewer.Address(new Uri("http://gateway:1/"), "acme", "d6a23d089dad27a", "en")!;
 
-        address.AbsoluteUri.ShouldBe("http://gateway:1/studio/elsa/workflows/instances/d6a23d089dad27a/view?tenant=acme&viewer=1");
+        address.AbsoluteUri.ShouldBe("http://gateway:1/studio/elsa/workflows/instances/d6a23d089dad27a/view?tenant=acme&viewer=1&culture=en");
         var frame = WorkflowRunViewer.Frame(address, "Run \"x\"");
-        frame.ShouldContain("tenant=acme&amp;viewer=1\"");
+        frame.ShouldContain("tenant=acme&amp;viewer=1&amp;culture=en\"");
         frame.ShouldContain("title=\"Run &quot;x&quot;\"");
     }
 }

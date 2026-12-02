@@ -339,7 +339,7 @@
     WorkflowRunViewer.RunInAddress(Navigation.Uri) is { } run && Authentication is not null &&
     (await Authentication).User.FindFirst("tenant")?.Value is { Length: > 0 } tenant &&
     HttpClients.CreateClient(soft.square.net.ModularBlazor.Abstractions.HttpClientNames.WebApi).BaseAddress is { } gateway
-      ? WorkflowRunViewer.Address(gateway, tenant, run)
+      ? WorkflowRunViewer.Address(gateway, tenant, run, System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName)
       : null;
 
   /// <summary>One window: the button brings an open one forward, or opens it again after it was closed.</summary>

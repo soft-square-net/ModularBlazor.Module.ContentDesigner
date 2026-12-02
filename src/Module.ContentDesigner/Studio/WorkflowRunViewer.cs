@@ -11,6 +11,19 @@ namespace soft.square.net.Module.ContentDesigner.Studio;
 /// </summary>
 public static partial class WorkflowRunViewer
 {
+    private const string Parameter = "workflowRun=";
+
+    /// <summary>
+    /// Trial: the run id the studio's address names (<c>?workflowRun=...</c>), or null when there is none or it is not
+    /// an id. Until a project stores its run's id, this is where the studio's Workflow button gets it.
+    /// </summary>
+    public static string? RunInAddress(string uri) =>
+        new Uri(uri).Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .FirstOrDefault(pair => pair.StartsWith(Parameter, StringComparison.Ordinal)) is { } found &&
+        RunId().IsMatch(found[Parameter.Length..])
+            ? found[Parameter.Length..]
+            : null;
+
     /// <summary>The viewer's address behind the gateway, or null for a run id that is not one.</summary>
     public static Uri? Address(Uri gateway, string tenant, string run, string language) =>
         RunId().IsMatch(run)
