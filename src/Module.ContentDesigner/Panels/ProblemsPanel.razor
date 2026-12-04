@@ -46,7 +46,7 @@
       }
     </span>
   </div>
-  @if (Session?.Report?.AmpCssBytes is { } css)
+  @if (Session?.Report?.AmpCssBytes is { } css && Session.AmpOffered)
   {
     var limit = Session.Report.AmpCssLimit is > 0 and var l ? l : 75_000;
     var share = Math.Min(1.0, (double)css / limit);
@@ -101,7 +101,8 @@
 </div>
 
 @code {
-  private static readonly string[] Filters = ["", Views.Mobile, Views.Tablet, Views.Desktop, Views.Amp];
+  /// <summary>All, then each view the studio offers (no AMP while the tenant's AMP is off).</summary>
+  private IEnumerable<string> Filters => (Session?.OfferedViews ?? Views.All).Prepend("");
 
   private string _filter = "";
 
@@ -122,6 +123,7 @@
   protected override void OnSessionChanged()
   {
     _problems = Session?.Problems ?? [];
+    if (_filter == Views.Amp && Session?.AmpOffered == false) _filter = "";
     var selected = Session?.Selected;
     if (selected == _seen) return;
     _seen = selected;
@@ -144,10 +146,10 @@
 
   /// <summary>A problem of the whole design (no view) shows under every view; with a part selected, only that part's.</summary>
   private bool Shows(StudioProblem problem) =>
-    (_filter.Length == 0 || problem.View is null || problem.View == _filter) && (SelectedFilter is not { } only || About(problem, only));
+    (Session?.AmpOffered != false || problem.View != Views.Amp) && (_filter.Length == 0 || problem.View is null || problem.View == _filter) && (SelectedFilter is not { } only || About(problem, only));
 
   private int Count(string filter) =>
-    _problems.Count(p => (filter.Length == 0 || p.View is null || p.View == filter) && (SelectedFilter is not { } only || About(p, only)));
+    _problems.Count(p => (Session?.AmpOffered != false || p.View != Views.Amp) && (filter.Length == 0 || p.View is null || p.View == filter) && (SelectedFilter is not { } only || About(p, only)));
 
   /// <summary>The post's content a node belongs to, when it is one of the post's own.</summary>
   private WorkspaceContent? ContentOf(string? nodeId) =>

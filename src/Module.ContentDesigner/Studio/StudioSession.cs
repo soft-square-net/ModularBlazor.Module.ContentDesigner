@@ -54,6 +54,29 @@ public sealed partial class StudioSession
     public bool Dirty => Views is not null && !ReferenceEquals(Views, Saved);
 
     public string View { get; private set; } = Studio.Views.Mobile;
+
+    /// <summary>
+    /// Whether the studio offers the AMP view: the tenant's AMP setting in Module.Seo (<see cref="ReadAmpAsync"/>). True
+    /// until it says otherwise, and when it can't say (not installed, unreachable). Off, the AMP view, its preview, its
+    /// checks and anything that writes to it are not offered; the AMP view as stored is kept and saved as it is.
+    /// </summary>
+    public bool AmpOffered { get; private set; } = true;
+
+    /// <summary>The views the studio offers: all four, or the three web ones while the tenant's AMP is off.</summary>
+    public IReadOnlyList<string> OfferedViews => AmpOffered ? Studio.Views.All : Studio.Views.Web;
+
+    /// <summary>The views a whole-design action (apply a template, check) names: null for all, the web ones while AMP is off.</summary>
+    private List<ViewKind?>? OfferedKinds => AmpOffered ? null : [.. Studio.Views.Web.Select(v => (ViewKind?)Studio.Views.Kind(v))];
+
+    /// <summary>Asks Module.Seo whether the tenant uses AMP; without an answer the AMP view stays offered.</summary>
+    public async Task ReadAmpAsync(ITenantAmp? amp, CancellationToken ct = default)
+    {
+        var offered = amp is null || await amp.AmpAsync(ct) != false;
+        if (offered == AmpOffered) return;
+        AmpOffered = offered;
+        if (!offered && View == Studio.Views.Amp) View = Studio.Views.Mobile;
+        Notify();
+    }
     public string? Selected { get; private set; }
     public string? Culture { get; private set; }
     public string? Direction { get; private set; }
@@ -302,7 +325,7 @@ public sealed partial class StudioSession
 
     public void SelectView(string view)
     {
-        if (View == view) return;
+        if (View == view || (!AmpOffered && view == Studio.Views.Amp)) return;
         View = view;
         Notify();
     }
@@ -485,7 +508,7 @@ public sealed partial class StudioSession
     {
         if (Views is null) return;
         var design = StudioJson.ToApi(Views);
-        var views = allViews ? Studio.Views.All : [View];
+        var views = allViews ? OfferedViews : [View];
         foreach (var view in views)
             await api.SaveBlockAsTemplateAsync(PostId, Studio.Views.Device(view), new SaveBlockRequest
             {
@@ -563,7 +586,7 @@ public sealed partial class StudioSession
         {
             return await RunAsync(async api =>
             {
-                Report = await api.CheckDesignAsync(PostId, new CheckRequest { Design = StudioJson.ToApi(views), Culture = culture });
+                Report = await api.CheckDesignAsync(PostId, new CheckRequest { Design = StudioJson.ToApi(views), Culture = culture, Views = OfferedKinds });
                 (_checkedViews, _checkedCulture) = (views, culture);
             }, toast: false);
         }
@@ -577,7 +600,7 @@ public sealed partial class StudioSession
     public async Task<PreviewDto?> PreviewAsync(bool amp)
     {
         PreviewDto? result = null;
-        if (Views is null) return null;
+        if (Views is null || (amp && !AmpOffered)) return null;
         await RunAsync(async api => result = await api.PreviewDesignAsync(PostId,
             new PreviewRequest { Amp = amp, Culture = Culture, Views = StudioJson.ToApi(Views) }), toast: false);
         return result;
@@ -593,7 +616,7 @@ public sealed partial class StudioSession
             {
                 Version = Design!.Version,
                 TemplateId = templateId,
-                Views = currentViewOnly ? [Studio.Views.Kind(View)] : null
+                Views = currentViewOnly ? [Studio.Views.Kind(View)] : OfferedKinds
             });
             TakeDesign(design, clearHistory: false);
             await _toast(L["Template applied."], "success");

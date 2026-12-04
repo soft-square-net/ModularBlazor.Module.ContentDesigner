@@ -132,7 +132,7 @@
           <PropRow Name="@L["Copy to view"]" Wide="true"
                    Description="@(isRegion ? L["Order, span, hidden and tokens of this region, from the {0} view.", Views.Label(view)].Value : L["Order, span, hidden and tokens of this part, from the {0} view.", Views.Label(view)].Value)">
             <span class="cd-buttons">
-              @foreach (var other in Views.All.Where(v => v != view))
+              @foreach (var other in Session.OfferedViews.Where(v => v != view))
               {
                 <button type="button" class="mud-button-root mud-button-outlined mud-button-small"
                         @onclick="() => Session.Edit(v => DesignEditor.CopyTo(v, view, other, id))">@Views.Label(other)</button>
@@ -249,7 +249,7 @@
         <PropRow Name="@L["Inherit from"]" For="cd-inherit" Description="@L["Show another view's design instead of one of its own."]">
           <select id="cd-inherit" class="cd-pg__input" @onchange="e => Inherit(view, e.Value as string)">
             <option value="">@L["(its own design)"]</option>
-            @foreach (var other in Views.All.Where(v => v != view))
+            @foreach (var other in Session.OfferedViews.Where(v => v != view))
             {
               <option value="@other">@Views.Label(other)</option>
             }
