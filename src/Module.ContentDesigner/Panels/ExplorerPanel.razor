@@ -87,7 +87,7 @@
           <summary class="cd-tree__summary" title="@(inPost ? field.Key : L["{0}: the post has no such block", field.Key].Value)">
             @StudioText.Field(field.Key) <span class="cd-muted"><bdi dir="ltr">@field.Key</bdi></span>
           </summary>
-          @foreach (var byView in field.GroupBy(t => t.View?.ToString() ?? "").OrderBy(g => Views.All.ToList().IndexOf(g.Key)))
+          @foreach (var byView in field.GroupBy(t => t.View?.ToString() ?? "").Where(g => g.Key != Views.Amp || Session.AmpOffered).OrderBy(g => Views.All.ToList().IndexOf(g.Key)))
           {
             <div class="cd-tree__group">
               <span class="cd-tag @(byView.Key == Session.View ? "cd-tag--ok" : "")">@(byView.Key.Length == 0 ? "?" : Views.Label(byView.Key))</span>

@@ -52,7 +52,8 @@
     }
 
     <span class="cd-views" role="tablist" aria-label="@L["Views"]">
-      @foreach (var view in Views.All)
+      @* The AMP view only while the tenant uses AMP (Module.Seo's setting; shown when Module.Seo can't say). *@
+      @foreach (var view in _session?.OfferedViews ?? Views.All)
       {
         var inherits = _session?.Views?[view].InheritsFrom;
         <button type="button" role="tab" aria-selected="@(_session?.View == view)"
@@ -345,7 +346,10 @@
     _seo.PanelSaved += OnSeoPanelSaved;
     PageContext.Set(StudioKeys.Post, postId.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
+    // The AMP view follows the tenant's AMP setting in Module.Seo (asked as the post opens; offered when it can't say).
+    var amp = session.ReadAmpAsync(TenantAmp(await TenantAsync()));
     var opened = await session.OpenAsync();
+    await amp;
     if (_disposed || !ReferenceEquals(_session, session)) return; // nothing to watch for a page that is gone
     if (opened)
     {
@@ -363,6 +367,15 @@
       await _reload.StartAsync(ct);
     }
   }
+
+  /// <summary>Module.Seo's AMP setting through the gateway; null (the AMP view offered) without an HTTP client.</summary>
+  private ITenantAmp? TenantAmp(string? tenant) =>
+    Services.GetService(typeof(IHttpClientFactory)) is IHttpClientFactory clients
+      ? new HttpTenantAmp(clients.CreateClient(HttpClientNames.WebApi), tenant)
+      : null;
+
+  private async Task<string?> TenantAsync() =>
+    Authentication is null ? null : (await Authentication).User.FindFirst("tenant")?.Value;
 
   protected override void OnInitialized()
   {

@@ -3,15 +3,19 @@
 @*
   The pages the server renders from the views as edited (POST .../design/preview): the responsive HTML, and the AMP
   page with its CSS against AMP's limit and the AMP rules it breaks. An issue a block causes names it: click to select
-  it in the AMP view. While a page is shown, it renders again a second after the last edit.
+  it in the AMP view. While a page is shown, it renders again a second after the last edit. The AMP page only while the
+  tenant uses AMP (StudioSession.AmpOffered).
 *@
 
 <div class="cd-panel cd-output">
   <div class="cd-toolbar" role="toolbar" aria-label="@L["Output"]">
     <button type="button" class="mud-button-root mud-button-small @(_amp ? "mud-button-text" : "mud-button-filled mud-button-primary")"
             disabled="@(Session?.Views is null)" @onclick="() => ShowAsync(false)">@L["Responsive HTML"]</button>
-    <button type="button" class="mud-button-root mud-button-small @(_amp ? "mud-button-filled mud-button-primary" : "mud-button-text")"
-            disabled="@(Session?.Views is null)" @onclick="() => ShowAsync(true)">@L["AMP HTML"]</button>
+    @if (Session?.AmpOffered != false)
+    {
+      <button type="button" class="mud-button-root mud-button-small @(_amp ? "mud-button-filled mud-button-primary" : "mud-button-text")"
+              disabled="@(Session?.Views is null)" @onclick="() => ShowAsync(true)">@L["AMP HTML"]</button>
+    }
     @if (_loading)
     {
       <span class="cd-muted" role="status">@L["Rendering…"]</span>
@@ -82,6 +86,13 @@
   /// <summary>Renders again a second after the views last changed, while a page is shown.</summary>
   protected override void OnSessionChanged()
   {
+    if (_amp && Session?.AmpOffered == false)
+    {
+      // The tenant's AMP is off: the AMP page is not offered, so it is not shown either.
+      _amp = _tried = false;
+      _preview = null;
+      return;
+    }
     if (_preview is null || Session?.Views is not { } views || ReferenceEquals(views, _renderedFrom)) return;
     _renderedFrom = views;
     _pending?.Cancel();
