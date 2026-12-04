@@ -40,16 +40,24 @@ public sealed class RenderPublishedHandler(
             var culture = query.Culture ?? post.ServedLanguages.FirstOrDefault() ?? "en";
             // A design that was deleted and made anew counts its versions again: the publication time tells them apart.
             var key = string.Join('|', "contentdesigner-render", tenant.TenantId, query.PublicId, post.PublishedAt.UtcTicks,
-                published.DesignVersion, published.PublishedAt.UtcTicks, culture, query.Amp ? "amp" : "web", Fingerprint(post));
+                published.DesignVersion, published.PublishedAt.UtcTicks, culture, query.Amp ? "amp" : "web", published.Views.Format ?? "", Fingerprint(post));
             if (cache.TryGetValue(key, out RenderedHtml? hit) && hit is not null) return hit;
 
-            var page = await workbench.RenderPublishedAsync(published, post, query.Amp, culture, ct);
-            var html = new RenderedHtml(page.Html);
+            // A design that names a format is the post rendered through that page display (Content renders displays);
+            // its own arrangement is kept for when the format is cleared.
+            RenderedHtml html;
+            if (published.Views.Format is { } format)
+            {
+                if (await content.RenderPublishedAsync(query.PublicId, format, query.Amp, culture, ct) is not { } formatted)
+                    return Result<RenderedHtml>.NotFound($"Post {query.PublicId} is not published.");
+                html = new RenderedHtml(formatted);
+            }
+            else html = new RenderedHtml((await workbench.RenderPublishedAsync(published, post, query.Amp, culture, ct)).Html);
             if (options.Value.RenderCacheMinutes > 0)
                 cache.Set(key, html, new MemoryCacheEntryOptions
                 {
                     AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(options.Value.RenderCacheMinutes),
-                    Size = page.Html.Length
+                    Size = html.Html.Length
                 });
             return html;
         });

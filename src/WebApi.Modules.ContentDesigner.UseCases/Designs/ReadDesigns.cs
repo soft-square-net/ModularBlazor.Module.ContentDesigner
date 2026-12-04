@@ -79,6 +79,11 @@ public sealed class PreviewDesignHandler(IReadRepository<PostDesign> designs, IC
 
             if (await content.GetPostAsync(query.PostId, ct) is not { } post)
                 return Result<PreviewDto>.NotFound(DesignResults.NoPost(query.PostId));
+            // A design that names a format shows the post through that page display (Content renders it, as the caller).
+            if (views.Format is { } format)
+                return await content.RenderPostAsync(query.PostId, format, query.Amp, query.Culture, ct) is { } formatted
+                    ? new PreviewDto(formatted, query.Amp, 0, [])
+                    : Result<PreviewDto>.NotFound(DesignResults.NoPost(query.PostId));
             var page = await workbench.RenderDraftAsync(views, post, query.Amp, query.Culture, ct);
             return new PreviewDto(page.Html, page.Amp, page.CssBytes, page.AmpIssues);
         });

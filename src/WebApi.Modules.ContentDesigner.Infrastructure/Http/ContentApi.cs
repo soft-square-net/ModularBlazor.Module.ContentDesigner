@@ -72,6 +72,22 @@ public sealed class ContentApi(Gateway gateway) : IContentApi
             post.ServedLanguages ?? [], schema.Id, post.CanonicalPath);
     }
 
+    public Task<string?> RenderPublishedAsync(string publicId, string display, bool amp, string? culture, CancellationToken ct) =>
+        RenderAsync($"/api/content/public/{Uri.EscapeDataString(publicId)}/render", display, amp, culture, ct);
+
+    public Task<string?> RenderPostAsync(int postId, string display, bool amp, string? culture, CancellationToken ct) =>
+        RenderAsync($"/api/content/posts/{postId}/render", display, amp, culture, ct);
+
+    private async Task<string?> RenderAsync(string route, string display, bool amp, string? culture, CancellationToken ct)
+    {
+        var path = route + $"?display={Uri.EscapeDataString(display)}"
+            + (amp ? "&device=amp" : "") + (culture is { Length: > 0 } ? $"&culture={Uri.EscapeDataString(culture)}" : "");
+        using var response = await gateway.SendAsync(Service, HttpMethod.Get, path, null, ct);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
+        if (!response.IsSuccessStatusCode) throw await Gateway.FailureAsync(Service, response, ct);
+        return await response.Content.ReadAsStringAsync(ct);
+    }
+
     public async Task<FeedPage> GetPostEventsAsync(int postId, long after, CancellationToken ct)
     {
         var page = await Gateway.ReadAsync<FeedPageWire>(Service,

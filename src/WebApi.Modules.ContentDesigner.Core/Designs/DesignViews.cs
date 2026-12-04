@@ -6,6 +6,14 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Core.Designs;
 /// </summary>
 public sealed record DesignViews(ViewDesign Mobile, ViewDesign Tablet, ViewDesign Desktop, ViewDesign Amp)
 {
+    /// <summary>
+    /// The format the post is shown in (<see cref="PostFormats"/>: a page display of its kind, <c>full</c> or
+    /// <c>full-…</c>), or null: the post shows its own arrangement (the four views). The studio's Formats panel sets it
+    /// (one undo step); a published design that names one is rendered through that display. The views are kept, so
+    /// clearing it brings the arrangement back.
+    /// </summary>
+    public string? Format { get; init; }
+
     /// <summary>The starter section on Mobile; Tablet and Desktop inherit it, and so does AMP.</summary>
     public static DesignViews Starter { get; } = new(
         ViewDesign.Starter,
@@ -56,7 +64,10 @@ public sealed record DesignViews(ViewDesign Mobile, ViewDesign Tablet, ViewDesig
             Mobile.Checked("The mobile view"),
             Tablet.Checked("The tablet view"),
             Desktop.Checked("The desktop view"),
-            Amp.Checked("The AMP view"));
+            Amp.Checked("The AMP view"))
+        {
+            Format = PostFormats.Checked(Format)
+        };
         foreach (var view in ViewKinds.All)
         {
             if (views[view].InheritsFrom == view) throw new DomainException($"The {view.Key()} view cannot inherit from itself.");

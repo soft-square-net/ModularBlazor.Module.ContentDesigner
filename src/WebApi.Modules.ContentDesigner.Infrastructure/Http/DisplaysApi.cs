@@ -21,6 +21,25 @@ public sealed class DisplaysApi(Gateway gateway) : IDisplaysApi
         return wire?.Version;
     }
 
+    private sealed record SummaryWire(string Key, Dictionary<string, string>? Title, int LatestRevision);
+
+    public async Task<IReadOnlyList<DisplayInfo>> ListAsync(string field, CancellationToken ct)
+    {
+        try
+        {
+            using var response = await gateway.SendAsync(Service, HttpMethod.Get,
+                $"/api/dynamicfields/fields/{Uri.EscapeDataString(field)}/displays", null, ct);
+            if (!response.IsSuccessStatusCode) return [];
+            var items = await response.Content.ReadFromJsonAsync<List<SummaryWire>>(Gateway.Json, ct) ?? [];
+            return [.. items.Where(i => i.Key is { Length: > 0 })
+                .Select(i => new DisplayInfo(i.Key, i.Title ?? new Dictionary<string, string>(), i.LatestRevision > 0))];
+        }
+        catch (HttpRequestException)
+        {
+            return [];
+        }
+    }
+
     public async Task SaveDraftAsync(string field, string key, int version, DisplayDraftSpec draft, CancellationToken ct)
     {
         var body = new { version, draft = new { title = draft.Title, trees = draft.Trees, fits = draft.Fits } };

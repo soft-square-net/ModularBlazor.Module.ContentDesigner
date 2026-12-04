@@ -443,6 +443,23 @@ language (`Accept-Language`; without one, the platform's default, Arabic), from
 messages that Content, DynamicFields or another service wrote show as they sent them. A few technical refusals that
 the studio does not provoke stay in English. Tests fail when a text has no Arabic.
 
+### The Formats panel (Personalized Formatter)
+
+A **format** is a DynamicFields page display of the post's kind: `full` is **Standard**, every other one is keyed
+`full-…` (the starter library has `full-visual`, `full-skim`, `full-long-read` and `full-listen`; a tenant may add its own).
+All show the same values and SEO roles in the post's reading order, so every format is the same page for search engines.
+
+- `GET /posts/{postId}/formats?device=mobile|tablet|desktop` (`contentdesigner.read`) ranks the starter formats and the
+  tenant's own `full-…` displays for the post: a score from 0 to 1 and the reasons (codes with numbers, translated by the
+  client). The scores come from explainable rules over the post's features (kind, categories, words, images, galleries,
+  videos, audio, sections; counts only, no text) and the device (`FormatScorer`). Standard is the baseline the others
+  must beat; a tenant's own format scores just under it. The trained ranker of a later phase replaces the weights per tenant.
+- The studio's **Formats** panel (right) lists them for the current view's device, with **Preview** (the post through
+  that display, from Content's render) and **Apply**. Applying sets the draft's `format` (one undo step, saved with the
+  draft, published with Publish); **Use my arrangement** clears it. The four views are kept either way.
+- A published design with a `format` is rendered by Content (`GET /public/{publicId}/render?display=`), on the canonical
+  and the AMP route alike, and cached like any page (the format is part of the key). Previews and the Output pane do the same.
+
 ### The canvas toolbar and overrides
 
 SEO rollout wave 7a. The display is the shared design; a placement **overrides** its look on one page, per view.
