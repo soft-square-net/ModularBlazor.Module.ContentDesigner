@@ -59,6 +59,9 @@ public sealed record DView(IReadOnlyList<DRegion>? Regions = null, IReadOnlyList
 /// <summary>The four views.</summary>
 public sealed record DViews(DView Mobile, DView Tablet, DView Desktop, DView Amp)
 {
+    /// <summary>The format the post is shown in (a page display, <c>full</c> or <c>full-…</c>), or null: this arrangement.</summary>
+    public string? Format { get; init; }
+
     public DView this[string view] => view switch
     {
         Views.Mobile => Mobile,
@@ -175,7 +178,7 @@ public static class StudioJson
             view.AllPlacements.Any(p => p.Part == DesignEditor.LegacyItems)
                 ? view with { Placements = [.. view.AllPlacements.Select(p => p.Part == DesignEditor.LegacyItems ? p with { Part = DesignEditor.Body } : p)] }
                 : view;
-        return new DViews(View(views.Mobile), View(views.Tablet), View(views.Desktop), View(views.Amp));
+        return new DViews(View(views.Mobile), View(views.Tablet), View(views.Desktop), View(views.Amp)) { Format = views.Format };
     }
 
     public static DesignViews ToApi(DViews views) => Convert<DesignViews>(views);

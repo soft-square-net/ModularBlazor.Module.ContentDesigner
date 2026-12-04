@@ -142,6 +142,19 @@ public interface IContentApi
     /// <summary>The published post in a culture, or null when it is not published.</summary>
     Task<PublishedPost?> GetPublishedAsync(string publicId, string? culture, CancellationToken ct);
 
+    /// <summary>
+    /// The published post rendered through one of its kind's displays (Content's anonymous
+    /// <c>GET /public/{publicId}/render?display=&amp;device=&amp;culture=</c>): a whole HTML document, or null when it is not
+    /// published. Used for a design that names a format (<see cref="DesignViews.Format"/>).
+    /// </summary>
+    Task<string?> RenderPublishedAsync(string publicId, string display, bool amp, string? culture, CancellationToken ct);
+
+    /// <summary>
+    /// The post's working copy rendered through one of its kind's displays, as the caller (Content's
+    /// <c>GET /posts/{id}/render?display=&amp;device=&amp;culture=</c>): a whole HTML document, or null when the post is not there.
+    /// </summary>
+    Task<string?> RenderPostAsync(int postId, string display, bool amp, string? culture, CancellationToken ct);
+
     /// <summary>The post's change feed after an event id (hot reload).</summary>
     Task<FeedPage> GetPostEventsAsync(int postId, long after, CancellationToken ct);
 

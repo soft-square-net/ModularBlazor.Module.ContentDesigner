@@ -1,0 +1,188 @@
+@inherits StudioPanelBase
+@*
+  The Personalized Formatter: the formats the post can be shown in (page displays of its kind: full, full-…), ranked for
+  the current view's device, with the reasons. Preview shows the post in a format; Apply makes it the post's page (one
+  undo step, saved with the draft, published with Publish); "Use my arrangement" goes back to the four views.
+*@
+
+<div class="cd-panel cd-formats" dir="@Dir">
+  <div class="cd-formats-head">
+    <span>@L["Ranked for {0}", DeviceLabel(_device)]</span>
+    <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small"
+            disabled="@(_loading || Session is null)" @onclick="LoadAsync">@L["Refresh"]</button>
+  </div>
+
+  @if (Session?.Views?.Format is { } current)
+  {
+    <p class="cd-formats-current" role="status">
+      @L["This post is shown in the {0} format.", TitleOf(current, null)]
+      <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small"
+              disabled="@(Session.Locked)" @onclick="() => Apply(null)">@L["Use my arrangement"]</button>
+    </p>
+  }
+
+  @if (_loading && _suggestions is null)
+  {
+    <p class="cd-empty">@L["Scoring the formats…"]</p>
+  }
+  else if (_suggestions is null)
+  {
+    <p class="cd-empty">@(Session?.Error ?? L["The formats could not be read."])</p>
+  }
+  else
+  {
+    <ol class="cd-formats-list">
+      @foreach (var item in _suggestions.Items)
+      {
+        var applied = Session?.Views?.Format == item.Key;
+        <li class="cd-format @(applied ? "is-applied" : "")" @key="item.Key">
+          <div class="cd-format-title">
+            <strong>@TitleOf(item.Key, item.Title)</strong>
+            @if (ReferenceEquals(item, _suggestions.Items[0]))
+            {
+              <span class="cd-format-badge">@L["Best fit"]</span>
+            }
+            @if (!item.Starter)
+            {
+              <span class="cd-format-badge is-muted">@L["Your format"]</span>
+            }
+          </div>
+          <div class="cd-format-score" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@Percent(item.Score)"
+               aria-label="@L["Fit"]">
+            <span style="inline-size: @(Percent(item.Score))%"></span>
+          </div>
+          <ul class="cd-format-reasons">
+            @foreach (var reason in item.Reasons)
+            {
+              <li>@ReasonText(reason)</li>
+            }
+          </ul>
+          <div class="cd-format-actions">
+            <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small"
+                    disabled="@_previewing" @onclick="() => PreviewAsync(item.Key)">@L["Preview"]</button>
+            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small"
+                    disabled="@(applied || Session is null || Session.Locked)" @onclick="() => Apply(item.Key)">
+              @(applied ? L["Applied"] : L["Apply"])
+            </button>
+          </div>
+        </li>
+      }
+    </ol>
+  }
+
+  @if (_preview is not null)
+  {
+    <div class="cd-formats-preview">
+      <div class="cd-formats-head">
+        <span>@L["Preview: {0}", TitleOf(_previewKey!, null)]</span>
+        <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="ClosePreview">@L["Close"]</button>
+      </div>
+      <iframe title="@L["Preview"]" sandbox="" srcdoc="@_preview"></iframe>
+    </div>
+  }
+</div>
+
+@code {
+  private FormatSuggestions? _suggestions;
+  private bool _loading;
+  private bool _previewing;
+  private string? _preview;
+  private string? _previewKey;
+  private string _device = "mobile";
+
+  private string Dir => Session?.Direction ?? "auto";
+
+  protected override void OnSessionAttached() => _ = LoadAsync();
+
+  protected override void OnSessionChanged()
+  {
+    if (Session is not null && Session.FormatDevice != _device && !_loading) _ = LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (Session is null) return;
+    _loading = true;
+    _device = Session.FormatDevice;
+    StateHasChanged();
+    try { _suggestions = await Session.SuggestFormatsAsync(); }
+    finally
+    {
+      _loading = false;
+      await InvokeAsync(StateHasChanged);
+    }
+  }
+
+  private async Task PreviewAsync(string key)
+  {
+    if (Session is null) return;
+    _previewing = true;
+    _previewKey = key;
+    try { _preview = (await Session.PreviewFormatAsync(key))?.Html; }
+    finally
+    {
+      _previewing = false;
+      await InvokeAsync(StateHasChanged);
+    }
+  }
+
+  private void ClosePreview()
+  {
+    _preview = null;
+    _previewKey = null;
+  }
+
+  private void Apply(string? key) => Session?.ApplyFormat(key);
+
+  private static int Percent(double score) => (int)Math.Round(Math.Clamp(score, 0, 1) * 100);
+
+  private string DeviceLabel(string device) => device switch
+  {
+    "desktop" => L["desktop"],
+    "tablet" => L["tablet"],
+    _ => L["mobile"]
+  };
+
+  /// <summary>A format's title: the tenant display's in the UI language, else the starter format's.</summary>
+  private string TitleOf(string key, IDictionary<string, string>? title)
+  {
+    var culture = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+    if (title is not null && (title.TryGetValue(culture, out var t) || title.TryGetValue("ar", out t) || title.TryGetValue("en", out t)) && t is { Length: > 0 })
+      return t;
+    return key switch
+    {
+      "full" => L["Standard"],
+      "full-visual" => L["Visual"],
+      "full-skim" => L["Skim"],
+      "full-long-read" => L["Long read"],
+      "full-listen" => L["Listen"],
+      _ => key
+    };
+  }
+
+  private string ReasonText(FormatReason reason)
+  {
+    int Arg(string name) => reason.Args is { } args && args.TryGetValue(name, out var v) ? v : 0;
+    return reason.Code switch
+    {
+      "baseline" => L["The post as designed; other formats must beat it."],
+      "media" => L["{0} images and videos.", Arg("count")],
+      "no-media" => L["Little media to show."],
+      "galleries" => L["{0} galleries.", Arg("count")],
+      "visual-kind" => L["A visual kind of post."],
+      "lead-video" => L["It leads with a video."],
+      "long" => L["Long: {0} words.", Arg("words")],
+      "not-long" => L["Not long: {0} words.", Arg("words")],
+      "medium" => L["{0} words: quick to skim.", Arg("words")],
+      "short" => L["Short: {0} words.", Arg("words")],
+      "mobile" => L["Read on a phone."],
+      "news-kind" => L["News is often skimmed."],
+      "sections" => L["{0} sections.", Arg("count")],
+      "long-kind" => L["A kind made for long reading."],
+      "audio" => L["{0} audio recordings.", Arg("count")],
+      "no-audio" => L["No audio in the post."],
+      "custom" => L["Your tenant's own format."],
+      _ => reason.Code
+    };
+  }
+}

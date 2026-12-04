@@ -1070,6 +1070,46 @@
         }
       }
     },
+    "/api/contentdesigner/posts/{postId}/formats": {
+      "get": {
+        "tags": [
+          "Designs"
+        ],
+        "summary": "The formats a post can be shown in, ranked for a device, with the reasons.",
+        "operationId": "ContentDesigner_SuggestFormats",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "device",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormatSuggestions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/contentdesigner/document-templates": {
       "get": {
         "tags": [
@@ -1553,6 +1593,58 @@
         }
       }
     },
+    "/api/contentdesigner/block-templates/migrate-to-displays": {
+      "post": {
+        "tags": [
+          "Templates"
+        ],
+        "summary": "The one-time migration of block templates into DynamicFields display drafts (or one placement's overrides); idempotent. dryRun=true only reports. Writing drafts needs dynamicfields.displays.",
+        "operationId": "ContentDesigner_MigrateBlockTemplates",
+        "parameters": [
+          {
+            "name": "dryRun",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlockTemplateMigrationReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contentdesigner/block-templates/migrate-to-displays/revert": {
+      "post": {
+        "tags": [
+          "Templates"
+        ],
+        "summary": "Undo the block template migration: placements it changed (and not changed since) go back; the display drafts stay in DynamicFields.",
+        "operationId": "ContentDesigner_RevertBlockTemplateMigration",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlockTemplateMigrationReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/contentdesigner/render/{publicId}": {
       "get": {
         "tags": [
@@ -1622,58 +1714,6 @@
               "text/html": {
                 "schema": {
                   "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/contentdesigner/block-templates/migrate-to-displays": {
-      "post": {
-        "tags": [
-          "Templates"
-        ],
-        "summary": "The one-time migration of block templates into DynamicFields display drafts (or one placement's overrides); idempotent. dryRun=true only reports. Writing drafts needs dynamicfields.displays.",
-        "operationId": "ContentDesigner_MigrateBlockTemplates",
-        "parameters": [
-          {
-            "name": "dryRun",
-            "in": "query",
-            "schema": {
-              "type": "boolean",
-              "default": false
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BlockTemplateMigrationReport"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/contentdesigner/block-templates/migrate-to-displays/revert": {
-      "post": {
-        "tags": [
-          "Templates"
-        ],
-        "summary": "Undo the block template migration: placements it changed (and not changed since) go back; the display drafts stay in DynamicFields.",
-        "operationId": "ContentDesigner_RevertBlockTemplateMigration",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BlockTemplateMigrationReport"
                 }
               }
             }
@@ -1903,6 +1943,71 @@
             }
           },
           "content": { }
+        }
+      },
+      "BlockTemplateMigrationItem": {
+        "required": [
+          "templateId",
+          "name",
+          "fieldKey",
+          "outcome",
+          "display",
+          "placements"
+        ],
+        "type": "object",
+        "properties": {
+          "templateId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "fieldKey": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "display": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "placements": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "BlockTemplateMigrationReport": {
+        "required": [
+          "dryRun",
+          "placementsChanged",
+          "templates"
+        ],
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "type": "boolean"
+          },
+          "placementsChanged": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "templates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlockTemplateMigrationItem"
+            }
+          }
         }
       },
       "CheckRequest": {
@@ -2200,6 +2305,12 @@
           },
           "amp": {
             "$ref": "#/components/schemas/ViewDesign"
+          },
+          "format": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -2429,6 +2540,106 @@
           "lookup": { }
         }
       },
+      "FormatReason": {
+        "required": [
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "args": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        }
+      },
+      "FormatSuggestion": {
+        "required": [
+          "key",
+          "title",
+          "score",
+          "reasons",
+          "starter",
+          "published"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "score": {
+            "type": "number",
+            "format": "double"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FormatReason"
+            }
+          },
+          "starter": {
+            "type": "boolean"
+          },
+          "published": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FormatSuggestions": {
+        "required": [
+          "postId",
+          "kind",
+          "device",
+          "features",
+          "items",
+          "current"
+        ],
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "device": {
+            "type": "string"
+          },
+          "features": {
+            "$ref": "#/components/schemas/PostFeatures"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FormatSuggestion"
+            }
+          },
+          "current": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "JsonElement": { },
       "LibraryContent": {
         "required": [
@@ -2616,18 +2827,6 @@
           }
         }
       },
-      "OpenRequest": {
-        "type": "object",
-        "properties": {
-          "templateId": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "int32"
-          }
-        }
-      },
       "NodeOverride": {
         "required": [
           "node"
@@ -2649,6 +2848,18 @@
           "hidden": {
             "type": "boolean",
             "default": false
+          }
+        }
+      },
+      "OpenRequest": {
+        "type": "object",
+        "properties": {
+          "templateId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -2786,6 +2997,83 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "PostFeatures": {
+        "required": [
+          "kind",
+          "categories",
+          "words",
+          "images",
+          "galleries",
+          "galleryImages",
+          "videos",
+          "audios",
+          "quotes",
+          "sections",
+          "headings",
+          "hasLeadVideo"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "words": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "images": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "galleries": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "galleryImages": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "videos": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "audios": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quotes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sections": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "headings": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hasLeadVideo": {
+            "type": "boolean"
+          },
+          "mediaWeight": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kindName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -3870,70 +4158,6 @@
               "null",
               "string"
             ]
-          }
-        }
-      },
-      "BlockTemplateMigrationItem": {
-        "required": [
-          "templateId",
-          "name",
-          "fieldKey",
-          "outcome",
-          "placements"
-        ],
-        "type": "object",
-        "properties": {
-          "templateId": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "name": {
-            "type": "string"
-          },
-          "fieldKey": {
-            "type": "string"
-          },
-          "outcome": {
-            "type": "string"
-          },
-          "display": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "placements": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "note": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        }
-      },
-      "BlockTemplateMigrationReport": {
-        "required": [
-          "dryRun",
-          "placementsChanged",
-          "templates"
-        ],
-        "type": "object",
-        "properties": {
-          "dryRun": {
-            "type": "boolean"
-          },
-          "placementsChanged": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "templates": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BlockTemplateMigrationItem"
-            }
           }
         }
       }

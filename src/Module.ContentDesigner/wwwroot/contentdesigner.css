@@ -344,3 +344,19 @@ select.cd-pg__input option { background: var(--mud-palette-surface); color: var(
 .cd-pg__desc { flex: none; min-height: 3.6em; max-height: 8em; overflow: auto; padding: 4px 8px; border-block-start: 1px solid var(--mud-palette-lines-default);
   background: var(--mud-palette-background-gray, var(--mud-palette-background)); }
 .cd-pg__desc p { margin: 2px 0 0; color: var(--mud-palette-text-secondary); }
+
+/* The Formats panel (Personalized Formatter). Logical properties: the same in RTL. */
+.cd-formats-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--mud-palette-text-secondary); }
+.cd-formats-current { margin: 0; padding: 6px 8px; border-radius: 6px; background: var(--mud-palette-primary-hover, rgba(0,0,0,.04)); }
+.cd-formats-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.cd-format { border: 1px solid var(--mud-palette-lines-default); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.cd-format.is-applied { border-color: var(--mud-palette-primary); }
+.cd-format-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cd-format-badge { font-size: .75rem; padding-inline: 6px; border-radius: 999px; background: var(--mud-palette-primary); color: var(--mud-palette-primary-text); }
+.cd-format-badge.is-muted { background: var(--mud-palette-action-default-hover); color: var(--mud-palette-text-secondary); }
+.cd-format-score { block-size: 6px; border-radius: 3px; background: var(--mud-palette-action-default-hover); overflow: hidden; }
+.cd-format-score > span { display: block; block-size: 100%; background: var(--mud-palette-primary); }
+.cd-format-reasons { margin: 0; padding-inline-start: 18px; color: var(--mud-palette-text-secondary); }
+.cd-format-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.cd-formats-preview { display: flex; flex-direction: column; gap: 4px; }
+.cd-formats-preview iframe { inline-size: 100%; block-size: 420px; border: 1px solid var(--mud-palette-lines-default); border-radius: 6px; background: #fff; }
