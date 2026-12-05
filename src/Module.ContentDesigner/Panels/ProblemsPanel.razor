@@ -4,7 +4,8 @@
   The checks of the views as edited (POST .../design/check with the unsaved views): the design rules, DynamicFields'
   validation, the JSON-LD essentials and the AMP page (each AMP issue a block causes names that block). Errors block
   publishing; warnings do not. What Content refused a step with (its validation: the feed, live, and 422 answers) shows
-  here too, joined with the check's finding of the same node. A problem that names a placement or a region selects it, in its view.
+  here too, joined with the check's finding of the same node. A content whose values are being changed is checked while
+  they are typed (E4): what it finds replaces that node's findings of the last Check, tagged "Not saved yet". A problem that names a placement or a region selects it, in its view.
   Selecting a part with problems elsewhere (the canvas, Structure) keeps the list to that part's problems until "Show all". Filter by view;
   the AMP page's CSS shows against AMP's limit. An edit (or a culture change) after a Check marks the report out of date.
 *@
@@ -74,6 +75,10 @@
               @if (problem.Refusal is { } refusal)
               {
                 <span class="cd-tag cd-tag--warn">@(refusal.Action is { } action ? L["Content refused: {0}", action] : L["Content refused"])</span>
+              }
+              @if (Session.IsUnsaved(problem))
+              {
+                <span class="cd-tag">@L["Not saved yet"]</span>
               }
               <span class="cd-tag">@(problem.View is { } v ? Views.Label(v) : L["all views"].Value)</span>
               <span class="cd-muted"><bdi dir="ltr">@problem.Code</bdi></span>

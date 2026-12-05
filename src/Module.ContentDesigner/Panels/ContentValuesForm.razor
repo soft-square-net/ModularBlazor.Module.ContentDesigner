@@ -1,6 +1,7 @@
 @using soft.square.net.ModularBlazor.Abstractions.Lookups
 @inject IModuleDialogs Dialogs
 @inject IJSRuntime JS
+@implements IDisposable
 @*
   The Properties panel's "Content" category (first in its property grid): the selected content's values, a row per value
   of its field (DynamicFields), the input filling the value column; long text and lists take the whole row. Text, numbers, dates and options are typed; Asset, Keyword and Term values open their module's picker;
@@ -97,6 +98,7 @@
             <div class="cd-pg__item">
               <input class="cd-pg__input" type="@InputType(value.Kind)" step="@Step(value.Kind)" maxlength="@def.Form?.MaxLength" dir="auto"
                      value="@value.Items[index]" disabled="@closed" aria-label="@def.Label"
+                     @oninput="e => { if (Typed(value.Kind)) value.Items[index] = e.Value?.ToString() ?? string.Empty; }"
                      @onchange="e => value.Items[index] = e.Value?.ToString() ?? string.Empty" />
               <button type="button" class="cd-pg__ellipsis" aria-label="@L["Remove"]" title="@L["Remove"]" disabled="@closed"
                       @onclick="() => value.Items.RemoveAt(index)">✕</button>
@@ -107,12 +109,14 @@
         else if (value.Kind == "RichText")
         {
           <textarea id="@id" class="cd-pg__input cd-pg__textarea" rows="4" maxlength="@def.Form?.MaxLength" dir="auto" disabled="@(ReadOnly || NoRichText)"
-                    @bind="value.Value"></textarea>
+                    @bind="value.Value" @bind:event="oninput"></textarea>
         }
         else
         {
           <input id="@id" class="cd-pg__input" type="@InputType(value.Kind)" step="@Step(value.Kind)" maxlength="@def.Form?.MaxLength"
-                 min="@def.Form?.Minimum" max="@def.Form?.Maximum" dir="auto" disabled="@ReadOnly" @bind="value.Value" />
+                 min="@def.Form?.Minimum" max="@def.Form?.Maximum" dir="auto" disabled="@ReadOnly" value="@value.Value"
+                 @oninput="e => { if (Typed(value.Kind)) value.Value = e.Value?.ToString() ?? string.Empty; }"
+                 @onchange="e => value.Value = e.Value?.ToString() ?? string.Empty" />
         }
         @if (value.Kind == "RichText" && Session.RichTextOf(ContentId) is var level && level != "full")
         {
@@ -155,6 +159,8 @@
 
   private readonly string _uid = Guid.NewGuid().ToString("N")[..6];
   private ContentValues? _form;
+  private string _loadedJson = "";
+  private string _checkedJson = "";
   private RenderDocument? _loadedFrom;
   private bool _saving;
   private string? _message;
@@ -174,13 +180,32 @@
   /// <summary>A finding's "go to" (the SEO panel) asked for one of this content's values: its input gets the focus.</summary>
   protected override async Task OnAfterRenderAsync(bool firstRender)
   {
+    CheckTyped();
     if (_form is null || Session.TakeFocusValue(ContentId) is not { } key) return;
     try { await JS.InvokeAsync<bool>("contentDesigner.focusValue", $"cd-value-{_uid}-{key}"); }
     catch (JSException) { } // the helper is not loaded (an older host): the content is still selected
   }
 
+  /// <summary>E4: the values typed or picked changed (or went back): the studio checks them when they rest.</summary>
+  private void CheckTyped()
+  {
+    if (_form is not { } form || ReadOnly) return;
+    var values = form.ToJson();
+    var json = values.ToJsonString();
+    if (json == _checkedJson) return;
+    _checkedJson = json;
+    if (json == _loadedJson) Session.DropDraftCheck(form.ContentId);
+    else _ = Session.CheckValuesAsync(form.ContentId, JsonSerializer.SerializeToElement(values));
+  }
+
+  public void Dispose()
+  {
+    if (_form is { } form) Session.DropDraftCheck(form.ContentId);
+  }
+
   private void Load()
   {
+    if (_form is { } previous) Session.DropDraftCheck(previous.ContentId);
     _message = null;
     _loadedFrom = Session.Document;
     var content = Session.Workspace?.Contents.FirstOrDefault(c => c.ContentId == ContentId);
@@ -191,6 +216,7 @@
     }
     var values = StudioThumbs.Block(document, ContentId)?.Content ?? default;
     _form = ContentValues.Load(ContentId, content.FieldKey, content.FieldVersion, [.. defs], values);
+    _loadedJson = _checkedJson = _form.ToJson().ToJsonString();
   }
 
   private string? Issue(string key) =>
@@ -312,6 +338,9 @@
     value.Items.Remove(option);
     if (on) value.Items.Add(option);
   }
+
+  /// <summary>Kinds taken while typed. A half-typed number or date reads as empty, so those wait to be committed.</summary>
+  private static bool Typed(string kind) => InputType(kind) is "text" or "url";
 
   private static string InputType(string kind) => kind switch
   {

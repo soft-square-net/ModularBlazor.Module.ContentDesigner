@@ -93,6 +93,7 @@ header or the token's tenant). Edits send the `version` they read and get 409 if
 | `GET /units` | `read` | The Organization units' names, for filters (empty without Organization) |
 | `GET /posts/{postId}/events?after=` | `read` | The post's change feed in Content, after an event id (the studio's hot reload) |
 | `POST /posts/{postId}/design/check` `{ views?, culture?, design? }` | `read` | The checks: errors and warnings, per view, the JSON-LD and the AMP CSS size; of the unsaved views when `design` is sent. An AMP issue a block causes names its placement |
+| `POST /check-node` `{ field, fieldVersion, content, style?, nodeId? }` | `read` | One content's values that are not saved yet, checked by DynamicFields (`validate-node`): `{ problems }` as the `content` findings of a check. Nothing is read from the post or stored. 404 for a field version that is not published ([Checks while typing](#checks-while-typing-e4)) |
 | `POST /posts/{postId}/design/preview` `{ amp, culture?, views? }` | `read` | The draft, or unsaved views, as the page or the AMP page (with its AMP issues) |
 | `POST /posts/{postId}/design/publish` `{ version, culture? }` | `publish` | Publish once the checks pass; 409 lists the errors. Also 409 or 503 when the [newsroom workflow](#publishing-and-the-newsroom-workflow) does not let it |
 | `POST /posts/{postId}/design/unpublish` `{ version }` | `publish` | Take the published design down |
@@ -676,6 +677,25 @@ through Content (`PUT /posts/{postId}/contents/{contentId}/values`, one revision
 - Content's refusals show beside the values, and in Problems.
 - Without DynamicFields' panel (an older DynamicFields), the studio's own values form shows instead.
 - The contract is described in DynamicFields' `docs/hosting-the-editor.md`.
+
+#### Checks while typing (E4)
+
+Problems and the canvas marks follow the values you are changing, without a whole **Check**.
+
+- **When.** In Properties, a short moment after you stop typing or after you pick a value. Before every save: Apply,
+  the editor dialog's answer, and a text edited in place.
+- **What.** DynamicFields checks that one content against its field version (`POST /check-node`, which calls its
+  `validate-node`). What it finds takes the place of the last Check's findings *from DynamicFields* for that content.
+  Design findings and Content's refusals stay as they are.
+- **Not saved yet.** Findings of values you have not saved carry that tag. They go when you cancel, when the content
+  changes in Content, or when you select something else. A whole Check keeps them.
+- **Advice only.** The check never stops a save: Content decides. If it cannot be made (DynamicFields unreachable, or
+  you may not read fields) nothing is shown, and the save and the next Check still report what is wrong.
+- **Needs.** Typing in DynamicFields' inline editor is followed when DynamicFields sets `dynamicfields.node.draft`.
+  An older DynamicFields is still checked before each save. The studio's own form is followed in any case; numbers and
+  dates are taken when committed.
+- **Not covered.** The post's own values (headline and the other root values) are checked by Content on save and by
+  **Check**. The editor dialog shows its own checks while it is open.
 
 **Who may (the rights of E1)**
 

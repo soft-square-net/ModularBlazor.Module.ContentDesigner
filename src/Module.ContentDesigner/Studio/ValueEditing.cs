@@ -32,6 +32,20 @@ public static class NodeEditorKeys
 
     /// <summary>Set by the panel to the request's token when the user starts changing it: the studio takes the content's lock.</summary>
     public const string Editing = "dynamicfields.node.editing";
+
+    /// <summary>Set by the panel while its values differ from the request's (<see cref="ValueEditorDraft"/>): the studio checks them (E4).</summary>
+    public const string Draft = "dynamicfields.node.draft";
+}
+
+/// <summary>The values DynamicFields' editor holds, not applied yet, for the request <see cref="Token"/>.</summary>
+public sealed record ValueEditorDraft(string Token, JsonElement Content, JsonElement Style)
+{
+    public static ValueEditorDraft? Parse(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try { return JsonSerializer.Deserialize<ValueEditorDraft>(json, ValueEditorRequest.Web); }
+        catch (JsonException) { return null; }
+    }
 }
 
 /// <summary>What the studio asks DynamicFields' editor to show (the dialog's parameters, plus the panel's token).</summary>

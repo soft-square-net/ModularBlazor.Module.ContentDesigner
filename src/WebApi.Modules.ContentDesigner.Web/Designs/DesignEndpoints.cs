@@ -111,6 +111,26 @@ public sealed class Check : IEndpoint
         (await sender.Send(new CheckDesignQuery(postId, request?.Views, request?.Culture, request?.Design), ct)).ToOkResult();
 }
 
+/// <summary>
+/// POST /check-node: E4, the values of one content as the studio holds them, checked while they are edited and before
+/// they are saved. Nothing is stored.
+/// </summary>
+public sealed class CheckNode : IEndpoint
+{
+    /// <summary>The node's field version, its values and style, and the node's id (put on each finding).</summary>
+    public sealed record NodeCheck(string Field, int FieldVersion, System.Text.Json.JsonElement Content,
+        System.Text.Json.JsonElement? Style = null, string? NodeId = null);
+
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
+        app.MapPost("/check-node", HandleAsync)
+            .RequirePermission(ContentDesignerPermissions.Read)
+            .WithName("ContentDesigner_CheckNode")
+            .WithSummary("Check one content's unsaved values against its field version (DynamicFields' validate-node), as the findings of a design check.");
+
+    private static async Task<Results<Ok<NodeReport>, ProblemHttpResult>> HandleAsync(NodeCheck r, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new CheckNodeQuery(r.Field, r.FieldVersion, r.Content, r.Style, r.NodeId), ct)).ToOkResult();
+}
+
 /// <summary>POST /posts/{postId}/design/preview: the studio's Output pane.</summary>
 public sealed class Preview : IEndpoint
 {

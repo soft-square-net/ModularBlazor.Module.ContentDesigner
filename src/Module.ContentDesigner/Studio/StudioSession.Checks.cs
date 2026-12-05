@@ -1,0 +1,162 @@
+using System.Text.Json;
+using soft.square.net.WebApi.Modules.ContentDesigner.Client;
+
+namespace soft.square.net.Module.ContentDesigner.Studio;
+
+/// <summary>
+/// E4: checks while typing. The values of one content as an editor holds them, not saved yet, are checked by
+/// DynamicFields (its validate-node, through <c>POST /check-node</c>), and what it finds stands in Problems and on the
+/// canvas in place of the last Check's <c>content</c> findings of that node, so neither waits for a whole Check.
+/// The check is advice: it never stops a save (Content decides), it shows no error when it cannot be made, and its
+/// findings go with the values they were about (the edit cancelled, the content changed, a later Check).
+/// </summary>
+public sealed partial class StudioSession
+{
+    private const string ContentCode = "content";
+
+    /// <summary>
+    /// One content's check: the values it was saved with then (<see cref="Baseline"/>), the ones checked
+    /// (<see cref="Draft"/>) and the findings. It holds while the content shows either of the two.
+    /// </summary>
+    private sealed record NodeChecked(string NodeId, JsonElement Baseline, JsonElement Draft, IReadOnlyList<DesignProblem> Problems);
+
+    private readonly Dictionary<string, NodeChecked> _checked = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, CancellationTokenSource> _checking = new(StringComparer.Ordinal);
+    private bool _checkRefused;
+    private static readonly TimeSpan BeforeSave = TimeSpan.FromSeconds(5);
+
+    /// <summary>How long the values must rest while they are typed before they are checked.</summary>
+    public TimeSpan CheckDelay { get; set; } = TimeSpan.FromMilliseconds(600);
+
+    /// <summary>Counts the changes of the checks made while typing.</summary>
+    public int NodeChecksVersion { get; private set; }
+
+    /// <summary>
+    /// Checks a content's values (its whole values object) as they are now: after <see cref="CheckDelay"/> while typing
+    /// (a later call takes this one's place), or at once before a save (<paramref name="now"/>). Values equal to the
+    /// saved ones need no check while typing. <paramref name="style"/>: null checks the content's own.
+    /// </summary>
+    public async Task CheckValuesAsync(string contentId, JsonElement values, JsonElement? style = null, bool now = false)
+    {
+        StopChecking(contentId);
+        if (_checkRefused || values.ValueKind != JsonValueKind.Object || ContentOf(contentId) is not { } content) return;
+        var saved = SavedValues(contentId);
+        if (_checked.TryGetValue(contentId, out var known) && Holds(contentId, known) && JsonElement.DeepEquals(known.Draft, values)) return;
+        if (!now && JsonElement.DeepEquals(values, saved))
+        {
+            DropDraftCheck(contentId);
+            return;
+        }
+        var draft = values.Clone();
+        var nodeStyle = style ?? (Document is { } document ? StudioThumbs.Block(document, contentId)?.Style : null);
+        var cancel = new CancellationTokenSource();
+        _checking[contentId] = cancel;
+        if (now) cancel.CancelAfter(BeforeSave); // a slow check never holds the save back
+        try
+        {
+            if (!now) await Task.Delay(CheckDelay, cancel.Token);
+            var report = await _api().CheckNodeAsync(new NodeCheck
+            {
+                Field = content.FieldKey,
+                FieldVersion = content.FieldVersion,
+                Content = draft,
+                Style = nodeStyle is { ValueKind: JsonValueKind.Object } s ? s.Clone() : null,
+                NodeId = content.NodeId
+            }, cancel.Token);
+            if (cancel.IsCancellationRequested) return;
+            _checked[contentId] = new NodeChecked(content.NodeId, saved, draft, [.. report.Problems]);
+            ChecksChanged();
+        }
+        catch (ContentDesignerApiException e) when (e.StatusCode == 403)
+        {
+            _checkRefused = true; // the caller may not read the field: no checks for the rest of the visit
+        }
+        catch (Exception)
+        {
+            // Advice only: not reachable, or an older server. The save and the next Check still say what is wrong.
+        }
+        finally
+        {
+            if (_checking.GetValueOrDefault(contentId) == cancel) _checking.Remove(contentId);
+            cancel.Dispose();
+        }
+    }
+
+    /// <summary>The edit was dropped (cancelled, or its editor closed): the findings of values never saved go with it.</summary>
+    public void DropDraftCheck(string contentId)
+    {
+        StopChecking(contentId);
+        if (_checked.TryGetValue(contentId, out var check) && (!Holds(contentId, check) || Unsaved(contentId, check))) ForgetCheck(contentId);
+    }
+
+    /// <summary>Whether a problem was found in values that are not saved yet.</summary>
+    public bool IsUnsaved(StudioProblem problem) =>
+        problem is { Code: ContentCode, Refused: false, NodeId: { } nodeId }
+        && _checked.Any(c => c.Value.NodeId == nodeId && Holds(c.Key, c.Value) && Unsaved(c.Key, c.Value));
+
+    /// <summary>The last Check's findings, with each checked node's <c>content</c> findings replaced by its own check.</summary>
+    private List<DesignProblem> DesignFindings()
+    {
+        var findings = Report?.Problems?.ToList() ?? [];
+        var checks = _checked.Where(c => Holds(c.Key, c.Value)).Select(c => c.Value).ToList();
+        if (checks.Count == 0) return findings;
+        var nodes = checks.Select(c => c.NodeId).ToHashSet(StringComparer.Ordinal);
+        findings.RemoveAll(p => p.Code == ContentCode && p.NodeId is { } node && nodes.Contains(node));
+        findings.AddRange(checks.SelectMany(c => c.Problems));
+        return findings;
+    }
+
+    /// <summary>
+    /// Content took the values: their check now describes what is saved (Content may have tidied them). A check of other
+    /// values is dropped.
+    /// </summary>
+    private void CheckSaved(string contentId, JsonElement submitted)
+    {
+        StopChecking(contentId);
+        if (!_checked.TryGetValue(contentId, out var check)) return;
+        if (!JsonElement.DeepEquals(check.Draft, submitted))
+        {
+            ForgetCheck(contentId);
+            return;
+        }
+        var saved = SavedValues(contentId);
+        _checked[contentId] = check with { Baseline = saved, Draft = saved };
+        ChecksChanged();
+    }
+
+    /// <summary>A whole Check read what is saved: it speaks for it. Values still unsaved keep their findings.</summary>
+    private void ForgetSavedChecks()
+    {
+        foreach (var contentId in _checked.Where(c => !Holds(c.Key, c.Value) || !Unsaved(c.Key, c.Value)).Select(c => c.Key).ToList())
+            ForgetCheck(contentId);
+    }
+
+    private void ForgetCheck(string contentId)
+    {
+        if (_checked.Remove(contentId)) ChecksChanged();
+    }
+
+    private void ChecksChanged()
+    {
+        NodeChecksVersion++;
+        Notify();
+    }
+
+    private void StopChecking(string contentId)
+    {
+        if (_checking.Remove(contentId, out var running)) running.Cancel();
+    }
+
+    private bool Holds(string contentId, NodeChecked check)
+    {
+        if (ContentOf(contentId) is null) return false;
+        var now = SavedValues(contentId);
+        return JsonElement.DeepEquals(now, check.Baseline) || JsonElement.DeepEquals(now, check.Draft);
+    }
+
+    private bool Unsaved(string contentId, NodeChecked check) => !JsonElement.DeepEquals(SavedValues(contentId), check.Draft);
+
+    /// <summary>The content's values as the studio shows them (an empty object when it has none).</summary>
+    private JsonElement SavedValues(string contentId) =>
+        ValueEditing.ValuesOf(Document, contentId) ?? JsonSerializer.SerializeToElement(new { });
+}

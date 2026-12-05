@@ -58,6 +58,37 @@ public sealed class CheckDesignHandler(IReadRepository<PostDesign> designs, ICon
         });
 }
 
+/// <summary>The findings of one node's values (<see cref="CheckNodeQuery"/>).</summary>
+public sealed record NodeReport(IReadOnlyList<DesignProblem> Problems);
+
+/// <summary>
+/// E4: one node's values and style as the studio holds them, not saved yet, checked by DynamicFields against the node's
+/// field version. The findings are the check's <c>content</c> findings of that node alone (paths inside the node,
+/// <see cref="NodeId"/> as asked), so the studio can show them before the next whole check. Nothing is read from or
+/// written to the post: DynamicFields decides what the caller may read. 404 when the field version is not published.
+/// </summary>
+public sealed record CheckNodeQuery(string Field, int FieldVersion, JsonElement Content, JsonElement? Style = null, string? NodeId = null)
+    : IQuery<Result<NodeReport>>;
+
+public sealed class CheckNodeHandler(IFieldsApi fields) : IQueryHandler<CheckNodeQuery, Result<NodeReport>>
+{
+    public async ValueTask<Result<NodeReport>> Handle(CheckNodeQuery query, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(query.Field))
+            return Result<NodeReport>.Invalid(new ValidationError(nameof(query.Field), Texts.T("Name the field of the values.")));
+        if (query.Content.ValueKind != JsonValueKind.Object)
+            return Result<NodeReport>.Invalid(new ValidationError(nameof(query.Content), Texts.T("The values are a JSON object.")));
+        var style = query.Style is { ValueKind: JsonValueKind.Object } s ? s : JsonSerializer.SerializeToElement(new { });
+        return await DesignResults.Calling<NodeReport>(async () =>
+        {
+            if (await fields.ValidateNodeAsync(query.Field, query.FieldVersion, query.Content, style, ct) is not { } issues)
+                return Result<NodeReport>.NotFound(Texts.T("DynamicFields has no published field '{0}'.", query.Field));
+            return new NodeReport([.. issues.Select(i => new DesignProblem(null, i.Warning ? ProblemSeverity.Warning : ProblemSeverity.Error,
+                DesignWorkbench.Codes.Content, i.Path, i.Message, query.NodeId))]);
+        });
+    }
+}
+
 /// <summary>
 /// The draft rendered as the responsive page or the AMP page, over the post's working document. With
 /// <see cref="Views"/>, those unsaved views instead of the stored draft (the studio's Output pane while editing).

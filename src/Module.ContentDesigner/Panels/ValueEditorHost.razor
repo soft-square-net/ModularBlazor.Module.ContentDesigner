@@ -9,7 +9,8 @@
   mounted with the host's mb-module-panel root component. The studio sets the request in the page context
   (NodeEditorKeys.Request: the content's values, read only with the reason when the caller may not change them, Content's
   refusals), takes the content's lock when the user starts changing it (NodeEditorKeys.Editing), and saves what Apply
-  answers (NodeEditorKeys.Apply) through Content, as the Properties form did. Without DynamicFields' panel (an older
+  answers (NodeEditorKeys.Apply) through Content, as the Properties form did. While values are typed the panel sets
+  them (NodeEditorKeys.Draft) and the studio checks them, so Problems and the canvas follow (E4). Without DynamicFields' panel (an older
   DynamicFields, or none) the studio's own form shows instead (ContentValuesForm).
 *@
 
@@ -47,6 +48,8 @@ else
   private ValueEditorRequest? _request;
   private string? _lockedFor;
   private long _handled = -1;
+  private string? _draft;
+  private string? _draftFor;
 
   /// <summary>DynamicFields' inline editor, when the user's catalog has it.</summary>
   private ShellContribution? Contribution =>
@@ -64,6 +67,7 @@ else
       _focusFor = ContentId;
     }
     else if (_focusFor != ContentId) _focus = null;
+    if (_draftFor is { } other && other != ContentId) DropDraft(); // another content: the editor drops what was typed
     Send();
   }
 
@@ -103,6 +107,7 @@ else
   private void OnContextChanged() => _ = InvokeAsync(async () =>
   {
     if (_disposed || _request is not { } request) return;
+    CheckDraft(request);
     if (PageContext.Get(NodeEditorKeys.Editing) == request.Token && _lockedFor != request.Token)
     {
       _lockedFor = request.Token;
@@ -111,6 +116,27 @@ else
     if (ValueEditorAnswer.Parse(PageContext.Get(NodeEditorKeys.Apply)) is { } answer && answer.N != _handled)
       await SaveAsync(request, answer);
   });
+
+  /// <summary>E4: the values the panel holds changed (or went back to the saved ones): the studio checks them.</summary>
+  private void CheckDraft(ValueEditorRequest request)
+  {
+    var json = PageContext.Get(NodeEditorKeys.Draft);
+    if (json == _draft) return;
+    _draft = json;
+    if (ValueEditorDraft.Parse(json) is not { } draft) DropDraft();
+    else if (draft.Token == request.Token && !request.ReadOnly)
+    {
+      _draftFor = ContentId;
+      var style = draft.Style.ValueKind == System.Text.Json.JsonValueKind.Object ? draft.Style : (System.Text.Json.JsonElement?)null;
+      _ = Session.CheckValuesAsync(ContentId, draft.Content, style); // waits until typing rests
+    }
+  }
+
+  private void DropDraft()
+  {
+    if (_draftFor is { } contentId) Session.DropDraftCheck(contentId);
+    _draftFor = null;
+  }
 
   private async Task SaveAsync(ValueEditorRequest request, ValueEditorAnswer answer)
   {
@@ -156,10 +182,12 @@ else
   {
     _disposed = true;
     PageContext.Changed -= OnContextChanged;
+    DropDraft();
     await DisposePanelAsync();
     // Nothing is edited any more: the panel's keys go (another content's host sets its own).
     if (_sent is not null && PageContext.Get(NodeEditorKeys.Request) == _sent) PageContext.Clear(NodeEditorKeys.Request);
     PageContext.Clear(NodeEditorKeys.Apply);
     PageContext.Clear(NodeEditorKeys.Editing);
+    PageContext.Clear(NodeEditorKeys.Draft);
   }
 }

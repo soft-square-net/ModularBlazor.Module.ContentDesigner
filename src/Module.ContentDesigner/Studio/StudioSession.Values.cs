@@ -125,7 +125,9 @@ public sealed partial class StudioSession
             return false;
         var style = data.TryGetProperty("style", out var s) && s.ValueKind == JsonValueKind.Object ? s.Clone() : (JsonElement?)null;
         var values = content.ValueKind == JsonValueKind.Object ? content.Clone() : JsonSerializer.SerializeToElement(new { });
-        return await EditContentValuesAsync(contentId, values, before, style);
+        var saved = await EditContentValuesAsync(contentId, values, before, style);
+        if (!saved) DropDraftCheck(contentId); // the dialog is closed: nothing holds those values now
+        return saved;
     }
 }
 

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using soft.square.net.ContentDesigner.Rendering.Model;
 
@@ -250,6 +251,12 @@ public interface IFieldsApi
 
     /// <summary>The issues of a content tree (<c>POST /content/validate</c>); empty when valid.</summary>
     Task<IReadOnlyList<ContentIssue>> ValidateAsync(JsonNode root, CancellationToken ct);
+
+    /// <summary>
+    /// The issues of one node's values and style against its published field version (<c>POST /content/validate-node</c>),
+    /// without its place in a tree; paths are inside the node (<c>/content/{key}</c>). Null when the version is not published.
+    /// </summary>
+    Task<IReadOnlyList<ContentIssue>?> ValidateNodeAsync(string field, int fieldVersion, JsonElement content, JsonElement style, CancellationToken ct);
 
     /// <summary>
     /// The tree's JSON-LD (<c>POST /content/jsonld</c>), or null when DynamicFields cannot be read. <paramref name="names"/>:
