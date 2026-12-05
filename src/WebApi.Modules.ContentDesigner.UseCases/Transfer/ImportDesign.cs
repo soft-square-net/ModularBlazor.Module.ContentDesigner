@@ -96,7 +96,8 @@ public sealed class DesignImporter(
     /// <summary>DynamicFields' right to write displays: without it the file's displays stay behind.</summary>
     public const string DisplaysPermission = "dynamicfields.displays";
 
-    private sealed class Plan
+    /// <summary>A planned import (configuration packs plan templates with it too).</summary>
+    internal sealed class Plan
     {
         public required DesignImportDto Dto { get; init; }
         public required DesignFile File { get; init; }
@@ -110,7 +111,7 @@ public sealed class DesignImporter(
         public int? ReplaceTemplateId { get; init; }
     }
 
-    private sealed record ViewPlan(DesignFileView Source, List<Region> Regions, List<(Placement Placement, string? Block)> Placements);
+    internal sealed record ViewPlan(DesignFileView Source, List<Region> Regions, List<(Placement Placement, string? Block)> Placements);
 
     public async Task<Result<DesignImportDto>> PreviewAsync(PreviewImportQuery query, CancellationToken ct) =>
         await DesignResults.Calling<DesignImportDto>(async () =>
@@ -164,7 +165,7 @@ public sealed class DesignImporter(
         _ => Result<DesignImportDto>.Error(new ErrorList([.. plan.Errors]))
     };
 
-    private async Task<Result<Plan>> PlanAsync(JsonElement json, DesignImportTarget? target, DesignImportChoices? choices, CancellationToken ct)
+    internal async Task<Result<Plan>> PlanAsync(JsonElement json, DesignImportTarget? target, DesignImportChoices? choices, CancellationToken ct)
     {
         if (access.UserId is not { Length: > 0 }) return Result<Plan>.Unauthorized("Sign in first.");
         var (file, refusal) = DesignFile.Read(json);
@@ -458,7 +459,7 @@ public sealed class DesignImporter(
         });
     }
 
-    private async Task<(int? TemplateId, PostDesignDto? Design)> SaveAsync(Plan plan, string me, CancellationToken ct)
+    internal async Task<(int? TemplateId, PostDesignDto? Design)> SaveAsync(Plan plan, string me, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         var ids = new Dictionary<string, int>(plan.ExistingBlockTemplates, StringComparer.Ordinal);
@@ -504,7 +505,7 @@ public sealed class DesignImporter(
         return (template.Id, null);
     }
 
-    private static BlockTemplate NewBlock(DesignFileBlockTemplate source, string name, string by, DateTimeOffset now) =>
+    internal static BlockTemplate NewBlock(DesignFileBlockTemplate source, string name, string by, DateTimeOffset now) =>
         BlockTemplate.Create(name, source.Field, source.View, source.PartOrder, source.HiddenParts,
             Known(source.Tokens, StyleTokens.IsKnown, _ => { }), source.Content is { ValueKind: JsonValueKind.Object } c ? c.GetRawText() : null, by, now);
 
@@ -514,7 +515,7 @@ public sealed class DesignImporter(
         catch (DomainException e) { return e.Message; }
     }
 
-    private static bool SameBlock(BlockTemplate here, DesignFileBlockTemplate source) =>
+    internal static bool SameBlock(BlockTemplate here, DesignFileBlockTemplate source) =>
         here.PartOrder.SequenceEqual(source.PartOrder ?? [])
         && here.HiddenParts.SequenceEqual(source.HiddenParts ?? [])
         && here.Tokens.OrderBy(t => t.Key).SequenceEqual((source.Tokens ?? new Dictionary<string, string>()).OrderBy(t => t.Key))

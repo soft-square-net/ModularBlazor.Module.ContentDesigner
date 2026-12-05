@@ -25,6 +25,9 @@ public static class ServiceConfigs
         services.AddScoped<DesignRights>();
         services.AddScoped<PublishGate>();
         services.AddScoped<soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Transfer.DesignImporter>();
+        // Configuration packs: this module's templates (the manifest declares the provider).
+        services.AddScoped<soft.square.net.WebApi.Contracts.Packs.IConfigurationPackContributor,
+            soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Packs.DesignPackContributor>();
         services.AddScoped<DesignRevisionRetention>(); // drops old design revisions after each change
         services.AddScoped<DesignEvents>(); // contentdesigner.design-published.v1, into the outbox
 

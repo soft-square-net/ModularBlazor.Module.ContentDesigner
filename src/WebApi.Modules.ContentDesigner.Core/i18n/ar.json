@@ -105,5 +105,21 @@
   "The display is not here; the content shows through its default one.": "العرض غير موجود هنا، فيظهر المحتوى بعرضه الافتراضي.",
   "The post gets a design from the file.": "يحصل المنشور على تصميم من الملف.",
   "The file becomes the design's draft, as a new revision. The published design does not change.": "يصبح الملف مسودة التصميم في مراجعة جديدة. لا يتغير التصميم المنشور.",
-  "Something changed since the preview; preview the import again.": "تغيّر شيء منذ المعاينة، فعاين الاستيراد مرة أخرى."
+  "Something changed since the preview; preview the import again.": "تغيّر شيء منذ المعاينة، فعاين الاستيراد مرة أخرى.",
+  "You may not read this tenant's templates.": "ليس لديك صلاحية قراءة قوالب هذا المستأجر.",
+  "There is no document template '{0}' here.": "لا يوجد هنا قالب صفحة «{0}».",
+  "There is no block template '{0}' here.": "لا يوجد هنا قالب كتلة «{0}».",
+  "A pack holds at most {0} templates.": "تتسع الحزمة لـ {0} قالباً على الأكثر.",
+  "The display '{0}' of '{1}' was not found; the pack goes without it.": "لم يُعثر على العرض «{0}» للحقل «{1}»؛ تُصدَّر الحزمة بدونه.",
+  "Sign in first.": "سجّل الدخول أولاً.",
+  "You may not undo this.": "ليس لديك صلاحية التراجع عن هذا.",
+  "A different block template has this name; this tenant's is kept.": "يوجد قالب كتلة مختلف بهذا الاسم؛ يُحتفظ بقالب المستأجر.",
+  "You may not create or change templates.": "ليس لديك صلاحية إنشاء القوالب أو تغييرها.",
+  "There is no field '{0}' here.": "لا يوجد هنا حقل «{0}».",
+  "A different template has this name; this tenant's is kept.": "يوجد قالب مختلف بهذا الاسم؛ يُحتفظ بقالب المستأجر.",
+  "Left out: {0}.": "تُرك خارج القالب: {0}.",
+  "This part of the pack cannot be read: {0}": "تعذّرت قراءة هذا الجزء من الحزمة: {0}",
+  "This is not a '{0}' file this version reads.": "هذا ليس ملف «{0}» يقرؤه هذا الإصدار.",
+  "Each template of the pack needs its name and its kind or field.": "كل قالب في الحزمة يحتاج إلى اسمه ونوعه أو حقله.",
+  "The pack names a template twice.": "تذكر الحزمة قالباً مرتين."
 }
