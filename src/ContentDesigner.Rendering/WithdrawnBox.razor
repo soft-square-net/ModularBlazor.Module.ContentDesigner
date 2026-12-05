@@ -1,0 +1,25 @@
+@namespace soft.square.net.ContentDesigner.Rendering
+@* MD3: a withdrawn file: a box of the file's ratio with "Image withdrawn / صورة محجوبة", no link and no address.
+   Gray-700 on gray-200 (over 7:1). On AMP an amp-layout, never an amp-img, styled by AmpStyles. *@
+@if (Amp)
+{
+    <amp-layout layout="responsive" width="@Value.Width" height="@Value.Height" role="img" aria-label="@Withdrawn.Label(Culture)"
+                data-cd-withdrawn="@Value.Key" lang="@Withdrawn.Language(Culture)" dir="@Withdrawn.Direction(Culture)">
+        <div aria-hidden="true">@Withdrawn.Label(Culture)</div>
+    </amp-layout>
+}
+else
+{
+    <div role="img" aria-label="@Withdrawn.Label(Culture)" data-cd-withdrawn="@Value.Key" lang="@Withdrawn.Language(Culture)"
+         dir="@Withdrawn.Direction(Culture)" style="@($"width:100%;aspect-ratio:{Value.Ratio};{Look}")">
+        <span aria-hidden="true">@Withdrawn.Label(Culture)</span>
+    </div>
+}
+
+@code {
+    private const string Look = "display:flex;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;padding:1rem;background:#e5e7eb;color:#374151";
+
+    [Parameter, EditorRequired] public Withdrawn Value { get; set; } = default!;
+    [Parameter, EditorRequired] public string Culture { get; set; } = "en";
+    [Parameter] public bool Amp { get; set; }
+}

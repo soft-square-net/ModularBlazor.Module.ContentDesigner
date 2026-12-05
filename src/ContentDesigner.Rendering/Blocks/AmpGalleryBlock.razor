@@ -13,4 +13,8 @@
             }
         </amp-carousel>
     }
+    @foreach (var value in Context.Children().SelectMany(i => Withdrawn.Of(i.Block.Content, "image")))
+    {
+        <WithdrawnBox Value="value" Culture="@Context.Document.Culture" Amp="true" />
+    }
 </figure>

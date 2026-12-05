@@ -1,4 +1,6 @@
 using System.Text.Json;
+using soft.square.net.ContentDesigner.Rendering;
+using RenderBlock = soft.square.net.ContentDesigner.Rendering.Model.RenderBlock;
 using soft.square.net.ModularBlazor.Abstractions;
 
 namespace soft.square.net.Module.ContentDesigner.Studio;
@@ -13,6 +15,25 @@ namespace soft.square.net.Module.ContentDesigner.Studio;
 public sealed partial class StudioSession
 {
     private readonly HashSet<string> _valuesRefused = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// MD3: the withdrawn files the post shows. <see cref="WithdrawnValue.ContentId"/> is the content whose editor
+    /// replaces it; null for a post value or a nested block, which are edited in Content.
+    /// </summary>
+    public IReadOnlyList<WithdrawnValue> WithdrawnValues()
+    {
+        if (Document is not { } document) return [];
+        var found = new List<WithdrawnValue>();
+        found.AddRange(Withdrawn.Of(document.Root).Select(w => new WithdrawnValue(null, w.Key, w.Key)));
+        void Walk(RenderBlock block, bool top)
+        {
+            var id = top && ContentOf(block.Id) is not null ? block.Id : null;
+            found.AddRange(Withdrawn.Of(block.Content).Select(w => new WithdrawnValue(id, w.Key, StudioText.Field(block.FieldKey))));
+            foreach (var child in block.Children ?? []) Walk(child, false);
+        }
+        foreach (var block in document.Contents) Walk(block, true);
+        return found;
+    }
 
     /// <summary>Whether the caller may change a content's values here now (Content still decides on save).</summary>
     public bool CanEditValues(string contentId) => ValuesReadOnlyReason(contentId) is null;
@@ -97,3 +118,6 @@ public sealed partial class StudioSession
         return await EditContentValuesAsync(contentId, values, before, style);
     }
 }
+
+/// <summary>A withdrawn file of the open post (<see cref="StudioSession.WithdrawnValues"/>).</summary>
+public sealed record WithdrawnValue(string? ContentId, string Key, string Label);

@@ -11,3 +11,13 @@
         <Caption Context="Context" />
     </figure>
 }
+else
+{
+    @* A gallery's withdrawn image (MD3). *@
+    @foreach (var value in Withdrawn.Of(Context.Block.Content, "image"))
+    {
+        <figure @attributes="Context.Attributes">
+            <WithdrawnBox Value="value" Culture="@Context.Document.Culture" />
+        </figure>
+    }
+}

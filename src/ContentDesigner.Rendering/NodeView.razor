@@ -25,6 +25,15 @@
     case PropNode prop:
         <PropView Node="prop" Page="Page" Settings="Settings" />
         break;
+    case BlockNode block when block.Block.Children is not { Count: > 0 } && Withdrawn.Of(block.Block.Content) is { Count: > 0 } gone:
+        @* MD3: ahead of any host or field renderer, so every view shows the same box. *@
+        <figure @attributes="block.Attributes">
+            @foreach (var value in gone)
+            {
+                <WithdrawnBox Value="value" Culture="@Page.Document.Culture" Amp="Page.Amp" />
+            }
+        </figure>
+        break;
     case BlockNode block when Override?.Invoke(block, Page.Amp) is { } shown:
         @shown
         break;

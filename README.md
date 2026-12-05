@@ -355,6 +355,19 @@ DynamicFields' `dynamicfields.displays` to write drafts; `?dryRun=true` only rep
   their template id, and `POST /block-templates/migrate-to-displays/revert` puts every placement it changed back (unless
   an editor changed it since). The display drafts stay in DynamicFields.
 
+### Withdrawn files (takedown)
+
+When a file is withdrawn in Storage, Content replaces its id in the value with a placeholder
+(`{ "withdrawn": { "reason", "at" }, "mediaId", "itemId", "width", "height" }`). The page, in all four views and AMP,
+shows a box of the file's ratio (16:9 without a size) saying "Image withdrawn" or "صورة محجوبة", with no link and no
+file address; AMP uses `amp-layout`, styled in the page's custom CSS. The studio's canvas lists the withdrawn values with
+**Replace…**, which opens the value editor on that value.
+
+Limit: a withdrawn image nested inside a container block (a body or a section) is drawn by DynamicFields' rendering
+package, and the pinned `1.0.0-preview.2` drops it from the page. The studio still lists it ("Replace it in Content.").
+Raising `DynamicFieldsRenderingVersion` to a release with placeholder support shows it; this module's AMP head then also
+has to add that package's `WithdrawnAsset.AmpCss`.
+
 ## Public addresses
 
 Content's `permalink` is the post's address in Content's API. Its place on the public site is Content's `canonicalPath`
