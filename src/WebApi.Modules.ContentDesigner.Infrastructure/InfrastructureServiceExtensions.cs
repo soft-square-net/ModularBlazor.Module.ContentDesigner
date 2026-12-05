@@ -13,7 +13,7 @@ public static class InfrastructureServiceExtensions
     /// The module's infrastructure, in the module's own container (it unloads with the module):
     /// <list type="bullet">
     /// <item>the tenant DbContext, and through it <c>IRepository&lt;T&gt;</c> / <c>IReadRepository&lt;T&gt;</c> for every
-    /// aggregate root (PostDesign, DocumentTemplate, BlockTemplate);</item>
+    /// aggregate root (PostDesign, PostDesignRevision, DocumentTemplate, BlockTemplate);</item>
     /// <item>the integration outbox of that context (the module publishes events and subscribes to none);</item>
     /// <item>the HTTP clients of Content, DynamicFields, Organization and NewsRoom (optional), through the gateway;</item>
     /// <item>the module's memory cache (field versions, rendered pages), size-limited.</item>

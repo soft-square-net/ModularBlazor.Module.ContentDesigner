@@ -9,7 +9,7 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data;
 
 /// <summary>
 /// The module's tenant data: schema "contentdesigner" in each tenant's database (table prefix on engines without schemas):
-/// post designs, document templates and block templates. Views are stored as JSON, one column per state, so the
+/// post designs and their revisions, document templates and block templates. Views are stored as JSON, one column per state, so the
 /// aggregates' rules guard them and every engine stores them alike.
 /// The platform's <see cref="TenantDbContext"/> adds the tenant filter on every <c>ITenantOwned</c> entity, stamps the
 /// tenant on save and dispatches domain events. The entity mappings are the <c>IEntityTypeConfiguration</c> classes in
@@ -23,6 +23,7 @@ public sealed class ContentDesignerDbContext(DbContextOptions<ContentDesignerDbC
     protected override bool UsesIntegrationEvents => true;
 
     public DbSet<PostDesign> PostDesigns => Set<PostDesign>();
+    public DbSet<PostDesignRevision> PostDesignRevisions => Set<PostDesignRevision>();
     public DbSet<DocumentTemplate> DocumentTemplates => Set<DocumentTemplate>();
     public DbSet<BlockTemplate> BlockTemplates => Set<BlockTemplate>();
 

@@ -367,3 +367,21 @@ select.cd-pg__input option { background: var(--mud-palette-surface); color: var(
 .cd-token-select__swatch { flex: none; inline-size: 16px; block-size: 16px; border-radius: 3px; border: 1px solid var(--mud-palette-lines-inputs, rgba(127,127,127,.5)); }
 .cd-token-select__swatch--none { background: repeating-linear-gradient(45deg, transparent 0 3px, var(--mud-palette-lines-default, rgba(127,127,127,.3)) 3px 4px); }
 .cd-token-select__sample { flex: none; inline-size: 1.75em; text-align: center; }
+
+/* History (design revisions) */
+.cd-history { display: flex; flex-direction: column; gap: 8px; }
+.cd-history-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; color: var(--mud-palette-text-secondary); }
+.cd-history-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-block-size: 40vh; overflow-y: auto; }
+.cd-history-pick { all: unset; box-sizing: border-box; inline-size: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.cd-history-pick:hover { background: var(--mud-palette-action-default-hover, rgba(0,0,0,.04)); }
+.cd-history-pick:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 1px; }
+.cd-history-item.is-chosen .cd-history-pick { background: var(--mud-palette-primary-hover, rgba(0,0,0,.06)); }
+.cd-history-title { font-weight: 600; }
+.cd-history-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.cd-history-diff { border-block-start: 1px solid var(--mud-palette-lines-default); padding-block-start: 8px; display: flex; flex-direction: column; gap: 6px; }
+.cd-history-diff-title { margin: 0; font-size: 0.95rem; }
+.cd-history-view h4 { margin: 4px 0; font-size: 0.875rem; }
+.cd-history-changes { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 2px; }
+.cd-history-change.is-added::marker { color: var(--mud-palette-success-darken, #2e7d32); }
+.cd-history-change.is-removed::marker { color: var(--mud-palette-error-darken, #c62828); }
+.cd-history-format { margin: 0; }

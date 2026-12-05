@@ -1,3 +1,4 @@
+using System.Text.Json;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.Designs;
 
 namespace soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate;
@@ -20,11 +21,17 @@ public sealed record PublishedDesign(
 /// The four-view arrangement of one post (a Content post, by its id): one per post. It is made from a document
 /// template (or the starter), edited as a draft, and published once the checks pass, which freezes the draft and pins
 /// the content revisions it was checked against. Contents attached to the post later land in <c>items</c>.
+/// <para>Every change of the views (made, saved, a template taken, published, restored) records a
+/// <see cref="PostDesignRevision"/> in the same save: <see cref="Recorded"/> holds the ones this change made (the
+/// history itself is read through its own repository, never loaded with the design).</para>
 /// </summary>
 public sealed class PostDesign : AggregateRoot<int>, ITenantOwned
 {
     public const int KindMaxLength = 100;
     public const int PublicIdMaxLength = 64;
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private readonly List<PostDesignRevision> _recorded = [];
 
     private PostDesign() { } // EF Core
 
@@ -55,6 +62,12 @@ public sealed class PostDesign : AggregateRoot<int>, ITenantOwned
     /// <summary>Bumped by every publication; part of the render cache key.</summary>
     public int PublishedVersion { get; private set; }
 
+    /// <summary>The number of the last revision recorded (0: none yet, for a design made before revisions).</summary>
+    public int RevisionCount { get; private set; }
+
+    /// <summary>The revisions recorded by the changes since the design was read; saved with it.</summary>
+    public IReadOnlyCollection<PostDesignRevision> Recorded => _recorded;
+
     public static PostDesign Create(int postId, string publicId, string kind, int kindVersion, DesignViews views,
         int? basedOnTemplateId, string by, DateTimeOffset now)
     {
@@ -63,7 +76,7 @@ public sealed class PostDesign : AggregateRoot<int>, ITenantOwned
         if (string.IsNullOrWhiteSpace(publicId) || publicId.Length > PublicIdMaxLength) throw new DomainException("The post has no public id.");
         kind = PostKindKeys.Normalize(kind);
         if (kind.Length == 0 || kind.Length > KindMaxLength) throw new DomainException("The post has no kind.");
-        return new PostDesign
+        var design = new PostDesign
         {
             PostId = postId,
             PublicId = publicId,
@@ -76,20 +89,42 @@ public sealed class PostDesign : AggregateRoot<int>, ITenantOwned
             UpdatedBy = by,
             UpdatedAt = now
         };
+        design.Record(DesignRevisionKinds.Created, by, now);
+        return design;
     }
 
-    /// <summary>Replaces the whole draft.</summary>
+    /// <summary>Replaces the whole draft; a save that changes no view records no revision.</summary>
     public void ReplaceDraft(DesignViews views, string by, DateTimeOffset now)
     {
+        var before = Draft;
+        Baseline();
         Draft = views.Checked();
         Touch(by, now);
+        if (!Same(before, Draft)) Record(DesignRevisionKinds.Saved, by, now);
     }
 
-    /// <summary>Arranges one view.</summary>
+    /// <summary>Arranges one view; an arrangement that changes nothing records no revision.</summary>
     public void Arrange(ViewKind view, ViewDesign design, string by, DateTimeOffset now)
     {
+        var before = Draft;
+        Baseline();
         Draft = Draft.With(view, design).Checked();
         Touch(by, now);
+        if (!Same(before, Draft)) Record(DesignRevisionKinds.Saved, by, now);
+    }
+
+    /// <summary>
+    /// Takes an earlier revision's views as the new draft (a revision of its own, which says which one it restored). The
+    /// published design is untouched: publish again to show it. The kind version stays the design's: the checks then
+    /// report what the post's kind no longer has.
+    /// </summary>
+    public void Restore(PostDesignRevision revision, string by, DateTimeOffset now)
+    {
+        if (revision.PostDesignId != Id || revision.PostId != PostId) throw new DomainException("The revision is of another design.");
+        Baseline();
+        Draft = revision.Views.Checked();
+        Touch(by, now);
+        Record(DesignRevisionKinds.Restored, by, now, restoredFrom: revision.Number);
     }
 
     /// <summary>
@@ -99,12 +134,14 @@ public sealed class PostDesign : AggregateRoot<int>, ITenantOwned
     public void ApplyTemplate(int templateId, string templateKind, DesignViews template, IReadOnlyCollection<ViewKind>? views, string by, DateTimeOffset now)
     {
         if (PostKindKeys.Normalize(templateKind) != Kind) throw new DomainException($"The template is for '{templateKind}', the post is a '{Kind}'.");
+        Baseline();
         var draft = Draft;
         foreach (var view in views is { Count: > 0 } ? views : ViewKinds.All)
             draft = draft.With(view, template[view]);
         Draft = draft.Checked();
         BasedOnTemplateId = templateId;
         Touch(by, now);
+        Record(DesignRevisionKinds.Template, by, now, templateId: templateId);
     }
 
     /// <summary>
@@ -131,10 +168,12 @@ public sealed class PostDesign : AggregateRoot<int>, ITenantOwned
     /// </summary>
     public void Publish(IReadOnlyDictionary<string, int> pins, IReadOnlyDictionary<string, string> nodeIds, string by, DateTimeOffset now)
     {
+        Baseline();
         PublishedVersion++;
         Published = new PublishedDesign(PublishedVersion, Draft, KindVersion, new Dictionary<string, int>(pins),
             new Dictionary<string, string>(nodeIds), by, now);
         Touch(by, now);
+        Record(DesignRevisionKinds.Published, by, now, publishedVersion: PublishedVersion);
     }
 
     public void Unpublish(string by, DateTimeOffset now)
@@ -143,6 +182,27 @@ public sealed class PostDesign : AggregateRoot<int>, ITenantOwned
         Published = null;
         Touch(by, now);
     }
+
+    private void Record(string kind, string by, DateTimeOffset now, int? publishedVersion = null, int? restoredFrom = null, int? templateId = null) =>
+        _recorded.Add(PostDesignRevision.Of(this, ++RevisionCount, kind, Draft, Version, by, now, publishedVersion, restoredFrom, templateId));
+
+    /// <summary>
+    /// A design made before revisions has none: its first change starts the history with the state it had, the published
+    /// design (when there is one) and then the draft (when it differs), so a diff and a restore reach back to them.
+    /// </summary>
+    private void Baseline()
+    {
+        if (RevisionCount > 0) return;
+        if (Published is { } published)
+            _recorded.Add(PostDesignRevision.Of(this, ++RevisionCount, DesignRevisionKinds.Published, published.Views, Version,
+                published.PublishedBy, published.PublishedAt, publishedVersion: published.DesignVersion));
+        if (Published is null || !Same(Published.Views, Draft))
+            _recorded.Add(PostDesignRevision.Of(this, ++RevisionCount, DesignRevisionKinds.Saved, Draft, Version, UpdatedBy, UpdatedAt));
+    }
+
+    /// <summary>The same views, compared as stored (JSON).</summary>
+    public static bool Same(DesignViews a, DesignViews b) =>
+        ReferenceEquals(a, b) || JsonSerializer.Serialize(a, Json) == JsonSerializer.Serialize(b, Json);
 
     private void Touch(string by, DateTimeOffset now)
     {

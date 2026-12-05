@@ -55,6 +55,18 @@ public sealed class ContentDesignerOptions
     public string Stylesheets { get; set; } =
         "/_content/soft.square.net.UI.MudTail/css/mudtail.min.css,/_content/soft.square.net.UI.MudTail/css/packs/editorial.min.css";
 
+    /// <summary>
+    /// How many revisions of a post's design are kept (the newest); older ones are dropped after the next change. At
+    /// least 1.
+    /// </summary>
+    public int DesignRevisionsKept { get; set; } = 50;
+
+    /// <summary>
+    /// How many published revisions are kept besides those (the newest publications), so the history still reaches what
+    /// the public saw after many saves. At least 1: the live design's revision is never dropped.
+    /// </summary>
+    public int PublishedDesignRevisionsKept { get; set; } = 20;
+
     /// <summary>How long a rendered public page stays cached, in minutes (0: not cached).</summary>
     public int RenderCacheMinutes { get; set; } = 10;
 

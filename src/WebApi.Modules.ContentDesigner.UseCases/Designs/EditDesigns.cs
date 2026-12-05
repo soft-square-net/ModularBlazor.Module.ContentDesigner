@@ -12,7 +12,7 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Designs;
 /// Open a post in the designer: its design, made from the template named, else the kind's default template, else the
 /// starter (one section with the headline and every content). 409 if the post has a design already.
 /// </summary>
-public sealed record OpenDesignCommand(int PostId, int? TemplateId = null) : ICommand<Result<PostDesignDto>>;
+public sealed record OpenDesignCommand(int PostId, int? TemplateId = null) : ICommand<Result<PostDesignDto>>, IChangesDesign;
 
 public sealed class OpenDesignHandler(IRepository<PostDesign> designs, IReadRepository<DocumentTemplate> templates, IContentApi content,
     IAccessScopes access, DesignRights rights, TimeProvider clock) : ICommandHandler<OpenDesignCommand, Result<PostDesignDto>>
@@ -44,7 +44,7 @@ public sealed class OpenDesignHandler(IRepository<PostDesign> designs, IReadRepo
 }
 
 /// <summary>Replace the whole draft (the four views). <see cref="Version"/> is the version the caller read.</summary>
-public sealed record SaveDesignCommand(int PostId, int Version, DesignViews Views) : ICommand<Result<PostDesignDto>>;
+public sealed record SaveDesignCommand(int PostId, int Version, DesignViews Views) : ICommand<Result<PostDesignDto>>, IChangesDesign;
 
 public sealed class SaveDesignHandler(IRepository<PostDesign> designs, IAccessScopes access, DesignRights rights, TimeProvider clock)
     : ICommandHandler<SaveDesignCommand, Result<PostDesignDto>>
@@ -59,7 +59,7 @@ public sealed class SaveDesignHandler(IRepository<PostDesign> designs, IAccessSc
 }
 
 /// <summary>Arrange one view.</summary>
-public sealed record ArrangeViewCommand(int PostId, ViewKind View, int Version, ViewDesign Design) : ICommand<Result<PostDesignDto>>;
+public sealed record ArrangeViewCommand(int PostId, ViewKind View, int Version, ViewDesign Design) : ICommand<Result<PostDesignDto>>, IChangesDesign;
 
 public sealed class ArrangeViewHandler(IRepository<PostDesign> designs, IAccessScopes access, DesignRights rights, TimeProvider clock)
     : ICommandHandler<ArrangeViewCommand, Result<PostDesignDto>>
@@ -74,7 +74,7 @@ public sealed class ArrangeViewHandler(IRepository<PostDesign> designs, IAccessS
 }
 
 /// <summary>Take a document template's views (all, or the ones named) into the draft.</summary>
-public sealed record ApplyTemplateCommand(int PostId, int Version, int TemplateId, IReadOnlyList<ViewKind>? Views = null) : ICommand<Result<PostDesignDto>>;
+public sealed record ApplyTemplateCommand(int PostId, int Version, int TemplateId, IReadOnlyList<ViewKind>? Views = null) : ICommand<Result<PostDesignDto>>, IChangesDesign;
 
 public sealed class ApplyTemplateHandler(IRepository<PostDesign> designs, IReadRepository<DocumentTemplate> templates, IAccessScopes access,
     DesignRights rights, TimeProvider clock)
@@ -93,7 +93,7 @@ public sealed class ApplyTemplateHandler(IRepository<PostDesign> designs, IReadR
 /// Publish the draft, while the newsroom workflow lets it (<see cref="PublishGate"/>): every check runs first against the post as it is now, and any error is a 409 that lists them.
 /// The design then pins the revision of each content the checks saw and moves to the post's kind version.
 /// </summary>
-public sealed record PublishDesignCommand(int PostId, int Version, string? Culture = null) : ICommand<Result<PostDesignDto>>;
+public sealed record PublishDesignCommand(int PostId, int Version, string? Culture = null) : ICommand<Result<PostDesignDto>>, IChangesDesign;
 
 public sealed class PublishDesignHandler(IRepository<PostDesign> designs, IContentApi content, DesignWorkbench workbench, IAccessScopes access,
     DesignRights rights, PublishGate gate, DesignEvents events, TimeProvider clock)
@@ -177,12 +177,15 @@ internal static class DesignEdits
 {
     /// <summary>Load, check the caller, their right on the post and the version, change through the aggregate, save.</summary>
     public static async ValueTask<Result<PostDesignDto>> EditAsync(IRepository<PostDesign> designs, IAccessScopes access, DesignRights rights,
-        string permission, int postId, int version, Action<PostDesign, string> change, CancellationToken ct) =>
-        await EditAsync(designs, access, rights, permission, postId, version, (design, me, _) => change(design, me), ct);
+        string permission, int postId, int version, Action<PostDesign, string> change, CancellationToken ct, Func<Result?>? refuse = null) =>
+        await EditAsync(designs, access, rights, permission, postId, version, (design, me, _) => change(design, me), ct, refuse);
 
-    /// <summary>As above, for a change that also needs the post as Content showed it (null: it showed none).</summary>
+    /// <summary>
+    /// As above, for a change that also needs the post as Content showed it (null: it showed none). <paramref name="refuse"/>
+    /// asked after the change: a failure it returns is answered, and nothing is saved.
+    /// </summary>
     public static async ValueTask<Result<PostDesignDto>> EditAsync(IRepository<PostDesign> designs, IAccessScopes access, DesignRights rights,
-        string permission, int postId, int version, Action<PostDesign, string, ContentPost?> change, CancellationToken ct)
+        string permission, int postId, int version, Action<PostDesign, string, ContentPost?> change, CancellationToken ct, Func<Result?>? refuse = null)
     {
         if (access.UserId is not { Length: > 0 } me) return Result<PostDesignDto>.Unauthorized("Sign in first.");
         if (await designs.FirstOrDefaultAsync(new DesignByPostSpec(postId), ct) is not { } design)
@@ -193,6 +196,7 @@ internal static class DesignEdits
             return Result<PostDesignDto>.Conflict(DesignResults.Stale(Texts.T("The design of post {0}", postId), design.Version, version));
         if (post is not null) design.Follow(post.Kind);
         change(design, me, post);
+        if (refuse?.Invoke() is { IsSuccess: false } refused) return refused.As<PostDesignDto>();
         await designs.UpdateAsync(design, ct);
         return PostDesignDto.From(design);
     }

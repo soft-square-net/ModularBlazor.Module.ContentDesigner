@@ -28,7 +28,8 @@ public static class MediatorConfig
             // Order matters: the first runs outermost.
             options.PipelineBehaviors =
             [
-                typeof(LoggingBehavior<,>)
+                typeof(LoggingBehavior<,>),
+                typeof(DesignRevisionRetentionBehavior<,>)
             ];
         });
         return services;

@@ -45,6 +45,24 @@ public sealed class PostDesignConfiguration : IEntityTypeConfiguration<PostDesig
         design.Property(d => d.CreatedBy).HasMaxLength(DataSchemaConstants.UserIdLength);
         design.Property(d => d.UpdatedBy).HasMaxLength(DataSchemaConstants.UserIdLength);
         design.Property(d => d.Version).IsConcurrencyToken();
+        // The revisions a change records are saved with it; the history is never loaded with the design.
+        design.HasMany(d => d.Recorded).WithOne().HasForeignKey(r => r.PostDesignId).OnDelete(DeleteBehavior.Cascade);
+        design.Navigation(d => d.Recorded).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+public sealed class PostDesignRevisionConfiguration : IEntityTypeConfiguration<PostDesignRevision>
+{
+    public void Configure(EntityTypeBuilder<PostDesignRevision> revision)
+    {
+        revision.ToTable("post_design_revisions");
+        // Not unique: the number comes from the design's RevisionCount, guarded by its concurrency token, so a lost race
+        // is the design's 409 (a unique index would fail first, as a plain database error).
+        revision.HasIndex(r => new { r.TenantId, r.PostDesignId, r.Number });
+        revision.HasIndex(r => new { r.TenantId, r.PostId, r.Number });
+        revision.Property(r => r.Kind).HasMaxLength(PostDesignRevision.KindMaxLength);
+        revision.Property(r => r.Views).AsJson().HasColumnName("ViewsJson");
+        revision.Property(r => r.By).HasMaxLength(DataSchemaConstants.UserIdLength);
     }
 }
 

@@ -24,6 +24,7 @@ public static class ServiceConfigs
         services.AddScoped<DesignWorkbench>();
         services.AddScoped<DesignRights>();
         services.AddScoped<PublishGate>();
+        services.AddScoped<DesignRevisionRetention>(); // drops old design revisions after each change
         services.AddScoped<DesignEvents>(); // contentdesigner.design-published.v1, into the outbox
 
         services.AddMediatorSourceGen();

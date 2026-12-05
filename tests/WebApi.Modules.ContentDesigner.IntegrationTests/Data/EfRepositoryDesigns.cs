@@ -141,4 +141,65 @@ public sealed class EfRepositoryDesigns : IDisposable
         (await repository.ListAsync(new BlockTemplatesSpec("block.image", ViewKind.Desktop), Ct)).ShouldHaveSingleItem();
         (await repository.ListAsync(new BlockTemplatesSpec("block.image", ViewKind.Mobile), Ct)).ShouldBeEmpty();
     }
+
+    [Fact]
+    public async Task RevisionsAreSavedWithTheChangeAndReadWithoutTheDesign()
+    {
+        var saved = await AddAsync(7);
+        await using (var context = _database.For("acme"))
+        {
+            var repository = new EfRepository<PostDesign>(context);
+            var design = await repository.FirstOrDefaultAsync(new DesignByPostSpec(7), Ct);
+            design!.Arrange(ViewKind.Desktop, ViewDesign.Starter, "u2", Now.AddMinutes(1));
+            design.Publish(new Dictionary<string, int>(), new Dictionary<string, string>(), "desk", Now.AddMinutes(2));
+            await repository.UpdateAsync(design, Ct);
+        }
+
+        await using var read = _database.For("acme");
+        var revisions = new EfRepository<PostDesignRevision>(read);
+        var heads = await revisions.ListAsync(new RevisionHeadsPageSpec(7, 1, 10), Ct);
+        heads.Select(h => (h.Number, h.Kind, h.By)).ShouldBe([(3, "published", "desk"), (2, "saved", "u2"), (1, "created", "u1")]);
+        (await revisions.CountAsync(new RevisionsOfPostSpec(7), Ct)).ShouldBe(3);
+        var second = await revisions.FirstOrDefaultAsync(new RevisionByNumberSpec(7, 2), Ct);
+        second!.PostDesignId.ShouldBe(saved.Id);
+        second.TenantId.ShouldBe("acme");
+        Json(second.Views.Desktop).ShouldBe(Json(ViewDesign.Starter.Checked("x")));
+        (await new EfRepository<PostDesign>(read).FirstOrDefaultAsync(new DesignByPostSpec(7), Ct))!.RevisionCount.ShouldBe(3);
+
+        // Another tenant sees none of them.
+        await using var globex = _database.For("globex");
+        (await new EfRepository<PostDesignRevision>(globex).CountAsync(new RevisionsOfPostSpec(7), Ct)).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task TheRetentionDropsOldRevisionsAndADeletedDesignTakesItsHistory()
+    {
+        var saved = await AddAsync(7);
+        await using (var context = _database.For("acme"))
+        {
+            var repository = new EfRepository<PostDesign>(context);
+            var design = await repository.FirstOrDefaultAsync(new DesignByPostSpec(7), Ct);
+            foreach (var view in new[] { ViewKind.Desktop, ViewKind.Tablet, ViewKind.Amp })
+                design!.Arrange(view, ViewDesign.Starter with { Placements = [new Placement("prop:headline", "main", 0)] }, "u1", Now);
+            await repository.UpdateAsync(design!, Ct);
+        }
+
+        await using (var context = _database.For("acme"))
+        {
+            var revisions = new EfRepository<PostDesignRevision>(context);
+            var keys = await revisions.ListAsync(new RevisionKeysSpec(saved.Id), Ct);
+            keys.Select(k => k.Number).ShouldBe([4, 3, 2, 1]);
+            var dropped = soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Designs.DesignRevisionRetention.Dropped(keys, 2, 1);
+            await revisions.DeleteRangeAsync(new RevisionsByIdSpec(dropped), Ct);
+            (await revisions.CountAsync(new RevisionsOfPostSpec(7), Ct)).ShouldBe(2);
+        }
+
+        await using (var context = _database.For("acme"))
+        {
+            var designs = new EfRepository<PostDesign>(context);
+            await designs.DeleteAsync((await designs.FirstOrDefaultAsync(new DesignByPostSpec(7), Ct))!, Ct);
+        }
+        await using var read = _database.For("acme");
+        (await new EfRepository<PostDesignRevision>(read).CountAsync(new RevisionsOfPostSpec(7), Ct)).ShouldBe(0);
+    }
 }
