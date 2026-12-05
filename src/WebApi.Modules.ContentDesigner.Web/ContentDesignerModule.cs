@@ -1,6 +1,8 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using soft.square.net.WebApi.Contracts;
+using soft.square.net.WebApi.Contracts.Providers;
+using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Packs;
 using soft.square.net.WebApi.Modules.ContentDesigner.Web.Configurations;
 
 namespace soft.square.net.WebApi.Modules.ContentDesigner.Web;
@@ -34,7 +36,9 @@ public sealed class ContentDesignerModule : IRuntimeModule
             ["ContentDesigner:ServiceClientSecret"] = "",
             ["ContentDesigner:UnitlessEditorPermissions"] = "newsroom.moderate,content.accept,content.publish"
         },
-        Permissions = ContentDesignerPermissions.All
+        Permissions = ContentDesignerPermissions.All,
+        // Document and block templates in configuration packs.
+        Providers = [new ModuleProvider(ProviderContracts.ConfigurationPack, DesignPackContributor.ModuleKey)]
     };
 
     public void ConfigureServices(IServiceCollection services, IConfiguration settings) => services.AddServiceConfigs(settings);
