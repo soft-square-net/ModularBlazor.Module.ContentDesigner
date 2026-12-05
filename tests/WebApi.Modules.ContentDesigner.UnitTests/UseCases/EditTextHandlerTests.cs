@@ -97,6 +97,20 @@ public class EditTextHandlerTests
         await _content.DidNotReceiveWithAnyArgs().SetPostRootAsync(default, default, default, default, default, Ct);
     }
 
+    [Theory]
+    [InlineData("prop:headline", null, "")]
+    [InlineData("prop:headline", null, "   ")]
+    [InlineData("content:" + Heading, "text", "\n ")]
+    public async Task ARequiredTextIsNeverEmptied(string part, string? key, string text)
+    {
+        var result = await Handler().Handle(new EditTextCommand(7, part, key, text, null), Ct);
+
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        string.Join("; ", result.ValidationErrors.Select(e => e.ErrorMessage)).ShouldContain("is required");
+        await _content.DidNotReceiveWithAnyArgs().EditContentAsync(default!, default, default, Ct);
+        await _content.DidNotReceiveWithAnyArgs().SetPostRootAsync(default, default, default, default, default, Ct);
+    }
+
     [Fact]
     public async Task ContentsRefusalComesBackAsItsStatus()
     {

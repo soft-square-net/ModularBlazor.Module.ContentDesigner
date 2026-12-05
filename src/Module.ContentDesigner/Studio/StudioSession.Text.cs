@@ -35,6 +35,18 @@ public sealed partial class StudioSession
         !Locked && !_textRefused.Contains(part) && !_savingText.Contains(part) && LockedByOther(part) is null
         && Document is { } document && TextParts.KeyOf(document, part) is not null;
 
+    /// <summary>The label of the value a part shows when that value is required (null when it may be empty).</summary>
+    internal string? RequiredTextLabel(string part, string key)
+    {
+        if (Workspace is not { } workspace) return null;
+        if (part.StartsWith("prop:", StringComparison.Ordinal))
+            return workspace.KindValues.FirstOrDefault(v => v.Key == key) is { Required: true } value ? value.Label : null;
+        var id = part["content:".Length..];
+        var fieldKey = Document?.Contents.FirstOrDefault(b => b.Id == id)?.FieldKey;
+        return fieldKey is not null && workspace.BlockFields is { } fields && fields.TryGetValue(fieldKey, out var defs)
+            && defs.FirstOrDefault(v => v.Key == key) is { Required: true } def ? def.Label : null;
+    }
+
     /// <summary>Saves one text edited in place; false when nothing was saved (the reason is shown).</summary>
     public async Task<bool> EditTextAsync(string part, string text)
     {
@@ -49,11 +61,21 @@ public sealed partial class StudioSession
         var expected = TextParts.TextOf(before, part, key);
         var next = TextParts.OneLine(text);
         if (next == expected) return true;
+        var contentId = part.StartsWith("content:", StringComparison.Ordinal) ? part["content:".Length..] : null;
+        if (next.Length == 0 && RequiredTextLabel(part, key) is { } label)
+        {
+            // An empty text would remove a required value: refused here, in Problems, and the old text stays.
+            var nodeId = contentId is null ? null : before.Contents.FirstOrDefault(b => b.Id == contentId)?.NodeId;
+            var message = L["'{0}' is required: it cannot be empty.", label].Value;
+            Refusals.Add(contentId, [new ContentRefusal(contentId, nodeId, null, "/content/" + key, message)]);
+            Notify();
+            await _toast(message, "warning");
+            return false;
+        }
 
         _savingText.Add(part);
         Document = TextParts.With(before, part, key, next); // shown at once, marked as saving
         Notify();
-        var contentId = part.StartsWith("content:", StringComparison.Ordinal) ? part["content:".Length..] : null;
         try
         {
             var saved = await RunAsync(async api =>
