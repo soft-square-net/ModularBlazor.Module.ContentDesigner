@@ -61,6 +61,18 @@ public class NewsroomHandlersTests
     }
 
     [Fact]
+    public async Task TheRightsSayWhatMayBeFormattedInEachContentAsContentSaid()
+    {
+        var post = Filed();
+        var first = post.Contents[0] with { RichText = "basic" };
+        var unsaid = first with { ContentId = Guid.NewGuid().ToString(), RichText = null };
+
+        var rights = await RightsOn(post with { Contents = [first, unsaid] }, (Arrange, $"unit:{Desk:N}"));
+
+        rights.RichText.ShouldBe(new Dictionary<string, string> { [first.ContentId] = "basic" });
+    }
+
+    [Fact]
     public async Task AGrantOnAnotherUnitDoesNotCount()
     {
         var rights = await RightsOn(Filed(), (Arrange, $"unit:{Other:N}"), (Publish, $"unit:{Other:N}"));

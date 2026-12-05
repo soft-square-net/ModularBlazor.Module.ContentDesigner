@@ -35,6 +35,16 @@ public sealed partial class StudioSession
         return found;
     }
 
+    /// <summary>Whether <paramref name="values"/> change a rich text value of the content's field from <paramref name="before"/>.</summary>
+    private bool ChangesRichText(string contentId, JsonElement values, JsonElement? before)
+    {
+        if (ContentOf(contentId) is not { } content || Workspace?.BlockFields is not { } fields || !fields.TryGetValue(content.FieldKey, out var defs))
+            return false;
+        static string? Raw(JsonElement? values, string key) =>
+            values is { ValueKind: JsonValueKind.Object } o && o.TryGetProperty(key, out var v) && v.ValueKind != JsonValueKind.Null ? v.GetRawText() : null;
+        return defs.Any(d => d.Kind == "RichText" && Raw(values, d.Key) != Raw(before, d.Key));
+    }
+
     /// <summary>Whether the caller may change a content's values here now (Content still decides on save).</summary>
     public bool CanEditValues(string contentId) => ValuesReadOnlyReason(contentId) is null;
 

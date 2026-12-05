@@ -616,6 +616,13 @@ SEO rollout wave 7a. The display is the shared design; a placement **overrides**
 - **Text formatting**: words selected in a rich text value of a content placed on the page get **bold**, *italic* and
   link in the toolbar. That edits the content's value, saved through Content at once like Properties' values (Content's
   rights, locks, review and translation rules), not the design.
+- **Rich text rights**: Content says what the caller may format in each content (`content.richtext.basic` or
+  `content.richtext.full`, or their own work until they hand it in) and checks every save. The studio shows only that:
+  with *basic*, bold and italic without the link button; with neither, no formatting and rich values read only in
+  Properties. The levels come with the post's rights (`richText` of `GET .../rights`: content id → `none`, `basic`,
+  `full`), so they are read again while the studio is open. A save Content refuses for its formatting leaves the
+  content's other values editable. DynamicFields' editor dialog does not know the levels: Content refuses its save.
+  With a Content that does not say them, everything is offered, as before.
 
 ### The SEO panel
 

@@ -492,6 +492,12 @@ public sealed partial class StudioSession
                     Refusals.Add(contentId, problems);
                     throw new InvalidOperationException(L["Content refused the values: see Problems."]);
                 case 403:
+                    // Refused for the formatting alone (a link without the full right, say): the other values stay editable.
+                    if (ChangesRichText(contentId, values, before))
+                    {
+                        await VerifyRightsAsync();
+                        if (RichTextOf(contentId) != "full") break;
+                    }
                     RefuseValues(contentId); // read only for the rest of the visit, as text refused in place
                     break;
             }

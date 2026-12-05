@@ -23,6 +23,18 @@ public sealed partial class StudioSession
     /// <summary>The right went while the studio was open: "your shift ended".</summary>
     public bool ShiftEnded => Locked && (_suspended || _lost);
 
+    /// <summary>
+    /// What the caller may do to a content's rich text now: <c>none</c>, <c>basic</c> (words, bold, italic, underline) or
+    /// <c>full</c> (links, headings, lists and quotes too). Read again with the rights. <c>full</c> when nobody said (an
+    /// older Content): Content still checks every save.
+    /// </summary>
+    public string RichTextOf(string contentId) =>
+        Rights?.RichText is { } levels && levels.TryGetValue(contentId, out var level) ? level : "full";
+
+    /// <summary>Whether the caller may give a content's words this format (a link needs the full right).</summary>
+    public bool CanFormat(string contentId, TextFormat format) =>
+        RichTextOf(contentId) switch { "full" => true, "basic" => format != TextFormat.Link, _ => false };
+
     /// <summary>The caller's right to publish or take down the design now.</summary>
     public bool CanPublish => !Locked && Rights?.CanPublish != false;
 

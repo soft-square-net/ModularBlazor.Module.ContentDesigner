@@ -20,7 +20,11 @@ public sealed record PostContentInfo(
     string? ReviewNote = null,
     bool Drift = false,
     Guid? UnitId = null,
-    ContentLockInfo? Lock = null);
+    ContentLockInfo? Lock = null)
+{
+    /// <summary>What the caller may do to the content's rich text now (Content's <c>none</c>, <c>basic</c>, <c>full</c>); null: Content did not say.</summary>
+    public string? RichText { get; init; }
+}
 
 /// <summary>
 /// A lock of a content that a workflow run works on, as Content tells the caller: who holds it, until when without more

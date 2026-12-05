@@ -238,6 +238,11 @@ public sealed partial class StudioSession
             await _toast(StudioText.Lock(held), "warning");
             return false;
         }
+        if (!CanFormat(contentId, format))
+        {
+            await _toast(RichTextOf(contentId) == "basic" ? L["Links need the full rich text right."] : L["You may not format rich text here."], "warning");
+            return false;
+        }
         string formatted;
         try { formatted = RichTextFormat.Apply(html, s.Start, s.End, s.Text, format, href); }
         catch (EditException e)

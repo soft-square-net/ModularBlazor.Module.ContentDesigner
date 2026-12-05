@@ -3651,6 +3651,12 @@
                 "$ref": "#/components/schemas/PublishGateDto"
               }
             ]
+          },
+          "richText": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         }
       },

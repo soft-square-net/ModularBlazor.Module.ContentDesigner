@@ -278,6 +278,15 @@ public class CanvasOverridesTests
     {
         public string Caption { get; set; } = "<p>Hello big world</p>";
         public List<JsonElement> ValueEdits { get; } = [];
+        /// <summary>The rich text level the rights answer gives for the content; null: an answer without it (an older server).</summary>
+        public string? RichText { get; set; }
+        public HttpStatusCode ValueAnswer { get; set; } = HttpStatusCode.OK;
+
+        private object Rights() => new
+        {
+            postId = 7, canArrange = true, canPublish = true,
+            richText = RichText is null ? new Dictionary<string, string>() : new Dictionary<string, string> { [ContentId] = RichText }
+        };
 
         private object Workspace() => new
         {
@@ -297,7 +306,7 @@ public class CanvasOverridesTests
                 draft = StudioJson.ToApi(new DViews(new DView([new DRegion("body", "Section")], [new DPlacement(Part, "body", 0)]),
                     DView.Inherit(Views.Mobile), DView.Inherit(Views.Mobile), DView.Inherit(Views.Mobile)))
             },
-            rights = new { postId = 7, canArrange = true, canPublish = true }
+            rights = Rights()
         };
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -307,11 +316,13 @@ public class CanvasOverridesTests
             {
                 var edit = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct)).RootElement.Clone();
                 ValueEdits.Add(edit);
+                if (ValueAnswer != HttpStatusCode.OK)
+                    return new(ValueAnswer) { Content = new StringContent("""{"status":403,"detail":"Refused by Content."}""", System.Text.Encoding.UTF8, "application/problem+json") };
                 Caption = edit.GetProperty("values").GetProperty("caption").GetString()!;
                 return Json(Workspace());
             }
             if (path.EndsWith("/workspace", StringComparison.Ordinal)) return Json(Workspace());
-            if (path.EndsWith("/rights", StringComparison.Ordinal)) return Json(new { postId = 7, canArrange = true, canPublish = true });
+            if (path.EndsWith("/rights", StringComparison.Ordinal)) return Json(Rights());
             if (path.EndsWith("/events", StringComparison.Ordinal)) return Json(new { events = Array.Empty<object>(), last = 0, more = false });
             return Json(Array.Empty<object>());
         }
@@ -327,9 +338,9 @@ public class CanvasOverridesTests
         public Task RemoveAsync(string key) => Task.CompletedTask;
     }
 
-    private static async Task<(StudioSession Session, Api Api, FakeDrafts Drafts, List<string> Toasts)> Opened()
+    private static async Task<(StudioSession Session, Api Api, FakeDrafts Drafts, List<string> Toasts)> Opened(string? richText = null)
     {
-        var api = new Api();
+        var api = new Api { RichText = richText };
         var toasts = new List<string>();
         var client = new ContentDesignerClient(new HttpClient(api) { BaseAddress = new Uri("http://localhost/") });
         var session = new StudioSession(7, () => client, e => e.Message, (m, _) => { toasts.Add(m); return ValueTask.CompletedTask; }, new NoDrafts(), "editor-1");
@@ -423,6 +434,51 @@ public class CanvasOverridesTests
         edit.GetProperty("before").GetProperty("caption").GetString().ShouldBe("<p>Hello big world</p>");
         session.Dirty.ShouldBeFalse(); // not a design change
         session.Selection.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("none", false, false)]
+    [InlineData("basic", true, false)]
+    [InlineData("full", true, true)]
+    public async Task The_toolbar_formats_only_as_far_as_the_caller_s_rich_text_right(string level, bool bold, bool link)
+    {
+        var (session, api, _, _) = await Opened(level);
+        session.RichTextOf(ContentId).ShouldBe(level);
+        session.Select(Part);
+
+        session.SelectText(new TextSelection(Part, "caption", 6, 9, "big"));
+        (await session.FormatTextAsync(TextFormat.Bold)).ShouldBe(bold, session.Error);
+        session.SelectText(new TextSelection(Part, "caption", 6, 9, "big"));
+        (await session.FormatTextAsync(TextFormat.Link, "https://example.com/x")).ShouldBe(link, session.Error);
+
+        api.ValueEdits.Count.ShouldBe((bold ? 1 : 0) + (link ? 1 : 0));
+    }
+
+    [Fact]
+    public async Task Rights_read_again_change_what_may_be_formatted()
+    {
+        var (session, api, _, _) = await Opened("basic");
+        session.CanFormat(ContentId, TextFormat.Link).ShouldBeFalse();
+
+        api.RichText = "full";
+        await session.VerifyRightsAsync(TestContext.Current.CancellationToken);
+
+        session.CanFormat(ContentId, TextFormat.Link).ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("basic", true)]
+    [InlineData("full", false)]
+    public async Task A_refused_format_change_leaves_the_other_values_editable(string level, bool editable)
+    {
+        var (session, api, _, _) = await Opened(level);
+        api.ValueAnswer = HttpStatusCode.Forbidden;
+        var before = JsonDocument.Parse("""{"caption":"<p>Hello big world</p>"}""").RootElement;
+        var values = JsonDocument.Parse("""{"caption":"<h2>Hello</h2>"}""").RootElement;
+
+        (await session.EditContentValuesAsync(ContentId, values, before)).ShouldBeFalse();
+
+        session.CanEditValues(ContentId).ShouldBe(editable);
     }
 
     [Fact]
