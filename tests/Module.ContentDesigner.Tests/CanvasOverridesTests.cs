@@ -350,6 +350,27 @@ public class CanvasOverridesTests
         return (session, api, drafts, toasts);
     }
 
+    [Theory]
+    [InlineData("none", true)]
+    [InlineData("basic", false)]
+    [InlineData("full", false)]
+    [InlineData(null, false)] // an older server says nothing: Content still checks every save
+    public async Task The_values_editor_is_told_when_the_caller_may_not_change_rich_text(string? level, bool readOnly)
+    {
+        var (session, _, _, _) = await Opened(level);
+
+        var request = ValueEditing.For(session, ContentId).ShouldNotBeNull();
+
+        request.RichTextReadOnly.ShouldBe(readOnly);
+        (request.RichTextReason is not null).ShouldBe(readOnly);
+        request.ReadOnly.ShouldBeFalse(); // the other values stay the caller's to change
+        // The panel reads these names from the request; the dialog from its parameters.
+        JsonDocument.Parse(request.ToJson()).RootElement.GetProperty("richTextReadOnly").GetBoolean().ShouldBe(readOnly);
+        var dialog = JsonSerializer.SerializeToElement(request.DialogParameters());
+        (dialog.GetProperty("richTextReadOnly").ValueKind == JsonValueKind.True).ShouldBe(readOnly);
+        (dialog.GetProperty("richTextReason").ValueKind == JsonValueKind.String).ShouldBe(readOnly);
+    }
+
     [Fact]
     public async Task The_toolbar_acts_on_the_node_the_pointer_picked_and_offers_the_field_s_styles_for_the_block()
     {

@@ -63,7 +63,9 @@ public sealed record ValueEditorRequest(
     bool ReadOnly,
     string? Reason,
     bool Busy,
-    Dictionary<string, string>? Issues)
+    Dictionary<string, string>? Issues,
+    bool RichTextReadOnly = false,
+    string? RichTextReason = null)
 {
     internal static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
@@ -81,7 +83,9 @@ public sealed record ValueEditorRequest(
         culture = Culture,
         focus = Focus,
         readOnly = ReadOnly ? true : (bool?)null,
-        reason = ReadOnly ? Reason : null
+        reason = ReadOnly ? Reason : null,
+        richTextReadOnly = RichTextReadOnly ? true : (bool?)null,
+        richTextReason = RichTextReadOnly ? RichTextReason : null
     };
 }
 
@@ -112,6 +116,7 @@ public static class ValueEditing
         var values = block?.Content is { ValueKind: JsonValueKind.Object } v ? v.Clone() : (JsonElement?)null;
         var style = block?.Style is { ValueKind: JsonValueKind.Object } s ? s.Clone() : (JsonElement?)null;
         var reason = session.ValuesReadOnlyReason(contentId);
+        var richText = session.RichTextRefusal(contentId); // the editor shows rich values it may not change
         var issues = session.Refusals.Of(contentId)
             .Where(r => r.Path is { } path && path.StartsWith("/content/", StringComparison.Ordinal))
             .GroupBy(r => r.Path!, StringComparer.Ordinal)
@@ -130,7 +135,9 @@ public static class ValueEditing
             reason is not null,
             reason,
             busy,
-            issues.Count == 0 ? null : issues);
+            issues.Count == 0 ? null : issues,
+            richText is not null,
+            richText);
     }
 
     /// <summary>The content's values as the studio shows them, which a save compares Content's with.</summary>
