@@ -363,10 +363,9 @@ shows a box of the file's ratio (16:9 without a size) saying "Image withdrawn" o
 file address; AMP uses `amp-layout`, styled in the page's custom CSS. The studio's canvas lists the withdrawn values with
 **Replace…**, which opens the value editor on that value.
 
-Limit: a withdrawn image nested inside a container block (a body or a section) is drawn by DynamicFields' rendering
-package, and the pinned `1.0.0-preview.2` drops it from the page. The studio still lists it ("Replace it in Content.").
-Raising `DynamicFieldsRenderingVersion` to a release with placeholder support shows it; this module's AMP head then also
-has to add that package's `WithdrawnAsset.AmpCss`.
+Published pages draw every box themselves, nested ones too. On the studio canvas, a block shown through its field's
+display is drawn by DynamicFields' rendering package, which shows the box from `1.0.0-preview.3` (the version pinned).
+**Replace…** is not offered for a value the studio cannot open on its own; it says "Replace it in Content."
 
 ## Public addresses
 

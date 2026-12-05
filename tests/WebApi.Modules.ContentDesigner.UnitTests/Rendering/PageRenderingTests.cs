@@ -100,6 +100,23 @@ public class PageRenderingTests
         Regex.IsMatch(html, "<img[\\s>]").ShouldBeFalse();
     }
 
+    /// <summary>MD3: a withdrawn file inside the body or a gallery keeps its box on the published pages.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WithdrawnImagesNestedInTheBodyKeepTheirBox(bool amp)
+    {
+        const string gone = """{ "withdrawn": { "reason": "legal", "at": "2026-12-05T00:00:00Z" }, "itemId": "x", "width": 1200, "height": 675 }""";
+        var json = Samples.DocumentJson.Replace("\"asset-1\"", gone).Replace("\"asset-2\"", gone);
+        var post = Samples.Post() with { Document = System.Text.Json.JsonDocument.Parse(json).RootElement.Clone() };
+
+        var page = await Bench.Workbench().RenderDraftAsync(Samples.Design(), post, amp, null, TestContext.Current.CancellationToken);
+
+        Regex.Matches(page.Html, "data-cd-withdrawn=\"image\"").Count.ShouldBe(2); // the body's image and the gallery's
+        page.Html.ShouldNotContain("withdrawn&quot;");
+        if (amp) page.AmpIssues.ShouldBeEmpty(string.Join("; ", page.AmpIssues.Select(i => i.Message)));
+    }
+
     /// <summary>
     /// The official validator (the amphtml-validator npm package, through npx) on the AMP page. Opt in with
     /// CONTENTDESIGNER_AMP_VALIDATOR=1; it needs Node and the network.
