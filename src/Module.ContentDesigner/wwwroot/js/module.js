@@ -167,14 +167,27 @@ async function mountPanel(element, contribution, contextKey) {
   };
 }
 
+// contentDesigner.download: a design's export (X1) saved as a file, from text the page already holds.
+function download(name, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export default function init() {
-  globalThis.contentDesigner = Object.assign(globalThis.contentDesigner ?? {}, { fullscreen, focusValue, toolbar, mountPanel });
+  globalThis.contentDesigner = Object.assign(globalThis.contentDesigner ?? {}, { fullscreen, focusValue, toolbar, mountPanel, download });
   return {
     dispose() {
       if (globalThis.contentDesigner?.fullscreen === fullscreen) delete globalThis.contentDesigner.fullscreen;
       if (globalThis.contentDesigner?.focusValue === focusValue) delete globalThis.contentDesigner.focusValue;
       if (globalThis.contentDesigner?.toolbar === toolbar) delete globalThis.contentDesigner.toolbar;
       if (globalThis.contentDesigner?.mountPanel === mountPanel) delete globalThis.contentDesigner.mountPanel;
+      if (globalThis.contentDesigner?.download === download) delete globalThis.contentDesigner.download;
     },
   };
 }

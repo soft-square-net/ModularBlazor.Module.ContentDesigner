@@ -1,0 +1,164 @@
+@attribute [ClientDialog("Module.ContentDesigner/import-design", Title = "Import a design file")]
+@using System.Globalization
+@using Microsoft.AspNetCore.Components.Forms
+@inherits ContentDesignerPageBase
+
+@*
+  Dialog "Module.ContentDesigner/import-design" (X1): a design file (Export) picked from the computer, previewed, then
+  applied as previewed: all of it or nothing.
+    parameters  { postId?: number }   a post's draft design (a new revision); without it, a document template
+    result      the applied import (DesignImportDto); canceled when nothing was imported
+*@
+
+<div class="mud-dialog-content cd-import" dir="@(Rtl ? "rtl" : "ltr")" aria-busy="@(_import?.Busy == true ? "true" : "false")">
+  <p class="cd-hint">
+    @(_import?.PostId is null
+      ? L["The file becomes a document template. Nothing is saved until you import."]
+      : L["The file becomes this post's draft design, as a new revision. The published design does not change. Nothing is saved until you import."])
+  </p>
+  <label class="cd-label" for="cd-import-file">@L["Design file (.json)"]</label>
+  <InputFile id="cd-import-file" class="cd-input" accept=".json,application/json" OnChange="PickAsync" disabled="@(_import?.Busy == true)" />
+
+  <p class="cd-muted" role="status">@Status()</p>
+  @if (_import?.Error is { } error)
+  {
+    <p class="mn-error" role="alert">@error</p>
+  }
+
+  @if (_import?.Preview is { } preview)
+  {
+    @if (_import.PostId is null)
+    {
+      <label class="cd-label" for="cd-import-name">@L["Template name"]</label>
+      <input id="cd-import-name" class="cd-input" maxlength="200" value="@(_import.Name ?? preview.Name)" disabled="@_import.Busy"
+             @onchange="e => _import.SetNameAsync(e.Value as string)" />
+    }
+    <div class="cd-import__scroll" tabindex="0" role="region" aria-label="@L["What the import does"]">
+      <table class="cd-import__table">
+        <caption>@L["{0} for {1}: what the import does", preview.Name, preview.Kind]</caption>
+        <thead>
+          <tr>
+            <th scope="col">@L["What"]</th>
+            <th scope="col">@L["Item"]</th>
+            <th scope="col">@L["Result"]</th>
+            <th scope="col">@L["Your choice"]</th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach (var item in preview.Items)
+          {
+            <tr class="@(item.Action is "blocked" or "unplaced" ? "is-warning" : null)">
+              <td>@DesignFiles.Area(item.Area)</td>
+              <th scope="row">
+                <bdi dir="ltr">@DesignFiles.Item(item)</bdi>
+                @if (item.View is { Length: > 0 } view)
+                {
+                  <span class="cd-tag">@HistoryText.View(view)</span>
+                }
+              </th>
+              <td>
+                @DesignFiles.Action(item.Action)
+                @if (item.Detail is { Length: > 0 } detail)
+                {
+                  <span class="cd-list__note">@detail</span>
+                }
+              </td>
+              <td>
+                @if (item.Collision == true && item.Area == "display" && item.Action is "keep" or "replace")
+                {
+                  <label class="cd-check">
+                    <input type="checkbox" checked="@_import.Replaces(item)" disabled="@_import.Busy"
+                           aria-label="@L["Replace {0}", DesignFiles.Item(item)]"
+                           @onchange="e => _import.SetReplaceAsync(item, e.Value is true)" />
+                    @L["Replace"]
+                  </label>
+                }
+                else if (item.Collision == true && item.Area == "block-template")
+                {
+                  <label class="cd-check">
+                    <input type="checkbox" checked="@_import.Copies(item)" disabled="@_import.Busy"
+                           aria-label="@L["Add as a copy: {0}", item.Key]"
+                           @onchange="e => _import.SetCopyAsync(item, e.Value is true)" />
+                    @L["Add as a copy"]
+                  </label>
+                }
+                else if (item.Collision == true && item.Area == "target")
+                {
+                  <label class="cd-check">
+                    <input type="checkbox" checked="@_import.ReplaceTemplate" disabled="@_import.Busy"
+                           aria-label="@L["Replace the template {0}", item.Key]"
+                           @onchange="e => _import.SetReplaceTemplateAsync(e.Value is true)" />
+                    @L["Replace"]
+                  </label>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  <div class="cd-buttons cd-import__go">
+    <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small"
+            disabled="@(_import?.CanApply != true)" @onclick="ApplyAsync">@L["Import"]</button>
+    <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => Dialog.Cancel()">@L["Cancel"]</button>
+  </div>
+</div>
+
+@code {
+  [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
+
+  private sealed record Parameters(int? PostId);
+
+  private static bool Rtl => CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft;
+
+  private DesignImport? _import;
+
+  protected override void OnInitialized() =>
+    _import = new DesignImport(() => Api, Dialog.GetParameters<Parameters>()?.PostId, Describe);
+
+  private string Status()
+  {
+    if (_import is null) return "";
+    if (_import.Busy) return L["Checking the file…"];
+    if (_import.Preview is not { } preview) return "";
+    if (!preview.CanApply) return L["This file cannot be imported."];
+    var unplaced = preview.Items.Count(i => i.Action is "unplaced" or "blocked");
+    return unplaced == 0 ? L["Ready to import."] : L["Ready to import; items left out: {0}.", unplaced];
+  }
+
+  private async Task PickAsync(InputFileChangeEventArgs args)
+  {
+    if (_import is null) return;
+    var file = args.File;
+    if (file.Size > DesignFiles.MaxBytes)
+    {
+      _import.Refuse(L["The file is larger than {0} MB.", DesignFiles.MaxBytes / (1024 * 1024)]);
+      return;
+    }
+    string text;
+    try
+    {
+      using var reader = new StreamReader(file.OpenReadStream(DesignFiles.MaxBytes));
+      text = await reader.ReadToEndAsync();
+    }
+    catch (IOException e)
+    {
+      _import.Refuse(e.Message);
+      return;
+    }
+    await _import.LoadAsync(text);
+  }
+
+  private async Task ApplyAsync()
+  {
+    if (_import is null) return;
+    var applying = _import.ApplyAsync();
+    StateHasChanged();
+    if (await applying is not { } result) return;
+    await MudTail.ToastAsync(L["Imported."], "success");
+    Dialog.Close(new { postId = _import.PostId, templateId = result.TemplateId, displays = result.Items
+      .Where(i => i.Area == "display" && i.Action is "create" or "replace").Select(i => new { field = i.Field, key = i.Key }) });
+  }
+}

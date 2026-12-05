@@ -28,7 +28,39 @@ public interface IDisplaysApi
     /// Empty when the field has none or DynamicFields can't be reached (the caller then offers the starter formats).
     /// </summary>
     Task<IReadOnlyList<DisplayInfo>> ListAsync(string field, CancellationToken ct);
+
+    /// <summary>The displays named, and the child displays they use, as a bundle (<c>POST /displays/export</c>).</summary>
+    Task<DisplayExportAnswer> ExportAsync(IReadOnlyList<DisplayName> displays, CancellationToken ct);
+
+    /// <summary>
+    /// Plans (<paramref name="dryRun"/>) or imports a bundle, all or nothing (<c>POST /displays/import</c>, which needs
+    /// <c>dynamicfields.displays</c>).
+    /// </summary>
+    Task<IReadOnlyList<DisplayImportAnswer>> ImportAsync(System.Text.Json.JsonElement bundle, bool dryRun, IReadOnlyList<DisplayName> replace,
+        IReadOnlyList<DisplayVersion> expected, CancellationToken ct);
+
+    /// <summary>Removes a display an import just created, when the rest of the import could not be saved.</summary>
+    Task DeleteAsync(string field, string key, int version, CancellationToken ct);
 }
+
+/// <summary>A display named by field and key, as DynamicFields' bundle routes take it.</summary>
+public sealed record DisplayName(string Field, string Key);
+
+/// <summary>A display the export left out: <c>not-found</c> or <c>not-published</c>.</summary>
+public sealed record DisplayNotExported(string Field, string Key, string Reason);
+
+/// <summary>DynamicFields' export: its <c>dynamicfields.displays</c> bundle as it sent it, and what it left out.</summary>
+public sealed record DisplayExportAnswer(System.Text.Json.JsonElement Bundle, IReadOnlyList<DisplayNotExported> Missing);
+
+/// <summary>
+/// One display of an import (DynamicFields' <c>DisplayImportItem</c>): <c>create</c>, <c>same</c>, <c>keep</c>,
+/// <c>replace</c> or <c>blocked</c>; its version before (-1: none) or, once applied, after.
+/// </summary>
+public sealed record DisplayImportAnswer(string Field, string Key, string Action, int Version, bool Publish = false, bool Collision = false,
+    string? Message = null);
+
+/// <summary>The version a preview showed for a display (-1: none).</summary>
+public sealed record DisplayVersion(string Field, string Key, int Version);
 
 /// <summary>One of a field's displays: its key, its title per language, and whether a revision of it is published.</summary>
 public sealed record DisplayInfo(string Key, IReadOnlyDictionary<string, string> Title, bool Published);

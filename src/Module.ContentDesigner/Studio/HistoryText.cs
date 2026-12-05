@@ -14,6 +14,7 @@ public static class HistoryText
         "template" => L["Template applied"],
         "published" => L["Published"],
         "restored" => L["Restored"],
+        "imported" => L["Imported from a file"],
         _ => kind
     };
 

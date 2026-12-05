@@ -1,4 +1,7 @@
 @inherits ThumbPanelBase
+@inject IModuleDialogs Dialogs
+@inject IJSRuntime JS
+@inject IHttpClientFactory HttpClients
 @*
   The Explorer: the templates the studio works with.
   - Document templates of the post's kind: apply one (all views, or the current view only), save this design as a new
@@ -56,10 +59,30 @@
               </button>
               <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@Session.Busy"
                       @onclick="() => Session.SetDefaultAsync(template.Id, !template.IsDefault)">@(template.IsDefault ? L["Not default"] : L["Make default"])</button>
+              <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@Session.Busy"
+                      aria-label="@L["Export the template {0}", template.Name]"
+                      @onclick="() => ExportTemplateAsync(template)">@L["Export"]</button>
             </span>
           </li>
         }
       </ul>
+
+      <div class="cd-form" role="group" aria-labelledby="cd-files-title">
+        <h4 class="cd-form__title" id="cd-files-title">@L["Design files"]</h4>
+        <p class="cd-hint">@L["The four views with their order, arrangement and style, and the displays they use."]</p>
+        <span class="cd-buttons">
+          <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled="@(Session.Busy || Session.Design is null)"
+                  @onclick="ExportDesignAsync">@L["Export this design"]</button>
+          <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled="@(Session.Busy || Session.Locked)"
+                  @onclick="() => ImportAsync(Session.PostId)">@L["Import into this post…"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@Session.Busy"
+                  @onclick="() => ImportAsync(null)">@L["Import a template…"]</button>
+        </span>
+        @if (_note is not null)
+        {
+          <p class="cd-hint" role="status">@_note</p>
+        }
+      </div>
 
       <form class="cd-form" @onsubmit="SaveDocumentAsync" @onsubmit:preventDefault>
         <h4 class="cd-form__title">@L["Save this design as a template"]</h4>
@@ -204,6 +227,50 @@
   private string _name = "";
   private string? _description;
   private bool _makeDefault;
+
+  /// <summary>What the last export left out.</summary>
+  private string? _note;
+
+  private async Task ExportTemplateAsync(DocumentTemplateDto template)
+  {
+    if (Session is null) return;
+    DesignExportDto? export = null;
+    await Session.RunAsync(async api => export = await api.ExportDocumentTemplateAsync(template.Id));
+    await DownloadAsync(export, DesignFiles.FileName(template.Name, "template"));
+  }
+
+  private async Task ExportDesignAsync()
+  {
+    if (Session is null) return;
+    var title = Session.Workspace?.Post.Title;
+    await DownloadAsync(await Session.ExportDesignAsync(), DesignFiles.FileName(title, "design"));
+  }
+
+  private async Task DownloadAsync(DesignExportDto? export, string name)
+  {
+    if (export is null) return;
+    _note = DesignFiles.Missing(export);
+    await JS.InvokeVoidAsync("contentDesigner.download", name, DesignFiles.Text(export));
+  }
+
+  private async Task ImportAsync(int? postId)
+  {
+    if (Session is null) return;
+    // The import works on the stored draft: unsaved edits are saved first.
+    if (postId is not null && !await Session.SavedFirstAsync()) return;
+    try
+    {
+      var result = await Dialogs.ShowAsync(DesignFiles.ImportDialog, new { postId },
+        new DialogOptions { Title = L["Import a design file"], MaxWidth = "860px", CloseOnOverlayClick = false });
+      if (!result.Canceled) await Session.TakeImportAsync(result.As<ImportedDisplays>()?.Displays ?? [], designChanged: postId is not null);
+    }
+    catch (ModuleDialogException e)
+    {
+      Session.Fail(e.Message);
+    }
+  }
+
+  private sealed record ImportedDisplays(List<ImportedDisplay>? Displays);
 
   private int? _renaming;
   private string _newName = "";

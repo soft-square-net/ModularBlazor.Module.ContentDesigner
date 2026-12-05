@@ -1839,6 +1839,134 @@
         }
       }
     },
+    "/api/contentdesigner/document-templates/{id}/export": {
+      "get": {
+        "tags": [
+          "Transfer"
+        ],
+        "summary": "The template as a 'contentdesigner.design' file, with the displays it uses.",
+        "operationId": "ContentDesigner_ExportDocumentTemplate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignExportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contentdesigner/posts/{postId}/design/export": {
+      "get": {
+        "tags": [
+          "Transfer"
+        ],
+        "summary": "The post's draft design (its four views) as a 'contentdesigner.design' file, with the block templates and displays it uses.",
+        "operationId": "ContentDesigner_ExportPostDesign",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignExportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contentdesigner/design-files/preview": {
+      "post": {
+        "tags": [
+          "Transfer"
+        ],
+        "summary": "What importing a design file would do: into a post's design (target.postId; needs contentdesigner.arrange on it) or as a document template (needs contentdesigner.templates). Nothing is saved.",
+        "operationId": "ContentDesigner_PreviewDesignImport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignImportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contentdesigner/design-files/import": {
+      "post": {
+        "tags": [
+          "Transfer"
+        ],
+        "summary": "Import a design file as previewed (stamp): a post's design gets a new draft revision, or a document template is created or replaced; displays and block templates come with it. 409 if something changed since the preview.",
+        "operationId": "ContentDesigner_ImportDesignFile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignImportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/contentdesigner/render/{publicId}": {
       "get": {
         "tags": [
@@ -2434,6 +2562,165 @@
           }
         }
       },
+      "DesignExportDto": {
+        "required": [
+          "file",
+          "missingDisplays"
+        ],
+        "type": "object",
+        "properties": {
+          "file": {
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "missingDisplays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisplayNotExported"
+            }
+          }
+        }
+      },
+      "DesignImportChoices": {
+        "type": "object",
+        "properties": {
+          "replaceDisplays": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DisplayName"
+            }
+          },
+          "copyBlockTemplates": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "replaceTemplate": {
+            "type": "boolean",
+            "default": false
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DesignImportDto": {
+        "required": [
+          "canApply",
+          "applied",
+          "stamp",
+          "type",
+          "name",
+          "kind",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "canApply": {
+            "type": "boolean"
+          },
+          "applied": {
+            "type": "boolean"
+          },
+          "stamp": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DesignImportItem"
+            }
+          },
+          "templateId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "design": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PostDesignDto"
+              }
+            ]
+          }
+        }
+      },
+      "DesignImportItem": {
+        "required": [
+          "area",
+          "key",
+          "action"
+        ],
+        "type": "object",
+        "properties": {
+          "area": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "collision": {
+            "type": "boolean",
+            "default": false
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "view": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "field": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DesignImportTarget": {
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "DesignPage": {
         "required": [
           "items",
@@ -2808,6 +3095,40 @@
           }
         }
       },
+      "DisplayName": {
+        "required": [
+          "field",
+          "key"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          }
+        }
+      },
+      "DisplayNotExported": {
+        "required": [
+          "field",
+          "key",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
       "DocumentTemplateDto": {
         "required": [
           "id",
@@ -3127,6 +3448,43 @@
             }
           },
           "current": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ImportRequest": {
+        "required": [
+          "file"
+        ],
+        "type": "object",
+        "properties": {
+          "file": {
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "target": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DesignImportTarget"
+              }
+            ]
+          },
+          "choices": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DesignImportChoices"
+              }
+            ]
+          },
+          "stamp": {
             "type": [
               "null",
               "string"
@@ -4756,6 +5114,9 @@
     },
     {
       "name": "Templates"
+    },
+    {
+      "name": "Transfer"
     },
     {
       "name": "Rendering"

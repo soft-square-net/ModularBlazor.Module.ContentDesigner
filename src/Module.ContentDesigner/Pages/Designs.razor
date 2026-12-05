@@ -1,5 +1,7 @@
 @page "/contentdesigner"
 @inherits ContentDesignerPageBase
+@inject IModuleDialogs Dialogs
+@inject IJSRuntime JS
 
 @*
   The tenant's post designs a page at a time (GET /api/contentdesigner/designs), optionally of one kind (the picker
@@ -70,6 +72,26 @@
   <section class="mud-paper mud-elevation-1 mn-card">
     <h2 class="mud-typography mud-typography-h6">@L["Document templates"]</h2>
     <MudTailDataTable @ref="_templates" Columns="TemplateColumns" EmptyText="@L["No templates yet."]" />
+    <form class="mn-actions" @onsubmit="ExportAsync" @onsubmit:preventDefault>
+      <div class="mud-input-control mn-inline">
+        <label class="mud-input-label" for="mn-export">@L["Template to export"]</label>
+        <div class="mud-input-wrapper mud-input-wrapper--dense">
+          <select id="mn-export" class="mud-input-slot" @bind="_export">
+            <option value="">@L["Choose a template"]</option>
+            @foreach (var template in _templateList)
+            {
+              <option value="@template.Id">@template.Name — @template.Kind</option>
+            }
+          </select>
+        </div>
+      </div>
+      <button type="submit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@(Busy || _export is null)">@L["Export"]</button>
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@Busy" @onclick="ImportAsync">@L["Import a template…"]</button>
+    </form>
+    @if (_note is not null)
+    {
+      <p class="mud-typography mud-typography-body2 mn-muted" role="status">@_note</p>
+    }
   </section>
 </div>
 
@@ -97,6 +119,9 @@
 
   private MudTailDataTable? _designs;
   private MudTailDataTable? _templates;
+  private IReadOnlyList<DocumentTemplateDto> _templateList = [];
+  private int? _export;
+  private string? _note;
   private int _page = 1;
   private int _total;
   private string _kind = "";
@@ -130,6 +155,8 @@
       if (_designs is not null) await _designs.SetDataAsync(designs.Items.Select(ToRow).ToList());
 
       var templates = await Api.ListDocumentTemplatesAsync(Kind);
+      _templateList = [.. templates];
+      if (_templateList.All(t => t.Id != _export)) _export = null;
       if (_templates is not null) await _templates.SetDataAsync(templates.Select(ToRow).ToList());
     });
   }
@@ -157,6 +184,30 @@
   {
     _page = Math.Clamp(page, 1, LastPage);
     await LoadAsync();
+  }
+
+  private async Task ExportAsync()
+  {
+    if (_templateList.FirstOrDefault(t => t.Id == _export) is not { } template) return;
+    DesignExportDto? export = null;
+    await RunAsync(async () => export = await Api.ExportDocumentTemplateAsync(template.Id));
+    if (export is null) return;
+    _note = DesignFiles.Missing(export);
+    await JS.InvokeVoidAsync("contentDesigner.download", DesignFiles.FileName(template.Name, "template"), DesignFiles.Text(export));
+  }
+
+  private async Task ImportAsync()
+  {
+    try
+    {
+      var result = await Dialogs.ShowAsync(DesignFiles.ImportDialog, null,
+        new DialogOptions { Title = L["Import a design file"], MaxWidth = "860px", CloseOnOverlayClick = false });
+      if (!result.Canceled) await LoadAsync();
+    }
+    catch (ModuleDialogException e)
+    {
+      Error = e.Message;
+    }
   }
 
   private void OpenRow(string postId) => Nav.NavigateTo($"contentdesigner/studio/{postId}");

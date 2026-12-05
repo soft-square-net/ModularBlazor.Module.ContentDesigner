@@ -449,3 +449,14 @@ select.cd-pg__input option { background: var(--mud-palette-surface); color: var(
 /* MD3: the post's withdrawn files above the canvas, each with Replace… */
 .cd-withdrawn { list-style: none; display: flex; flex-direction: column; gap: 4px; margin-block: 0 8px; }
 .cd-withdrawn li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* Design files (X1): the import dialog's preview. */
+.cd-import { display: grid; gap: 8px; }
+.cd-import__scroll { max-block-size: 50vh; overflow: auto; border: 1px solid var(--mud-palette-lines-default); border-radius: 8px; }
+.cd-import__table { inline-size: 100%; border-collapse: collapse; font-size: .875rem; }
+.cd-import__table caption { text-align: start; padding: 6px 8px; font-weight: 600; }
+.cd-import__table th, .cd-import__table td { text-align: start; vertical-align: top; padding: 4px 8px; border-block-start: 1px solid var(--mud-palette-lines-default); }
+.cd-import__table th[scope="row"] { font-weight: 400; overflow-wrap: anywhere; }
+.cd-import__table .cd-list__note { display: block; }
+.cd-import__table tr.is-warning td:nth-child(3) { font-weight: 600; }
+.cd-import__go { justify-content: flex-end; }

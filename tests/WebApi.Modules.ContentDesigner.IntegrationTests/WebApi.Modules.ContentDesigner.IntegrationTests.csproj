@@ -4,6 +4,7 @@
        relational database (SQLite in memory), through the platform's repositories. -->
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.14" />
     <!-- The host-shared data layer (EF Core, the platform repositories), which the module compiles against only. -->
     <PackageReference Include="soft.square.net.WebApi.Data" Version="$(ModularBlazorPlatformVersion)" />
