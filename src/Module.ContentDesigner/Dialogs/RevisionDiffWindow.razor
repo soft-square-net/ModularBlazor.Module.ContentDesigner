@@ -1,0 +1,594 @@
+@attribute [ClientDialog("Module.ContentDesigner/revision-diff", Title = "Compare revisions", Window = true, WindowWidth = "1100px", WindowHeight = "80vh")]
+@using System.Globalization
+@inherits ContentDesignerPageBase
+@implements IDisposable
+
+@*
+  Dialog "Module.ContentDesigner/revision-diff" (R3): a post's revisions side by side, as a non-modal MudTail window. Any
+  module opens it (IModuleDialogs.ShowAsync); the studio's History pane and Content's post page do.
+    parameters  { postId: number, contentFrom?, contentTo?, designFrom?, designTo?, tab?: "changes" | "raw" }
+                content sides: a revision number, "working" or "published"; design sides: a number, "draft" or "published"
+    result      { contentRestored: bool, designRestored: bool }   when closed with its Close button
+  "Changes" (the default tab) is the structured diff: the content by node and value (Content's diff, R1) and the design
+  view by view (this module's design diff, R2). "Raw" is Monaco's diff of the JSON of either, side by side or inline.
+  Restore brings back the older side of the content, the design or both, each as a new revision through its module's API.
+*@
+
+<div class="mud-dialog-content cd-rdiff" dir="@(Rtl ? "rtl" : "ltr")">
+  @if (_model is null)
+  {
+    <p class="cd-empty" role="status">@(Error ?? L["Reading the revisions…"])</p>
+  }
+  else
+  {
+    <form class="cd-rdiff-sides" @onsubmit="CompareAsync" @onsubmit:preventDefault>
+      <fieldset class="cd-rdiff-pair">
+        <legend>@L["Content"]</legend>
+        @if (_model.ContentList is { } list)
+        {
+          <label for="cd-rdiff-cfrom">@L["Older"]</label>
+          <select id="cd-rdiff-cfrom" @bind="_model.ContentFrom" @bind:after="ContentFromChanged">
+            @ContentOptions(list, false)
+          </select>
+          <label for="cd-rdiff-cto">@L["Newer"]</label>
+          <select id="cd-rdiff-cto" @bind="_model.ContentTo">
+            @ContentOptions(list, true)
+          </select>
+        }
+        else
+        {
+          <p class="cd-muted">@(_model.ContentListError ?? L["No content revisions."])</p>
+        }
+      </fieldset>
+      <fieldset class="cd-rdiff-pair">
+        <legend>@L["Design"]</legend>
+        @if (_model.HasDesign)
+        {
+          <label for="cd-rdiff-dfrom">@L["Older"]</label>
+          <select id="cd-rdiff-dfrom" @bind="_model.DesignFrom">
+            @DesignOptions(false)
+          </select>
+          <label for="cd-rdiff-dto">@L["Newer"]</label>
+          <select id="cd-rdiff-dto" @bind="_model.DesignTo">
+            @DesignOptions(true)
+          </select>
+        }
+        else
+        {
+          <p class="cd-muted">@(_model.DesignListError ?? L["This post has no design yet."])</p>
+        }
+      </fieldset>
+      <div class="cd-rdiff-go">
+        <label class="cd-rdiff-check">
+          <input type="checkbox" @bind="_pair" /> @L["Pick the design of the same time"]
+        </label>
+        <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" disabled="@Busy">@L["Compare"]</button>
+      </div>
+    </form>
+
+    <div class="cd-rdiff-tabs" role="tablist" aria-label="@L["How to show the changes"]">
+      @foreach (var tab in Tabs)
+      {
+        var selected = _tab == tab;
+        <button type="button" role="tab" id="cd-rdiff-tab-@tab" class="cd-rdiff-tab @(selected ? "is-selected" : "")"
+                aria-selected="@(selected ? "true" : "false")" aria-controls="@(selected ? $"cd-rdiff-panel-{tab}" : null)" tabindex="@(selected ? 0 : -1)"
+                @ref="_tabRefs[tab]" @onclick="() => SelectTabAsync(tab)" @onkeydown="e => TabKeyAsync(e, tab)">
+          @TabName(tab)
+        </button>
+      }
+    </div>
+
+    <div class="cd-rdiff-panel" role="tabpanel" id="cd-rdiff-panel-@_tab" aria-labelledby="cd-rdiff-tab-@_tab" tabindex="0">
+      @if (_tab == "changes")
+      {
+        @ContentChanges()
+        @DesignChanges()
+      }
+      else
+      {
+        <div class="cd-rdiff-raw-bar">
+          <div role="radiogroup" aria-label="@L["Which JSON"]" class="cd-rdiff-seg">
+            <label><input type="radio" name="cd-rdiff-subject" checked="@(_subject == RawSubject.Content)" @onchange="() => RawSubjectAsync(RawSubject.Content)" /> @L["Content JSON"]</label>
+            <label><input type="radio" name="cd-rdiff-subject" checked="@(_subject == RawSubject.Design)" disabled="@(!_model.HasDesign)" @onchange="() => RawSubjectAsync(RawSubject.Design)" /> @L["Design JSON"]</label>
+          </div>
+          <div role="radiogroup" aria-label="@L["Layout of the diff"]" class="cd-rdiff-seg">
+            <label><input type="radio" name="cd-rdiff-inline" checked="@(!_inline)" @onchange="() => _inline = false" /> @L["Side by side"]</label>
+            <label><input type="radio" name="cd-rdiff-inline" checked="@_inline" @onchange="() => _inline = true" /> @L["Inline"]</label>
+          </div>
+          <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" disabled="@(_rawBefore is null)"
+                  @onclick="PreviousAsync">@L["Previous change"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" disabled="@(_rawBefore is null)"
+                  @onclick="NextAsync">@L["Next change"]</button>
+        </div>
+        <p class="cd-muted cd-rdiff-note">@L["JSON reads left to right in both languages. Alt+F1 in the editor lists its keyboard commands."]</p>
+        @if (_rawError is { } rawError)
+        {
+          <p class="cd-rdiff-error" role="alert">@rawError</p>
+        }
+        else if (_rawBefore is null)
+        {
+          <p class="cd-empty" role="status">@L["Reading the JSON…"]</p>
+        }
+        else
+        {
+          <div class="cd-rdiff-monaco" dir="ltr">
+            <MudTailDiffEditor @ref="_editor" Original="@_rawBefore" Modified="@_rawAfter" Language="json" Inline="@_inline" Height="100%"
+                               OriginalLabel="@RawLabel(true)" ModifiedLabel="@RawLabel(false)"
+                               AriaLabel="@L["{0}: {1} against {2}", _subject == RawSubject.Content ? L["Content JSON"] : L["Design JSON"], RawLabel(true), RawLabel(false)]"
+                               OnDiff="n => _rawChanges = n" />
+          </div>
+          <p class="cd-muted" role="status">@L["{0} differences", _rawChanges]</p>
+        }
+      }
+    </div>
+  }
+  <div class="cd-rdiff-status" role="status" aria-live="polite">@_status</div>
+</div>
+
+<div class="mud-dialog-actions cd-rdiff-actions">
+  @if (_model is not null)
+  {
+    @if (_confirm is { } what)
+    {
+      <div class="cd-rdiff-confirm" role="group" aria-labelledby="cd-rdiff-confirm-text">
+        <p id="cd-rdiff-confirm-text">@ConfirmText(what)</p>
+        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" disabled="@Busy"
+                @ref="_confirmRef" @onclick="() => RestoreAsync(what)">@L["Yes, restore"]</button>
+        <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => _confirm = null">@L["Cancel"]</button>
+      </div>
+    }
+    else
+    {
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small"
+              disabled="@(Busy || !_model.CanRestoreContent)" title="@RestoreHint(_model.CanRestoreContent, true)"
+              @onclick="() => Ask(Restore.Content)">@L["Restore content…"]</button>
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small"
+              disabled="@(Busy || !_model.CanRestoreDesign)" title="@RestoreHint(_model.CanRestoreDesign, false)"
+              @onclick="() => Ask(Restore.Design)">@L["Restore design…"]</button>
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small"
+              disabled="@(Busy || !_model.CanRestoreContent || !_model.CanRestoreDesign)"
+              @onclick="() => Ask(Restore.Both)">@L["Restore both…"]</button>
+    }
+  }
+  <span class="cd-rdiff-spacer"></span>
+  <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="Close">@L["Close"]</button>
+</div>
+
+@code {
+  [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
+
+  /// <summary>The caller's parameters (web JSON).</summary>
+  private sealed record Parameters(int PostId, string? ContentFrom, string? ContentTo, string? DesignFrom, string? DesignTo, string? Tab);
+
+  private enum Restore { Content, Design, Both }
+
+  private static readonly string[] Tabs = ["changes", "raw"];
+  private static readonly string[] ViewKeys = ["mobile", "tablet", "desktop", "amp"];
+
+  private readonly Dictionary<string, ElementReference> _tabRefs = [];
+  private RevisionCompare? _model;
+  private string _tab = "changes";
+  private string _view = "mobile";
+  private bool _pair = true;
+  private bool _inline;
+  private RawSubject _subject = RawSubject.Content;
+  private string? _rawBefore;
+  private string? _rawAfter;
+  private string? _rawError;
+  private int _rawChanges;
+  private string? _status;
+  private Restore? _confirm;
+  private ElementReference _confirmRef;
+  private bool _focusConfirm;
+  private MudTailDiffEditor? _editor;
+  private CancellationTokenSource _cts = new();
+
+  private static bool Rtl => CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (_focusConfirm)
+    {
+      _focusConfirm = false;
+      try { await _confirmRef.FocusAsync(); } catch (InvalidOperationException) { }
+    }
+    if (!firstRender) return;
+    var parameters = Dialog.GetParameters<Parameters>();
+    if (parameters is not { PostId: > 0 })
+    {
+      Error = L["No post to compare: open the window with a post id (postId)."];
+      StateHasChanged();
+      return;
+    }
+    if (parameters.Tab == "raw") _tab = "raw";
+    var http = HttpClients.CreateClient(HttpClientNames.WebApi);
+    var model = new RevisionCompare(parameters.PostId, new ContentRevisions(http), () => Api, Describe, StudioSessions.Find);
+    await RunAsync(async () =>
+    {
+      await model.LoadAsync(parameters.ContentFrom, parameters.ContentTo, parameters.DesignFrom, parameters.DesignTo, ct: _cts.Token);
+      await model.CompareAsync(_cts.Token);
+    }, toast: false);
+    _model = model;
+    _view = FirstChangedView() ?? "mobile";
+    _status = Summary();
+    if (_tab == "raw") await LoadRawAsync();
+    StateHasChanged();
+  }
+
+  private async Task CompareAsync()
+  {
+    if (_model is null) return;
+    _confirm = null;
+    await RunAsync(() => _model.CompareAsync(_cts.Token), toast: false);
+    _view = FirstChangedView() ?? _view;
+    _status = Summary();
+    if (_tab == "raw") await LoadRawAsync();
+  }
+
+  /// <summary>With "Pick the design of the same time", a new older content side takes the design of its time.</summary>
+  private void ContentFromChanged()
+  {
+    if (!_pair || _model is null || _model.TimeOfContentSide(_model.ContentFrom) is not { } at) return;
+    if (_model.DesignSideAt(at) is { } paired) _model.DesignFrom = paired;
+  }
+
+  private async Task SelectTabAsync(string tab)
+  {
+    _tab = tab;
+    if (tab == "raw" && _rawBefore is null) await LoadRawAsync();
+  }
+
+  /// <summary>Arrow keys move between the tabs (mirrored right to left), Home and End go to the first and last.</summary>
+  private async Task TabKeyAsync(KeyboardEventArgs e, string current)
+  {
+    var index = Array.IndexOf(Tabs, current);
+    var forward = Rtl ? "ArrowLeft" : "ArrowRight";
+    var back = Rtl ? "ArrowRight" : "ArrowLeft";
+    var next = e.Key switch
+    {
+      _ when e.Key == forward => (index + 1) % Tabs.Length,
+      _ when e.Key == back => (index - 1 + Tabs.Length) % Tabs.Length,
+      "Home" => 0,
+      "End" => Tabs.Length - 1,
+      _ => -1
+    };
+    if (next < 0) return;
+    await SelectTabAsync(Tabs[next]);
+    StateHasChanged();
+    await _tabRefs[Tabs[next]].FocusAsync();
+  }
+
+  private async Task RawSubjectAsync(RawSubject subject)
+  {
+    _subject = subject;
+    await LoadRawAsync();
+  }
+
+  private async Task LoadRawAsync()
+  {
+    if (_model is null) return;
+    _rawBefore = _rawAfter = _rawError = null;
+    StateHasChanged();
+    try
+    {
+      (_rawBefore, _rawAfter) = await _model.RawAsync(_subject, _cts.Token);
+    }
+    catch (Exception e) when (e is not OperationCanceledException)
+    {
+      _rawError = Describe(e);
+    }
+    StateHasChanged();
+  }
+
+  private async Task NextAsync() { if (_editor is not null) await _editor.NextAsync(); }
+
+  private async Task PreviousAsync() { if (_editor is not null) await _editor.PreviousAsync(); }
+
+  /// <summary>Shows the confirmation; its "Yes" takes the focus once rendered.</summary>
+  private void Ask(Restore what)
+  {
+    _confirm = what;
+    _focusConfirm = true;
+  }
+
+  private async Task RestoreAsync(Restore what)
+  {
+    if (_model is null) return;
+    _confirm = null;
+    RestoreOutcome? outcome = null;
+    await RunAsync(async () => outcome = await _model.RestoreAsync(what != Restore.Design, what != Restore.Content, _cts.Token), toast: false);
+    if (outcome is null) return;
+    var done = (outcome.ContentRestored, outcome.DesignRestored) switch
+    {
+      (true, true) => L["The content and the design are restored as new revisions."].Value,
+      (true, false) => L["The content is restored as a new revision."].Value,
+      (false, true) => L["The design is restored as a new revision: it is the draft now. Publish to show it."].Value,
+      _ => null
+    };
+    _status = string.Join(" ", new[] { done, outcome.Error }.Where(t => t is not null));
+    if (outcome.Error is { } error) await MudTail.ToastAsync(error, "error");
+    else if (done is not null) await MudTail.ToastAsync(done, "success");
+    _rawBefore = null;
+    if (_tab == "raw") await LoadRawAsync();
+  }
+
+  private void Close() => Dialog.Close(new { contentRestored = _model?.ContentRestored ?? false, designRestored = _model?.DesignRestored ?? false });
+
+  public void Dispose()
+  {
+    _cts.Cancel();
+    _cts.Dispose();
+  }
+
+  // ---- words ----
+
+  private static string TabName(string tab) => tab == "raw" ? L["Raw"] : L["Changes"];
+
+  private string RawLabel(bool before)
+  {
+    if (_model is null) return "";
+    var side = _subject == RawSubject.Content ? (before ? _model.ContentFrom : _model.ContentTo) : (before ? _model.DesignFrom : _model.DesignTo);
+    return RevisionCompare.SideName(side);
+  }
+
+  private string ConfirmText(Restore what)
+  {
+    var content = _model?.ContentFromNumber;
+    var design = _model?.DesignFromNumber;
+    return what switch
+    {
+      Restore.Content => L["Content revision {0} comes back as a new revision, through the post's normal edit rights. Nothing is deleted from the history.", content ?? 0],
+      Restore.Design => L["Design revision {0} becomes the draft, as a new revision. The published design stays until the next Publish.", design ?? 0],
+      _ => L["Content revision {0} and design revision {1} come back as new revisions: the content first, then the design. Nothing is deleted from the history.", content ?? 0, design ?? 0]
+    };
+  }
+
+  private string? RestoreHint(bool can, bool content) => can ? null : content
+    ? L["Choose a stored content revision as the older side, with a difference, and the right to edit the post."].Value
+    : L["Choose a stored design revision as the older side, with a difference, and the right to arrange the post."].Value;
+
+  private string Summary()
+  {
+    if (_model is null) return "";
+    var parts = new List<string>();
+    if (_model.Content is { } c)
+      parts.Add(c.Identical ? L["Content: no differences."] : L["Content: {0} changed, {1} added, {2} removed, {3} moved.", c.Summary.Changed, c.Summary.Added, c.Summary.Removed, c.Summary.Moved]);
+    if (_model.Design is { } d)
+      parts.Add(d.Changed ? L["Design: {0} changes.", d.Views.Sum(v => v.Changes.Count)] : L["Design: no differences."]);
+    return string.Join(" ", parts);
+  }
+
+  private string? FirstChangedView() => _model?.Design?.Views.FirstOrDefault(v => v.Changes.Count > 0)?.View;
+
+  private static string ChangeName(string change) => change switch
+  {
+    "changed" => L["changed"],
+    "added" => L["added"],
+    "removed" => L["removed"],
+    _ => L["unchanged"]
+  };
+
+  private static string Short(JsonElement? value)
+  {
+    if (value is not { } v || v.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined) return "—";
+    var text = v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : v.GetRawText();
+    return text.Length > 200 ? text[..199] + "…" : text;
+  }
+
+  private string ContentEntryName(ContentRevisionEntry r) =>
+    $"{L["Revision {0}", r.Revision]} · {(r.Kind == "published" ? L["publication"] : L["edit"])} · {When(r.At)}";
+
+  // ---- fragments ----
+
+  private RenderFragment ContentOptions(ContentRevisionList list, bool newer) => __builder =>
+  {
+    <option value="working">@RevisionCompare.SideName("working")</option>
+    @if (list.HasLive)
+    {
+      <option value="published">@RevisionCompare.SideName("published")</option>
+    }
+    @foreach (var r in list.Revisions)
+    {
+      <option value="@r.Revision.ToString(CultureInfo.InvariantCulture)">@ContentEntryName(r)</option>
+    }
+  };
+
+  private RenderFragment DesignOptions(bool newer) => __builder =>
+  {
+    <option value="draft">@RevisionCompare.SideName("draft")</option>
+    @if (_model!.HasPublishedDesign)
+    {
+      <option value="published">@RevisionCompare.SideName("published")</option>
+    }
+    @foreach (var r in _model.DesignRevisions)
+    {
+      <option value="@r.Number.ToString(CultureInfo.InvariantCulture)">@HistoryText.Revision(r) · @When(r.At)</option>
+    }
+  };
+
+  private RenderFragment ContentChanges() => __builder =>
+  {
+    <section class="cd-rdiff-section" aria-labelledby="cd-rdiff-content-title">
+      <h3 id="cd-rdiff-content-title">@L["Content"]: @RevisionCompare.SideName(_model!.ContentFrom) → @RevisionCompare.SideName(_model.ContentTo)</h3>
+      @if (_model.Content is not { } diff)
+      {
+        <p class="cd-rdiff-error" role="alert">@(_model.ContentError ?? L["The content could not be compared."])</p>
+      }
+      else
+      {
+        @if (!diff.FieldsKnown)
+        {
+          <p class="cd-muted" role="note">@L["The field definitions could not be read just now: values are named by their keys."]</p>
+        }
+        <p>@(diff.Identical ? L["No differences."] : L["{0} changed, {1} added, {2} removed, {3} moved.", diff.Summary.Changed, diff.Summary.Added, diff.Summary.Removed, diff.Summary.Moved])</p>
+        <ul class="cd-rdiff-nodes">
+          @foreach (var node in diff.Nodes.Where(n => n.Change != "unchanged" || n.Moved))
+          {
+            <li class="cd-rdiff-node is-@node.Change" style="margin-inline-start: @(Math.Min(node.Depth, 6) * 12)px" @key="node.NodeId">
+              <div class="cd-rdiff-node-head">
+                <strong>@node.FieldTitle</strong>
+                <span class="cd-muted" dir="auto">@node.Title</span>
+                @if (node.Change != "unchanged") { <span class="cd-rdiff-badge is-@node.Change">@ChangeName(node.Change)</span> }
+                @if (node.Moved) { <span class="cd-rdiff-badge">@L["Moved"]</span> }
+                @if (node.FromFieldVersion is { } old) { <span class="cd-rdiff-badge">@L["Field version {0} → {1}", old, node.FieldVersion]</span> }
+              </div>
+              @if (node.Values.Count > 0)
+              {
+                <dl class="cd-rdiff-values">
+                  @foreach (var value in node.Values)
+                  {
+                    <dt>@value.Label <span class="cd-muted">(@ChangeName(value.Change))</span></dt>
+                    <dd>@ValueView(value)</dd>
+                  }
+                </dl>
+              }
+              @if (node.Style.Count > 0)
+              {
+                <details class="cd-rdiff-style">
+                  <summary>@L["Style changes ({0})", node.Style.Count]</summary>
+                  <ul>
+                    @foreach (var s in node.Style)
+                    {
+                      <li><bdi dir="ltr"><code>@s.Path</code>: @Short(s.Before) → @Short(s.After)</bdi></li>
+                    }
+                  </ul>
+                </details>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  };
+
+  private RenderFragment ValueView(ContentValueDiff value) => __builder =>
+  {
+    if (value.Texts is { Count: > 0 } texts)
+    {
+      foreach (var text in texts)
+      {
+        <p class="cd-rdiff-text" dir="auto">
+          @if (text.Language is { } language) { <span class="cd-rdiff-badge" lang="en">@language</span> }
+          @foreach (var w in text.Words)
+          {
+            @if (w.Op == "insert")
+            {
+              <ins class="cd-rdiff-ins"><span class="cd-sr">@L["[inserted:]"] </span>@w.Text<span class="cd-sr"> @L["[end]"]</span></ins>
+            }
+            else if (w.Op == "delete")
+            {
+              <del class="cd-rdiff-del"><span class="cd-sr">@L["[deleted:]"] </span>@w.Text<span class="cd-sr"> @L["[end]"]</span></del>
+            }
+            else
+            {
+              @w.Text
+            }
+          }
+          @if (text.FormatOnly) { <span class="cd-muted"> (@L["formatting only"])</span> }
+        </p>
+      }
+    }
+    else if (value.Assets is { Count: > 0 } assets)
+    {
+      @foreach (var a in assets)
+      {
+        <div class="cd-rdiff-asset">
+          <div><span class="cd-muted">@L["Before"]</span> @AssetView(a.Before)</div>
+          <div><span class="cd-muted">@L["After"]</span> @AssetView(a.After)</div>
+        </div>
+      }
+    }
+    else
+    {
+      <p class="cd-rdiff-text">
+        <bdi><del class="cd-rdiff-del"><span class="cd-sr">@L["[deleted:]"] </span>@Short(value.Before)</del></bdi> →
+        <bdi><ins class="cd-rdiff-ins"><span class="cd-sr">@L["[inserted:]"] </span>@Short(value.After)</ins></bdi>
+      </p>
+    }
+  };
+
+  private RenderFragment AssetView(ContentAssetRef? asset) => __builder =>
+  {
+    if (asset is null) { <span>—</span> return; }
+    <span>
+      <bdi dir="ltr"><code>@asset.FileId</code></bdi>
+      @(asset.FileVersion is { } v ? L["version {0}", v].Value : L["current version"].Value)
+      @if (asset.Caption is { } caption) { <span dir="auto"> · @L["Caption"]: @caption</span> }
+      @if (asset.Alt is { } alt) { <span dir="auto"> · @L["Alternative text"]: @alt</span> }
+      @if (asset.Credit is { } credit) { <span dir="auto"> · @L["Credit"]: @credit</span> }
+    </span>
+  };
+
+  private RenderFragment DesignChanges() => __builder =>
+  {
+    <section class="cd-rdiff-section" aria-labelledby="cd-rdiff-design-title">
+      <h3 id="cd-rdiff-design-title">@L["Design"]: @RevisionCompare.SideName(_model!.DesignFrom) → @RevisionCompare.SideName(_model.DesignTo)</h3>
+      @if (!_model.HasDesign && _model.DesignListError is null)
+      {
+        <p class="cd-muted">@L["This post has no design yet."]</p>
+      }
+      else if (_model.Design is not { } diff)
+      {
+        <p class="cd-rdiff-error" role="alert">@(_model.DesignError ?? L["The design could not be compared."])</p>
+      }
+      else if (!diff.Changed)
+      {
+        <p>@L["No differences."]</p>
+      }
+      else
+      {
+        @if (diff.FormatBefore != diff.FormatAfter)
+        {
+          <p>@HistoryText.Format(diff.FormatBefore, diff.FormatAfter)</p>
+        }
+        <div class="cd-rdiff-views" role="group" aria-label="@L["Views"]">
+          @foreach (var key in ViewKeys)
+          {
+            var view = diff.Views.FirstOrDefault(v => v.View == key);
+            var count = view?.Changes.Count ?? 0;
+            var selected = _view == key;
+            <button type="button" class="cd-rdiff-view @(selected ? "is-selected" : "")" aria-pressed="@(selected ? "true" : "false")"
+                    @onclick="() => _view = key">
+              @HistoryText.View(key) <span class="cd-rdiff-count">(@L["{0} changes", count])</span>
+            </button>
+          }
+        </div>
+        @if (diff.Views.FirstOrDefault(v => v.View == _view) is { } shown)
+        {
+          <section class="cd-rdiff-viewpanel" aria-label="@HistoryText.View(shown.View)" aria-live="polite">
+            @if (shown.InheritsFrom is { } from && shown.Changes.Count == 0)
+            {
+              <p class="cd-muted">@L["Inherits {0}: shows its changes.", HistoryText.View(from)]</p>
+            }
+            else if (shown.Changes.Count == 0)
+            {
+              <p class="cd-muted">@L["No change."]</p>
+            }
+            else
+            {
+              <ul class="cd-history-changes">
+                @foreach (var change in shown.Changes)
+                {
+                  <li class="cd-history-change is-@change.Op">
+                    <span class="cd-rdiff-badge is-@change.Op">@OpName(change.Op)</span>
+                    @HistoryText.Describe(StudioSessions.Find(_model.PostId), change)
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+        }
+      }
+    </section>
+  };
+
+  private static string OpName(string op) => op switch
+  {
+    "added" => L["added"],
+    "removed" => L["removed"],
+    "moved" => L["Moved"],
+    "hidden" => L["hidden"],
+    "shown" => L["shown"],
+    _ => L["changed"]
+  };
+}

@@ -1,4 +1,6 @@
 @inherits StudioPanelBase
+@inject IModuleDialogs Dialogs
+@inject MudTailRuntime MudTail
 @*
   The design's history (R2): every save, template taken, publication and restore is a revision. Choose one to read what
   it changed, view by view (regions and placements moved, hidden or shown, spans, style tokens, displays), compare it with
@@ -14,8 +16,12 @@
   {
     <div class="cd-history-head">
       <span id="cd-history-count">@L["{0} revisions kept", Session.RevisionTotal]</span>
-      <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small"
-              disabled="@_loading" @onclick="ReloadAsync">@L["Refresh"]</button>
+      <span class="cd-history-actions">
+        <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small"
+                @onclick="() => OpenWindowAsync(null)">@L["Compare in a window"]</button>
+        <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small"
+                disabled="@_loading" @onclick="ReloadAsync">@L["Refresh"]</button>
+      </span>
     </div>
 
     @if (_loading && Session.Revisions.Count == 0)
@@ -68,6 +74,8 @@
               <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small"
                       disabled="@_reading" @onclick="() => CompareAsync(picked, false)">@L["What it changed"]</button>
             }
+            <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small"
+                    @onclick="() => OpenWindowAsync(picked)">@L["Open in the diff window"]</button>
             @if (_confirming)
             {
               <span role="group" aria-label="@L["Restore revision {0}?", picked.Number]">
@@ -204,6 +212,25 @@
     {
       _reading = false;
       await InvokeAsync(StateHasChanged);
+    }
+  }
+
+  /// <summary>
+  /// The revision diff window (R3), non-modal: this revision against the draft, with the post's content of the same time;
+  /// without one, the window's defaults. A restore made there goes through this studio's session, so the pane updates itself.
+  /// </summary>
+  private async Task OpenWindowAsync(DesignRevisionDto? revision)
+  {
+    if (Session is null) return;
+    try
+    {
+      await Dialogs.ShowAsync("Module.ContentDesigner/revision-diff",
+        new { postId = Session.PostId, designFrom = revision?.Number.ToString(System.Globalization.CultureInfo.InvariantCulture), designTo = revision is null ? null : "draft" },
+        new DialogOptions { Title = L["Compare revisions"], Window = new WindowOptions { Width = "1100px", Height = "80vh" } });
+    }
+    catch (ModuleDialogException ex)
+    {
+      await MudTail.ToastAsync(ex.Message, "error");
     }
   }
 
