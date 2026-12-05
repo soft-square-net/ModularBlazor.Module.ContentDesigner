@@ -250,6 +250,49 @@ changes as sentences per view, compares a revision with the draft, and restores 
 buttons with `aria-pressed`, the diff is announced through a polite live region, and each view's changes are under their
 own heading.
 
+## Revision diff window
+
+A post's content and design revisions side by side, in a non-modal MudTail window (dialog
+`Module.ContentDesigner/revision-diff`, `Window = true`, 1100px × 80vh): it moves, resizes, minimises to the taskbar, and
+the page stays usable. The studio's History pane opens it ("Compare in a window", or "Open in the diff window" on a chosen
+revision, which compares it with the draft), and so does Content's post page ("Open in the diff window" under "Revisions
+and changes"). Any module can open it:
+
+```csharp
+await Dialogs.ShowAsync("Module.ContentDesigner/revision-diff",
+    new { postId = 42, contentFrom = "3", contentTo = "working", designFrom = "published", designTo = "draft", tab = "changes" });
+// result when closed with its Close button: { contentRestored: bool, designRestored: bool }
+```
+
+- **Sides.** Content: a post revision number, `working` or `published` (Content's R1 revisions). Design: a design revision
+  number, `draft` or `published` (R2). Unset sides take the defaults (published, else the revision before, against now and
+  the draft). "Pick the design of the same time" (on by default) sets the design's older side to the design revision that
+  was the draft when the chosen content revision was written.
+- **Changes** (the default tab): the content by node and value from `GET /api/content/posts/{id}/diff` (field labels,
+  struck-out and underlined words with words for screen readers, images by file, version and caption, style changes
+  folded apart), then the design view by view (Mobile, Tablet, Desktop, AMP, each with its number of changes) from
+  `GET /api/contentdesigner/posts/{id}/design/diff`: moved, hidden, shown, span, tokens, display, block template. Each side
+  is read on its own, so a content the user may not see still leaves the design diff, and the reverse.
+- **Raw**: Monaco's diff of the JSON of both sides, side by side or inline, with "Previous change" and "Next change". The
+  content is the tree Content's diff compares (`GET /api/content/posts/{id}/tree?side=`: the root and every content with
+  values and style); the design is its four views (a revision's, the draft, or the published views). JSON reads left to
+  right in both languages (Monaco's panes do not support RTL); the structured tab is the localised one.
+- **Restore** brings back the *older* side, always as a new revision, after a confirmation: the content
+  (`POST /api/content/posts/{id}/restore` with the post's version, so Content's edit rights, lock, 409 and pipeline apply),
+  the design (`POST .../design/revisions/{n}/restore` with the design's version; needs `contentdesigner.arrange`), or both:
+  the content first, then the design only if the content succeeded. A side that is not a stored revision, an identical
+  pair, a missing right, a locked studio or the current design revision disables the button (its tooltip says why). With
+  the post open in the studio, the design restore goes through the studio session (unsaved edits are saved first) and the
+  studio reads the restored content again.
+- The two diffs keep their own shapes: Content's says `identical` and names sides by `label`, the design's says
+  `changed` and names them by `source`. The window reads both; aligning the APIs' names would be a breaking change and is
+  left for a versioned contract.
+
+Accessibility: the tabs are an ARIA tablist (arrow keys, mirrored in RTL, Home and End), the side pickers are labelled
+selects in fieldsets, view buttons use `aria-pressed`, results and restore outcomes are announced in a polite status
+region, errors use `role="alert"`, the confirmation takes the focus, and changes are told by underline, strike-through,
+badges and words, never by colour alone (tints are 16% over the surface, so text keeps the theme's contrast).
+
 ## Rendering
 
 `ContentDesigner.Rendering` renders a design with .NET's `HtmlRenderer`, so the server pages, the preview and the
