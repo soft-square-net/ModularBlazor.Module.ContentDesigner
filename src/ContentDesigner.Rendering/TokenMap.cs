@@ -72,13 +72,30 @@ public sealed class TokenMap
             for (var bp = 0; bp < slots.Length; bp++)
             {
                 if (slots[bp] is not { } value || value == current) continue;
-                result[bp == Base ? $"data-mb-{token}" : $"data-mb-{token}-{Breakpoints[bp]}"] = value;
+                var name = AttributeOf(token);
+                result[bp == Base ? $"data-mb-{name}" : $"data-mb-{name}-{Breakpoints[bp]}"] = value;
                 current = value;
             }
         }
         return result;
     }
 
-    /// <summary>A token name the pack knows (letters and dashes); anything else is never written.</summary>
-    private static bool IsToken(string name) => name.Length is > 0 and <= 32 && name.All(c => c is >= 'a' and <= 'z' or '-');
+    /// <summary>
+    /// A token name the pack knows (lowercase letters and dashes, or camelCase like <c>fontSize</c>); anything else is never
+    /// written.
+    /// </summary>
+    private static bool IsToken(string name) =>
+        name.Length is > 0 and <= 32 && name[0] is >= 'a' and <= 'z' && name.All(c => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or '-');
+
+    /// <summary>
+    /// The attribute of a token, after <c>data-mb-</c>: the typed tokens (DynamicFields v2 P2) <c>foreground</c> and
+    /// <c>background</c> are <c>fg</c> and <c>bg</c>, <c>fontSize</c> is <c>font-size</c> (camelCase to kebab case), as
+    /// DynamicFields' renderer and MudTail's stylesheet name them; the rest are themselves.
+    /// </summary>
+    public static string AttributeOf(string token) => token switch
+    {
+        "foreground" => "fg",
+        "background" => "bg",
+        _ => string.Concat(token.Select((c, i) => char.IsUpper(c) ? (i == 0 ? "" : "-") + char.ToLowerInvariant(c) : c.ToString()))
+    };
 }

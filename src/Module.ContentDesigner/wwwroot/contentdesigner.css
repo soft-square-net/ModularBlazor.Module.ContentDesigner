@@ -360,3 +360,10 @@ select.cd-pg__input option { background: var(--mud-palette-surface); color: var(
 .cd-format-actions { display: flex; gap: 6px; justify-content: flex-end; }
 .cd-formats-preview { display: flex; flex-direction: column; gap: 4px; }
 .cd-formats-preview iframe { inline-size: 100%; block-size: 420px; border: 1px solid var(--mud-palette-lines-default); border-radius: 6px; background: #fff; }
+
+/* Theme color and font tokens (DynamicFields v2 typed style): swatch / "Aa" sample, select, and the picker button. */
+.cd-token-select { display: inline-flex; align-items: center; gap: 4px; min-inline-size: 0; max-inline-size: 100%; }
+.cd-token-select > select { flex: 1 1 auto; min-inline-size: 0; }
+.cd-token-select__swatch { flex: none; inline-size: 16px; block-size: 16px; border-radius: 3px; border: 1px solid var(--mud-palette-lines-inputs, rgba(127,127,127,.5)); }
+.cd-token-select__swatch--none { background: repeating-linear-gradient(45deg, transparent 0 3px, var(--mud-palette-lines-default, rgba(127,127,127,.3)) 3px 4px); }
+.cd-token-select__sample { flex: none; inline-size: 1.75em; text-align: center; }

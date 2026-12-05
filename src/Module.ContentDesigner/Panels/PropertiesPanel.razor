@@ -77,14 +77,8 @@
           {
             var current = tokens.GetValueOrDefault(token);
             <PropRow Name="@StudioText.Token(token)" For="@($"cd-token-{token}")">
-              <select id="@($"cd-token-{token}")" class="cd-pg__input" value="@(current ?? "")"
-                      @onchange="e => Session.Edit(v => DesignEditor.SetToken(v, view, id, token, Empty(e.Value as string)))">
-                <option value="">@L["(default)"]</option>
-                @foreach (var value in values)
-                {
-                  <option value="@value">@StudioText.Token(value)</option>
-                }
-              </select>
+              <ThemeTokenSelect Id="@($"cd-token-{token}")" Token="@token" Values="values" Value="@current" Label="@StudioText.Token(token)"
+                                EmptyText="@L["(default)"]" ValueChanged="v => Session.Edit(c => DesignEditor.SetToken(c, view, id, token, v))" />
             </PropRow>
           }
         </PropCategory>
@@ -398,14 +392,9 @@
         @foreach (var token in Tokens.ForNode)
         {
           <PropRow Name="@StudioText.Token(token)" For="@($"cd-dnode-{token}")">
-            <select id="@($"cd-dnode-{token}")" class="cd-pg__input" value="@(tokens.GetValueOrDefault(token) ?? "")"
-                    @onchange="e => Session.EditDisplay(d => d.SetToken(view, node, token, Empty(e.Value as string)))">
-              <option value="">@L["(default)"]</option>
-              @foreach (var value in Tokens.Values[token])
-              {
-                <option value="@value">@StudioText.Token(value)</option>
-              }
-            </select>
+            <ThemeTokenSelect Id="@($"cd-dnode-{token}")" Token="@token" Values="Tokens.Values[token]" Value="@tokens.GetValueOrDefault(token)"
+                              Label="@StudioText.Token(token)" EmptyText="@L["(default)"]"
+                              ValueChanged="v => Session.EditDisplay(d => d.SetToken(view, node, token, v))" />
           </PropRow>
         }
         <div class="cd-pg__actions">

@@ -1,0 +1,81 @@
+@inject IModuleDialogs Dialogs
+
+@*
+  One style token's value in the Studio (Properties and the canvas toolbar). For a theme color or font (DynamicFields v2
+  typed style): a swatch or "Aa" sample beside the select, and a "Choose…" button that opens the platform's picker
+  (platform/pick-color, platform/pick-font, or a module's that provides picker:color / picker:font) when the user's
+  catalog has one. The select always stays: it is the keyboard's and the screen reader's control. Colors are theme
+  tokens only, so they follow the dark theme. Any other token: just the select.
+*@
+
+<span class="cd-token-select">
+  @if (_type == "color")
+  {
+    <span class="cd-token-select__swatch @(string.IsNullOrEmpty(Value) ? "cd-token-select__swatch--none" : "")" aria-hidden="true"
+          style="@(string.IsNullOrEmpty(Value) ? null : $"background:{ThemePickers.Swatch(Value)}")"></span>
+  }
+  else if (_type == "font")
+  {
+    <span class="cd-token-select__sample" aria-hidden="true" style="@(string.IsNullOrEmpty(Value) ? null : $"font-family:{ThemePickers.FontFamily(Value)}")">Aa</span>
+  }
+  <select id="@Id" class="@InputClass" title="@Label" aria-label="@Label" disabled="@Disabled" value="@(Value ?? "")" @onchange="OnChange">
+    <option value="">@EmptyText</option>
+    @foreach (var value in Values)
+    {
+      <option value="@value">@StudioText.Token(value)</option>
+    }
+  </select>
+  @if (_picker is not null && !Disabled)
+  {
+    <button type="button" class="@ButtonClass" title="@L["Choose {0}…", Label]" aria-label="@L["Choose {0}…", Label]" @onclick="PickAsync">…</button>
+  }
+</span>
+
+@code {
+  [Parameter] public string? Id { get; set; }
+
+  /// <summary>The token (foreground, font, size, ...): its type picks the swatch and the picker.</summary>
+  [Parameter, EditorRequired] public string Token { get; set; } = "";
+
+  [Parameter, EditorRequired] public IReadOnlyList<string> Values { get; set; } = [];
+
+  [Parameter] public string? Value { get; set; }
+
+  /// <summary>The value chosen; null for the empty option (the default).</summary>
+  [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+
+  /// <summary>The token's name: the select's and the button's.</summary>
+  [Parameter] public string Label { get; set; } = "";
+
+  [Parameter] public string EmptyText { get; set; } = "";
+
+  [Parameter] public string InputClass { get; set; } = "cd-pg__input";
+
+  [Parameter] public string ButtonClass { get; set; } = "mud-button-root mud-button-text mud-button-primary mud-button-small";
+
+  [Parameter] public bool Disabled { get; set; }
+
+  private string _type = "token";
+  private string? _picker;
+
+  protected override void OnParametersSet()
+  {
+    _type = Tokens.TypeOf(Token);
+    _picker = ThemePickers.For(Dialogs, Token);
+  }
+
+  private Task OnChange(ChangeEventArgs e) => ValueChanged.InvokeAsync(string.IsNullOrEmpty(e.Value as string) ? null : (string)e.Value!);
+
+  private async Task PickAsync()
+  {
+    if (_picker is null) return;
+    try
+    {
+      if (await ThemePickers.PickAsync(Dialogs, _picker, Label, Values, Value) is { } picked) await ValueChanged.InvokeAsync(picked);
+    }
+    catch (ModuleDialogException)
+    {
+      _picker = null; // the picker's module went away: the select stays
+    }
+  }
+}
