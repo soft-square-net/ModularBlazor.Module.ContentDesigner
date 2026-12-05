@@ -1,3 +1,6 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using soft.square.net.ContentDesigner.Rendering;
 using System.Net;
 using soft.square.net.ModularBlazor.Abstractions;
 using soft.square.net.WebApi.Modules.ContentDesigner.Client;
@@ -29,6 +32,9 @@ public class ValueEditingTests
         public List<JsonElement> ValueEdits { get; } = [];
         public int LockCalls { get; private set; }
 
+        /// <summary>The image content's file: an id, or MD3's placeholder.</summary>
+        public object ImageFile { get; set; } = "asset-1";
+
         private object Workspace() => new
         {
             post = new { id = 7, publicId = "pub-7", title = "A post", kind = "post.news", kindVersion = 1, version = 1 },
@@ -45,7 +51,7 @@ public class ValueEditingTests
                 contents = new object[]
                 {
                     new { id = Heading, nodeId = "n-1", fieldKey = "block.heading", fieldVersion = 1, content = new { text = "Hello" }, style = new { } },
-                    new { id = Image, nodeId = "n-2", fieldKey = "block.image", fieldVersion = 3, content = new { image = "asset-1", caption = Caption }, style = new { size = "lg" } }
+                    new { id = Image, nodeId = "n-2", fieldKey = "block.image", fieldVersion = 3, content = new { image = ImageFile, caption = Caption }, style = new { size = "lg" } }
                 }
             },
             kindValues = Array.Empty<object>(),
@@ -120,6 +126,79 @@ public class ValueEditingTests
 
     private static DialogResult Saved(string caption) =>
         DialogResult.Ok(new { field = "block.image", version = 3, nodeId = "n-2", content = new { image = "asset-2", caption }, style = new { size = "sm" } });
+
+    // ───────────── MD3: withdrawn files ─────────────
+
+    private static object Gone => new { withdrawn = new { reason = "legal", at = "2026-12-05T00:00:00Z" }, itemId = "x", width = 1200, height = 675 };
+
+    [Fact]
+    public async Task A_withdrawn_image_is_listed_and_its_Replace_opens_the_editor_on_it()
+    {
+        var session = await Opened(new Api { ImageFile = Gone });
+
+        var gone = session.WithdrawnValues().ShouldHaveSingleItem();
+        gone.ContentId.ShouldBe(Image);
+        gone.Key.ShouldBe("image");
+
+        var dialogs = new Dialogs();
+        await session.OpenValueEditorAsync(dialogs, gone.ContentId!, gone.Key);
+        var (id, parameters) = dialogs.Shown.ShouldHaveSingleItem();
+        id.ShouldBe(NodeEditorKeys.Dialog);
+        parameters.GetProperty("focus").GetString().ShouldBe("image");
+    }
+
+    [Fact]
+    public async Task A_post_without_withdrawn_files_lists_none() => (await Opened(new Api())).WithdrawnValues().ShouldBeEmpty();
+
+    [Theory]
+    [InlineData("en", false, "Image withdrawn", "ltr")]
+    [InlineData("ar", false, "صورة محجوبة", "rtl")]
+    [InlineData("en", true, "Image withdrawn", "ltr")]
+    [InlineData("ar", true, "صورة محجوبة", "rtl")]
+    public async Task Every_view_shows_the_box_without_a_link_or_a_file(string culture, bool amp, string label, string dir)
+    {
+        var session = await Opened(new Api { ImageFile = Gone });
+        var renderer = new PageRenderer(new ServiceCollection().BuildServiceProvider(), NullLoggerFactory.Instance);
+        var document = session.Document! with { Culture = culture, CanonicalUrl = "https://example.com/post" };
+        foreach (var view in amp ? [Views.Amp] : Views.Web)
+        {
+            var design = RenderMapping.Design(session.Views!, session.BlockTemplates);
+            // AMP: the published AMP page's model; the web views: the canvas's.
+            var page = amp ? ResponsiveMerge.Amp(document, design) : RenderMapping.Page(document, design, view, _ => false);
+            var html = System.Net.WebUtility.HtmlDecode(await renderer.RenderBodyAsync(page, RenderMapping.Settings(null)));
+
+            html.ShouldContain($"aria-label=\"{label}\"");
+            html.ShouldContain($"dir=\"{dir}\"");
+            html.ShouldContain(amp ? "<amp-layout layout=\"responsive\" width=\"1200\" height=\"675\"" : "aspect-ratio:1200/675");
+            html.ShouldNotContain("<img");
+            html.ShouldNotContain("<amp-img");
+            html.ShouldNotContain("<a ");
+            if (!amp) html.ShouldContain("background:#e5e7eb;color:#374151");
+            else
+            {
+                // The project's own AMP rules, on the whole page; the box's colours are in its custom CSS.
+                var published = await renderer.AmpAsync(document, design, RenderMapping.Settings(null));
+                published.AmpIssues.ShouldBeEmpty();
+                published.Html.ShouldContain("background:#e5e7eb;color:#374151");
+            }
+        }
+    }
+
+    [Fact]
+    public void The_boxes_text_contrasts_with_its_background()
+    {
+        static double Luminance(string hex)
+        {
+            double Channel(int at)
+            {
+                var c = Convert.ToInt32(hex.Substring(at, 2), 16) / 255.0;
+                return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+            }
+            return 0.2126 * Channel(1) + 0.7152 * Channel(3) + 0.0722 * Channel(5);
+        }
+        // WCAG AAA: gray-700 on gray-200, the colors the test above finds in the page.
+        ((Luminance("#e5e7eb") + 0.05) / (Luminance("#374151") + 0.05)).ShouldBeGreaterThanOrEqualTo(7);
+    }
 
     // ───────────── what activating a part does ─────────────
 

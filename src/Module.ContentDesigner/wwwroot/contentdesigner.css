@@ -446,3 +446,6 @@ select.cd-pg__input option { background: var(--mud-palette-surface); color: var(
 /* E3: DynamicFields' editor inline in Properties (ValueEditorHost). */
 .cd-node-editor { padding: 4px 8px 8px; min-height: 2rem; }
 .cd-node-editor[aria-busy="true"] { opacity: .7; }
+/* MD3: the post's withdrawn files above the canvas, each with Replace… */
+.cd-withdrawn { list-style: none; display: flex; flex-direction: column; gap: 4px; margin-block: 0 8px; }
+.cd-withdrawn li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

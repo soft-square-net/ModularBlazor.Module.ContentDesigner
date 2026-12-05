@@ -814,5 +814,10 @@
   "Content does not let you change this content.": "لا يسمح لك Content بتغيير هذا المحتوى.",
   "This value of the post is edited in Content.": "تُحرَّر قيمة المنشور هذه في Content.",
   "DynamicFields' editor is not available here: edit the values in Properties.": "محرر DynamicFields غير متاح هنا: حرّر القيم في الخصائص.",
-  "DynamicFields' editor could not open here: {0}": "تعذّر فتح محرر DynamicFields هنا: {0}"
+  "DynamicFields' editor could not open here: {0}": "تعذّر فتح محرر DynamicFields هنا: {0}",
+  "Withdrawn files": "الملفات المحجوبة",
+  "{0}: image withdrawn. Replace it before publishing again.": "{0}: صورة محجوبة. استبدلها قبل النشر من جديد.",
+  "Replace the withdrawn image of {0}": "استبدال الصورة المحجوبة في {0}",
+  "Replace it in Content.": "استبدلها في Content.",
+  "Replace…": "استبدال…"
 }

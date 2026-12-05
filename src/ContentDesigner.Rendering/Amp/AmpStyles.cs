@@ -85,6 +85,8 @@ public static class AmpStyles
         for (var n = 1; n <= 12; n++) css.Append($"[data-mb-span=\"{n}\"]{{grid-column:span {n}/span {n}}}");
         css.Append("[data-mb-span=full]{grid-column:1/-1}");
         css.Append("[data-mb-hidden=true]{display:none}");
+        // MD3: a withdrawn file's box (an AMP page takes no style attribute).
+        css.Append("[data-cd-withdrawn] div{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;padding:1rem;background:#e5e7eb;color:#374151}");
         return css.ToString();
     }
 }

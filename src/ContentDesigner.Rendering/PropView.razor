@@ -8,6 +8,12 @@
   the value itself.
 *@
 @{ var texts = BlockContext.ValueTexts(Page.Document.Root, Node.Key); }
+@foreach (var value in Withdrawn.Of(Page.Document.Root, Node.Key))
+{
+    <figure @attributes="Node.Attributes">
+        <WithdrawnBox Value="value" Culture="@Page.Document.Culture" Amp="Page.Amp" />
+    </figure>
+}
 @if (texts.Count > 0)
 {
     var kind = Kind(texts[0]);

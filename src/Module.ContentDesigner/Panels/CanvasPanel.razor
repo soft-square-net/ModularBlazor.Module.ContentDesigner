@@ -65,6 +65,28 @@
       <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="Session.ClearSetAsideText">@L["Dismiss"]</button>
     </div>
   }
+  @if (Session is { } shown && shown.WithdrawnValues() is { Count: > 0 } withdrawn)
+  {
+    @* MD3: the withdrawn files of the post, each with the editor that replaces it. *@
+    <ul class="cd-banner cd-banner--warn cd-withdrawn" aria-label="@L["Withdrawn files"]">
+      @foreach (var gone in withdrawn)
+      {
+        <li>
+          <span>@L["{0}: image withdrawn. Replace it before publishing again.", gone.Label]</span>
+          @if (gone.ContentId is { } contentId)
+          {
+            <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small"
+                    aria-label="@L["Replace the withdrawn image of {0}", gone.Label]"
+                    @onclick="() => shown.OpenValueEditorAsync(Dialogs, contentId, gone.Key)">@L["Replace…"]</button>
+          }
+          else
+          {
+            <span>@L["Replace it in Content."]</span>
+          }
+        </li>
+      }
+    </ul>
+  }
   @if (_links?.AnyRefused == true)
   {
     <p class="cd-banner cd-banner--warn" role="status">@L["Some files cannot be shown: Storage does not let you read them, or they are gone."]</p>
