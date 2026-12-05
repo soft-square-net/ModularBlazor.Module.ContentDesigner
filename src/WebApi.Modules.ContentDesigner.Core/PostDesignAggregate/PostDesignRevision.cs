@@ -20,7 +20,10 @@ public static class DesignRevisionKinds
     /// <summary>An earlier revision was restored as the new draft.</summary>
     public const string Restored = "restored";
 
-    public static IReadOnlyList<string> All { get; } = [Created, Saved, Template, Published, Restored];
+    /// <summary>An imported design file's views became the new draft.</summary>
+    public const string Imported = "imported";
+
+    public static IReadOnlyList<string> All { get; } = [Created, Saved, Template, Published, Restored, Imported];
 }
 
 /// <summary>

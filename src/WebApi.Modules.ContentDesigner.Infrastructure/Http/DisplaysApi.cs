@@ -40,6 +40,34 @@ public sealed class DisplaysApi(Gateway gateway) : IDisplaysApi
         }
     }
 
+    private sealed record ImportWire(List<DisplayImportAnswer>? Items);
+
+    private sealed record ExportWire(System.Text.Json.JsonElement Bundle, List<DisplayNotExported>? Missing);
+
+    public async Task<DisplayExportAnswer> ExportAsync(IReadOnlyList<DisplayName> displays, CancellationToken ct)
+    {
+        using var response = await gateway.SendAsync(Service, HttpMethod.Post, "/api/dynamicfields/displays/export", new { items = displays }, ct);
+        if (!response.IsSuccessStatusCode) throw await Gateway.FailureAsync(Service, response, ct);
+        var wire = await response.Content.ReadFromJsonAsync<ExportWire>(Gateway.Json, ct)
+            ?? throw new ExternalApiException(Service, (int)response.StatusCode, "An empty export.");
+        return new DisplayExportAnswer(wire.Bundle, wire.Missing ?? []);
+    }
+
+    public async Task<IReadOnlyList<DisplayImportAnswer>> ImportAsync(System.Text.Json.JsonElement bundle, bool dryRun,
+        IReadOnlyList<DisplayName> replace, IReadOnlyList<DisplayVersion> expected, CancellationToken ct)
+    {
+        using var response = await gateway.SendAsync(Service, HttpMethod.Post, "/api/dynamicfields/displays/import",
+            new { bundle, dryRun, replace, expected }, ct);
+        if (!response.IsSuccessStatusCode) throw await Gateway.FailureAsync(Service, response, ct);
+        return (await response.Content.ReadFromJsonAsync<ImportWire>(Gateway.Json, ct))?.Items ?? [];
+    }
+
+    public async Task DeleteAsync(string field, string key, int version, CancellationToken ct)
+    {
+        using var response = await gateway.SendAsync(Service, HttpMethod.Delete, Path(field, key) + $"?version={version}", null, ct);
+        if (!response.IsSuccessStatusCode) throw await Gateway.FailureAsync(Service, response, ct);
+    }
+
     public async Task SaveDraftAsync(string field, string key, int version, DisplayDraftSpec draft, CancellationToken ct)
     {
         var body = new { version, draft = new { title = draft.Title, trees = draft.Trees, fits = draft.Fits } };

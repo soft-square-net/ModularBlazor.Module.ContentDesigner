@@ -24,6 +24,7 @@ public static class ServiceConfigs
         services.AddScoped<DesignWorkbench>();
         services.AddScoped<DesignRights>();
         services.AddScoped<PublishGate>();
+        services.AddScoped<soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Transfer.DesignImporter>();
         services.AddScoped<DesignRevisionRetention>(); // drops old design revisions after each change
         services.AddScoped<DesignEvents>(); // contentdesigner.design-published.v1, into the outbox
 

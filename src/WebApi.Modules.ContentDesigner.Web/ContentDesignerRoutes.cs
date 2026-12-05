@@ -2,6 +2,7 @@ using Carter;
 using Designs = soft.square.net.WebApi.Modules.ContentDesigner.Web.Designs;
 using Rendering = soft.square.net.WebApi.Modules.ContentDesigner.Web.Rendering;
 using Templates = soft.square.net.WebApi.Modules.ContentDesigner.Web.Templates;
+using Transfer = soft.square.net.WebApi.Modules.ContentDesigner.Web.Transfer;
 
 namespace soft.square.net.WebApi.Modules.ContentDesigner.Web;
 
@@ -61,6 +62,12 @@ public sealed class ContentDesignerRoutes : ICarterModule
         Templates.SaveBlockAsTemplate.Map(templates);
         Templates.MigrateBlockTemplates.Map(templates);
         Templates.RevertBlockTemplateMigration.Map(templates);
+
+        var transfer = app.MapGroup("").WithTags("Transfer").AddEndpointFilter<ContentDesignerProblemsFilter>();
+        Transfer.ExportDocumentTemplate.Map(transfer);
+        Transfer.ExportPostDesign.Map(transfer);
+        Transfer.PreviewImport.Map(transfer);
+        Transfer.ImportDesignFile.Map(transfer);
 
         var rendering = app.MapGroup("").WithTags("Rendering").AddEndpointFilter<ContentDesignerProblemsFilter>();
         Rendering.RenderPage.Map(rendering);

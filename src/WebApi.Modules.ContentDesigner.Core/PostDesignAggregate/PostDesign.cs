@@ -128,6 +128,19 @@ public sealed class PostDesign : AggregateRoot<int>, ITenantOwned
     }
 
     /// <summary>
+    /// Takes an imported file's views as the new draft (a revision of its own, also when they are the same). The published
+    /// design is untouched.
+    /// </summary>
+    public void Import(DesignViews views, string by, DateTimeOffset now)
+    {
+        Baseline();
+        Draft = views.Checked();
+        BasedOnTemplateId = null;
+        Touch(by, now);
+        Record(DesignRevisionKinds.Imported, by, now);
+    }
+
+    /// <summary>
     /// Takes a template's views (all, or the ones named), and records the template as the design's base. The template
     /// must be for the post's kind.
     /// </summary>

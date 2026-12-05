@@ -105,6 +105,9 @@ header or the token's tenant). Edits send the `version` they read and get 409 if
 | `POST /document-templates`, `PUT` and `DELETE /document-templates/{id}` | `templates` | Create (optionally as the default), edit, delete |
 | `PUT /document-templates/{id}/default` `{ isDefault }` | `templates` | Make it its kind's default (the other default stops being one) |
 | `POST /posts/{postId}/design/save-as-template` `{ name, description?, makeDefault }` | `templates` | Save the draft as a document template |
+| `GET /document-templates/{id}/export`, `GET /posts/{postId}/design/export` | `read` | A template or a post's draft as a design file, with the displays it uses ([Design files](docs/design-files.md)) |
+| `POST /design-files/preview` | `read` (+ what the import needs) | What a design file would create, update or leave unplaced, and its collisions |
+| `POST /design-files/import` | `arrange` on the post, or `templates` | Apply it as previewed: all or nothing; into a post, a new draft revision |
 | `GET /block-templates?field=&view=`, `GET /block-templates/{id}` | `read` | Block templates |
 | `POST /block-templates`, `PUT` and `DELETE /block-templates/{id}` | `templates` | Create, edit, delete |
 | `POST /block-templates/migrate-to-displays?dryRun=` | `templates` (+ DynamicFields `dynamicfields.displays`) | The one-time migration of block templates into display drafts or one placement's overrides; idempotent |

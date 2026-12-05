@@ -576,7 +576,7 @@ public sealed partial class StudioSession
     }
 
     /// <summary>Saves first when there are unsaved edits (template and publish actions work on the stored draft).</summary>
-    private async Task<bool> SavedFirstAsync() => !Dirty || await SaveAsync();
+    internal async Task<bool> SavedFirstAsync() => !Dirty || await SaveAsync();
 
     /// <summary>The checks (and the JSON-LD) of the views as edited, without saving them.</summary>
     public async Task<bool> CheckAsync()
