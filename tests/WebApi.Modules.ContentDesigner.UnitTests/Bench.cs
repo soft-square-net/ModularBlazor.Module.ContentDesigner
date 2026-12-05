@@ -108,13 +108,14 @@ public static class Bench
     }
 
     public static DesignWorkbench Workbench(IFieldsApi? fields = null, IReadRepository<BlockTemplate>? blockTemplates = null,
-        ContentDesignerOptions? options = null, ITenantContext? tenant = null, ITermsApi? terms = null)
+        ContentDesignerOptions? options = null, ITenantContext? tenant = null, ITermsApi? terms = null,
+        IContentApi? content = null)
     {
         if (blockTemplates is null)
         {
             blockTemplates = Substitute.For<IReadRepository<BlockTemplate>>();
             blockTemplates.ListAsync(Arg.Any<Ardalis.Specification.ISpecification<BlockTemplate>>(), Arg.Any<CancellationToken>()).Returns([]);
         }
-        return new(fields ?? Fields(), blockTemplates, Microsoft.Extensions.Options.Options.Create(options ?? Options), Renderer(), tenant ?? Tenant(), terms ?? Terms());
+        return new(fields ?? Fields(), blockTemplates, Microsoft.Extensions.Options.Options.Create(options ?? Options), Renderer(), tenant ?? Tenant(), terms ?? Terms(), content);
     }
 }

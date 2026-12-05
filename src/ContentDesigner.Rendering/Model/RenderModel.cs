@@ -79,9 +79,23 @@ public sealed record RenderTerm(string Name, string? Url = null)
 }
 
 /// <summary>
+/// One post of a post list block: its title, address and summary, and its HTML in the block's list display (null: the
+/// title and summary are drawn instead).
+/// </summary>
+public sealed record RenderPostItem(string Title, string Url, string? Summary = null, string? Html = null);
+
+/// <summary>
+/// What a <c>block.posts</c> block shows: the posts, the list display they were rendered in, whether their HTML is AMP
+/// markup, and the heading level of an item's title (one below the block's heading).
+/// </summary>
+public sealed record RenderPostList(string Display, int HeadingLevel, IReadOnlyList<RenderPostItem> Items, bool Amp = false);
+
+/// <summary>
 /// The post as the renderer gets it: its root values (<see cref="Root"/>, with <see cref="Values"/> describing them
 /// when known), its contents in reading order, its culture and direction, and its URLs and JSON-LD. <see cref="Terms"/>:
 /// the names (and addresses) of the Keyword and Term values, by <see cref="RenderTerm.Key"/>; an id not there is left out.
+/// <see cref="PostLists"/>: the posts of each post list block, by block id; null: not read (the studio's canvas), and
+/// each block says what it will list.
 /// </summary>
 public sealed record RenderDocument(
     string Kind,
@@ -96,7 +110,8 @@ public sealed record RenderDocument(
     string? JsonLd = null,
     IReadOnlyDictionary<string, RenderValue>? Values = null,
     IReadOnlyDictionary<string, RenderAsset>? Assets = null,
-    IReadOnlyDictionary<string, RenderTerm>? Terms = null)
+    IReadOnlyDictionary<string, RenderTerm>? Terms = null,
+    IReadOnlyDictionary<string, RenderPostList>? PostLists = null)
 {
     /// <summary>Arabic, Hebrew, Persian, Urdu and the other right-to-left languages.</summary>
     public static string DirectionOf(string culture)

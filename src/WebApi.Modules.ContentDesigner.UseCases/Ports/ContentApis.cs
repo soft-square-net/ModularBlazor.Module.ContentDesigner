@@ -137,6 +137,19 @@ public sealed record LibraryFilter(string? FieldKey = null, string? Stage = null
 /// <summary>A Content category with its names (Content's <c>GET /categories</c>).</summary>
 public sealed record CategoryName(string Id, string NameEn, string NameAr);
 
+/// <summary>
+/// What a post list asks Content for: the language, the source (<c>latest</c>, <c>section</c>, <c>tag</c> or
+/// <c>post</c>) with its term, concept or post id in <see cref="Key"/>, the list display, the device (null: the default
+/// tree), how many posts and the heading level of their titles.
+/// </summary>
+public sealed record PostListAsk(string Language, string Source, string? Key, string Display, string? Device, int Count, int HeadingLevel);
+
+/// <summary>A published post of a public list: <see cref="Path"/> is its address on the site.</summary>
+public sealed record PublicPost(string PublicId, string Title, string? Summary, string Path, string? Html);
+
+/// <summary>The posts of a public list; <see cref="Amp"/>: their HTML is AMP markup.</summary>
+public sealed record PublicPosts(IReadOnlyList<PublicPost> Items, bool Amp = false);
+
 /// <summary>Content's API, through the gateway (with the caller's token and tenant).</summary>
 public interface IContentApi
 {
@@ -152,6 +165,12 @@ public interface IContentApi
     /// published. Used for a design that names a format (<see cref="DesignViews.Format"/>).
     /// </summary>
     Task<string?> RenderPublishedAsync(string publicId, string display, bool amp, string? culture, CancellationToken ct);
+
+    /// <summary>
+    /// A page of Content's public lists (<c>GET /public/lists/{language}...</c>): the published posts a post list block
+    /// shows, with each one's HTML in a list display for a device. Null: there is no such section, tag or language.
+    /// </summary>
+    Task<PublicPosts?> ListPublishedAsync(PostListAsk ask, CancellationToken ct);
 
     /// <summary>
     /// The post's working copy rendered through one of its kind's displays, as the caller (Content's

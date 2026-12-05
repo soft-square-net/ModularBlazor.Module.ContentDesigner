@@ -87,6 +87,10 @@ public static class AmpStyles
         css.Append("[data-mb-hidden=true]{display:none}");
         // MD3: a withdrawn file's box (an AMP page takes no style attribute).
         css.Append("[data-cd-withdrawn] div{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;padding:1rem;background:#e5e7eb;color:#374151}");
+        // Post lists (block.posts): no bullets, cards in a grid, and the list displays' own withdrawn box.
+        css.Append("[data-cd-posts]{list-style:none;margin:0;padding:0;display:grid;gap:1rem}");
+        css.Append("[data-cd-posts=card]{grid-template-columns:repeat(auto-fill,minmax(min(16rem,100%),1fr))}");
+        css.Append("amp-layout[data-df-withdrawn]>div{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;padding:1rem;background:#e5e7eb;color:#374151}");
         return css.ToString();
     }
 }

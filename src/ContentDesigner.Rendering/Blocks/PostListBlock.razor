@@ -1,0 +1,66 @@
+@namespace soft.square.net.ContentDesigner.Rendering.Blocks
+@inherits BlockComponent
+@using soft.square.net.ContentDesigner.Rendering.Amp
+@* Other posts (block.posts): each one's HTML in its list display, else its title and summary. The same markup on the web
+   and AMP; AMP takes an item's HTML only when it is AMP markup that passes the checks. An empty list draws nothing. *@
+@{
+    var heading = Context.Shows("heading") ? Context.Text("heading") : null;
+    var culture = Context.Document.Culture;
+}
+@if (List is null)
+{
+    <div @attributes="Context.Attributes">
+        @if (heading is not null)
+        {
+            <h2 @attributes="HeadingPart">@heading</h2>
+        }
+        <p lang="@(culture.StartsWith("ar", StringComparison.OrdinalIgnoreCase) ? culture : "en")" dir="auto">
+            @PostListText.Describe(culture, Context.Text("source"), PostListText.DisplayOf(Context.Text("display")))
+        </p>
+    </div>
+}
+else if (List.Items.Count > 0)
+{
+    <section @attributes="Context.Attributes" aria-labelledby="@(heading is null ? null : HeadingId)"
+             aria-label="@(heading is null ? PostListText.Label(culture) : null)">
+        @if (heading is not null)
+        {
+            <h2 id="@HeadingId" @attributes="HeadingPart">@heading</h2>
+        }
+        <ul data-cd-posts="@List.Display" style="@(Context.Amp ? null : Look)">
+            @foreach (var item in List.Items)
+            {
+                <li>
+                    @if (HtmlOf(item) is { } html)
+                    {
+                        @((MarkupString)html)
+                    }
+                    else
+                    {
+                        <DynamicHeading Level="@($"h{List.HeadingLevel}")"><a href="@item.Url">@item.Title</a></DynamicHeading>
+                        @if (item.Summary is not null)
+                        {
+                            <p>@item.Summary</p>
+                        }
+                    }
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    private IReadOnlyDictionary<string, object> HeadingPart => Context.Part("heading");
+
+    private RenderPostList? List => Context.Document.PostLists?.GetValueOrDefault(Context.Block.Id);
+
+    private string HeadingId => "cd-posts-" + new string([.. Context.Block.Id.Where(char.IsLetterOrDigit)]);
+
+    /// <summary>The web page's look (an AMP page takes no style attribute: AmpStyles).</summary>
+    private string Look => List!.Display == "card"
+        ? "list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(16rem,100%),1fr));gap:1rem"
+        : "list-style:none;margin:0;padding:0;display:grid;gap:1rem";
+
+    private string? HtmlOf(RenderPostItem item) =>
+        item.Html is { Length: > 0 } html && (!Context.Amp || List!.Amp && AmpChecker.CheckFragment(html).Count == 0) ? html : null;
+}

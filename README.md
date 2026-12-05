@@ -370,6 +370,12 @@ Published pages draw every box themselves, nested ones too. On the studio canvas
 display is drawn by DynamicFields' rendering package, which shows the box from `1.0.0-preview.3` (the version pinned).
 **Replace…** is not offered for a value the studio cannot open on its own; it says "Replace it in Content."
 
+### Post lists on a page
+
+A `block.posts` block (DynamicFields' "Post list" starter field) shows other posts on a designed page: one post, or the
+newest of a section, a tag or the whole site, each in a list display (`card`, `teaser`, `list-item`). The AMP page takes
+the display's AMP view. See [Post lists](docs/post-list-block.md).
+
 ## Public addresses
 
 Content's `permalink` is the post's address in Content's API. Its place on the public site is Content's `canonicalPath`

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Http;
 using soft.square.net.WebApi.Modules.ContentDesigner.UseCases;
+using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Ports;
 
 namespace soft.square.net.WebApi.Modules.ContentDesigner.IntegrationTests.Http;
 
@@ -20,7 +21,7 @@ public class ContentApiTests
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
-            Calls.Add($"{request.Method} {request.RequestUri!.AbsolutePath} {(request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct))}".TrimEnd());
+            Calls.Add($"{request.Method} {request.RequestUri!.PathAndQuery} {(request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct))}".TrimEnd());
             return new HttpResponseMessage(status) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
         }
     }
@@ -116,4 +117,33 @@ public class ContentApiTests
         held.HolderId.ShouldBe("u-2");
         held.Mine.ShouldBeFalse();
     }
+
+    [Fact]
+    public async Task APostListIsReadFromContentsPublicListsInTheAskedDisplayAndView()
+    {
+        var content = new Content("""
+            {"language":"ar","display":"card","device":"amp","amp":true,"items":[
+              {"publicId":"a","title":"A","summary":"s","path":"/ar/news/a","html":"<div>a</div>"},
+              {"publicId":"b","title":"B","path":"/ar/news/b"}]}
+            """);
+        var api = Api(content);
+
+        var section = await api.ListPublishedAsync(new PostListAsk("ar", "section", "12", "card", "amp", 4, 3), Ct);
+        await api.ListPublishedAsync(new PostListAsk("en", "tag", "34", "teaser", null, 6, 2), Ct);
+        var one = await api.ListPublishedAsync(new PostListAsk("en", "post", "b", "card", null, 1, 2), Ct);
+
+        content.Calls.ShouldBe([
+            "GET /api/content/public/lists/ar/terms/12?pageSize=4&display=card&heading=3&device=amp",
+            "GET /api/content/public/lists/en/concepts/34?pageSize=6&display=teaser&heading=2",
+            "GET /api/content/public/lists/en?pageSize=1&display=card&heading=2&post=b"
+        ]);
+        section.ShouldNotBeNull().Amp.ShouldBeTrue();
+        section.Items.ShouldBe([new PublicPost("a", "A", "s", "/ar/news/a", "<div>a</div>"), new PublicPost("b", "B", null, "/ar/news/b", null)]);
+        one.ShouldNotBeNull().Items.ShouldHaveSingleItem().PublicId.ShouldBe("b");
+    }
+
+    [Fact]
+    public async Task AListOfNothingAContentKnowsIsNull() =>
+        (await Api(new Content("{}", HttpStatusCode.NotFound)).ListPublishedAsync(new PostListAsk("en", "section", "9", "card", null, 5, 2), Ct))
+            .ShouldBeNull();
 }

@@ -38,8 +38,65 @@ public sealed class DesignWorkbench(
     IOptions<ContentDesignerOptions> options,
     PageRenderer renderer,
     ITenantContext tenant,
-    ITermsApi terms)
+    ITermsApi terms,
+    IContentApi? posts = null)
 {
+    /// <summary>The most posts one post list block shows, and how many when it does not say.</summary>
+    public const int MaxListed = 20;
+    public const int DefaultListed = 5;
+
+    /// <summary>The most post list blocks of one page that are read; later ones list nothing.</summary>
+    public const int MaxPostLists = 10;
+
+    /// <summary>
+    /// The posts of every post list block (<c>block.posts</c>) of a document, by block id, from Content's public lists:
+    /// the published versions in <paramref name="language"/>, in each block's list display, for the AMP view with
+    /// <paramref name="amp"/>, else the default tree (the responsive page is one for every screen). The page's own post
+    /// is left out. A block that names nothing (or a section, tag or post that is not there) lists nothing.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, RenderPostList>> PostListsAsync(JsonElement document, IReadOnlyDictionary<string, string> contentIdByNode,
+        string publicId, string language, bool amp, CancellationToken ct)
+    {
+        var lists = new Dictionary<string, RenderPostList>(StringComparer.Ordinal);
+        foreach (var block in PostListBlocks(PostDocuments.Blocks(document, contentIdByNode)).Take(MaxPostLists))
+        {
+            string? Value(string key) =>
+                block.Content.ValueKind == JsonValueKind.Object && block.Content.TryGetProperty(key, out var v)
+                    ? v.ValueKind switch { JsonValueKind.String => v.GetString()?.Trim() is { Length: > 0 } s ? s : null, JsonValueKind.Number => v.GetRawText(), _ => null }
+                    : null;
+
+            var source = Value("source") ?? "latest";
+            var key = source switch { "post" => Value("post"), "section" => Value("section"), "tag" => Value("tag"), _ => null };
+            var display = PostListText.DisplayOf(Value("display"));
+            var count = source == "post" ? 1 : Math.Clamp(int.TryParse(Value("count"), out var n) ? n : DefaultListed, 1, MaxListed);
+            // The block's heading is an h2 under the page's h1: the posts under it are h3.
+            var level = Value("heading") is null ? 2 : 3;
+
+            PublicPosts? found = null;
+            if (posts is not null && source is "latest" or "section" or "tag" or "post" && (source == "latest" || key is not null)
+                && !(source == "post" && key == publicId))
+            {
+                // One more than asked, in case the page's own post is among them. A list Content refuses (a section id
+                // that is none, say) or cannot answer now is empty: one block never takes the page down.
+                try
+                {
+                    found = await posts.ListPublishedAsync(new PostListAsk(language, source, key, display, amp ? "amp" : null,
+                        source == "post" ? 1 : count + 1, level), ct);
+                }
+                catch (ExternalApiException) { }
+            }
+
+            lists[block.Id] = new RenderPostList(display, level,
+                [.. (found?.Items ?? []).Where(i => i.PublicId != publicId).Take(count).Select(i =>
+                    new RenderPostItem(i.Title, PublicAddresses.Absolute(SiteBaseUrl, i.Path) ?? i.Path, i.Summary, i.Html))],
+                found?.Amp ?? false);
+        }
+        return lists;
+    }
+
+    private static IEnumerable<RenderBlock> PostListBlocks(IReadOnlyList<RenderBlock> blocks) =>
+        blocks.SelectMany(b => b.FieldKey == PostListText.FieldKey ? [b] : PostListBlocks(b.Children ?? []));
+
     public static class Codes
     {
         public const string Content = "content";
@@ -386,16 +443,26 @@ public sealed class DesignWorkbench(
         var postTerms = await TermsAsync(post.Document, postFields, culture, ct);
         var jsonLd = await fields.BuildJsonLdAsync(PostDocuments.ToFieldsTree(post.Document), JsonLdUrl(AddressesOf(post, culture)), culture,
             Assets(post.Document, postFields), postTerms.Names, ct);
-        var document = Document(post, postFields, culture, jsonLd?.JsonLd, postTerms);
+        var nodeIds = post.Contents.GroupBy(c => c.NodeId).ToDictionary(g => g.First().ContentId, g => g.Key, StringComparer.Ordinal);
+        var document = Document(post, postFields, culture, jsonLd?.JsonLd, postTerms) with
+        {
+            PostLists = await PostListsAsync(post.Document, ByNode(nodeIds), post.PublicId, culture ?? "en", amp, ct)
+        };
         return amp ? await RenderAmpCheckedAsync(views, document, ct) : await RenderAsync(views, document, amp: false, ct);
     }
+
+    /// <summary>A design's content-to-node ids, the other way round.</summary>
+    public static IReadOnlyDictionary<string, string> ByNode(IReadOnlyDictionary<string, string> nodeIds) =>
+        nodeIds.GroupBy(p => p.Value).ToDictionary(g => g.Key, g => g.First().Key, StringComparer.Ordinal);
 
     /// <summary>
     /// A published design over the published post. DynamicFields may refuse an anonymous caller (no service client
     /// configured): the page then renders without JSON-LD and types root values by their shape.
     /// </summary>
-    public async Task<RenderedPage> RenderPublishedAsync(PublishedDesign design, PublishedPost post, bool amp, string culture, CancellationToken ct)
+    public async Task<RenderedPage> RenderPublishedAsync(PublishedDesign design, PublishedPost post, bool amp, string culture, CancellationToken ct,
+        IReadOnlyDictionary<string, RenderPostList>? postLists = null)
     {
+        postLists ??= await PostListsAsync(post.Document, ByNode(design.NodeIds), post.PublicId, culture, amp, ct);
         PostFields? postFields = null;
         PostTerms? postTerms = null;
         JsonLdResult? jsonLd = null;
@@ -407,6 +474,7 @@ public sealed class DesignWorkbench(
                 Assets(post.Document, postFields), postTerms.Names, ct);
         }
         catch (ExternalApiException) { }
-        return await RenderAsync(design.Views, Document(post, design.NodeIds, postFields, culture, jsonLd?.JsonLd, postTerms), amp, ct);
+        return await RenderAsync(design.Views,
+            Document(post, design.NodeIds, postFields, culture, jsonLd?.JsonLd, postTerms) with { PostLists = postLists }, amp, ct);
     }
 }
