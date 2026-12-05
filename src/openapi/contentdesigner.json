@@ -356,6 +356,37 @@
         }
       }
     },
+    "/api/contentdesigner/check-node": {
+      "post": {
+        "tags": [
+          "Designs"
+        ],
+        "summary": "Check one content's unsaved values against its field version (DynamicFields' validate-node), as the findings of a design check.",
+        "operationId": "ContentDesigner_CheckNode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NodeCheck"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NodeReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/contentdesigner/posts/{postId}/design/preview": {
       "post": {
         "tags": [
@@ -3679,6 +3710,33 @@
           }
         }
       },
+      "NodeCheck": {
+        "required": [
+          "field",
+          "fieldVersion",
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "fieldVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "content": {
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "style": { },
+          "nodeId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "NodeOverride": {
         "required": [
           "node"
@@ -3700,6 +3758,20 @@
           "hidden": {
             "type": "boolean",
             "default": false
+          }
+        }
+      },
+      "NodeReport": {
+        "required": [
+          "problems"
+        ],
+        "type": "object",
+        "properties": {
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DesignProblem"
+            }
           }
         }
       },
@@ -4410,6 +4482,69 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/RenderTerm"
             }
+          },
+          "postLists": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RenderPostList"
+            }
+          }
+        }
+      },
+      "RenderPostItem": {
+        "required": [
+          "title",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "summary": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "html": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RenderPostList": {
+        "required": [
+          "display",
+          "headingLevel",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "display": {
+            "type": "string"
+          },
+          "headingLevel": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RenderPostItem"
+            }
+          },
+          "amp": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

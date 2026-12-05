@@ -67,8 +67,22 @@ public sealed class FieldsApi(Gateway gateway, IMemoryCache cache, ITenantContex
     {
         using var response = await gateway.SendAsync(Service, HttpMethod.Post, "/api/dynamicfields/content/validate", new { root }, ct);
         if (!response.IsSuccessStatusCode) throw await Gateway.FailureAsync(Service, response, ct);
+        return await IssuesAsync(response, ct);
+    }
+
+    public async Task<IReadOnlyList<ContentIssue>?> ValidateNodeAsync(string field, int fieldVersion, JsonElement content, JsonElement style, CancellationToken ct)
+    {
+        using var response = await gateway.SendAsync(Service, HttpMethod.Post, "/api/dynamicfields/content/validate-node",
+            new { field, fieldVersion, content, style }, ct);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
+        if (!response.IsSuccessStatusCode) throw await Gateway.FailureAsync(Service, response, ct);
+        return await IssuesAsync(response, ct);
+    }
+
+    /// <summary>DynamicFields sends errors and advice apart; one list here, each marked (an older DynamicFields sends no warnings).</summary>
+    private static async Task<IReadOnlyList<ContentIssue>> IssuesAsync(HttpResponseMessage response, CancellationToken ct)
+    {
         var report = await response.Content.ReadFromJsonAsync<ReportWire>(Gateway.Json, ct);
-        // DynamicFields sends errors and advice apart; one list here, each marked (an older DynamicFields sends no warnings).
         return
         [
             .. (report?.Issues ?? []).Select(i => new ContentIssue(i.Path, i.Message)),

@@ -74,11 +74,17 @@ public sealed partial class StudioSession
         }
 
         _savingText.Add(part);
-        Document = TextParts.With(before, part, key, next); // shown at once, marked as saving
+        var edited = TextParts.With(before, part, key, next);
+        // E4: the content with its new text is checked before it is saved (a post value is not).
+        var values = contentId is null ? null : ValueEditing.ValuesOf(edited, contentId);
+        var check = values is { } toCheck ? CheckValuesAsync(contentId!, toCheck, now: true) : Task.CompletedTask;
+        Document = edited; // shown at once, marked as saving
         Notify();
+        var saved = false;
         try
         {
-            var saved = await RunAsync(async api =>
+            await check;
+            saved = await RunAsync(async api =>
             {
                 try
                 {
@@ -118,6 +124,11 @@ public sealed partial class StudioSession
         }
         finally
         {
+            if (contentId is not null)
+            {
+                if (saved && values is { } submitted) CheckSaved(contentId, submitted);
+                else ForgetCheck(contentId); // the old text is back: its findings were of the new one
+            }
             _savingText.Remove(part);
             Notify();
         }

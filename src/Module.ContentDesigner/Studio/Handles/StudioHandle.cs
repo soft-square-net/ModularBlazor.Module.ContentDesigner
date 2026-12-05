@@ -16,7 +16,7 @@ public sealed class StudioHandle : IStudioHandle, IDisposable
     private Seen _seen;
     private long _revision;
 
-    private readonly record struct Seen(string View, string? Culture, string? Selection, DViews? Views, object? Report, int Refusals);
+    private readonly record struct Seen(string View, string? Culture, string? Selection, DViews? Views, object? Report, int Refusals, int Checks);
 
     public StudioHandle(StudioSession session)
     {
@@ -50,7 +50,7 @@ public sealed class StudioHandle : IStudioHandle, IDisposable
         Views.All.FirstOrDefault(v => string.Equals(v, key, StringComparison.OrdinalIgnoreCase));
 
     private Seen Snapshot() =>
-        new(_session.View, _session.Culture, _session.Selected, _session.Views, _session.Report, _session.Refusals.All.Count);
+        new(_session.View, _session.Culture, _session.Selected, _session.Views, _session.Report, _session.Refusals.All.Count, _session.NodeChecksVersion);
 
     /// <summary>The session changed: a new revision when the design did (an edit, Undo, Redo, a reload), and one Changed when anything the handle shows did.</summary>
     private void OnSessionChanged()

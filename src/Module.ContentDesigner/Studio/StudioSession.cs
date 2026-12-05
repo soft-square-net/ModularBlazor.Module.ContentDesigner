@@ -112,8 +112,11 @@ public sealed partial class StudioSession
     /// <summary>What Content refused the post or its contents with, and has not accepted since.</summary>
     public ContentRefusals Refusals { get; } = new();
 
-    /// <summary>The Problems panel: the last check's findings with Content's refusals joined in.</summary>
-    public IReadOnlyList<StudioProblem> Problems => ContentRefusals.Merge(Report?.Problems?.ToList() ?? [], Refusals.All, Document);
+    /// <summary>
+    /// The Problems panel: the last check's findings (a content checked while typing shows that check instead) with
+    /// Content's refusals joined in.
+    /// </summary>
+    public IReadOnlyList<StudioProblem> Problems => ContentRefusals.Merge(DesignFindings(), Refusals.All, Document);
 
     /// <summary>The problems about one part (a selection id), in any view.</summary>
     public IReadOnlyList<StudioProblem> ProblemsOf(string id) => [.. Problems.Where(p => ProblemTargets.IsAbout(p, id, Views, Document))];
@@ -475,10 +478,12 @@ public sealed partial class StudioSession
         System.Text.Json.JsonElement? style = null) => RunAsync(async api =>
     {
         if (Workspace is null) return;
+        await CheckValuesAsync(contentId, values, style, now: true); // E4: Problems and the canvas say it first
         try
         {
             Accept(await api.EditContentValuesAsync(PostId, contentId, new ContentValuesEdit { Values = values, Before = before, Culture = Culture, Style = style }));
             Refusals.Clear(contentId);
+            CheckSaved(contentId, values);
             ChangedContents = new HashSet<string> { contentId };
         }
         catch (ContentDesignerApiException e)
@@ -597,6 +602,7 @@ public sealed partial class StudioSession
             {
                 Report = await api.CheckDesignAsync(PostId, new CheckRequest { Design = StudioJson.ToApi(views), Culture = culture, Views = OfferedKinds });
                 (_checkedViews, _checkedCulture) = (views, culture);
+                ForgetSavedChecks();
             }, toast: false);
         }
         finally

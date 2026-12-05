@@ -46,6 +46,9 @@ internal sealed class ProvidedResources(IReadOnlyList<PackResource> provided) : 
 
     public Task<IReadOnlyList<ContentIssue>> ValidateAsync(JsonNode root, CancellationToken ct) => throw Unused();
 
+    public Task<IReadOnlyList<ContentIssue>?> ValidateNodeAsync(string field, int fieldVersion, JsonElement content, JsonElement style,
+        CancellationToken ct) => throw Unused();
+
     public Task<JsonLdResult?> BuildJsonLdAsync(JsonNode root, string? url, string? language,
         IReadOnlyDictionary<string, RenderAsset>? assets, IReadOnlyDictionary<string, string>? names, CancellationToken ct) => throw Unused();
 
