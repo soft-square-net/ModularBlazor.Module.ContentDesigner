@@ -27,6 +27,8 @@ public sealed class ContentDesignerModule : IRuntimeModule
             ["ContentDesigner:TermUrlTemplate"] = "",
             ["ContentDesigner:Stylesheets"] = "/_content/soft.square.net.UI.MudTail/css/mudtail.min.css,/_content/soft.square.net.UI.MudTail/css/packs/editorial.min.css",
             ["ContentDesigner:RenderCacheMinutes"] = "10",
+            ["ContentDesigner:DesignRevisionsKept"] = "50",
+            ["ContentDesigner:PublishedDesignRevisionsKept"] = "20",
             ["ContentDesigner:ServiceAuthority"] = "",
             ["ContentDesigner:ServiceClientId"] = "",
             ["ContentDesigner:ServiceClientSecret"] = "",
