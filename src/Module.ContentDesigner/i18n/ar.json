@@ -808,5 +808,10 @@
   "The draft": "المسودة",
   "Compare in a window": "قارن في نافذة",
   "Open in the diff window": "فتح في نافذة المقارنة",
-  "Compare revisions": "مقارنة المراجعات"
+  "Compare revisions": "مقارنة المراجعات",
+  "This content is not in the post.": "هذا المحتوى ليس في المنشور.",
+  "Content does not let you change this content.": "لا يسمح لك Content بتغيير هذا المحتوى.",
+  "This value of the post is edited in Content.": "تُحرَّر قيمة المنشور هذه في Content.",
+  "DynamicFields' editor is not available here: edit the values in Properties.": "محرر DynamicFields غير متاح هنا: حرّر القيم في الخصائص.",
+  "DynamicFields' editor could not open here: {0}": "تعذّر فتح محرر DynamicFields هنا: {0}"
 }

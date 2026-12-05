@@ -123,7 +123,8 @@ BlockTemplate    per block field (block.video ...) and view: inner part order, s
 - **Bottom:** Problems (parts with problems are outlined on the canvas, and selecting one narrows the list),
   Activity (the post's change feed).
 - **On the canvas:** plain Text values and heading or text blocks are edited in place and saved through Content (#13);
-  a content locked by a workflow run stays read only (#19).
+  a content locked by a workflow run stays read only (#19). Double-clicking any other value of a content (or Enter /
+  F2) opens DynamicFields' editor on it, and Properties hosts the same editor inline with its form modes (E2/E3).
 - **Elsa Studio:** its own app (MudBlazor) shown in an iframe pane, for Admin and Workflow Designer only; added by
   NewsRoom, not by this module.
 - **Hot reload** (phase 6a, done): the studio listens on Content's live topic for the post (`content:post:{id}`) through

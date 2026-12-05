@@ -491,6 +491,9 @@ public sealed partial class StudioSession
                 case 422 when ContentRefusals.FromAnswer(e.Response, contentId) is { Count: > 0 } problems:
                     Refusals.Add(contentId, problems);
                     throw new InvalidOperationException(L["Content refused the values: see Problems."]);
+                case 403:
+                    RefuseValues(contentId); // read only for the rest of the visit, as text refused in place
+                    break;
             }
             throw;
         }

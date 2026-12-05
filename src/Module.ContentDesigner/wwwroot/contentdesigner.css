@@ -442,3 +442,7 @@ select.cd-pg__input option { background: var(--mud-palette-surface); color: var(
 .cd-rdiff-confirm p { margin: 0; flex-basis: 100%; }
 .cd-sr { position: absolute; inline-size: 1px; block-size: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 @media (max-width: 600px) { .cd-rdiff-values { grid-template-columns: 1fr; } .cd-rdiff-pair { grid-template-columns: 1fr; } }
+
+/* E3: DynamicFields' editor inline in Properties (ValueEditorHost). */
+.cd-node-editor { padding: 4px 8px 8px; min-height: 2rem; }
+.cd-node-editor[aria-busy="true"] { opacity: .7; }

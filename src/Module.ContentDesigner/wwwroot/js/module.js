@@ -45,6 +45,9 @@ function focusValue(id) {
 //  - selecting words inside a value (a [data-df-property] element) tells .NET the value, the range of its text (as
 //    textContent counts) and the words: OnTextSelected(blockId, property, start, end, text); a selection gone: nulls.
 //  - mousedown on a toolbar button keeps the canvas's selection (the button does not take it).
+//  - Enter or F2 on the canvas (not in a field, a button or text being edited) activates the selection, as a
+//    double-click does (E2): .NET's OnActivate() opens its values' editor, or answers the block id of a text to edit in
+//    place, which gets a double-click here so MudCanvas starts its editor.
 const escape = (text) => (globalThis.CSS?.escape ? CSS.escape(text) : String(text).replace(/["\\]/g, '\\$&'));
 
 function attachToolbar(host, dotnet) {
@@ -84,6 +87,17 @@ function attachToolbar(host, dotnet) {
     dotnet.invokeMethodAsync('OnNodePicked', block.dataset.blockId, node?.dataset.dfId ?? null, role, property).catch(() => { });
   }
 
+  function onKeyDown(e) {
+    if ((e.key !== 'Enter' && e.key !== 'F2') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat) return;
+    const target = e.target;
+    if (target?.isContentEditable || target?.closest?.('input, textarea, select, button, a[href], [data-cd-toolbar]')) return;
+    e.preventDefault();
+    dotnet.invokeMethodAsync('OnActivate').then((id) => {
+      const block = id ? host.querySelector(`[data-block-id="${escape(id)}"][data-has-text="true"]`) : null;
+      block?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, view: window }));
+    }).catch(() => { });
+  }
+
   function onMouseDown(e) {
     if (e.target.closest('[data-cd-toolbar] button')) e.preventDefault();
   }
@@ -121,6 +135,7 @@ function attachToolbar(host, dotnet) {
 
   host.addEventListener('click', onClick, true);
   host.addEventListener('mousedown', onMouseDown, true);
+  host.addEventListener('keydown', onKeyDown);
   host.addEventListener('scroll', again, true);
   window.addEventListener('resize', again);
   document.addEventListener('selectionchange', onSelection);
@@ -130,6 +145,7 @@ function attachToolbar(host, dotnet) {
       clearTimeout(timer);
       host.removeEventListener('click', onClick, true);
       host.removeEventListener('mousedown', onMouseDown, true);
+      host.removeEventListener('keydown', onKeyDown);
       host.removeEventListener('scroll', again, true);
       window.removeEventListener('resize', again);
       document.removeEventListener('selectionchange', onSelection);
@@ -139,13 +155,26 @@ function attachToolbar(host, dotnet) {
 
 const toolbar = { attach: attachToolbar };
 
+// contentDesigner.mountPanel(element, contribution, contextKey): mounts another module's dock panel inline, with the
+// host's generic root component (mb-module-panel), and answers a handle to dispose it. E3 hosts DynamicFields' node
+// editor in Properties this way; the panel reads its context value from the page context (contextKey).
+async function mountPanel(element, contribution, contextKey) {
+  const component = await globalThis.Blazor.rootComponents.add(element, 'mb-module-panel', { contribution, contextKey });
+  return {
+    dispose() {
+      try { component.dispose(); } catch { /* already gone with the page */ }
+    },
+  };
+}
+
 export default function init() {
-  globalThis.contentDesigner = Object.assign(globalThis.contentDesigner ?? {}, { fullscreen, focusValue, toolbar });
+  globalThis.contentDesigner = Object.assign(globalThis.contentDesigner ?? {}, { fullscreen, focusValue, toolbar, mountPanel });
   return {
     dispose() {
       if (globalThis.contentDesigner?.fullscreen === fullscreen) delete globalThis.contentDesigner.fullscreen;
       if (globalThis.contentDesigner?.focusValue === focusValue) delete globalThis.contentDesigner.focusValue;
       if (globalThis.contentDesigner?.toolbar === toolbar) delete globalThis.contentDesigner.toolbar;
+      if (globalThis.contentDesigner?.mountPanel === mountPanel) delete globalThis.contentDesigner.mountPanel;
     },
   };
 }

@@ -28,7 +28,7 @@
 
         @if (DesignEditor.IsContent(id))
         {
-          <ContentValuesForm Session="Session" ContentId="@id[8..]" />
+          <ValueEditorHost Session="Session" ContentId="@id[8..]" />
         }
 
         <PropCategory Id="layout" Title="@L["Layout"]" Note="@Views.Label(view)">
@@ -156,7 +156,7 @@
         var content = DesignEditor.IsContent(missing) && Session.Workspace?.Contents.Any(c => c.ContentId == missing[8..]) == true;
         @if (content)
         {
-          <ContentValuesForm Session="Session" ContentId="@missing[8..]" />
+          <ValueEditorHost Session="Session" ContentId="@missing[8..]" />
         }
         <PropCategory Id="layout" Title="@L["Layout"]" Note="@Views.Label(view)">
           <p class="cd-pg__notice">@(missing.StartsWith("content:", StringComparison.Ordinal) ? L["Not placed in the {0} view; it shows in the body if that is placed.", Views.Label(view)] : L["Not placed in the {0} view.", Views.Label(view)])</p>
