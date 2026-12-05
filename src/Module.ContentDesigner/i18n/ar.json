@@ -315,6 +315,7 @@
   "This text cannot be edited here now.": "لا يمكن تعديل هذا النص هنا الآن.",
   "Someone changed this text in Content meanwhile; it is reloaded. Your text is kept aside to copy from.": "غيّر شخص آخر هذا النص في وحدة المحتويات في الأثناء، وأعيد تحميله. نصك محفوظ جانباً لتنسخ منه.",
   "Content refused the text: see Problems.": "رفضت وحدة المحتويات النص: انظر المشكلات.",
+  "'{0}' is required: it cannot be empty.": "«{0}» مطلوبة: لا يمكن أن تكون فارغة.",
   "Region {0}": "المنطقة {0}",
   "Content": "المحتوى",
   "the post": "المنشور",

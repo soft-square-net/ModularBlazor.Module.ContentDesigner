@@ -49,6 +49,7 @@
   "The field of this value is not known: edit it in Content.": "حقل هذه القيمة غير معروف: عدّله في وحدة المحتويات.",
   "'{0}' is not a value of '{1}'.": "«{0}» ليست من قيم «{1}».",
   "'{0}' is not plain text: edit it in Content.": "«{0}» ليست نصاً عادياً: عدّلها في وحدة المحتويات.",
+  "'{0}' is required: it cannot be empty.": "«{0}» مطلوبة: لا يمكن أن تكون فارغة.",
   "'{0}' changed in Content since the studio showed it; the post is reloaded. Edit it again.": "تغيّرت «{0}» في وحدة المحتويات منذ أن عرضها الاستوديو، وأعيد تحميل المنشور. عدّلها مرة أخرى.",
   "NewsRoom is not answering, so it cannot be told whether the newsroom workflow lets post {0} be published. Try again shortly.": "غرفة الأخبار لا تستجيب، لذا تتعذر معرفة ما إذا كان سير عملها يسمح بنشر المنشور {0}. حاول مرة أخرى بعد قليل.",
   "It cannot be told whether post {0} has a NewsRoom project: neither the Content Designer's service client nor your account may see every project. An administrator has to set ContentDesigner:ServiceAuthority, ServiceClientId and ServiceClientSecret, and grant that client newsroom.projects on the whole tenant.": "تتعذر معرفة ما إذا كان للمنشور {0} مشروع في غرفة الأخبار: لا يحق لعميل الخدمة في مصمم المحتوى ولا لحسابك رؤية كل المشاريع. على أحد المسؤولين ضبط ContentDesigner:ServiceAuthority وServiceClientId وServiceClientSecret، ومنح ذلك العميل الإذن newsroom.projects على المستأجر كله.",

@@ -88,6 +88,7 @@ public class TextEditingTests
         public HttpStatusCode EditAnswer { get; set; } = HttpStatusCode.OK;
         public List<JsonElement> Edits { get; } = [];
         public bool CanArrange { get; set; } = true;
+        public bool HeadingRequired { get; set; } = true;
 
         private object Workspace() => new
         {
@@ -98,7 +99,11 @@ public class TextEditingTests
                 kind = "post.news", title = "A post", culture = "en", direction = "ltr", root = new { headline = "A post" },
                 contents = new[] { new { id = Content1, nodeId = "n-1", fieldKey = "block.heading", fieldVersion = 1, content = new { text = Heading }, style = new { } } }
             },
-            kindValues = Array.Empty<object>(),
+            kindValues = new[] { new { key = "headline", label = "Headline", kind = "Text", required = true } },
+            blockFields = new Dictionary<string, object[]>
+            {
+                ["block.heading"] = [new { key = "text", label = "Heading", kind = "Text", required = HeadingRequired }]
+            },
             fieldStyles = new { },
             design = new
             {
@@ -171,6 +176,48 @@ public class TextEditingTests
         var session = await Opened(api);
         (await session.EditTextAsync(Part, " Hello ")).ShouldBeTrue();
         api.Edits.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  \n ")]
+    public async Task A_required_text_is_not_emptied_and_the_refusal_shows_in_problems(string text)
+    {
+        var api = new Api();
+        var session = await Opened(api);
+
+        (await session.EditTextAsync(Part, text)).ShouldBeFalse();
+
+        api.Edits.ShouldBeEmpty();
+        TextParts.TextOf(session.Document!, Part, "text").ShouldBe("Hello");
+        var refusal = session.Refusals.Of(Content1).ShouldHaveSingleItem();
+        refusal.Path.ShouldBe("/content/text");
+        refusal.Message.ShouldContain("Heading");
+        session.Problems.ShouldContain(p => p.Refused && p.Message.Contains("required"));
+    }
+
+    [Fact]
+    public async Task The_headline_is_required_too()
+    {
+        var api = new Api();
+        var session = await Opened(api);
+
+        (await session.EditTextAsync("prop:headline", "")).ShouldBeFalse();
+
+        api.Edits.ShouldBeEmpty();
+        session.Refusals.All.ShouldHaveSingleItem().Path.ShouldBe("/content/headline");
+        TextParts.TextOf(session.Document!, "prop:headline", "headline").ShouldBe("A post");
+    }
+
+    [Fact]
+    public async Task A_text_that_is_not_required_may_be_emptied()
+    {
+        var api = new Api { HeadingRequired = false };
+        var session = await Opened(api);
+
+        (await session.EditTextAsync(Part, "")).ShouldBeTrue(session.Error);
+
+        api.Edits.ShouldHaveSingleItem().GetProperty("text").GetString().ShouldBe("");
     }
 
     [Fact]

@@ -61,7 +61,7 @@ public sealed class EditTextHandler(IContentApi content, DesignWorkbench workben
                 if (post.HasLegacyRoot) return Invalid(nameof(c.Part), Texts.T("This post has no values of its kind yet: edit it in Content."));
                 var (fieldVersion, root, style) = RootOf(post);
                 var kind = (await workbench.FieldsAsync(post.DocumentField, fieldVersion, [], ct)).Kind;
-                if (Refused(kind, key!) is { } why) return Invalid(nameof(c.Part), why);
+                if (Refused(kind, key!, text) is { } why) return Invalid(nameof(c.Part), why);
                 if (Changed(root, key!, c.Expected)) return Conflict(key!);
                 await content.SetPostRootAsync(post.Id, post.Version, fieldVersion, With(root, key!, text), style, ct);
             }
@@ -75,7 +75,7 @@ public sealed class EditTextHandler(IContentApi content, DesignWorkbench workben
                 if (detail.Content.Archived) return Invalid(nameof(c.Part), Texts.T("That content is archived."));
                 var field = (await workbench.FieldsAsync(post.DocumentField, post.KindVersion,
                     [(detail.Content.FieldKey, detail.Content.FieldVersion)], ct)).Block(detail.Content.FieldKey, detail.Content.FieldVersion);
-                if (Refused(field, key!) is { } why) return Invalid(nameof(c.Key), why);
+                if (Refused(field, key!, text) is { } why) return Invalid(nameof(c.Key), why);
                 var values = detail.Node.ValueKind == JsonValueKind.Object && detail.Node.TryGetProperty("content", out var v) ? v : default;
                 if (Changed(values, key!, c.Expected)) return Conflict(key!);
                 var node = JsonNode.Parse(detail.Node.GetRawText())!.AsObject();
@@ -86,13 +86,17 @@ public sealed class EditTextHandler(IContentApi content, DesignWorkbench workben
         });
     }
 
-    /// <summary>Why a value may not be edited in place (null: it may): it must be one Text value of the field.</summary>
-    internal static string? Refused(FieldVersionInfo? field, string key)
+    /// <summary>
+    /// Why a value may not be edited in place (null: it may): it must be one Text value of the field, and a required one
+    /// keeps a text (an empty <paramref name="text"/> would remove it).
+    /// </summary>
+    internal static string? Refused(FieldVersionInfo? field, string key, string text)
     {
         if (field is null) return Texts.T("The field of this value is not known: edit it in Content.");
         if (field.Values.FirstOrDefault(v => v.Key == key) is not { } value) return Texts.T("'{0}' is not a value of '{1}'.", key, field.Key);
         if (!string.Equals(value.Kind, "Text", StringComparison.OrdinalIgnoreCase) || value.Multiple)
             return Texts.T("'{0}' is not plain text: edit it in Content.", value.Label);
+        if (value.Required && text.Length == 0) return Texts.T("'{0}' is required: it cannot be empty.", value.Label);
         return null;
     }
 
