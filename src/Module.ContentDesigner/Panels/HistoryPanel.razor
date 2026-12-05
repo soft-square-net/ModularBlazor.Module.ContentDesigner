@@ -1,0 +1,218 @@
+@inherits StudioPanelBase
+@*
+  The design's history (R2): every save, template taken, publication and restore is a revision. Choose one to read what
+  it changed, view by view (regions and placements moved, hidden or shown, spans, style tokens, displays), compare it with
+  the draft, or restore it as the new draft (unsaved edits are saved first; the published design stays until Publish).
+*@
+
+<div class="cd-panel cd-history">
+  @if (Session is null)
+  {
+    <p class="cd-empty">@L["No post is open."]</p>
+  }
+  else
+  {
+    <div class="cd-history-head">
+      <span id="cd-history-count">@L["{0} revisions kept", Session.RevisionTotal]</span>
+      <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small"
+              disabled="@_loading" @onclick="ReloadAsync">@L["Refresh"]</button>
+    </div>
+
+    @if (_loading && Session.Revisions.Count == 0)
+    {
+      <p class="cd-empty">@L["Reading the history…"]</p>
+    }
+    else if (Session.Revisions.Count == 0)
+    {
+      <p class="cd-empty">@L["No revisions yet. Each save and publication of the design is kept here."]</p>
+    }
+    else
+    {
+      <ul class="cd-history-list" aria-labelledby="cd-history-count">
+        @foreach (var revision in Session.Revisions)
+        {
+          var chosen = _chosen == revision.Number;
+          <li class="cd-history-item @(chosen ? "is-chosen" : "")" @key="revision.Number">
+            <button type="button" class="cd-history-pick" aria-pressed="@(chosen ? "true" : "false")"
+                    @onclick="() => ChooseAsync(revision)">
+              <span class="cd-history-title">@HistoryText.Revision(revision)</span>
+              <span class="cd-muted">@revision.By · <time datetime="@revision.At.ToString("o")">@revision.At.ToLocalTime().ToString("g")</time></span>
+              @if (revision.Live)
+              {
+                <span class="cd-format-badge">@L["Live"]</span>
+              }
+              @if (revision.Current)
+              {
+                <span class="cd-format-badge is-muted">@L["Draft"]</span>
+              }
+            </button>
+          </li>
+        }
+      </ul>
+    }
+
+    @if (_chosenRevision is { } picked)
+    {
+      <section class="cd-history-diff" aria-labelledby="cd-history-diff-title">
+        <div class="cd-history-head">
+          <h3 id="cd-history-diff-title" class="cd-history-diff-title">
+            @(_diff is null ? HistoryText.Revision(picked) : L["From {0} to {1}", HistoryText.Side(_diff.From), HistoryText.Side(_diff.To)])
+          </h3>
+          <div class="cd-history-actions">
+            <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small"
+                    disabled="@(_reading || _against == "draft" || picked.Current)" @onclick="() => CompareAsync(picked, true)">
+              @L["Compare with the draft"]
+            </button>
+            @if (_against == "draft")
+            {
+              <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small"
+                      disabled="@_reading" @onclick="() => CompareAsync(picked, false)">@L["What it changed"]</button>
+            }
+            @if (_confirming)
+            {
+              <span role="group" aria-label="@L["Restore revision {0}?", picked.Number]">
+                <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small"
+                        disabled="@Session.Busy" @onclick="() => RestoreAsync(picked)">@L["Restore revision {0}", picked.Number]</button>
+                <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => _confirming = false">@L["Cancel"]</button>
+              </span>
+            }
+            else
+            {
+              <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small"
+                      disabled="@(Session.Locked || picked.Current)" @onclick="() => _confirming = true">@L["Restore…"]</button>
+            }
+          </div>
+        </div>
+
+        <div role="status" aria-live="polite">
+          @if (_reading)
+          {
+            <p class="cd-empty">@L["Comparing…"]</p>
+          }
+          else if (_diff is null)
+          {
+            <p class="cd-empty">@(_error ?? L["The design was made in this revision."])</p>
+          }
+          else if (!_diff.Changed)
+          {
+            <p class="cd-empty">@L["No change in the design."]</p>
+          }
+        </div>
+
+        @if (!_reading && _diff is { Changed: true } diff)
+        {
+          @if (diff.FormatBefore != diff.FormatAfter)
+          {
+            <p class="cd-history-format">@HistoryText.Format(diff.FormatBefore, diff.FormatAfter)</p>
+          }
+          @foreach (var view in diff.Views)
+          {
+            var headingId = $"cd-history-view-{view.View}";
+            <section class="cd-history-view" aria-labelledby="@headingId">
+              <h4 id="@headingId">@HistoryText.View(view.View)</h4>
+              @if (view.InheritsFrom is { } from)
+              {
+                <p class="cd-muted">@L["Inherits {0}: shows its changes.", HistoryText.View(from)]</p>
+              }
+              else if (view.Changes.Count == 0)
+              {
+                <p class="cd-muted">@L["No change."]</p>
+              }
+              else
+              {
+                <ul class="cd-history-changes">
+                  @foreach (var change in view.Changes)
+                  {
+                    <li class="cd-history-change is-@change.Op">@HistoryText.Describe(Session, change)</li>
+                  }
+                </ul>
+              }
+            </section>
+          }
+        }
+      </section>
+    }
+  }
+</div>
+
+@code {
+  private bool _loading;
+  private bool _reading;
+  private bool _confirming;
+  private int? _chosen;
+  private DesignRevisionDto? _chosenRevision;
+  private string? _against;
+  private DesignDiffDto? _diff;
+  private string? _error;
+
+  protected override void OnSessionAttached() => _ = ReloadAsync();
+
+  protected override void OnSessionChanged()
+  {
+    // A save, a publication or a restore made a new revision: read the list again.
+    if (Session is { HistoryStale: true, Busy: false } && !_loading) _ = ReloadAsync();
+  }
+
+  private async Task ReloadAsync()
+  {
+    if (Session is null) return;
+    _loading = true;
+    StateHasChanged();
+    try
+    {
+      await Session.LoadHistoryAsync();
+      if (_chosen is { } number) _chosenRevision = Session.Revisions.FirstOrDefault(r => r.Number == number);
+    }
+    finally
+    {
+      _loading = false;
+      await InvokeAsync(StateHasChanged);
+    }
+  }
+
+  private Task ChooseAsync(DesignRevisionDto revision)
+  {
+    _chosen = revision.Number;
+    _chosenRevision = revision;
+    _confirming = false;
+    return CompareAsync(revision, false);
+  }
+
+  /// <summary>What the revision changed (against the one before it), or how the draft differs from it.</summary>
+  private async Task CompareAsync(DesignRevisionDto revision, bool withDraft)
+  {
+    if (Session is null) return;
+    _against = withDraft ? "draft" : null;
+    _diff = null;
+    _error = null;
+    if (!withDraft && revision.Number == 1)
+    {
+      StateHasChanged();
+      return;
+    }
+    _reading = true;
+    StateHasChanged();
+    var number = revision.Number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    try
+    {
+      _diff = withDraft
+        ? await Session.DiffAsync(number, "draft")
+        : await Session.DiffAsync((revision.Number - 1).ToString(System.Globalization.CultureInfo.InvariantCulture), number);
+      if (_diff is null) _error = Session.Error;
+    }
+    finally
+    {
+      _reading = false;
+      await InvokeAsync(StateHasChanged);
+    }
+  }
+
+  private async Task RestoreAsync(DesignRevisionDto revision)
+  {
+    if (Session is null) return;
+    _confirming = false;
+    // The restore is a revision of its own: show what it changed.
+    if (await Session.RestoreRevisionAsync(revision.Number) && Session.Revisions.FirstOrDefault() is { } restored)
+      await ChooseAsync(restored);
+  }
+}

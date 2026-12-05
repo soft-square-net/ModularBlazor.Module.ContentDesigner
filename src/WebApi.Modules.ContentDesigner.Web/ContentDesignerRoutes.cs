@@ -27,6 +27,10 @@ public sealed class ContentDesignerRoutes : ICarterModule
         Designs.Publish.Map(designs);
         Designs.Unpublish.Map(designs);
         Designs.Delete.Map(designs);
+        Designs.ListRevisions.Map(designs);
+        Designs.GetRevision.Map(designs);
+        Designs.DiffDesign.Map(designs);
+        Designs.RestoreRevision.Map(designs);
         Designs.Workspace.Map(designs);
         Designs.Events.Map(designs);
         Designs.Library.Map(designs);

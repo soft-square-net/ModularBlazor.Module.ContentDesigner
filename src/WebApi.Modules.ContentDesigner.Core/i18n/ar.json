@@ -72,5 +72,10 @@
   "{0} new placements now name its display.": "{0} من المواضع الجديدة تسمّي الآن طريقة عرضه.",
   "DynamicFields has no published field '{0}'.": "لا يوجد في الحقول الديناميكية حقل منشور «{0}».",
   "The display draft '{0}' stays in DynamicFields; delete it there if it is not wanted.": "تبقى مسودة طريقة العرض «{0}» في الحقول الديناميكية؛ احذفها هناك إن لم تكن مطلوبة.",
-  "The color {0} is hard to read on {1} (contrast {2}:1; at least 4.5:1).": "يصعب قراءة اللون {0} على {1} (التباين {2}:1؛ والحد الأدنى 4.5:1)."
+  "The color {0} is hard to read on {1} (contrast {2}:1; at least 4.5:1).": "يصعب قراءة اللون {0} على {1} (التباين {2}:1؛ والحد الأدنى 4.5:1).",
+  "The design of post {0} has no earlier state to compare with.": "ليس لتصميم المنشور {0} حالة سابقة للمقارنة بها.",
+  "The design of post {0} is not published.": "تصميم المنشور {0} غير منشور.",
+  "The draft is already revision {0}; nothing to restore.": "المسودة هي المراجعة {0} بالفعل؛ لا شيء لاستعادته.",
+  "The design of post {0} has no revision {1} (or it is no longer kept).": "ليس لتصميم المنشور {0} مراجعة {1} (أو لم تعد محفوظة).",
+  "'{0}' is not a revision number, 'draft' or 'published'.": "«{0}» ليس رقم مراجعة ولا 'draft' ولا 'published'."
 }

@@ -134,6 +134,9 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Mig
                     b.Property<int>("PublishedVersion")
                         .HasColumnType("integer");
 
+                    b.Property<int>("RevisionCount")
+                        .HasColumnType("integer");
+
                     b.Property<string>("TenantId")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -163,6 +166,74 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Mig
                     b.HasIndex("TenantId", "PublicId");
 
                     b.ToTable("post_designs", "contentdesigner");
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate.PostDesignRevision", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("By")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<int>("DesignVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int>("KindVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PostDesignId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PostId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("PublishedVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("RestoredFrom")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("TemplateId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Views")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("ViewsJson");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PostDesignId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "PostDesignId", "Number");
+
+                    b.HasIndex("TenantId", "PostId", "Number");
+
+                    b.ToTable("post_design_revisions", "contentdesigner");
                 });
 
             modelBuilder.Entity("soft.square.net.WebApi.Modules.ContentDesigner.Core.TemplateAggregate.BlockTemplate", b =>
@@ -308,6 +379,20 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Mig
                     b.HasIndex("TenantId", "Kind");
 
                     b.ToTable("document_templates", "contentdesigner");
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate.PostDesignRevision", b =>
+                {
+                    b.HasOne("soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate.PostDesign", null)
+                        .WithMany("Recorded")
+                        .HasForeignKey("PostDesignId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate.PostDesign", b =>
+                {
+                    b.Navigation("Recorded");
                 });
 #pragma warning restore 612, 618
         }

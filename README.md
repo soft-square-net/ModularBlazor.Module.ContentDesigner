@@ -96,7 +96,11 @@ header or the token's tenant). Edits send the `version` they read and get 409 if
 | `POST /posts/{postId}/design/preview` `{ amp, culture?, views? }` | `read` | The draft, or unsaved views, as the page or the AMP page (with its AMP issues) |
 | `POST /posts/{postId}/design/publish` `{ version, culture? }` | `publish` | Publish once the checks pass; 409 lists the errors. Also 409 or 503 when the [newsroom workflow](#publishing-and-the-newsroom-workflow) does not let it |
 | `POST /posts/{postId}/design/unpublish` `{ version }` | `publish` | Take the published design down |
-| `DELETE /posts/{postId}/design?version=` | `arrange` | Delete the design |
+| `DELETE /posts/{postId}/design?version=` | `arrange` | Delete the design (and its revisions) |
+| `GET /posts/{postId}/design/revisions?page=&pageSize=` | `read` | The design's revisions, the newest first, without their views ([Design revisions](#design-revisions)) |
+| `GET /posts/{postId}/design/revisions/{number}` | `read` | One revision with its four views |
+| `GET /posts/{postId}/design/diff?from=&to=` | `read` | What changed between two states (a revision number, `draft` or `published`), view by view |
+| `POST /posts/{postId}/design/revisions/{number}/restore` `{ version }` | `arrange` | Restore a revision as the new draft; 409 if the design moved on or the draft already is that revision |
 | `GET /document-templates?kind=`, `GET /document-templates/{id}` | `read` | Document templates |
 | `POST /document-templates`, `PUT` and `DELETE /document-templates/{id}` | `templates` | Create (optionally as the default), edit, delete |
 | `PUT /document-templates/{id}/default` `{ isDefault }` | `templates` | Make it its kind's default (the other default stops being one) |
@@ -185,6 +189,66 @@ renders) and fields from DynamicFields (field versions, validation, JSON-LD) ove
 caller's token; never in process. It reads unit and member names from Organization's local directory
 (`/api/organization/`, through `soft.square.net.Organization.Contracts`). Organization is optional here: without it, or
 when it refuses the caller (the caller needs `org.read`), the studio shows ids.
+
+## Design revisions
+
+Every change of a design's views records a **revision** in the same save (`post_design_revisions`): when the design is
+made (`created`), saved or one view arranged (`saved`; a save that changes nothing records none), a document template
+taken (`template`), published (`published`) and restored (`restored`). A revision holds the four views as JSON, who made
+it, when, the kind version and the design version; revisions are numbered from 1 per design. A design made before
+revisions starts its history at its next change with what it had: its published design, then its draft when it differs.
+After each change the module drops the revisions its settings no longer keep (`DesignRevisionsKept` newest, plus the
+`PublishedDesignRevisionsKept` newest publications); deleting a design deletes its history.
+
+**Restore** makes an earlier revision the new draft (a `restored` revision that names it). The published design stays
+until the next Publish, and the checks then report what the post's kind no longer has. The studio saves unsaved edits
+first, so they stay in the history, and Undo goes back to the draft before the restore.
+
+**The diff** (`GET .../design/diff?from=&to=`) compares two states. Each side is a revision number, `draft` or
+`published`; by default `to` is the draft and `from` the published design (else the revision before). The JSON is shaped
+so a diff window can show it next to Content's diff of the post (`subject` tells them apart):
+
+```json
+{
+  "subject": "design",
+  "postId": 7,
+  "from": { "source": "revision", "revision": 4, "kind": "saved", "designVersion": 6, "by": "u1", "at": "2026-12-05T09:00:00Z" },
+  "to":   { "source": "draft", "revision": null, "kind": null, "designVersion": 9, "by": "u2", "at": "2026-12-05T10:00:00Z" },
+  "formatBefore": null, "formatAfter": "full-visual",
+  "changed": true,
+  "views": [
+    { "view": "mobile", "inheritsFrom": null, "changed": true, "changes": [
+      { "op": "moved", "target": "placement", "id": "prop:author", "from": { "parent": "head", "index": 3 }, "to": { "parent": "body", "index": 0 } },
+      { "op": "hidden", "target": "placement", "id": "prop:description" },
+      { "op": "changed", "target": "placement", "id": "content:3a…", "property": "span", "before": null, "after": "6" },
+      { "op": "changed", "target": "region", "id": "body", "property": "tokens", "tokens": [ { "token": "columns", "before": "1", "after": "2" } ] },
+      { "op": "changed", "target": "placement", "id": "content:3a…", "property": "display", "before": null, "after": "card" },
+      { "op": "added", "target": "node", "id": "content:3a…", "node": "caption", "tokens": [ { "token": "size", "before": null, "after": "sm" } ] }
+    ] },
+    { "view": "tablet", "inheritsFrom": "mobile", "changed": false, "changes": [] },
+    { "view": "desktop", "inheritsFrom": null, "changed": false, "changes": [] },
+    { "view": "amp", "inheritsFrom": null, "changed": true, "changes": [
+      { "op": "changed", "target": "view", "id": "amp", "property": "inherits", "before": "mobile", "after": null }
+    ] }
+  ]
+}
+```
+
+- `op`: `added`, `removed`, `moved`, `hidden`, `shown`, `changed`. `target`: `view`, `region` (id = region id),
+  `placement` (id = the part) or `node` (id = the part, `node` = the display node's id).
+- `property` (for `changed`): `inherits`, `kind` (a region's section/row/column), `span`, `tokens` (with `tokens`, one
+  entry per token; `before`/`after` null when it was unset), `display` (null = the field's default display),
+  `blockTemplate`.
+- A move is reported for what moved: to another region, or out of the longest run of children that kept their order, so
+  a part that only shifted because another came or went is not "moved". Positions count from 0 among a region's children
+  (regions and placements share one order); `parent` null is the view's top.
+- A view that inherits in both states has no changes of its own (`inheritsFrom` names the view it shows). A view whose
+  inheritance changed lists that first, then what it shows differently.
+
+The studio's **History** panel lists the revisions (Live marks the published one, Draft the newest), shows a revision's
+changes as sentences per view, compares a revision with the draft, and restores one after a confirmation. It is a list of
+buttons with `aria-pressed`, the diff is announced through a polite live region, and each view's changes are under their
+own heading.
 
 ## Rendering
 
@@ -311,6 +375,8 @@ Change them on the Host Modules page.
 | `TermUrlTemplate` | (empty) | A Taxonomies term's page, as `KeywordUrlTemplate`, plus `{scheme}` (the term's scheme key) |
 | `Stylesheets` | MudTail's core and editorial CSS | The responsive page's stylesheets, comma separated |
 | `RenderCacheMinutes` | `10` | How long a public page stays cached (0: not cached) |
+| `DesignRevisionsKept` | `50` | How many revisions of a design are kept (the newest; at least 1) |
+| `PublishedDesignRevisionsKept` | `20` | How many publications are kept besides those (the newest; at least 1, so the live one is never dropped) |
 | `UnitlessEditorPermissions` | `newsroom.moderate,content.accept,content.publish` | Who may arrange and publish a post in no unit yet (the moderator and the Desk): any one of these, besides the ContentDesigner permission |
 | `ServiceAuthority`, `ServiceClientId`, `ServiceClientSecret` | (empty) | A client-credentials client for anonymous renders (without it a public page renders without JSON-LD) and, with NewsRoom, for reading post projects ([publishing](#publishing-and-the-newsroom-workflow)). A client of its own; grant it `dynamicfields.read` and, with NewsRoom, `newsroom.projects`, tenant-wide |
 
@@ -372,6 +438,7 @@ sets the page context `content.post` to the post id; every pane finds the open s
 | Structure | left | The region tree of the current view: add sections, rows and columns; place what is not placed. Reorder in this view only: drag a row (onto a row's top: before it; a part's bottom: after it; a region: at its end), the ↑↓ of the selected row, or Alt+↑/↓ |
 | Explorer | left | The kind's document templates (apply, make default, save this design as one) and the block templates by field and view (rename, edit inner parts, delete, apply, drag onto a block) |
 | Workflow | right | The post's workflow run: its timeline, and for those who may open the NewsRoom project its facts. See [The Workflow panel](#the-workflow-panel) |
+| History | right | The design's revisions: choose one to read what it changed in each view, compare it with the draft, or restore it as the draft. See [Design revisions](#design-revisions) |
 | JSON-LD | right | The post's JSON-LD, from the last check |
 | Problems | bottom | The checks of the unsaved views, filtered by view, with the AMP CSS budget, joined with what Content refused; a problem selects what it names |
 | Activity | bottom | The post's change feed; the studio reads it on each live message for the post (`content:post:{id}`), or every 4 seconds while visible when live updates are not available, and reloads what the sections change |

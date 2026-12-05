@@ -491,6 +491,200 @@
         }
       }
     },
+    "/api/contentdesigner/posts/{postId}/design/revisions": {
+      "get": {
+        "tags": [
+          "Designs"
+        ],
+        "summary": "The revisions of a post's design (each save, template taken, publication and restore), the newest first, without their views.",
+        "operationId": "ContentDesigner_ListDesignRevisions",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignRevisionPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contentdesigner/posts/{postId}/design/revisions/{number}": {
+      "get": {
+        "tags": [
+          "Designs"
+        ],
+        "summary": "One revision of a post's design, with its four views.",
+        "operationId": "ContentDesigner_GetDesignRevision",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignRevisionDetailDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contentdesigner/posts/{postId}/design/diff": {
+      "get": {
+        "tags": [
+          "Designs"
+        ],
+        "summary": "The changes between two states of a post's design (a revision number, 'draft' or 'published'), per view: regions and placements added, removed, moved, hidden or shown, spans, tokens, displays, node overrides. By default the draft against the published design, else against the revision before.",
+        "operationId": "ContentDesigner_DiffDesign",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignDiffDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contentdesigner/posts/{postId}/design/revisions/{number}/restore": {
+      "post": {
+        "tags": [
+          "Designs"
+        ],
+        "summary": "Restore a revision as the new draft (a revision of its own); the published design stays until the next publication. 409 if the design changed since 'version' or the draft already is that revision.",
+        "operationId": "ContentDesigner_RestoreDesignRevision",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostDesignDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/contentdesigner/posts/{postId}/workspace": {
       "get": {
         "tags": [
@@ -2119,6 +2313,127 @@
           }
         }
       },
+      "DesignChange": {
+        "required": [
+          "op",
+          "target",
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "op": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "property": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "before": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "after": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "from": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DesignPosition"
+              }
+            ]
+          },
+          "to": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DesignPosition"
+              }
+            ]
+          },
+          "tokens": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/TokenChange"
+            }
+          },
+          "node": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DesignDiffDto": {
+        "required": [
+          "subject",
+          "postId",
+          "from",
+          "to",
+          "formatBefore",
+          "formatAfter",
+          "views",
+          "changed"
+        ],
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string"
+          },
+          "postId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "from": {
+            "$ref": "#/components/schemas/DesignSideDto"
+          },
+          "to": {
+            "$ref": "#/components/schemas/DesignSideDto"
+          },
+          "formatBefore": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "formatAfter": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "views": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ViewDiff"
+            }
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        }
+      },
       "DesignPage": {
         "required": [
           "items",
@@ -2143,6 +2458,25 @@
             "format": "int32"
           },
           "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "DesignPosition": {
+        "required": [
+          "parent",
+          "index"
+        ],
+        "type": "object",
+        "properties": {
+          "parent": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "index": {
             "type": "integer",
             "format": "int32"
           }
@@ -2231,6 +2565,166 @@
             "type": "integer",
             "format": "int32",
             "default": 75000
+          }
+        }
+      },
+      "DesignRevisionDetailDto": {
+        "required": [
+          "revision",
+          "views"
+        ],
+        "type": "object",
+        "properties": {
+          "revision": {
+            "$ref": "#/components/schemas/DesignRevisionDto"
+          },
+          "views": {
+            "$ref": "#/components/schemas/DesignViews"
+          }
+        }
+      },
+      "DesignRevisionDto": {
+        "required": [
+          "number",
+          "kind",
+          "kindVersion",
+          "designVersion",
+          "publishedVersion",
+          "restoredFrom",
+          "templateId",
+          "by",
+          "at",
+          "live",
+          "current"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "kindVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "designVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "publishedVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "restoredFrom": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "templateId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "by": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "live": {
+            "type": "boolean"
+          },
+          "current": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DesignRevisionPage": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DesignRevisionDto"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "DesignSideDto": {
+        "required": [
+          "source",
+          "revision",
+          "kind",
+          "designVersion",
+          "by",
+          "at"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "revision": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "kind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "designVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "by": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "at": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -3593,6 +4087,18 @@
           }
         }
       },
+      "RestoreRequest": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "SaveAsTemplateRequest": {
         "required": [
           "name"
@@ -3693,6 +4199,31 @@
           }
         }
       },
+      "TokenChange": {
+        "required": [
+          "token",
+          "before",
+          "after"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "after": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "UnitName": {
         "required": [
           "id",
@@ -3755,6 +4286,34 @@
                 "$ref": "#/components/schemas/ViewKind"
               }
             ]
+          }
+        }
+      },
+      "ViewDiff": {
+        "required": [
+          "view",
+          "inheritsFrom",
+          "changes"
+        ],
+        "type": "object",
+        "properties": {
+          "view": {
+            "type": "string"
+          },
+          "inheritsFrom": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DesignChange"
+            }
+          },
+          "changed": {
+            "type": "boolean"
           }
         }
       },
