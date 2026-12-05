@@ -93,9 +93,22 @@ public class StudioHandlersTests
     [Fact]
     public void TheStyleTokensAreTheSharedTable() =>
         string.Join("; ", StyleTokens.Values.OrderBy(v => v.Key, StringComparer.Ordinal).Select(v => $"{v.Key}={string.Join(",", v.Value)}"))
-            .ShouldBe("align=start,center,end; aspect=auto,1-1,4-3,3-2,16-9,21-9,3-4,9-16; columns=1,2,3,4,5,6,12; "
-                + "layout=standard,wide,full; level=h1,h2,h3,h4,h5,h6; size=sm,md,lg,xl; spacing=none,sm,md,lg,xl; "
+            .ShouldBe("align=start,center,end; aspect=auto,1-1,4-3,3-2,16-9,21-9,3-4,9-16; "
+                + "background=primary,secondary,surface,text,muted,accent,inverse,brand-1,brand-2; columns=1,2,3,4,5,6,7,8,9,10,11,12; "
+                + "font=body,heading,serif,sans,mono; fontSize=xs,sm,md,lg,xl,2xl,3xl,4xl; "
+                + "foreground=primary,secondary,surface,text,muted,accent,inverse,brand-1,brand-2; "
+                + "layout=standard,wide,full; level=h1,h2,h3,h4,h5,h6; rows=1,2,3,4,5,6,7,8,9,10,11,12; size=sm,md,lg,xl; spacing=none,sm,md,lg,xl; "
                 + "tone=default,muted,accent,inverse; width=content,wide,full,half,third");
+
+    [Fact]
+    public void TheTypedTokensHaveTheStylesheetsAttributes()
+    {
+        StyleTokens.AttributeOf("foreground").ShouldBe("fg");
+        StyleTokens.AttributeOf("background").ShouldBe("bg");
+        StyleTokens.AttributeOf("fontSize").ShouldBe("font-size");
+        StyleTokens.AttributeOf("width").ShouldBe("width");
+        soft.square.net.ContentDesigner.Rendering.TokenMap.AttributeOf("fontSize").ShouldBe("font-size");
+    }
 
     [Fact]
     public async Task APostWithoutADesignOpensWithNone()

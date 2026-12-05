@@ -3,7 +3,8 @@
   top edge; wwwroot/js/module.js places it), like a WYSIWYG editor's. It acts on the selection as a whole or on the one
   node inside its display the pointer picked (the chip says which; × goes back to the block), and sets the placement's
   overrides in the current view, or in every view with "All views": tone and color (a theme tone, or a custom color
-  with an optional dark-mode one; a hard-to-read color warns), weight, size, alignment, width, spacing and "hide in this
+  with an optional dark-mode one; a hard-to-read color warns), the theme's text color and background (DynamicFields v2
+  typed style: a swatch, the select and "…" for the platform's color picker), weight, size, alignment, width, spacing and "hide in this
   view", which a title, lead image, byline or date never offers (SEO). "Clear" takes the target's overrides off; "⋯" opens
   Properties. Words selected in a rich text value add bold, italic and link: those edit the content's value, through
   Content, at once. The buttons keep the canvas's text selection (mousedown does not take the focus).
@@ -46,6 +47,19 @@
       {
         <span class="cd-ctb__warn" role="status"
               title="@L["Hard to read on {0}: contrast {1}:1 (at least 4.5:1).", background, ratio.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)]">⚠</span>
+      }
+    }
+
+    @* Theme colors (DynamicFields v2 typed style): text color and background, with the platform's color picker. *@
+    @foreach (var token in new[] { "foreground", "background" })
+    {
+      var t = token;
+      var values = Session.OverrideValues(target, t);
+      if (values.Count > 0)
+      {
+        <ThemeTokenSelect Token="@t" Values="values" Value="@tokens.GetValueOrDefault(t)" Label="@StudioText.Token(t)" Disabled="locked"
+                          EmptyText="@StudioText.Token(t)" InputClass="cd-ctb__select" ButtonClass="cd-ctb__btn"
+                          ValueChanged="v => Set(t, v)" />
       }
     }
 

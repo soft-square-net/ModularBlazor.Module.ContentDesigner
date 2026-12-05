@@ -538,6 +538,15 @@ SEO rollout wave 7a. The display is the shared design; a placement **overrides**
   a design of its own; "Clear" takes the item's overrides off; "⋯" opens Properties. The block's content values offer only
   its field's styles; a node takes the shared vocabulary. A node never gets a `level`, and a title, lead image, byline or
   date (or a node holding one) is never hidden.
+- **Typed style (DynamicFields v2 P2)**: the toolbar also sets the theme text color (`foreground`) and background
+  (`background`); Properties' Style tokens add `foreground`, `background`, `font` and `fontSize` to nodes, and `rows` and
+  `background` to regions. A color or font token shows a swatch or an "Aa" sample beside its select, and a "…" button
+  opens the first installed picker: a dialog providing `picker:color` / `picker:font`, else the platform's
+  `platform/pick-color` / `platform/pick-font`; with none the select is the control. Colors are theme tokens only, so they
+  follow dark mode and work in AMP (`AmpStyles` writes their CSS); the custom color with its contrast check stays as before.
+  Accessibility: every token keeps a native `<select>` and the "…" is a real button after it (named "Choose Text
+  color…"); swatches and samples are `aria-hidden` and options read the name and the token; theme palettes set contrast;
+  layouts use logical properties, so they mirror in Arabic. See DynamicFields' `docs/typed-style.md`.
 - **Order applied**: the display → its device tree → the placement's overrides for the view. On the canvas, node tokens
   go into the display before it renders; weight, colors and hidden nodes are a stylesheet for the view shown.
 - **Save to display draft** (Properties, Display): the overrides of every view showing that display move into the

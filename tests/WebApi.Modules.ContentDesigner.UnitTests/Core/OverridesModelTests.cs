@@ -22,7 +22,20 @@ public class OverridesModelTests
         Should.Throw<DomainException>(() => View(new("content:x", "a", Tokens: T(("weight", "heavy")))).Checked("v")).Message.ShouldContain("weight");
         Should.Throw<DomainException>(() => View(new("content:x", "a", Tokens: T(("color", "red")))).Checked("v")).Message.ShouldContain("not a color");
         Should.Throw<DomainException>(() => View(new("content:x", "a", Tokens: T(("color", "#1A73E8")))).Checked("v")); // lowercase only
-        Should.Throw<DomainException>(() => View(new("content:x", "a", Tokens: T(("font", "serif")))).Checked("v")).Message.ShouldContain("not a style token");
+        Should.Throw<DomainException>(() => View(new("content:x", "a", Tokens: T(("typeface", "serif")))).Checked("v")).Message.ShouldContain("not a style token");
+    }
+
+    [Fact]
+    public void A_placement_takes_the_typed_tokens_with_theme_values_only()
+    {
+        var view = View(new("content:x", "a", Tokens: T(("foreground", "brand-1"), ("background", "surface"), ("font", "serif"),
+            ("fontSize", "4xl"), ("rows", "12"), ("columns", "9")))).Checked("v");
+
+        view.AllPlacements.Single().Tokens!.Count.ShouldBe(6);
+        // Theme colors only: a raw color is a custom color (the "color" token), never a foreground.
+        Should.Throw<DomainException>(() => View(new("content:x", "a", Tokens: T(("foreground", "#1a73e8")))).Checked("v")).Message.ShouldContain("foreground");
+        Should.Throw<DomainException>(() => View(new("content:x", "a", Tokens: T(("font", "comic-sans")))).Checked("v"));
+        Should.Throw<DomainException>(() => View(new("content:x", "a", Tokens: T(("fontSize", "5xl")))).Checked("v"));
     }
 
     [Fact]

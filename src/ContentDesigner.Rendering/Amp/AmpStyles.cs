@@ -16,7 +16,34 @@ public static class AmpStyles
     private static readonly Dictionary<string, string> TextSize = new() { ["sm"] = ".875rem", ["md"] = "1rem", ["lg"] = "1.25rem", ["xl"] = "1.5rem" };
     private static readonly Dictionary<string, string> Heading = new() { ["h1"] = "2.5rem", ["h2"] = "2rem", ["h3"] = "1.5rem", ["h4"] = "1.25rem", ["h5"] = "1.125rem", ["h6"] = "1rem" };
     private static readonly Dictionary<string, string> Aspect = new() { ["1-1"] = "1/1", ["4-3"] = "4/3", ["3-2"] = "3/2", ["16-9"] = "16/9", ["21-9"] = "21/9", ["3-4"] = "3/4", ["9-16"] = "9/16" };
-    private static readonly string[] Columns = ["1", "2", "3", "4", "5", "6", "12"];
+    private static readonly string[] Columns = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
+
+    // The typed tokens (DynamicFields v2 P2), as MudTail's light palette gives them (an AMP page has no dark mode).
+    private static readonly Dictionary<string, (string Color, string Contrast)> ThemeColors = new()
+    {
+        ["primary"] = ("#594ae2", "#ffffff"),
+        ["secondary"] = ("#ff4081", "#ffffff"),
+        ["surface"] = ("#ffffff", "#1e293b"),
+        ["text"] = ("#1e293b", "#ffffff"),
+        ["muted"] = ("#64748b", "#ffffff"),
+        ["accent"] = ("#2196f3", "#ffffff"),
+        ["inverse"] = ("#1e293b", "#ffffff"),
+        ["brand-1"] = ("#594ae2", "#ffffff"),
+        ["brand-2"] = ("#ff4081", "#ffffff")
+    };
+    private static readonly Dictionary<string, string> Fonts = new()
+    {
+        ["body"] = "system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans Arabic',sans-serif",
+        ["heading"] = "system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans Arabic',sans-serif",
+        ["serif"] = "Georgia,'Times New Roman','Noto Naskh Arabic',serif",
+        ["sans"] = "system-ui,'Segoe UI',Tahoma,Arial,sans-serif",
+        ["mono"] = "ui-monospace,Consolas,'Courier New',monospace"
+    };
+    private static readonly Dictionary<string, string> FontSize = new()
+    {
+        ["xs"] = ".75rem", ["sm"] = ".875rem", ["md"] = "1rem", ["lg"] = "1.125rem", ["xl"] = "1.25rem",
+        ["2xl"] = "1.5rem", ["3xl"] = "1.875rem", ["4xl"] = "2.25rem"
+    };
     private static readonly Dictionary<string, (string Bg, string Fg)> Tone = new()
     {
         ["default"] = ("transparent", "inherit"),
@@ -47,6 +74,11 @@ public static class AmpStyles
         css.Append("[data-mb-aspect]{position:relative}[data-mb-aspect=auto]{aspect-ratio:auto}");
         foreach (var (v, ratio) in Aspect) css.Append($"[data-mb-aspect=\"{v}\"]{{aspect-ratio:{ratio};overflow:hidden}}");
         foreach (var n in Columns) css.Append($"[data-mb-columns=\"{n}\"]{{display:grid;grid-template-columns:repeat({n},minmax(0,1fr));gap:1rem}}");
+        foreach (var (v, (color, contrast)) in ThemeColors)
+            css.Append($"[data-mb-fg=\"{v}\"]{{color:{color}}}[data-mb-bg=\"{v}\"]{{background-color:{color}}}[data-mb-bg=\"{v}\"]:not([data-mb-fg]):not([data-mb-tone]){{color:{contrast}}}");
+        foreach (var (v, family) in Fonts) css.Append($"[data-mb-font={v}]{{font-family:{family}}}");
+        foreach (var (v, size) in FontSize) css.Append($"[data-mb-font-size=\"{v}\"]{{font-size:{size}}}");
+        foreach (var n in Columns) css.Append($"[data-mb-rows=\"{n}\"]{{display:grid;grid-template-rows:repeat({n},auto);gap:1rem}}");
         css.Append("[data-mb-layout=standard]{max-width:72rem;margin-left:auto;margin-right:auto}");
         css.Append("[data-mb-layout=wide]{max-width:90rem;margin-left:auto;margin-right:auto}");
         css.Append("[data-mb-layout=full]{max-width:none}");
