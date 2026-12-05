@@ -6515,6 +6515,9 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Client
         [System.Text.Json.Serialization.JsonPropertyName("publishing")]
         public PublishGateDto? Publishing { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("richText")]
+        public System.Collections.Generic.IDictionary<string, string>? RichText { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]

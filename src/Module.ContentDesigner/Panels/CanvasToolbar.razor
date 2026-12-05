@@ -101,15 +101,26 @@
     {
       <span class="cd-ctb__sep" aria-hidden="true"></span>
       <span class="cd-ctb__label">@L["Text"]</span>
+      var formatted = selection.Part["content:".Length..];
+      if (!Session.CanFormat(formatted, TextFormat.Bold))
+      {
+        <span class="cd-ctb__note">@L["You may not format rich text here."]</span>
+      }
+      else
+      {
       <button type="button" class="cd-ctb__btn" aria-pressed="@(Session.SelectionHas(TextFormat.Bold) ? "true" : "false")"
               title="@L["Bold the selected words"]" aria-label="@L["Bold the selected words"]"
               @onclick="() => Session.FormatTextAsync(TextFormat.Bold)"><strong>B</strong></button>
       <button type="button" class="cd-ctb__btn" aria-pressed="@(Session.SelectionHas(TextFormat.Italic) ? "true" : "false")"
               title="@L["Italicize the selected words"]" aria-label="@L["Italicize the selected words"]"
               @onclick="() => Session.FormatTextAsync(TextFormat.Italic)"><em>I</em></button>
-      <button type="button" class="cd-ctb__btn" aria-pressed="@(_linking ? "true" : "false")"
-              title="@L["Link the selected words"]" aria-label="@L["Link the selected words"]" @onclick="() => _linking = !_linking">🔗</button>
-      @if (_linking)
+      var mayLink = Session.CanFormat(formatted, TextFormat.Link);
+      @if (mayLink)
+      {
+        <button type="button" class="cd-ctb__btn" aria-pressed="@(_linking ? "true" : "false")"
+                title="@L["Link the selected words"]" aria-label="@L["Link the selected words"]" @onclick="() => _linking = !_linking">🔗</button>
+      }
+      @if (_linking && mayLink)
       {
         <input class="cd-ctb__href" type="url" placeholder="https://" aria-label="@L["Link address"]" @bind="_href" @bind:event="oninput"
                @onkeydown="OnHrefKeyAsync" dir="ltr" />
@@ -121,6 +132,7 @@
         }
       }
       <span class="cd-ctb__note">@L["Saved through Content"]</span>
+      }
     }
   </div>
 }

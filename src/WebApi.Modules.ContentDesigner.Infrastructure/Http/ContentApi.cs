@@ -15,7 +15,7 @@ public sealed class ContentApi(Gateway gateway) : IContentApi
 
     private sealed record PostContentWire(Guid ContentId, int Order, bool Required, int? PinnedRevision, string NodeId, string FieldKey,
         int FieldVersion, string Stage, int Revision, int? AcceptedRevision, string? SectionId = null, string? AssigneeId = null,
-        string? ReviewNote = null, bool Drift = false, Guid? UnitId = null, LockWire? Lock = null);
+        string? ReviewNote = null, bool Drift = false, Guid? UnitId = null, LockWire? Lock = null, string? RichText = null);
 
     private sealed record LockWire(string HolderId, DateTimeOffset ExpiresAt, bool Mine);
 
@@ -54,7 +54,7 @@ public sealed class ContentApi(Gateway gateway) : IContentApi
         return new ContentPost(post.Id, post.PublicId, post.Permalink, post.Title, Kind(post.PostKind, schema.Id), schema.Version, post.Version, post.Document,
             [.. (post.Contents ?? []).OrderBy(c => c.Order).Select(c => new PostContentInfo(c.ContentId.ToString(), c.NodeId, c.FieldKey,
                 c.FieldVersion, c.Order, c.Required, c.Revision, c.AcceptedRevision, c.PinnedRevision, c.Stage, c.SectionId, c.AssigneeId,
-                c.ReviewNote, c.Drift, c.UnitId, Lock(c.Lock)))],
+                c.ReviewNote, c.Drift, c.UnitId, Lock(c.Lock)) { RichText = c.RichText })],
             post.PressId, Categories(post.CategoryId, post.Categories), post.UnitId, post.UnitPath, post.UrlPrefix, schema.Id, post.CanonicalPath,
             post.Slugs, [.. (post.Translations ?? []).Select(t => t.Language).OfType<string>()])
         {

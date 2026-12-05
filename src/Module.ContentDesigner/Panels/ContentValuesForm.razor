@@ -90,28 +90,35 @@
         }
         else if (value.Multiple)
         {
+          var closed = ReadOnly || (value.Kind == "RichText" && NoRichText);
           @for (var i = 0; i < value.Items.Count; i++)
           {
             var index = i;
             <div class="cd-pg__item">
               <input class="cd-pg__input" type="@InputType(value.Kind)" step="@Step(value.Kind)" maxlength="@def.Form?.MaxLength" dir="auto"
-                     value="@value.Items[index]" disabled="@ReadOnly" aria-label="@def.Label"
+                     value="@value.Items[index]" disabled="@closed" aria-label="@def.Label"
                      @onchange="e => value.Items[index] = e.Value?.ToString() ?? string.Empty" />
-              <button type="button" class="cd-pg__ellipsis" aria-label="@L["Remove"]" title="@L["Remove"]" disabled="@ReadOnly"
+              <button type="button" class="cd-pg__ellipsis" aria-label="@L["Remove"]" title="@L["Remove"]" disabled="@closed"
                       @onclick="() => value.Items.RemoveAt(index)">✕</button>
             </div>
           }
-          <button type="button" class="cd-pg__add" disabled="@ReadOnly" @onclick="() => value.Items.Add(string.Empty)">+ @L["Add"]</button>
+          <button type="button" class="cd-pg__add" disabled="@closed" @onclick="() => value.Items.Add(string.Empty)">+ @L["Add"]</button>
         }
         else if (value.Kind == "RichText")
         {
-          <textarea id="@id" class="cd-pg__input cd-pg__textarea" rows="4" maxlength="@def.Form?.MaxLength" dir="auto" disabled="@ReadOnly"
+          <textarea id="@id" class="cd-pg__input cd-pg__textarea" rows="4" maxlength="@def.Form?.MaxLength" dir="auto" disabled="@(ReadOnly || NoRichText)"
                     @bind="value.Value"></textarea>
         }
         else
         {
           <input id="@id" class="cd-pg__input" type="@InputType(value.Kind)" step="@Step(value.Kind)" maxlength="@def.Form?.MaxLength"
                  min="@def.Form?.Minimum" max="@def.Form?.Maximum" dir="auto" disabled="@ReadOnly" @bind="value.Value" />
+        }
+        @if (value.Kind == "RichText" && Session.RichTextOf(ContentId) is var level && level != "full")
+        {
+          <span class="cd-muted cd-pg__issue">@(level == "basic"
+            ? L["Bold, italic, underline and line breaks only: links, headings, lists and quotes stay as they are."]
+            : L["You may not change rich text here."])</span>
         }
         @if (issue is not null)
         {
@@ -153,6 +160,9 @@
   private string? _message;
 
   private bool ReadOnly => Session.Locked || _saving || Session.LockedByOther("content:" + ContentId) is not null;
+
+  /// <summary>The caller holds no rich text right on this content: its rich values are shown, not changed.</summary>
+  private bool NoRichText => Session.RichTextOf(ContentId) == "none";
 
   protected override void OnParametersSet()
   {

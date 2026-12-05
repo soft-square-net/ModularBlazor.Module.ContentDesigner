@@ -22,7 +22,14 @@ public static class PostRightsReasons
 /// is the newsroom workflow's say on publishing, asked only for a caller who <see cref="CanPublish"/> (else null);
 /// publishing needs both.
 /// </summary>
-public sealed record PostRightsDto(int PostId, bool CanArrange, bool CanPublish, string? Reason, Guid? UnitId, PublishGateDto? Publishing = null);
+public sealed record PostRightsDto(int PostId, bool CanArrange, bool CanPublish, string? Reason, Guid? UnitId, PublishGateDto? Publishing = null)
+{
+    /// <summary>
+    /// Content id → what the caller may do to that content's rich text now: <c>none</c>, <c>basic</c> or <c>full</c>, as
+    /// Content says (it checks every save). A content Content did not say it for is left out.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> RichText { get; init; } = new Dictionary<string, string>();
+}
 
 /// <summary>
 /// The fine-grained rights on one post's design. The endpoints check that the caller holds the permission somewhere; this
@@ -60,7 +67,11 @@ public sealed class DesignRights(IAccessScopes access, IContentApi content, IOpt
         if (post is { UnitId: null } && (arrange || publish) && !await IsUnitlessEditorAsync(scopes, ct))
             return new PostRightsDto(postId, false, false, PostRightsReasons.NoUnit, null);
         var reason = arrange ? null : post is null ? PostRightsReasons.PostHidden : PostRightsReasons.NoRight;
-        return new PostRightsDto(postId, arrange, publish, reason, post?.UnitId);
+        return new PostRightsDto(postId, arrange, publish, reason, post?.UnitId)
+        {
+            RichText = (post?.Contents ?? []).Where(c => c.RichText is not null)
+                .GroupBy(c => c.ContentId, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().RichText!, StringComparer.Ordinal)
+        };
     }
 
     /// <summary>Success when the caller holds <paramref name="permission"/> (arrange or publish) on the post now; else 403.</summary>
