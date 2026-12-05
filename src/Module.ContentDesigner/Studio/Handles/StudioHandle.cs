@@ -1,0 +1,213 @@
+using System.Globalization;
+using System.Text.Json;
+using DesignProblem = soft.square.net.Module.ContentDesigner.Studio.StudioProblem;
+using ProblemSeverity = soft.square.net.WebApi.Modules.ContentDesigner.Client.ProblemSeverity;
+
+namespace soft.square.net.Module.ContentDesigner.Studio.Handles;
+
+/// <summary>
+/// The open post's studio session as other modules see it (C1): the view, the post's culture, the selection, the design's
+/// revision and its problems, and layout operations applied as one Undo step. Values are not here: they are saved through
+/// Content's API, with its rights and version.
+/// </summary>
+public sealed class StudioHandle : IStudioHandle, IDisposable
+{
+    private readonly StudioSession _session;
+    private Seen _seen;
+    private long _revision;
+
+    private readonly record struct Seen(string View, string? Culture, string? Selection, DViews? Views, object? Report, int Refusals);
+
+    public StudioHandle(StudioSession session)
+    {
+        _session = session;
+        _seen = Snapshot();
+        _session.Changed += OnSessionChanged;
+    }
+
+    public string Studio => StudioKeys.Studio;
+
+    public string ContextKey => StudioKeys.Post;
+
+    public string ContextValue => _session.PostId.ToString(CultureInfo.InvariantCulture);
+
+    public string View => ViewKey(_session.View);
+
+    /// <summary>The post's language, or the translation the studio shows; empty until the post is read.</summary>
+    public string Culture => _session.Culture ?? "";
+
+    public string? Selection => _session.Selected;
+
+    public long Revision => _revision;
+
+    public event Action? Changed;
+
+    /// <summary>The contract's view key ("mobile") of a studio view ("Mobile").</summary>
+    public static string ViewKey(string view) => view.ToLowerInvariant();
+
+    /// <summary>The studio view ("Mobile") of a contract view key ("mobile"); null when the studio has no such view.</summary>
+    public static string? StudioView(string key) =>
+        Views.All.FirstOrDefault(v => string.Equals(v, key, StringComparison.OrdinalIgnoreCase));
+
+    private Seen Snapshot() =>
+        new(_session.View, _session.Culture, _session.Selected, _session.Views, _session.Report, _session.Refusals.All.Count);
+
+    /// <summary>The session changed: a new revision when the design did (an edit, Undo, Redo, a reload), and one Changed when anything the handle shows did.</summary>
+    private void OnSessionChanged()
+    {
+        var now = Snapshot();
+        if (now == _seen) return;
+        if (!ReferenceEquals(now.Views, _seen.Views)) _revision++;
+        _seen = now;
+        Changed?.Invoke();
+    }
+
+    public IReadOnlyList<StudioProblem> Problems(string? selection = null)
+    {
+        var views = _session.Views;
+        var shown = _session.Current;
+        var result = new List<StudioProblem>();
+        foreach (var problem in _session.Problems)
+        {
+            var part = ProblemTargets.Of(problem, views, _session.Document)?.Id;
+            if (selection is not null && (part is null || shown is null || !Inside(shown, part, selection))) continue;
+            result.Add(Map(problem, part));
+        }
+        return result;
+    }
+
+    private static StudioProblem Map(DesignProblem problem, string? part) => new(
+        problem.Code,
+        problem.Message,
+        problem.Severity == ProblemSeverity.Warning ? StudioProblemSeverity.Warning : StudioProblemSeverity.Problem,
+        part,
+        string.IsNullOrEmpty(problem.Path) ? null : problem.Path,
+        problem.Refused ? "content" : "check");
+
+    /// <summary>Whether <paramref name="part"/> is <paramref name="selection"/> or in it (a region's regions and parts, at any depth).</summary>
+    private static bool Inside(DView view, string part, string selection)
+    {
+        if (part == selection) return true;
+        if (!DesignEditor.IsRegion(selection)) return false;
+        var region = DesignEditor.RegionId(selection);
+        var depth = 0;
+        for (var parent = DesignEditor.ParentOf(view, part); parent is not null && depth++ < 16;
+             parent = DesignEditor.ParentOf(view, DesignEditor.RegionPrefix + parent))
+            if (parent == region) return true;
+        return false;
+    }
+
+    public Task<StudioLayoutResult> ApplyLayoutAsync(string view, IReadOnlyList<StudioLayoutOp> ops, StudioLayoutOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (cancellationToken.IsCancellationRequested) return Task.FromCanceled<StudioLayoutResult>(cancellationToken);
+        return Task.FromResult(Apply(view, ops ?? [], options));
+    }
+
+    private StudioLayoutResult Apply(string view, IReadOnlyList<StudioLayoutOp> ops, StudioLayoutOptions? options)
+    {
+        if (_session.Views is not { } views || _session.Busy)
+            return Refused(StudioLayoutRefusals.Busy, L["The studio is saving or reading the post: try again in a moment."]);
+        if (_session.Locked)
+            return Refused(StudioLayoutRefusals.Forbidden, L["The design is read only now: you may not change it."]);
+        if (options?.BaseRevision is { } seen && seen != _revision)
+            return Refused(StudioLayoutRefusals.Stale, L["The design changed since this was suggested: look at it again."]);
+        if (StudioView(view) is not { } studioView || !_session.OfferedViews.Contains(studioView))
+            return Refused(StudioLayoutRefusals.Unsupported, L["The studio has no {0} view here.", view]);
+        if (ops.FirstOrDefault(o => !LayoutOps.Known.Contains(o.Kind)) is { } unknown)
+            return Refused(StudioLayoutRefusals.Unsupported, L["The studio cannot do “{0}” to a design.", unknown.Kind]);
+
+        DViews next;
+        try
+        {
+            next = ops.Aggregate(views, (current, op) => LayoutOps.Apply(current, studioView, op));
+        }
+        catch (EditException e)
+        {
+            return Refused(StudioLayoutRefusals.Invalid, e.Message);
+        }
+        if (ReferenceEquals(next, views)) return StudioLayoutResult.Done(_revision);
+        if (!_session.Edit(_ => next))
+            return Refused(StudioLayoutRefusals.Forbidden, L["The design is read only now: you may not change it."]);
+
+        var label = options?.Label is { Length: > 0 } given ? given : L["Layout changed"];
+        _session.Announce(options?.Source is { Length: > 0 } source
+            ? L["{0} (by {1}). Undo takes it back.", label, source]
+            : L["{0}. Undo takes it back.", label]);
+        return StudioLayoutResult.Done(_revision);
+    }
+
+    private StudioLayoutResult Refused(string code, string reason) => StudioLayoutResult.Refused(code, reason, _revision);
+
+    public bool Select(string? partId)
+    {
+        if (partId is not null && (_session.Current is not { } shown || !DesignEditor.Exists(shown, partId))) return false;
+        _session.Select(partId);
+        return true;
+    }
+
+    public Task CheckAsync(CancellationToken cancellationToken = default) => _session.CheckAsync();
+
+    public void Dispose() => _session.Changed -= OnSessionChanged;
+}
+
+/// <summary>The contract's layout operations as the studio's own edits of one view (all through <see cref="DesignEditor"/>).</summary>
+public static class LayoutOps
+{
+    /// <summary>The operation kinds the studio does; <see cref="StudioLayoutOps.Insert"/> is not one yet.</summary>
+    public static IReadOnlySet<string> Known { get; } = new HashSet<string>(StringComparer.Ordinal)
+    {
+        StudioLayoutOps.Move, StudioLayoutOps.Hide, StudioLayoutOps.Show, StudioLayoutOps.Span, StudioLayoutOps.Token, StudioLayoutOps.Remove
+    };
+
+    /// <summary>One operation on <paramref name="view"/> (a studio view: "Mobile"); a refused one throws <see cref="EditException"/>.</summary>
+    public static DViews Apply(DViews views, string view, StudioLayoutOp op)
+    {
+        var target = op.Target is { Length: > 0 } t ? t : throw new EditException(L["“{0}” needs a part.", op.Kind]);
+        var shown = DesignEditor.Resolve(views, view);
+        // A content that shows through the body has no placement of its own: hiding it is the one thing it can take.
+        var throughBody = op.Kind == StudioLayoutOps.Hide && DesignEditor.IsContent(target);
+        if (!DesignEditor.Exists(shown, target) && !throughBody)
+            throw new EditException(L["The {0} view has no '{1}'.", Views.Label(view), target]);
+        return op.Kind switch
+        {
+            StudioLayoutOps.Move => DesignEditor.MoveTo(views, view, target, Container(op.Parent), op.Index ?? int.MaxValue),
+            StudioLayoutOps.Hide => DesignEditor.IsRegion(target) ? DesignEditor.SetHidden(views, view, target, true) : DesignEditor.Hide(views, view, target),
+            StudioLayoutOps.Show => DesignEditor.SetHidden(views, view, target, false),
+            StudioLayoutOps.Span => DesignEditor.SetSpan(views, view, target, Span(op.Value)),
+            StudioLayoutOps.Token => Token(views, view, target, op.Value),
+            StudioLayoutOps.Remove => DesignEditor.IsRegion(target)
+                ? DesignEditor.RemoveRegion(views, view, DesignEditor.RegionId(target))
+                : DesignEditor.Unplace(views, view, target),
+            _ => throw new EditException(L["The studio cannot do “{0}” to a design.", op.Kind])
+        };
+    }
+
+    /// <summary>A container as a part id ("region:main") or a region id ("main"); null is the top (regions only).</summary>
+    private static string? Container(string? parent) =>
+        parent is null ? null : DesignEditor.IsRegion(parent) ? DesignEditor.RegionId(parent) : parent;
+
+    /// <summary>A span: a whole number of grid columns (1–12), or "full".</summary>
+    private static string Span(JsonElement? value)
+    {
+        var span = value switch
+        {
+            { ValueKind: JsonValueKind.Number } v when v.TryGetInt32(out var n) => n.ToString(CultureInfo.InvariantCulture),
+            { ValueKind: JsonValueKind.String } v => v.GetString(),
+            _ => null
+        };
+        return span is not null && Tokens.Spans.Contains(span) ? span : throw new EditException(L["A span is a number of columns from 1 to 12, or full."]);
+    }
+
+    /// <summary>A token: <c>{ "property": "width", "token": "wide" }</c>; a value the theme does not pin is refused (never a raw value).</summary>
+    private static DViews Token(DViews views, string view, string target, JsonElement? value)
+    {
+        string? Read(string name) =>
+            value is { ValueKind: JsonValueKind.Object } v && v.TryGetProperty(name, out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null;
+        var property = Read("property");
+        var token = Read("token");
+        if (property is null || token is null || !Tokens.IsKnown(property, token))
+            throw new EditException(L["'{0}' is not a value of the token '{1}'.", token ?? "", property ?? ""]);
+        return DesignEditor.SetToken(views, view, target, property, token);
+    }
+}
