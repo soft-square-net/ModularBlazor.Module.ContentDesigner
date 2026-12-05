@@ -68,6 +68,7 @@ public class ProblemTargetsTests
         css.ShouldContain("[data-block-id=\"content:a\\\"b\"]");
         css.ShouldContain("var(--mud-palette-error)");
         css.ShouldContain("var(--mud-palette-warning)");
+        css.ShouldContain("outline-offset: -4px"); // inside the selected part's 2px selection box, not under it
         ProblemTargets.Css(new Dictionary<string, ProblemSeverity>()).ShouldBeEmpty();
     }
 }
