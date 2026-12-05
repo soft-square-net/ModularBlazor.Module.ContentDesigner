@@ -72,6 +72,31 @@ public sealed class ContentApi(Gateway gateway) : IContentApi
             post.ServedLanguages ?? [], schema.Id, post.CanonicalPath);
     }
 
+    private sealed record PublicListWire(List<PublicItemWire>? Items, bool Amp);
+
+    private sealed record PublicItemWire(string? PublicId, string? Title, string? Summary, string? Path, string? Html);
+
+    public async Task<PublicPosts?> ListPublishedAsync(PostListAsk ask, CancellationToken ct)
+    {
+        var route = "/api/content/public/lists/" + Uri.EscapeDataString(ask.Language) + ask.Source switch
+        {
+            "section" => "/terms/" + Uri.EscapeDataString(ask.Key ?? ""),
+            "tag" => "/concepts/" + Uri.EscapeDataString(ask.Key ?? ""),
+            _ => ""
+        };
+        var query = new List<string> { $"pageSize={ask.Count}", "display=" + Uri.EscapeDataString(ask.Display), $"heading={ask.HeadingLevel}" };
+        if (ask.Device is { } device) query.Add("device=" + Uri.EscapeDataString(device));
+        if (ask.Source == "post") query.Add("post=" + Uri.EscapeDataString(ask.Key ?? ""));
+        var list = await Gateway.ReadAsync<PublicListWire>(Service,
+            await gateway.SendAsync(Service, HttpMethod.Get, route + "?" + string.Join('&', query), null, ct), ct);
+        if (list is null) return null;
+        var items = (list.Items ?? []).Where(i => i is { PublicId: not null, Path: not null })
+            // A Content without ?post= answers the latest posts: only the post asked for is shown.
+            .Where(i => ask.Source != "post" || i.PublicId == ask.Key)
+            .Select(i => new PublicPost(i.PublicId!, i.Title ?? "", i.Summary, i.Path!, i.Html));
+        return new PublicPosts([.. items], list.Amp);
+    }
+
     public Task<string?> RenderPublishedAsync(string publicId, string display, bool amp, string? culture, CancellationToken ct) =>
         RenderAsync($"/api/content/public/{Uri.EscapeDataString(publicId)}/render", display, amp, culture, ct);
 

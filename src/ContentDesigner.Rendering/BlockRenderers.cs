@@ -30,7 +30,8 @@ public sealed class BlockRendererRegistry
         .Add(new("block.image", typeof(ImageBlock), typeof(AmpImageBlock)))
         .Add(new("block.video", typeof(VideoBlock), typeof(AmpVideoBlock)))
         .Add(new("block.audio", typeof(AudioBlock), typeof(AmpAudioBlock)))
-        .Add(new("block.gallery", typeof(GalleryBlock), typeof(AmpGalleryBlock)));
+        .Add(new("block.gallery", typeof(GalleryBlock), typeof(AmpGalleryBlock)))
+        .Add(new(PostListText.FieldKey, typeof(PostListBlock), ampSafe: true));
 
     public BlockRendererRegistry Add(BlockRenderer renderer)
     {
