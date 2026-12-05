@@ -586,6 +586,39 @@ selecting a content takes nothing, and a lock that was lost is not taken again b
 held by locks: they are about a content's values. Content refuses a change under another's lock whatever the studio
 shows. With a Content that has no locks, or while the tenant's workflow commands are off, the studio works as before.
 
+### Other modules' panels: the studio handle
+
+A panel another module docks beside the canvas (the AI Assistant, Search's "Related") acts on the open post through its
+**studio handle**: the contract `IStudioHandles` / `IStudioHandle` of ModularBlazor.Abstractions (Platform PR #126). The
+studio registers one handle when a post opens and removes it when the studio closes, so a panel finds it by the studio's
+context: `Find("contentdesigner", Context.ContextValue)`.
+
+| Member | What it gives |
+|---|---|
+| `Studio`, `ContextKey`, `ContextValue` | `contentdesigner`, `content.post` and the post id |
+| `View` | The view being designed: `mobile`, `tablet`, `desktop` or `amp` |
+| `Culture` | The post's language, or the translation the studio shows (not the UI's language) |
+| `Selection` | The selected part (`prop:headline`, `content:{id}`, `body`, `region:{id}`), or null |
+| `Revision` | Grows with every change of the design in this session: an edit, Undo, Redo, a reload, a restore |
+| `Changed` | Raised when the view, the culture, the selection, the design or its problems change |
+| `Problems(selection)` | The last check's problems and warnings (`Severity` keeps them apart; `Source` `check`) and Content's refusals (`Source` `content`); with a selection, those of that part and of everything in it |
+| `ApplyLayoutAsync(view, ops, options)` | Layout operations as **one Undo step**, all or nothing |
+| `Select(part)`, `CheckAsync()` | Selects a part (false when the design has none); checks the design again |
+
+The studio does `move` (to a region `region:{id}` at a position; the top for a region), `hide`, `show`, `span` (1–12 or
+`full`), `token` (`{ "property": "width", "token": "wide" }`, a value the theme pins, never a raw one) and `remove` (a part
+leaves the view's structure; a region must be empty). A view that inherits gets its own design first, as when the user
+edits it. A call is refused with a code and a reason in the UI's language, never thrown: `forbidden` (the user may not
+arrange the post, or the studio is read only), `stale` (`BaseRevision` is not the revision any more), `invalid` (an
+unknown part, a container that cannot hold it, a token that is not pinned), `unsupported` (`insert`, another kind, or a
+view the studio does not offer) and `busy` (the studio is saving or reading the post). An applied layout is announced in
+the studio's toasts with its label and the module that asked, and Undo takes it back. Values (text, SEO, dates) are not
+in the handle: they are saved through Content's API.
+
+Until the Platform package with the contract is published (0.x-preview.21 or later; the module builds on preview.18),
+the module keeps an identical copy of the contract in `Studio/Handles/StudioContract.cs` and its own registry
+(`OpenStudios.Handles`). Moving to the package deletes the copy and registers through the host's `IStudioHandles`.
+
 ## Building
 
 ```bash

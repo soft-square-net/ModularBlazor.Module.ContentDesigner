@@ -724,5 +724,14 @@
   "No change in the design.": "لا تغيير في التصميم.",
   "Inherits {0}: shows its changes.": "يرث {0}: تظهر فيه تغييراته.",
   "No change.": "لا تغيير.",
-  "Revision {0} is the draft now. Publish to show it.": "المراجعة {0} هي المسودة الآن. انشر لإظهارها."
+  "Revision {0} is the draft now. Publish to show it.": "المراجعة {0} هي المسودة الآن. انشر لإظهارها.",
+  "The studio is saving or reading the post: try again in a moment.": "الاستوديو يحفظ المنشور أو يقرؤه: حاول مرة أخرى بعد لحظة.",
+  "The design changed since this was suggested: look at it again.": "تغيّر التصميم منذ اقتراح هذا: راجعه مرة أخرى.",
+  "The studio has no {0} view here.": "لا يوجد عرض {0} في الاستوديو هنا.",
+  "The studio cannot do “{0}” to a design.": "لا يستطيع الاستوديو تنفيذ «{0}» على تصميم.",
+  "Layout changed": "تغيّر الترتيب",
+  "{0} (by {1}). Undo takes it back.": "{0} (بواسطة {1}). التراجع يعيده كما كان.",
+  "{0}. Undo takes it back.": "{0}. التراجع يعيده كما كان.",
+  "“{0}” needs a part.": "«{0}» يحتاج إلى جزء.",
+  "A span is a number of columns from 1 to 12, or full.": "العرض عدد أعمدة من 1 إلى 12، أو full."
 }
