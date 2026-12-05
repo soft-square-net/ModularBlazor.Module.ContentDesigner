@@ -473,8 +473,8 @@ sets the page context `content.post` to the post id; every pane finds the open s
 | Pane | Where | What it does |
 | --- | --- | --- |
 | Designer | centre | A dock of its own, like an IDE's editor area, with the panes of the studio key `contentdesigner.designer`: the Canvas in the middle, Properties docked open at the start and the Toolbox auto-hidden on the end strip (it flies out on hover or click). Each pane's pin docks it open or auto-hides it on its side's strip, and the panes drag and dock anywhere inside; the arrangement is saved in the browser apart from the studio's, and Reset layout puts both back. Other modules can add panes to it the same way |
-| ↳ Canvas | Designer, centre | MudCanvas over the Rendering components: the post as published, live, in the current view's device frame. Click selects; drag moves a block before, after or into a region (across regions too); Alt+↑/↓ reorders; Delete hides the selection in this view (a content shown through the body gets a place of its own first; an empty region is removed); the handle sets the span; Ctrl+Z / Ctrl+Y |
-| ↳ Properties | Designer, start | A property grid in the manner of Visual Studio's: a header naming the selection, categories that fold, a name column and a value column with a divider that drags, and a description bar with the help of the row last focused. A content's values come first (Content: a row per DynamicFields value, the input filling its column, long text and lists across the row; Asset, Keyword and Term values through their pickers (…), lookups searched in place; "Open the editor" after the last value opens DynamicFields' editor dialog; Apply saves one Content revision). Then Layout (region, order, span, hidden), Style tokens, Display (the DynamicFields display it shows through in this view; a block template not migrated yet can be detached keeping its look), View (give it its own design, or inherit another; the only category with nothing selected) and Actions (copy to another view; "Hide in this view", "Remove from the post", take it out, remove the region) |
+| ↳ Canvas | Designer, centre | MudCanvas over the Rendering components: the post as published, live, in the current view's device frame. Click selects; drag moves a block before, after or into a region (across regions too); Alt+↑/↓ reorders; Delete hides the selection in this view (a content shown through the body gets a place of its own first; an empty region is removed); the handle sets the span; Ctrl+Z / Ctrl+Y. Double-click (or Enter / F2) edits text in place or opens a value in DynamicFields' editor (see "Editing values") |
+| ↳ Properties | Designer, start | A property grid in the manner of Visual Studio's: a header naming the selection, categories that fold, a name column and a value column with a divider that drags, and a description bar with the help of the row last focused. A content's values come first (Content: DynamicFields' own editor inline, with its form-mode switcher, read only with the reason when you may not change it; Apply saves one Content revision. Without DynamicFields' panel, the studio's own form: a row per value, pickers, lookups, "Open the editor"). Then Layout (region, order, span, hidden), Style tokens, Display (the DynamicFields display it shows through in this view; a block template not migrated yet can be detached keeping its look), View (give it its own design, or inherit another; the only category with nothing selected) and Actions (copy to another view; "Hide in this view", "Remove from the post", take it out, remove the region) |
 | ↳ Toolbox | Designer, end | What can go on the canvas in this view: new regions, parts not placed, and the block templates of this view; drag one in, or click to add it to the selected region |
 | Output | centre | The server's responsive or AMP HTML of the unsaved views, again a second after each edit; the AMP CSS against its budget; an AMP issue a block causes selects it |
 | Contents | left | The contents tray: each content's unit, work-item state (assigned, in progress, submitted, in review, accepted, returned), assignee, review note, drift and where it shows, filtered by state and unit; the post's values. Rows drag onto the canvas; "Add existing content…" opens the library picker |
@@ -618,6 +618,56 @@ has no such panel, and the studio sets nothing for one. The two talk through the
 | `contentdesigner.unsaved` | studio | The post id while there are unsaved edits (Validate checks the saved post) |
 | `seo.goto` | panel | `{"postId","content","property","n"}`, a finding's place. The studio selects the block (a nested node goes to its top-level block) and focuses the value in Properties, or selects a post value placed on the page, and clears the key |
 | `seo.saved` | panel | The post's new version, set and cleared at once after the panel saved the SEO values through Content. The studio reads the post's changes then |
+
+### Editing values: the canvas and Properties
+
+A content's values are edited with DynamicFields' own editor, which this module does not reference. They are saved
+through Content (`PUT /posts/{postId}/contents/{contentId}/values`, one revision), as the Properties form saved them.
+
+**On the canvas (E2)**
+
+- Double-click the headline, a Text value of the post, or a heading or text block: you edit its text in place (E1).
+- Double-click any other value of a content: an image, a date, or the caption inside an image block. DynamicFields'
+  editor dialog (`Module.DynamicFields/edit-content`) opens on that value: the value is outlined and focused, in a form
+  mode that shows it. An image's picker is in the dialog.
+- **Enter** or **F2** on the canvas does the same for the selection, from the keyboard.
+- Post values that are not plain text are edited in Content. The studio says so.
+
+**In Properties (E3)**
+
+- Selecting a content shows DynamicFields' editor inline, under **Content**: the form-mode switcher, the values as the
+  mode shows them, then **Apply** and **Cancel**.
+- The editor is DynamicFields' dock panel `node-editor` of the hosting point `contentdesigner.values`. The studio
+  mounts it with the host's `mb-module-panel`.
+- The two talk through the page context, as the SEO panel does:
+  - the studio sets the request (`dynamicfields.node`);
+  - the panel says when the user starts changing it (`dynamicfields.node.editing`): the studio takes the content's
+    lock then;
+  - after `validate-node`, the panel answers the checked values (`dynamicfields.node.apply`), and the studio saves
+    them.
+- Content's refusals show beside the values, and in Problems.
+- Without DynamicFields' panel (an older DynamicFields), the studio's own values form shows instead.
+- The contract is described in DynamicFields' `docs/hosting-the-editor.md`.
+
+**Who may (the rights of E1)**
+
+- The values are read only when the post is read only to you, when someone else holds the content's lock, or after
+  Content refused you this content (403) during the visit.
+- The editor then opens read only, with the reason: no Save or Apply.
+- Starting to change values takes your lock, as typing text does. Content still decides on every save. A 409 reloads
+  the post, and a 422 lists what it refused.
+
+**Undo**
+
+- Values are not part of the design's Undo (Ctrl+Z), just as text edited in place is not.
+- Content keeps every save as a revision: see the History panel and the revision diff window.
+
+**Accessibility**
+
+- The editor in Properties is a labelled region, and its values are one fieldset.
+- The value the dialog opens on takes the focus.
+- A read-only editor is disabled as a whole, and its reason is a status message.
+- "Not applied yet" and "Saving…" are announced politely.
 
 ### Content locks
 

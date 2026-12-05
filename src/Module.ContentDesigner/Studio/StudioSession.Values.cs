@@ -1,0 +1,99 @@
+using System.Text.Json;
+using soft.square.net.ModularBlazor.Abstractions;
+
+namespace soft.square.net.Module.ContentDesigner.Studio;
+
+/// <summary>
+/// A content's values edited with DynamicFields' editor (E2: its dialog, from the canvas; E3: inline in Properties),
+/// with the rights of text edited in place (E1): the post must not be read only, nobody else may hold the content's
+/// lock, and a content Content refused to let the caller change (403) stays read only until the post is opened again.
+/// Starting to change values takes the caller's lock, as typing text does. Values are saved through Content
+/// (<see cref="EditContentValuesAsync"/>), so they are not part of the design's undo: Content keeps their revisions.
+/// </summary>
+public sealed partial class StudioSession
+{
+    private readonly HashSet<string> _valuesRefused = new(StringComparer.Ordinal);
+
+    /// <summary>Whether the caller may change a content's values here now (Content still decides on save).</summary>
+    public bool CanEditValues(string contentId) => ValuesReadOnlyReason(contentId) is null;
+
+    /// <summary>Why a content's values are read only now; null when they may be changed.</summary>
+    public string? ValuesReadOnlyReason(string contentId)
+    {
+        if (ContentOf(contentId) is null) return L["This content is not in the post."];
+        if (Locked) return L["The post is read only now: you may not change it."];
+        if (LockedByOther(ContentPartPrefix + contentId) is { } held) return $"{StudioText.Lock(held)} {L["You can read it, not change it."]}";
+        if (_valuesRefused.Contains(contentId) || _textRefused.Contains(ContentPartPrefix + contentId))
+            return L["Content does not let you change this content."];
+        return null;
+    }
+
+    /// <summary>The caller starts changing a content's values: takes (or keeps) their lock, as editing text does.</summary>
+    public async Task StartValuesEditAsync(string contentId)
+    {
+        if (!CanEditValues(contentId)) return;
+        await LockAsync(contentId, refresh: LockOf(contentId) is { Mine: true });
+    }
+
+    /// <summary>Content refused the caller this content (403): read only for the rest of the visit.</summary>
+    internal void RefuseValues(string contentId)
+    {
+        if (_valuesRefused.Add(contentId)) Notify();
+    }
+
+    /// <summary>
+    /// A double-click on a part of the canvas, or Enter / F2 on the selection: plain text is edited in place (E1, which
+    /// MudCanvas starts), a content's other values open in DynamicFields' editor on the value picked (E2), and a post
+    /// value that is not plain text says where it is edited.
+    /// </summary>
+    public async Task<ActivateKind> ActivateAsync(IModuleDialogs dialogs, string? part)
+    {
+        var kind = ValueEditing.Activate(this, part);
+        switch (kind)
+        {
+            case ActivateKind.Text:
+                await StartTextEditAsync(part);
+                break;
+            case ActivateKind.Values:
+                var focus = Target is { Property: { Length: > 0 } property } target && target.Part == part ? property : null;
+                await OpenValueEditorAsync(dialogs, part![ContentPartPrefix.Length..], focus);
+                break;
+            case ActivateKind.PostValue:
+                await _toast(L["This value of the post is edited in Content."], "info");
+                break;
+        }
+        return kind;
+    }
+
+    /// <summary>
+    /// E2: DynamicFields' editor dialog of a content, on one value (<paramref name="focus"/>), read only when the caller
+    /// may not change it now (with the reason). What it answers is saved through Content; true when saved.
+    /// </summary>
+    public async Task<bool> OpenValueEditorAsync(IModuleDialogs dialogs, string contentId, string? focus = null)
+    {
+        if (!dialogs.IsAvailable(NodeEditorKeys.Dialog))
+        {
+            await _toast(L["DynamicFields' editor is not available here: edit the values in Properties."], "info");
+            return false;
+        }
+        await StartValuesEditAsync(contentId); // the lock first: someone else's makes the editor read only
+        if (ValueEditing.For(this, contentId, focus) is not { } request) return false;
+        var before = ValueEditing.ValuesOf(Document, contentId);
+        DialogResult result;
+        try
+        {
+            result = await dialogs.ShowAsync(NodeEditorKeys.Dialog, request.DialogParameters());
+        }
+        catch (ModuleDialogException e)
+        {
+            await _toast(e.Message, "error");
+            return false;
+        }
+        if (request.ReadOnly || result.Canceled || result.Data is not { ValueKind: JsonValueKind.Object } data
+            || !data.TryGetProperty("content", out var content))
+            return false;
+        var style = data.TryGetProperty("style", out var s) && s.ValueKind == JsonValueKind.Object ? s.Clone() : (JsonElement?)null;
+        var values = content.ValueKind == JsonValueKind.Object ? content.Clone() : JsonSerializer.SerializeToElement(new { });
+        return await EditContentValuesAsync(contentId, values, before, style);
+    }
+}

@@ -1,0 +1,165 @@
+@using soft.square.net.Share.All
+@implements IAsyncDisposable
+@inject IStudioPanels Panels
+@inject IPageContext PageContext
+@inject IJSRuntime JS
+@*
+  E3: the selected content's values in Properties, edited with DynamicFields' own editor (its form modes and mode
+  switcher), hosted inline: DynamicFields' dock panel "node-editor" of the hosting point "contentdesigner.values",
+  mounted with the host's mb-module-panel root component. The studio sets the request in the page context
+  (NodeEditorKeys.Request: the content's values, read only with the reason when the caller may not change them, Content's
+  refusals), takes the content's lock when the user starts changing it (NodeEditorKeys.Editing), and saves what Apply
+  answers (NodeEditorKeys.Apply) through Content, as the Properties form did. Without DynamicFields' panel (an older
+  DynamicFields, or none) the studio's own form shows instead (ContentValuesForm).
+*@
+
+@if (Contribution is null)
+{
+  <ContentValuesForm Session="Session" ContentId="@ContentId" />
+}
+else
+{
+  <PropCategory Id="content" Title="@L["Content"]" Note="@StudioText.Field(_field ?? "")">
+    <div class="cd-node-editor" @ref="_mount" aria-busy="@(_saving ? "true" : "false")"></div>
+    @if (_mountError is { } error)
+    {
+      <p class="cd-error cd-pg__notice" role="alert">@error</p>
+    }
+  </PropCategory>
+}
+
+@code {
+  [Parameter, EditorRequired] public StudioSession Session { get; set; } = default!;
+
+  /// <summary>The content (its id, without "content:").</summary>
+  [Parameter, EditorRequired] public string ContentId { get; set; } = "";
+
+  private ElementReference _mount;
+  private IJSObjectReference? _panel;
+  private string? _mountedFor;
+  private string? _field;
+  private string? _sent;
+  private string? _focus;
+  private string? _focusFor;
+  private bool _saving;
+  private bool _disposed;
+  private string? _mountError;
+  private ValueEditorRequest? _request;
+  private string? _lockedFor;
+  private long _handled = -1;
+
+  /// <summary>DynamicFields' inline editor, when the user's catalog has it.</summary>
+  private ShellContribution? Contribution =>
+    Panels.For(NodeEditorKeys.Studio).FirstOrDefault(p => p.Id.EndsWith(":" + NodeEditorKeys.PanelId, StringComparison.Ordinal));
+
+  protected override void OnInitialized() => PageContext.Changed += OnContextChanged;
+
+  protected override void OnParametersSet()
+  {
+    if (Contribution is null) return;
+    // A finding's "go to" (the SEO panel) asks for a value: the editor opens on it.
+    if (Session.TakeFocusValue(ContentId) is { } focus)
+    {
+      _focus = focus;
+      _focusFor = ContentId;
+    }
+    else if (_focusFor != ContentId) _focus = null;
+    Send();
+  }
+
+  /// <summary>Sets the request in the page context when it changed (the panel re-renders with it).</summary>
+  private void Send()
+  {
+    _request = ValueEditing.For(Session, ContentId, _focus, _saving);
+    _field = _request?.Field;
+    var json = _request?.ToJson();
+    if (json == _sent) return;
+    _sent = json;
+    if (json is null) PageContext.Clear(NodeEditorKeys.Request);
+    else PageContext.Set(NodeEditorKeys.Request, json);
+  }
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    // Mounted again when the panel or the element changes (folding Content removes the element; unfolding makes a new one).
+    if (_disposed || Contribution is not { } contribution || string.IsNullOrEmpty(_mount.Id)) return;
+    var at = contribution.Id + "|" + _mount.Id;
+    if (_mountedFor == at) return;
+    _mountedFor = at;
+    await DisposePanelAsync();
+    try
+    {
+      _panel = await JS.InvokeAsync<IJSObjectReference>("contentDesigner.mountPanel", _mount, contribution.Id, NodeEditorKeys.Request);
+      _mountError = null;
+    }
+    catch (JSException e)
+    {
+      _mountError = L["DynamicFields' editor could not open here: {0}", e.Message];
+      StateHasChanged();
+    }
+  }
+
+  /// <summary>The panel answered: the user started changing the values, or applied checked ones.</summary>
+  private void OnContextChanged() => _ = InvokeAsync(async () =>
+  {
+    if (_disposed || _request is not { } request) return;
+    if (PageContext.Get(NodeEditorKeys.Editing) == request.Token && _lockedFor != request.Token)
+    {
+      _lockedFor = request.Token;
+      await Session.StartValuesEditAsync(ContentId);
+    }
+    if (ValueEditorAnswer.Parse(PageContext.Get(NodeEditorKeys.Apply)) is { } answer && answer.N != _handled)
+      await SaveAsync(request, answer);
+  });
+
+  private async Task SaveAsync(ValueEditorRequest request, ValueEditorAnswer answer)
+  {
+    _handled = answer.N;
+    if (answer.Token != request.Token || request.ReadOnly || _saving)
+    {
+      // Not for what the studio shows now, or not the caller's to change: the panel offers Apply again.
+      PageContext.Clear(NodeEditorKeys.Apply);
+      return;
+    }
+    _saving = true;
+    Send(); // busy: the panel waits
+    try
+    {
+      var style = answer.Style.ValueKind == System.Text.Json.JsonValueKind.Object ? answer.Style : (System.Text.Json.JsonElement?)null;
+      await Session.EditContentValuesAsync(ContentId, answer.Content, request.Content, style);
+    }
+    finally
+    {
+      _saving = false;
+      _focus = null; // after a save the editor opens on nothing in particular
+      PageContext.Clear(NodeEditorKeys.Apply);
+      Send(); // saved: new values, a new token; refused: the same token, Apply again
+      StateHasChanged();
+    }
+  }
+
+  private async Task DisposePanelAsync()
+  {
+    var panel = _panel;
+    _panel = null;
+    if (panel is null) return;
+    try
+    {
+      await panel.InvokeVoidAsync("dispose");
+      await panel.DisposeAsync();
+    }
+    catch (JSDisconnectedException) { }
+    catch (JSException) { }
+  }
+
+  public async ValueTask DisposeAsync()
+  {
+    _disposed = true;
+    PageContext.Changed -= OnContextChanged;
+    await DisposePanelAsync();
+    // Nothing is edited any more: the panel's keys go (another content's host sets its own).
+    if (_sent is not null && PageContext.Get(NodeEditorKeys.Request) == _sent) PageContext.Clear(NodeEditorKeys.Request);
+    PageContext.Clear(NodeEditorKeys.Apply);
+    PageContext.Clear(NodeEditorKeys.Editing);
+  }
+}

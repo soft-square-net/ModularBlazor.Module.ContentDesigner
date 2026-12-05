@@ -2,6 +2,7 @@
 @implements IAsyncDisposable
 @inject MudTailRuntime MudTail
 @inject IHttpClientFactory HttpClients
+@inject IModuleDialogs Dialogs
 @using soft.square.net.DynamicFields.Rendering.Catalog
 @*
   The design surface (the Designer panel's centre, see DesignerPanel): MudCanvas (pack "designer", with the "editorial" token styles) decorating this Blazor markup
@@ -14,7 +15,10 @@
   hides a part in the current view (the post keeps it; an empty region is removed); the bottom-right handle sets the span; Ctrl+Z / Ctrl+Y undo
   and redo. The page element is the canvas's root block ("page"), so sections can be dropped between sections.
   Double-click the headline, a Text value of the post, or a heading or text block to edit its text in place: Enter or
-  leaving it saves it through Content (Escape cancels). Content decides who may; the other values are edited in Content.
+  leaving it saves it through Content (Escape cancels). Double-click any other value of a content (an image, a date, a
+  caption inside an image block) to open DynamicFields' editor on that value, with its picker (E2); Enter or F2 does
+  the same for the selection, from the keyboard. Content decides who may: without the right, the editor opens read
+  only with the reason. Post values other than plain text are edited in Content.
 
   The toolbar (CanvasToolbar, SEO rollout wave 7a) floats above the selection: a click inside a block picks the node of
   its display under the pointer, and the toolbar sets that node's (or the block's) overrides in this view; words selected
@@ -72,7 +76,7 @@
   }
   @* Double-clicking a content's text starts editing it (the canvas selects it first); typing keeps its lock. *@
   <CanvasToolbar Session="Session" />
-  <div class="mud-canvas cd-canvas" @ref="_host" @ondblclick="() => Session?.StartTextEditAsync(Session.Selected) ?? Task.CompletedTask"
+  <div class="mud-canvas cd-canvas" @ref="_host" @ondblclick="() => Session?.ActivateAsync(Dialogs, Session.Selected) ?? Task.CompletedTask"
        @oninput="_ => Session?.KeepTextLockAsync(Session.Selected) ?? Task.CompletedTask">
     <div class="mud-canvas__viewport">
       <div class="mud-canvas__frame">
@@ -236,6 +240,19 @@
   {
     if (Session is null || blockId == DropPlanner.Page) return Task.CompletedTask;
     return InvokeAsync(() => Session.PickNode(blockId, node, role, property));
+  }
+
+  /// <summary>
+  /// Enter or F2 on the canvas: the selected part's text is edited in place (answered with its id, so the canvas starts
+  /// MudCanvas's editor as a double-click does), or its values open in DynamicFields' editor (answered with null).
+  /// </summary>
+  [JSInvokable]
+  public async Task<string?> OnActivate()
+  {
+    if (Session is not { } session || session.Selected is not { } part) return null;
+    if (ValueEditing.Activate(session, part) == ActivateKind.Text) return part;
+    await InvokeAsync(() => session.ActivateAsync(Dialogs, part));
+    return null;
   }
 
   /// <summary>Words selected in a value of a block, or none (null block).</summary>
