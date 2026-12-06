@@ -4,6 +4,7 @@
 @using soft.square.net.Share.All
 @using soft.square.net.Module.ContentDesigner.Panels
 @inject IStudioPanels Panels
+@inject soft.square.net.ModularBlazor.Abstractions.Shell.IStudioHandles StudioHandles
 @inject IPageContext PageContext
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
@@ -342,7 +343,7 @@
     session.PageSaved += OnPageSaved;
     StudioSessions.Add(session);
     // Other modules' panels act on the open post through its studio handle (C1): one Undo step, refused when the user may not arrange it.
-    _handle = soft.square.net.Module.ContentDesigner.Studio.Handles.OpenStudios.Handles.Register(session.Handle);
+    _handle = StudioHandles.Register(session.Handle);
     // The SEO panel (Module.Seo's, when the user has it): told about saves, asks to go to a finding's place.
     _seo = new PageContextSeoLink(postId, PageContext, () => SeoPanels.Any(Panels.For(StudioKeys.Designer, [StudioKeys.Post])));
     _seo.GoTo += OnSeoGoTo;
