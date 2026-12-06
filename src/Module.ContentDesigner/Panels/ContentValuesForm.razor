@@ -266,7 +266,9 @@
         nodeId,
         // The post and the language edited: the Keyword and Term pickers show the post's suggested concepts.
         postId = Session.PostId,
-        culture = Session.Culture
+        culture = Session.Culture,
+        richTextReadOnly = NoRichText ? true : (bool?)null,
+        richTextReason = Session.RichTextRefusal(ContentId)
       });
     }
     catch (ModuleDialogException e)

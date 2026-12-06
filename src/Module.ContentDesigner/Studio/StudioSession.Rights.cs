@@ -31,6 +31,10 @@ public sealed partial class StudioSession
     public string RichTextOf(string contentId) =>
         Rights?.RichText is { } levels && levels.TryGetValue(contentId, out var level) ? level : "full";
 
+    /// <summary>Why the caller may not change a content's rich text at all (no rich text right on it); null when they may.</summary>
+    public string? RichTextRefusal(string contentId) =>
+        RichTextOf(contentId) == "none" ? L["You may not change rich text here."].Value : null;
+
     /// <summary>Whether the caller may give a content's words this format (a link needs the full right).</summary>
     public bool CanFormat(string contentId, TextFormat format) =>
         RichTextOf(contentId) switch { "full" => true, "basic" => format != TextFormat.Link, _ => false };
