@@ -63,7 +63,8 @@ public static class ProblemTargets
 
     /// <summary>
     /// A stylesheet that outlines each marked part on the canvas (by its <c>data-block-id</c>), errors in the error color
-    /// and warnings in the warning color. Empty when nothing is marked.
+    /// and warnings in the warning color. Empty when nothing is marked. Inset past MudCanvas's 2px selection box, which
+    /// is drawn over the selected part: a content whose values are being typed is always the selected one.
     /// </summary>
     public static string Css(IReadOnlyDictionary<string, ProblemSeverity> marks)
     {
@@ -73,7 +74,7 @@ public static class ProblemTargets
         {
             var color = group.Key == ProblemSeverity.Error ? "var(--mud-palette-error)" : "var(--mud-palette-warning)";
             css.Append(string.Join(",\n", group.Select(m => $".cd-canvas [data-block-id=\"{Escape(m.Key)}\"]")));
-            css.Append($" {{ outline: 2px dashed {color}; outline-offset: -2px; }}\n");
+            css.Append($" {{ outline: 2px dashed {color}; outline-offset: -4px; }}\n");
         }
         return css.ToString();
     }
