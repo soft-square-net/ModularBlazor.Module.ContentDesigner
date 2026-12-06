@@ -59,17 +59,20 @@ public static class PostDocuments
     public static JsonElement Root(JsonElement document) =>
         document.ValueKind == JsonValueKind.Object && document.TryGetProperty("content", out var content) ? content : default;
 
-    /// <summary>The renderer's blocks: each top-level node, named by its content id when the map knows its node id.</summary>
+    /// <summary>
+    /// The renderer's blocks: the document's tree, each node named by its content id when the map knows its node id (a
+    /// content can sit in another, as the paragraphs of a body do), else by its node id.
+    /// </summary>
     public static IReadOnlyList<RenderBlock> Blocks(JsonElement document, IReadOnlyDictionary<string, string> contentIdByNode)
     {
-        RenderBlock Block(JsonElement node, bool top)
+        RenderBlock Block(JsonElement node)
         {
             var nodeId = Str(node, "nodeId") ?? "";
-            var id = top && contentIdByNode.TryGetValue(nodeId, out var contentId) ? contentId : nodeId;
+            var id = contentIdByNode.TryGetValue(nodeId, out var contentId) ? contentId : nodeId;
             return new RenderBlock(id, nodeId, Str(node, "schemaId") ?? "", Int(node, "schemaVersion"),
-                Get(node, "content"), Get(node, "style"), [.. Children(node).Select(c => Block(c, false))]);
+                Get(node, "content"), Get(node, "style"), [.. Children(node).Select(Block)]);
         }
-        return [.. Children(document).Select(c => Block(c, true))];
+        return [.. Children(document).Select(Block)];
     }
 
     /// <summary>The post's contents for the checks, with each one's own style (base values).</summary>

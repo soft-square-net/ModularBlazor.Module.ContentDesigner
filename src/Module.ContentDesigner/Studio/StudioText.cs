@@ -30,7 +30,7 @@ public static class StudioText
     {
         var content = session.Workspace?.Contents.FirstOrDefault(c => c.ContentId == contentId);
         var label = content?.FieldLabel ?? (content is null ? L["Content"].Value : Field(content.FieldKey));
-        var block = session.Document?.Contents.FirstOrDefault(b => b.Id == contentId);
+        var block = session.Document is { } document ? StudioThumbs.Block(document, contentId) : null;
         var text = block is null ? null : FirstText(block.Content);
         return text is null ? label : $"{label}: {Shorten(text, 48)}";
     }

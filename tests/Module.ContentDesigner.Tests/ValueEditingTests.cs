@@ -35,6 +35,12 @@ public class ValueEditingTests
         /// <summary>The image content's file: an id, or MD3's placeholder.</summary>
         public object ImageFile { get; set; } = "asset-1";
 
+        /// <summary>The contents sit in a body, as a <c>post.news</c> post holds them.</summary>
+        public bool InBody { get; set; }
+
+        private object[] Held(params object[] blocks) => !InBody ? blocks :
+            [new { id = "c-body", nodeId = "body", fieldKey = "block.body", fieldVersion = 1, content = new { }, style = new { }, children = blocks }];
+
         private object Workspace() => new
         {
             post = new { id = 7, publicId = "pub-7", title = "A post", kind = "post.news", kindVersion = 1, version = 1 },
@@ -48,11 +54,9 @@ public class ValueEditingTests
                 kind = "post.news", title = "A post", culture = "ar", direction = "rtl",
                 root = new { headline = "A post", datePublished = "2026-12-05" },
                 values = new { headline = new { kind = "Text", label = "Headline" }, datePublished = new { kind = "Date", label = "Published" } },
-                contents = new object[]
-                {
+                contents = Held(
                     new { id = Heading, nodeId = "n-1", fieldKey = "block.heading", fieldVersion = 1, content = new { text = "Hello" }, style = new { } },
-                    new { id = Image, nodeId = "n-2", fieldKey = "block.image", fieldVersion = 3, content = new { image = ImageFile, caption = Caption }, style = new { size = "lg" } }
-                }
+                    new { id = Image, nodeId = "n-2", fieldKey = "block.image", fieldVersion = 3, content = new { image = ImageFile, caption = Caption }, style = new { size = "lg" } })
             },
             kindValues = Array.Empty<object>(),
             fieldStyles = new { },
@@ -198,6 +202,32 @@ public class ValueEditingTests
         }
         // WCAG AAA: gray-700 on gray-200, the colors the test above finds in the page.
         ((Luminance("#e5e7eb") + 0.05) / (Luminance("#374151") + 0.05)).ShouldBeGreaterThanOrEqualTo(7);
+    }
+
+    // ───────────── contents inside a body ─────────────
+
+    [Fact]
+    public async Task A_content_inside_a_body_is_edited_with_its_values()
+    {
+        var api = new Api { InBody = true };
+        var session = await Opened(api);
+
+        var request = ValueEditing.For(session, Image)!;
+        request.Content!.Value.GetProperty("caption").GetString().ShouldBe("Old caption");
+        StudioThumbs.Content(session.Document, Image).ShouldNotBeNull();
+        StudioText.Content(session, Image).ShouldBe("Image: Old caption");
+
+        (await session.OpenValueEditorAsync(new Dialogs { Answer = _ => Saved("New caption") }, Image)).ShouldBeTrue();
+
+        api.ValueEdits.ShouldHaveSingleItem().GetProperty("before").GetProperty("caption").GetString().ShouldBe("Old caption");
+    }
+
+    [Fact]
+    public async Task A_withdrawn_image_inside_a_body_names_its_content()
+    {
+        var session = await Opened(new Api { InBody = true, ImageFile = Gone });
+
+        session.WithdrawnValues().ShouldHaveSingleItem().ContentId.ShouldBe(Image);
     }
 
     // ───────────── what activating a part does ─────────────

@@ -25,7 +25,7 @@ public static class StudioThumbs
     {
         foreach (var block in blocks ?? [])
         {
-            if (block.Id == contentId) return block;
+            if (string.Equals(block.Id, contentId, StringComparison.OrdinalIgnoreCase)) return block;
             if (Find(block.Children, contentId) is { } child) return child;
         }
         return null;
