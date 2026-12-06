@@ -161,9 +161,7 @@ public sealed partial class ContentRefusals
     public static string? NodeOf(RenderDocument? document, ContentRefusal refusal)
     {
         if (document is null) return null;
-        RenderBlock? block = refusal.ContentId is { } id
-            ? document.Contents.FirstOrDefault(c => string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase))
-            : null;
+        RenderBlock? block = refusal.ContentId is { } id ? StudioThumbs.Block(document, id) : null;
         if (refusal.ContentId is not null && block is null) return null;
         IReadOnlyList<RenderBlock> children = block is null ? document.Contents : block.Children ?? [];
         var segments = refusal.Path.Split('/', StringSplitOptions.RemoveEmptyEntries);

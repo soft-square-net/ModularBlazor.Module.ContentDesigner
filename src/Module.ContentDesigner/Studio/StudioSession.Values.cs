@@ -18,20 +18,20 @@ public sealed partial class StudioSession
 
     /// <summary>
     /// MD3: the withdrawn files the post shows. <see cref="WithdrawnValue.ContentId"/> is the content whose editor
-    /// replaces it; null for a post value or a nested block, which are edited in Content.
+    /// replaces it; null for a post value or a block that is no content of its own, which are edited in Content.
     /// </summary>
     public IReadOnlyList<WithdrawnValue> WithdrawnValues()
     {
         if (Document is not { } document) return [];
         var found = new List<WithdrawnValue>();
         found.AddRange(Withdrawn.Of(document.Root).Select(w => new WithdrawnValue(null, w.Key, w.Key)));
-        void Walk(RenderBlock block, bool top)
+        void Walk(RenderBlock block)
         {
-            var id = top && ContentOf(block.Id) is not null ? block.Id : null;
+            var id = ContentOf(block.Id) is not null ? block.Id : null;
             found.AddRange(Withdrawn.Of(block.Content).Select(w => new WithdrawnValue(id, w.Key, StudioText.Field(block.FieldKey))));
-            foreach (var child in block.Children ?? []) Walk(child, false);
+            foreach (var child in block.Children ?? []) Walk(child);
         }
-        foreach (var block in document.Contents) Walk(block, true);
+        foreach (var block in document.Contents) Walk(block);
         return found;
     }
 

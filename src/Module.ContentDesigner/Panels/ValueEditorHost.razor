@@ -152,7 +152,9 @@ else
     try
     {
       var style = answer.Style.ValueKind == System.Text.Json.JsonValueKind.Object ? answer.Style : (System.Text.Json.JsonElement?)null;
-      await Session.EditContentValuesAsync(ContentId, answer.Content, request.Content, style);
+      // No values shown is "{}", never null: a null "before" would save over values Content has without comparing.
+      var before = request.Content ?? System.Text.Json.JsonSerializer.SerializeToElement(new { });
+      await Session.EditContentValuesAsync(ContentId, answer.Content, before, style);
     }
     finally
     {
