@@ -1,3 +1,4 @@
+using soft.square.net.ContentDesigner.Rendering.Model;
 using System.Globalization;
 using System.Text.Json;
 using DesignProblem = soft.square.net.Module.ContentDesigner.Studio.StudioProblem;
@@ -154,15 +155,17 @@ public sealed class StudioHandle : IStudioHandle, IDisposable
 /// <summary>The contract's layout operations as the studio's own edits of one view (all through <see cref="DesignEditor"/>).</summary>
 public static class LayoutOps
 {
-    /// <summary>The operation kinds the studio does; <see cref="StudioLayoutOps.Insert"/> is not one yet.</summary>
+    /// <summary>The operation kinds the studio does (all of the contract's).</summary>
     public static IReadOnlySet<string> Known { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
-        StudioLayoutOps.Move, StudioLayoutOps.Hide, StudioLayoutOps.Show, StudioLayoutOps.Span, StudioLayoutOps.Token, StudioLayoutOps.Remove
+        StudioLayoutOps.Move, StudioLayoutOps.Hide, StudioLayoutOps.Show, StudioLayoutOps.Span, StudioLayoutOps.Token, StudioLayoutOps.Insert,
+        StudioLayoutOps.Remove
     };
 
     /// <summary>One operation on <paramref name="view"/> (a studio view: "Mobile"); a refused one throws <see cref="EditException"/>.</summary>
     public static DViews Apply(DViews views, string view, StudioLayoutOp op)
     {
+        if (op.Kind == StudioLayoutOps.Insert) return Insert(views, view, op);
         var target = op.Target is { Length: > 0 } t ? t : throw new EditException(L["“{0}” needs a part.", op.Kind]);
         var shown = DesignEditor.Resolve(views, view);
         // A content that shows through the body has no placement of its own: hiding it is the one thing it can take.
@@ -181,6 +184,23 @@ public static class LayoutOps
                 : DesignEditor.Unplace(views, view, target),
             _ => throw new EditException(L["The studio cannot do “{0}” to a design.", op.Kind])
         };
+    }
+
+    /// <summary>
+    /// Inserts a block part, <c>{ "template": "related-links", "data": { ... } }</c>, into a region (<see cref="StudioLayoutOp.Parent"/>,
+    /// as "region:main" or "main") at <see cref="StudioLayoutOp.Index"/> (null: the end). The template must be in the catalog and its data
+    /// must fit it (<see cref="BlockCatalog.Check"/>); what is kept is the checked data, never the raw value.
+    /// </summary>
+    private static DViews Insert(DViews views, string view, StudioLayoutOp op)
+    {
+        if (Container(op.Parent) is not { Length: > 0 } region) throw new EditException(L["“insert” needs a region to put the part in."]);
+        if (op.Index is < 0) throw new EditException(L["The position of an insert is 0 or more (or none: the end)."]);
+        if (op.Value is not { ValueKind: JsonValueKind.Object } part
+            || !part.TryGetProperty("template", out var template) || template.ValueKind != JsonValueKind.String
+            || !part.TryGetProperty("data", out var data))
+            throw new EditException(L["A part to insert is { \"template\": ..., \"data\": ... }."]);
+        if (BlockCatalog.Check(template.GetString(), data, out var reason) is not { } kept) throw new EditException(reason);
+        return DesignEditor.InsertBlock(views, view, new DBlock(template.GetString()!, kept), region, op.Index ?? int.MaxValue).Views;
     }
 
     /// <summary>A container as a part id ("region:main") or a region id ("main"); null is the top (regions only).</summary>

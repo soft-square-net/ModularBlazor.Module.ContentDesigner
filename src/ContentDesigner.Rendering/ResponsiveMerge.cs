@@ -121,6 +121,17 @@ public static class ResponsiveMerge
                     attributes["data-mb-prop"] = key;
                     nodes.Add(new PropNode(key, attributes));
                 }
+                else if (placement.Part.StartsWith("block:", StringComparison.Ordinal))
+                {
+                    // The data is the structure view's: a block is one thing in every view, and only its look differs per view.
+                    var shown = perView.Select(p => p.Block).FirstOrDefault(b => b is not null) ?? placement.Block;
+                    if (shown is not null && BlockCatalog.IsTemplate(shown.Template))
+                    {
+                        var attributes = Placed(null).Attributes();
+                        attributes["data-mb-template"] = shown.Template;
+                        nodes.Add(new TemplateNode(placement.Part["block:".Length..], shown.Template, shown.Data, attributes));
+                    }
+                }
                 else if (placement.Part.StartsWith("content:", StringComparison.Ordinal) && blocks.TryGetValue(placement.Part["content:".Length..], out var block))
                 {
                     nodes.Add(Block(block, Placed(block), perView, breakpoints));

@@ -88,7 +88,7 @@ public static class DesignExport
         DesignFileView View(ViewDesign view) => view.InheritsFrom is not null
             ? new(InheritsFrom: view.InheritsFrom)
             : new(view.AllRegions, [.. view.AllPlacements.Select(p => new DesignFilePlacement(p.Part, p.RegionId, p.Order, p.Hidden, p.Span,
-                p.Tokens, p.BlockTemplateId is { } id ? keys.GetValueOrDefault(id) : null, p.Display, p.Nodes))]);
+                p.Tokens, p.BlockTemplateId is { } id ? keys.GetValueOrDefault(id) : null, p.Display, p.Nodes, p.Block))]);
 
         var contents = new List<DesignFileContent>();
         var wanted = new HashSet<DisplayName>();

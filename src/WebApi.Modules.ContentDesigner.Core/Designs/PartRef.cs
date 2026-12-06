@@ -10,7 +10,12 @@ public enum PartKind
     /// The post's body (<c>body</c>): its body tree (a <c>block.body</c> and what it holds) and the post's other contents
     /// no placement names, in reading order. Designs saved before Displays D2 name it <c>items</c>, read as the body.
     /// </summary>
-    Body
+    Body,
+    /// <summary>
+    /// A block the design holds itself (<c>block:{id}</c>): a template of the studio's catalog and its data, kept in the
+    /// placement (<see cref="Placement.Block"/>), not a value of the post.
+    /// </summary>
+    Block
 }
 
 /// <summary>What a placement shows: <c>prop:{key}</c>, <c>content:{id}</c> or <c>body</c> (formerly <c>items</c>).</summary>
@@ -29,6 +34,8 @@ public readonly record struct PartRef(PartKind Kind, string Key)
 
     public static PartRef Content(string id) => new(PartKind.Content, id);
 
+    public static PartRef Block(string id) => new(PartKind.Block, id);
+
     /// <summary>Whether the text names the body part (<c>body</c>, or the legacy <c>items</c>).</summary>
     public static bool IsBody(string? text) => text is BodyText or LegacyItemsText;
 
@@ -45,17 +52,19 @@ public readonly record struct PartRef(PartKind Kind, string Key)
         {
             case "prop": part = Prop(key); return true;
             case "content": part = Content(key); return true;
+            case "block": part = Block(key); return true;
             default: return false;
         }
     }
 
     public static PartRef Parse(string text) =>
-        TryParse(text, out var part) ? part : throw new DomainException($"'{text}' is not a part (prop:{{key}}, content:{{id}} or body).");
+        TryParse(text, out var part) ? part : throw new DomainException($"'{text}' is not a part (prop:{{key}}, content:{{id}}, block:{{id}} or body).");
 
     public override string ToString() => Kind switch
     {
         PartKind.Body => BodyText,
         PartKind.Prop => "prop:" + Key,
+        PartKind.Block => "block:" + Key,
         _ => "content:" + Key
     };
 }

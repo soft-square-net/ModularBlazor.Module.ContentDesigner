@@ -27,5 +27,9 @@ public sealed record BlockNode(
     public bool InBody { get; init; }
 }
 
+/// <summary>A block the design holds itself (<c>block:{id}</c>): a template of <see cref="BlockCatalog"/> and its data.</summary>
+public sealed record TemplateNode(string Id, string Template, System.Text.Json.JsonElement Data, IReadOnlyDictionary<string, object> Attributes)
+    : PageNode(Attributes);
+
 /// <summary>The page: the document and its tree of regions.</summary>
 public sealed record PageModel(RenderDocument Document, IReadOnlyList<PageNode> Children, bool Amp);

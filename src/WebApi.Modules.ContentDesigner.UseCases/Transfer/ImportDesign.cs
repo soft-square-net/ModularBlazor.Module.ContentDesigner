@@ -364,6 +364,11 @@ public sealed class DesignImporter(
                     part = PartRef.Content(mine);
                     field = fieldOf.GetValueOrDefault(mine);
                 }
+                else if (part.Kind == PartKind.Block && (p.Block is null || !BlockPart.IsTemplate(p.Block.Template)))
+                {
+                    Left(p.Part, Texts.T("A block this version does not know."));
+                    continue;
+                }
                 else if (part.Kind == PartKind.Prop && values is not null && !values.Contains(part.Key))
                 {
                     Left(p.Part, Texts.T("The kind has no such value here."));
@@ -383,7 +388,7 @@ public sealed class DesignImporter(
                     .Select(n => n with { Tokens = Known(n.Tokens, (t, v) => OverrideTokens.IsKnown(t, v, node: true), t => Style($"{p.Part} · {n.Node} · {t}")) })
                     .ToList();
                 placements.Add((new Placement(part.ToString(), p.RegionId, p.Order, p.Hidden, StyleTokens.IsSpan(p.Span) ? p.Span : null,
-                    tokens, null, display, nodes), part.Kind == PartKind.Content && p.BlockTemplate is { } key && usable.Contains(key) ? key : null));
+                    tokens, null, display, nodes, part.Kind == PartKind.Block ? p.Block : null), part.Kind == PartKind.Content && p.BlockTemplate is { } key && usable.Contains(key) ? key : null));
             }
             views[view] = new(source, regions, placements);
         }

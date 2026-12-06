@@ -20,7 +20,7 @@ public static class RenderMapping
                 [.. design.AllPlacements.Select(p => new RenderPlacement(p.Part, p.RegionId, p.Order, p.Hidden, p.Span, p.Tokens,
                     // A placement that names a display shows through it: its old block template is only the migration's way back.
                     p.Display is null && p.BlockTemplateId is { } id && blockTemplates?.TryGetValue(id, out var t) == true ? t : null,
-                    p.Display))]);
+                    p.Display, p.Block is { } block ? new RenderBlockPart(block.Template, block.Data) : null))]);
         }
         return new RenderDesign(View(Views.Mobile), View(Views.Tablet), View(Views.Desktop), View(Views.Amp));
     }
@@ -65,6 +65,10 @@ public static class RenderMapping
             BlockNode block => block with
             {
                 Attributes = Editable(With(block.Attributes, "content:" + block.Block.Id, block.Block.FieldKey, Label(block.Block.FieldKey)))
+            },
+            TemplateNode template => template with
+            {
+                Attributes = With(template.Attributes, DesignEditor.BlockPrefix + template.Id, template.Template, StudioText.BlockLabel(template.Template))
             },
             _ => node
         };

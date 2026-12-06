@@ -30,7 +30,8 @@ public sealed record RenderPlacement(
     string? Span = null,
     IReadOnlyDictionary<string, string>? Tokens = null,
     RenderBlockTemplate? BlockTemplate = null,
-    string? Display = null)
+    string? Display = null,
+    RenderBlockPart? Block = null)
 {
     public const string Body = "body";
     public const string LegacyItems = "items";
@@ -38,6 +39,9 @@ public sealed record RenderPlacement(
     /// <summary>Whether a part names the body (<c>body</c>, or <c>items</c> in designs saved before Displays D2).</summary>
     public static bool IsBody(string? part) => part is Body or LegacyItems;
 }
+
+/// <summary>What a <c>block:{id}</c> part shows: a template of <see cref="BlockCatalog"/> and its data.</summary>
+public sealed record RenderBlockPart(string Template, JsonElement Data);
 
 /// <summary>One view, inheritance already resolved.</summary>
 public sealed record RenderView(IReadOnlyList<RenderRegion> Regions, IReadOnlyList<RenderPlacement> Placements)

@@ -30,7 +30,8 @@ public sealed record DPlacement(
     IReadOnlyDictionary<string, string>? Tokens = null,
     int? BlockTemplateId = null,
     string? Display = null,
-    IReadOnlyList<DNode>? Nodes = null)
+    IReadOnlyList<DNode>? Nodes = null,
+    DBlock? Block = null)
 {
     [JsonIgnore] public IReadOnlyList<DNode> AllNodes => Nodes ?? [];
 
@@ -39,6 +40,9 @@ public sealed record DPlacement(
     /// <summary>Whether the placement overrides anything a display could hold (its tokens or a node's).</summary>
     [JsonIgnore] public bool HasOverrides => Tokens is { Count: > 0 } || AllNodes.Count > 0;
 }
+
+/// <summary>What a <c>block:{id}</c> part is: a template of the studio's catalog and its data (Core's BlockPart).</summary>
+public sealed record DBlock(string Template, JsonElement Data);
 
 /// <summary>The look of one node of a content's display on this page, in one view (Core's NodeOverride).</summary>
 public sealed record DNode(string Node, IReadOnlyDictionary<string, string>? Tokens = null, bool Hidden = false)

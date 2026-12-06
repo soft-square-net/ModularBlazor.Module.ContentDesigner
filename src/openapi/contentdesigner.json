@@ -3845,6 +3845,31 @@
             "items": {
               "$ref": "#/components/schemas/NodeOverride"
             }
+          },
+          "block": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BlockPart"
+              }
+            ]
+          }
+        }
+      },
+      "BlockPart": {
+        "required": [
+          "template",
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "template": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/JsonElement"
           }
         }
       },
