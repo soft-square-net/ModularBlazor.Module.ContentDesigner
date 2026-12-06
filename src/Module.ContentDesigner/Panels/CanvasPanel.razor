@@ -31,7 +31,8 @@
   @* A block inside another is selected but not dragged: a drag over it takes what holds it. Its text element is
      selectable too, without a second outline. *@
   <style>
-    .mud-canvas-dragging .cd-canvas [data-cd-nested] { pointer-events: none; }
+    .mud-canvas-dragging .cd-canvas [data-cd-nested],
+    .mud-canvas-dragging .cd-canvas [data-cd-value] { pointer-events: none; }
     .cd-canvas [data-cd-value] { outline: none !important; opacity: 1 !important; }
   </style>
   @* The parts with problems in this view, outlined in the error or warning color (the last check's findings). *@

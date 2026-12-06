@@ -140,7 +140,7 @@ public class CanvasOverridesTests
 
         var css = CanvasOverrides.Css(design, showHidden: false);
 
-        css.ShouldContain(".cd-canvas [data-block-id=\"content:img\"] { font-weight: 700; }");
+        css.ShouldContain(".cd-canvas [data-block-id=\"content:img\"]:not([data-cd-value]) { font-weight: 700; }");
         css.ShouldContain("[data-block-id=\"content:img\"] [data-df-id=\"caption\"] { color: #1a73e8; }");
         css.ShouldContain("[data-theme=\"dark\"] .cd-canvas [data-block-id=\"content:img\"] [data-df-id=\"caption\"] { color: #8ab4f8; }");
         css.ShouldContain("[data-df-id=\"credit\"] { display: none !important; }");

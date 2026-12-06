@@ -52,7 +52,8 @@ public static class CanvasOverrides
         foreach (var placement in design.AllPlacements)
         {
             var block = $".cd-canvas [data-block-id=\"{TextSaving.Escape(placement.Part)}\"]";
-            Look(css, block, placement.Tokens);
+            // Not the element of a value edited in place, which carries the block's id too: the look is the block's.
+            Look(css, block + ":not([data-cd-value])", placement.Tokens);
             foreach (var node in placement.AllNodes)
             {
                 var selector = $"{block} [data-df-id=\"{TextSaving.Escape(node.Node)}\"]";

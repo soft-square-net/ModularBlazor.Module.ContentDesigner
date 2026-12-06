@@ -9,8 +9,11 @@
   any block. The studio shows the display drafts (Drafts), so a design change shows before it is published; a user who
   may not see drafts gets the published displays. On top of the display: the placement's node overrides for the view
   (CanvasOverrides.Apply), or, in the edit display mode, the display as edited (Edited).
+  The wrapper is never edited in place itself: MudCanvas would put its text back as plain text, over the display's
+  elements Blazor keeps patching. It only names the value (data-cd-text); module.js (mark) stamps the editing
+  attributes on that value's element, as for a block inside another.
 *@
-<div @attributes="Node.Attributes" data-cd-display="@Display">
+<div @attributes="_attributes" data-cd-display="@Display">
   <FieldDisplay Content="BlockDisplayChoice.ToContent(Node.Block)" Display="@Display" Device="Device" Drafts="Drafts"
                 Culture="@Culture" Mode="soft.square.net.DynamicFields.Rendering.RenderMode.List" HeadingLevel="2" Catalog="Shown" Preview="true" />
 </div>
@@ -34,14 +37,25 @@
   [Parameter] public ResolvedDisplay? Edited { get; set; }
 
   private IRenderCatalog Shown = default!;
+  private IReadOnlyDictionary<string, object> _attributes = default!;
 
   protected override void OnParametersSet()
   {
     var placement = Placement;
     var edited = Edited;
+    _attributes = NamingItsText(Node.Attributes);
     Shown = placement is not { Nodes.Count: > 0 } && edited is null
       ? Catalog
       : new OverrideCatalog(Catalog, Node.Block.FieldKey, Node.Block.FieldVersion, Display,
           display => edited ?? (display is null ? null : CanvasOverrides.Apply(display, placement)));
+  }
+
+  private static IReadOnlyDictionary<string, object> NamingItsText(IReadOnlyDictionary<string, object> attributes)
+  {
+    if (!attributes.TryGetValue("data-edit-key", out var key)) return attributes;
+    var result = new Dictionary<string, object>(attributes, StringComparer.Ordinal) { ["data-cd-text"] = key };
+    result.Remove("data-has-text");
+    result.Remove("data-edit-key");
+    return result;
   }
 }

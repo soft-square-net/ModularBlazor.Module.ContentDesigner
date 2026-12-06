@@ -48,7 +48,8 @@ function focusValue(id) {
 //  - mark(parts): makes the blocks inside another selectable. DynamicFields' renderer writes no id on a child, so each
 //    one carries its node id in data-mb-keyword-link-xl (NestedBlocks.cs); its element gets data-block-id, and the
 //    element of its one plain text (key) too, with data-has-text, so MudCanvas edits that text in place. Again when the
-//    display renders anew.
+//    display renders anew. A top-level block shown through a display names its text's key in data-cd-text instead, and
+//    its value's element is stamped the same way. While such an element is edited, nothing around it is draggable.
 //  - Enter or F2 on the canvas (not in a field, a button or text being edited) activates the selection, as a
 //    double-click does (E2): .NET's OnActivate() opens its values' editor, or answers the block id of a text to edit in
 //    place, which gets a double-click here so MudCanvas starts its editor.
@@ -74,12 +75,15 @@ function attachToolbar(host, dotnet) {
     if (wanted && !element.isContentEditable) element.setAttribute('draggable', 'false');
   }
 
-  /** The element of a block's one plain text: its own (not a child block's), holding nothing but the text. */
+  /** The element of a block's one plain text: its own (not a child block's), holding nothing but the whole text. */
   function textOf(block, key) {
     const found = [...block.querySelectorAll(`[data-df-property="${escape(key)}"]`)]
-      .find((e) => e.parentElement.closest(`[${NESTED}]`) === block);
-    return found && found.childNodes.length === 1 && found.firstChild.nodeType === 3 ? found : null;
+      .find((e) => e.parentElement.closest(`[${NESTED}], [data-cd-text]`) === block);
+    // A display may cut a text to some lines (data-mb-lines): editing what shows would save the cut text.
+    return found && !found.hasAttribute('data-mb-lines') && found.childNodes.length === 1 && found.firstChild.nodeType === 3 ? found : null;
   }
+
+  const valueOf = (attributes, key) => ({ ...attributes, 'data-cd-value': 'true', 'data-has-text': 'true', 'data-edit-key': key });
 
   function stampAll() {
     // Not while a text is edited in place: its element must keep what MudCanvas reads from it.
@@ -91,7 +95,16 @@ function attachToolbar(host, dotnet) {
       const attributes = { 'data-block-id': part.id, 'data-block-type': part.type, 'data-block-label': part.label };
       wanted.set(block, { ...attributes, 'data-cd-nested': 'true' });
       const text = part.key ? textOf(block, part.key) : null;
-      if (text) wanted.set(text, { ...attributes, 'data-cd-value': 'true', 'data-has-text': 'true', 'data-edit-key': part.key });
+      if (text) wanted.set(text, valueOf(attributes, part.key));
+    }
+    // A top-level block shown through a display (DisplayBlock): its wrapper keeps its own attributes, never data-has-text.
+    for (const block of host.querySelectorAll('[data-cd-text]')) {
+      const text = textOf(block, block.dataset.cdText);
+      if (!text) continue;
+      const { blockId, blockType, blockLabel } = block.dataset;
+      wanted.set(text, valueOf({ 'data-block-id': blockId, 'data-block-type': blockType, 'data-block-label': blockLabel }, block.dataset.cdText));
+      // MudCanvas marks the block under the pointer draggable, which is the value's element here: the wrapper too.
+      if (!block.hasAttribute('draggable')) block.setAttribute('draggable', 'true');
     }
     for (const element of host.querySelectorAll('[data-cd-nested], [data-cd-value]')) {
       if (!wanted.has(element)) stamp(element, null);
@@ -100,7 +113,22 @@ function attachToolbar(host, dotnet) {
   }
 
   const rendered = new MutationObserver(stampAll);
-  rendered.observe(host, { subtree: true, childList: true, attributes: true, attributeFilter: [NESTED, 'data-df-property'] });
+  rendered.observe(host, { subtree: true, childList: true, attributes: true, attributeFilter: [NESTED, 'data-df-property', 'data-cd-text'] });
+
+  // A draggable element around a text being edited would be dragged instead of selecting words in it.
+  let undragged = [];
+  function onFocusIn(e) {
+    if (!e.target.matches?.('[data-cd-value][contenteditable]')) return;
+    for (let at = e.target.parentElement; at && at !== host; at = at.parentElement) {
+      if (at.getAttribute('draggable') !== 'true') continue;
+      at.removeAttribute('draggable');
+      undragged.push(at);
+    }
+  }
+  function onFocusOut() {
+    for (const element of undragged) element.setAttribute('draggable', 'true');
+    undragged = [];
+  }
 
   function mark(list) {
     parts = list ?? [];
@@ -129,7 +157,9 @@ function attachToolbar(host, dotnet) {
 
   function onClick(e) {
     if (e.target.closest('[data-cd-toolbar]')) return;
-    const block = e.target.closest('[data-block-id]');
+    let block = e.target.closest('[data-block-id]');
+    // A value's element stands for its block: the nodes picked are the block's.
+    if (block?.hasAttribute('data-cd-value')) block = block.parentElement.closest('[data-block-id]') ?? block;
     if (!block || !host.contains(block)) return;
     const found = e.target.closest('[data-df-id]');
     const node = found && block.contains(found) ? found : null;
@@ -187,6 +217,8 @@ function attachToolbar(host, dotnet) {
   host.addEventListener('click', onClick, true);
   host.addEventListener('mousedown', onMouseDown, true);
   host.addEventListener('keydown', onKeyDown);
+  host.addEventListener('focusin', onFocusIn);
+  host.addEventListener('focusout', onFocusOut);
   host.addEventListener('scroll', again, true);
   window.addEventListener('resize', again);
   document.addEventListener('selectionchange', onSelection);
@@ -199,6 +231,8 @@ function attachToolbar(host, dotnet) {
       host.removeEventListener('click', onClick, true);
       host.removeEventListener('mousedown', onMouseDown, true);
       host.removeEventListener('keydown', onKeyDown);
+      host.removeEventListener('focusin', onFocusIn);
+      host.removeEventListener('focusout', onFocusOut);
       host.removeEventListener('scroll', again, true);
       window.removeEventListener('resize', again);
       document.removeEventListener('selectionchange', onSelection);
