@@ -662,6 +662,9 @@ through Content (`PUT /posts/{postId}/contents/{contentId}/values`, one revision
 **On the canvas (E2)**
 
 - Double-click the headline, a Text value of the post, or a heading or text block: you edit its text in place (E1).
+  A block shown through a display is edited on the element that holds its text, never on its wrapper (which would put
+  plain text over the display's elements). A display that shows the text with other markup inside that element, or cut
+  to some lines, offers no in-place editing.
 - Double-click any other value of a content: an image, a date, or the caption inside an image block. DynamicFields'
   editor dialog (`Module.DynamicFields/edit-content`) opens on that value: the value is outlined and focused, in a form
   mode that shows it. An image's picker is in the dialog.
