@@ -121,7 +121,7 @@
         }
         else if (id == DesignEditor.Body && Session.Document is { } document && BodyTree.Of(design, document) is { Count: > 0 } body)
         {
-          <ul role="group" class="cd-tree--body" aria-label="@L["The body tree"]">@BodyNodes(body, level + 1, true)</ul>
+          <ul role="group" class="cd-tree--body" aria-label="@L["The body tree"]">@BodyNodes(body, level + 1, null)</ul>
         }
       </li>
     }
@@ -129,13 +129,13 @@
 
   /// <summary>
   /// The body tree under the body part (Displays D2): the contents it shows, nested as Content holds them. Content owns
-  /// the body's order, so these rows select but do not move; a nested block selects its top-level content.
+  /// the body's order, so these rows select but do not move. <paramref name="parent"/>: what the row above selects.
   /// </summary>
-  private RenderFragment BodyNodes(IReadOnlyList<BodyNode> nodes, int level, bool top) => __builder =>
+  private RenderFragment BodyNodes(IReadOnlyList<BodyNode> nodes, int level, string? parent) => __builder =>
   {
     foreach (var node in nodes)
     {
-      var selected = top && Session!.Selected == node.Select;
+      var selected = node.Select != parent && Session!.Selected == node.Select;
       <li class="cd-tree__item cd-tree__item--body @(selected ? "is-selected" : "")" role="treeitem" aria-level="@level" aria-selected="@selected">
         <div class="cd-tree__row">
           <button type="button" class="cd-tree__label" title="@L["In the body; Content sets its order"]" @onclick="() => Session!.Select(node.Select)">
@@ -145,7 +145,7 @@
         </div>
         @if (node.Children.Count > 0)
         {
-          <ul role="group">@BodyNodes(node.Children, level + 1, false)</ul>
+          <ul role="group">@BodyNodes(node.Children, level + 1, node.Select)</ul>
         }
       </li>
     }

@@ -10,7 +10,7 @@ public sealed record ProblemTarget(string? View, string Id);
 /// <summary>
 /// Where each problem points on the canvas, so the canvas can mark the part in the error or warning color and the
 /// Problems panel can keep to the selected part. A problem in a content's node (its own, or a node inside it) is about
-/// that content (<c>content:{id}</c>); otherwise its path names a placement or a region (<c>/{view}/placements/{n}</c>,
+/// that content (<c>content:{id}</c>), the innermost one when contents are nested; otherwise its path names a placement or a region (<c>/{view}/placements/{n}</c>,
 /// <c>/{view}/regions/{n}</c>).
 /// </summary>
 public static class ProblemTargets
@@ -44,21 +44,34 @@ public static class ProblemTargets
         {
             if (Of(problem, views, document) is not { } target) continue;
             if (target.View is { } shownIn && !string.Equals(shownIn, view, StringComparison.OrdinalIgnoreCase)) continue;
-            marks[target.Id] = marks.TryGetValue(target.Id, out var had) && had == ProblemSeverity.Error ? had : problem.Severity;
+            // The AMP canvas shows no nested block: the mark goes on the content that holds it.
+            var id = Views.IsWeb(view) ? target.Id : NestedBlocks.TopPart(document, target.Id);
+            marks[id] = marks.TryGetValue(id, out var had) && had == ProblemSeverity.Error ? had : problem.Severity;
         }
         return marks;
     }
 
-    /// <summary>Whether a problem is about the selected part (in any view).</summary>
+    /// <summary>Whether a problem is about the selected part, or a content inside it (in any view).</summary>
     public static bool IsAbout(StudioProblem problem, string selected, DViews? views, RenderDocument? document) =>
-        Of(problem, views, document) is { } target && target.Id == selected;
+        Of(problem, views, document) is { } target && (target.Id == selected || NestedBlocks.TopPart(document, target.Id) == selected);
 
-    /// <summary>The post's top-level content whose node tree holds a node; null when none does.</summary>
+    /// <summary>
+    /// The innermost content whose node tree holds a node (a nested node that is no content of its own belongs to the
+    /// content around it; at the top, to its top-level block); null when none does.
+    /// </summary>
     public static RenderBlock? ContentOf(RenderDocument? document, string? nodeId)
     {
         if (document is null || nodeId is null) return null;
-        static bool Holds(RenderBlock block, string id) => block.NodeId == id || (block.Children ?? []).Any(c => Holds(c, id));
-        return document.Contents.FirstOrDefault(c => Holds(c, nodeId));
+        static RenderBlock? Find(RenderBlock block, string id)
+        {
+            if (block.NodeId == id) return block;
+            foreach (var child in block.Children ?? [])
+                if (Find(child, id) is { } found) return NestedBlocks.IsContent(found) ? found : block;
+            return null;
+        }
+        foreach (var top in document.Contents)
+            if (Find(top, nodeId) is { } found) return NestedBlocks.IsContent(found) ? found : top;
+        return null;
     }
 
     /// <summary>

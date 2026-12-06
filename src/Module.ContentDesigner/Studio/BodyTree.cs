@@ -6,8 +6,8 @@ namespace soft.square.net.Module.ContentDesigner.Studio;
 
 /// <summary>
 /// One node of the body tree the Structure panel shows under the <c>body</c> part: a content that shows through the
-/// body, or a block nested in one (a section's blocks). <see cref="Select"/> is what selecting it selects: the top-level
-/// content (<c>content:{id}</c>), as the canvas and the SEO panel's "go to" do for a nested node.
+/// body, or a block nested in one (a section's blocks). <see cref="Select"/> is what selecting it selects: its content
+/// (<c>content:{id}</c>), as the canvas does; a nested block that is no content of its own, the content around it.
 /// </summary>
 public sealed record BodyNode(string NodeId, string Select, string FieldKey, string Label, string? Title, IReadOnlyList<BodyNode> Children);
 
@@ -26,7 +26,9 @@ public static class BodyTree
 
     private static BodyNode Node(RenderBlock block, string select, int depth) =>
         new(block.NodeId, select, block.FieldKey, RenderMapping.Label(block.FieldKey), TitleOf(block),
-            depth >= MaxDepth || block.Children is not { Count: > 0 } children ? [] : [.. children.Select(c => Node(c, select, depth + 1))]);
+            depth >= MaxDepth || block.Children is not { Count: > 0 } children
+                ? []
+                : [.. children.Select(c => Node(c, NestedBlocks.IsContent(c) ? "content:" + c.Id : select, depth + 1))]);
 
     /// <summary>A short title for a node: a section's heading, or the first words of its text value.</summary>
     public static string? TitleOf(RenderBlock block)

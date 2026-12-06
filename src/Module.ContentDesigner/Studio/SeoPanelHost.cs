@@ -83,7 +83,7 @@ public sealed record SeoTarget(string? Select, string? FocusContent, string? Foc
 public static class SeoTargets
 {
     /// <summary>
-    /// A content (by Content's id or by any node id in its tree: a nested node goes to its top-level block) is selected,
+    /// A content (by Content's id or by any node id in its tree, at any depth) is selected,
     /// and its value <see cref="SeoGoTo.Property"/> focused. A post value with no content selects <c>prop:{key}</c> when
     /// the current view places it. Otherwise nothing is found.
     /// </summary>
@@ -92,11 +92,17 @@ public static class SeoTargets
         var property = string.IsNullOrWhiteSpace(goTo.Property) ? null : goTo.Property.Trim();
         if (!string.IsNullOrWhiteSpace(goTo.Content))
         {
-            var content = document?.Contents.FirstOrDefault(c => c.Id == goTo.Content)
-                ?? ProblemTargets.ContentOf(document, goTo.Content);
+            // By Content's id at any depth (a nested node that is no content has its node id for an id: not that), else by node.
+            var content = document is not null && StudioThumbs.Block(document, goTo.Content) is { } named
+                    && (NestedBlocks.IsContent(named) || document.Contents.Contains(named))
+                ? named
+                : ProblemTargets.ContentOf(document, goTo.Content);
             if (content is null) return new(null, null, null);
             var part = "content:" + content.Id;
-            return new(current is null || DesignEditor.Exists(current, part) ? part : null, content.Id, property);
+            // A nested content has no placement: it is on the canvas when what holds it is.
+            var shown = current is null || DesignEditor.Exists(current, NestedBlocks.TopPart(document, part))
+                || NestedBlocks.IsNested(document, part) && DesignEditor.Exists(current, DesignEditor.Body);
+            return new(shown ? part : null, content.Id, property);
         }
         if (property is not null && current is not null && DesignEditor.Exists(current, "prop:" + property))
             return new("prop:" + property, null, null);

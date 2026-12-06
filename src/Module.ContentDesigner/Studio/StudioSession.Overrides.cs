@@ -63,6 +63,14 @@ public sealed partial class StudioSession
         Notify();
     }
 
+    /// <summary>
+    /// What the canvas toolbar offers on a target: the style tools when the view places it, and bold, italic and link
+    /// when words of one of its rich text values are selected (a content in the body or inside another has only those).
+    /// </summary>
+    public (bool Styled, TextSelection? Words) ToolbarShows(OverrideTarget target) =>
+        (Current is { } design && DesignEditor.FindPlacement(design, target.Part) is not null,
+         Selection is { } s && s.Part == target.Part && IsRichText(s.Part, s.Property) ? s : null);
+
     // ───────────── overrides ─────────────
 
     public bool SetOverride(string token, string? value) =>
@@ -232,7 +240,7 @@ public sealed partial class StudioSession
     {
         if (Selection is not { } s || Document is null || !IsRichText(s.Part, s.Property)) return false;
         var contentId = s.Part["content:".Length..];
-        if (Document.Contents.FirstOrDefault(b => b.Id == contentId) is not { } block || ValueOf(s) is not { } html) return false;
+        if (StudioThumbs.Block(Document, contentId) is not { } block || ValueOf(s) is not { } html) return false;
         if (LockedByOther(s.Part) is { } held)
         {
             await _toast(StudioText.Lock(held), "warning");
@@ -259,6 +267,6 @@ public sealed partial class StudioSession
     }
 
     private string? ValueOf(TextSelection s) =>
-        Document?.Contents.FirstOrDefault(b => b.Id == s.Part["content:".Length..])?.Content is { ValueKind: JsonValueKind.Object } values
+        Document is { } document && StudioThumbs.Block(document, s.Part["content:".Length..])?.Content is { ValueKind: JsonValueKind.Object } values
         && values.TryGetProperty(s.Property, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 }

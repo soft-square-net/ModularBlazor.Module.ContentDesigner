@@ -101,10 +101,13 @@ public static partial class BlockDisplayChoice
     };
 
     /// <summary>A content of the post as DynamicFields' renderer takes it (its values already in the shown language).</summary>
-    public static RenderContent ToContent(CdBlock block) =>
+    public static RenderContent ToContent(CdBlock block) => ToContent(block, nested: false);
+
+    private static RenderContent ToContent(CdBlock block, bool nested) =>
         new(block.FieldKey, block.FieldVersion, block.Content,
-            block.Style.ValueKind == JsonValueKind.Undefined ? default : block.Style,
-            block.Children is { Count: > 0 } children ? [.. children.Select(ToContent)] : null,
+            nested && NestedBlocks.IsContent(block) ? NestedBlocks.Marked(block.Style, block.NodeId)
+                : block.Style.ValueKind == JsonValueKind.Undefined ? default : block.Style,
+            block.Children is { Count: > 0 } children ? [.. children.Select(c => ToContent(c, nested: true))] : null,
             block.NodeId);
 }
 

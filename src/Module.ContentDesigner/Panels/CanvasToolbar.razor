@@ -7,15 +7,14 @@
   typed style: a swatch, the select and "…" for the platform's color picker), weight, size, alignment, width, spacing and "hide in this
   view", which a title, lead image, byline or date never offers (SEO). "Clear" takes the target's overrides off; "⋯" opens
   Properties. Words selected in a rich text value add bold, italic and link: those edit the content's value, through
-  Content, at once. The buttons keep the canvas's text selection (mousedown does not take the focus).
+  Content, at once; a content without a placement (one in the body, or nested in another) offers only those. The buttons keep the canvas's text selection (mousedown does not take the focus).
 *@
 
-@if (Session?.Target is { } target && Session.Current is { } design && DesignEditor.FindPlacement(design, target.Part) is not null)
+@if (Session?.Target is { } target && Session.Current is { } design && Session.ToolbarShows(target) is var (styled, selection) && (styled || selection is not null))
 {
-  var tokens = DesignEditor.OverridesOf(design, target);
-  var hidden = DesignEditor.HiddenIn(design, target);
+  var tokens = styled ? DesignEditor.OverridesOf(design, target) : new Dictionary<string, string>();
+  var hidden = styled && DesignEditor.HiddenIn(design, target);
   var role = target.Role is { } r && DesignEditor.SeoRoles.Contains(r);
-  var selection = Session.Selection is { } s && s.Part == target.Part && Session.IsRichText(s.Part, s.Property) ? s : null;
   var locked = Session.Locked;
   <div class="cd-ctb" role="toolbar" aria-label="@L["Style toolbar"]" data-cd-toolbar aria-orientation="horizontal">
     <span class="cd-ctb__target" title="@(target.Node is null ? L["The whole block"] : L["One part of the block's display: {0}", target.Node])">
@@ -27,6 +26,8 @@
       }
     </span>
 
+    @if (styled)
+    {
     @* Tone and color *@
     <select class="cd-ctb__select" title="@L["Tone and color"]" aria-label="@L["Tone and color"]" disabled="@locked"
             value="@(tokens.ContainsKey(Tokens.Color) ? Custom : tokens.GetValueOrDefault("tone") ?? "")" @onchange="e => ToneAsync(e.Value as string)">
@@ -94,6 +95,7 @@
 
     <button type="button" class="cd-ctb__btn" title="@L["Clear this item's overrides"]" aria-label="@L["Clear this item's overrides"]"
             disabled="@(locked || (tokens.Count == 0 && !hidden))" @onclick="() => Session.ClearOverrides()">↺</button>
+    }
     <button type="button" class="cd-ctb__btn" title="@L["All properties"]" aria-label="@L["All properties"]"
             @onclick='() => DesignerPanel.RequestShowAsync("properties")'>⋯</button>
 

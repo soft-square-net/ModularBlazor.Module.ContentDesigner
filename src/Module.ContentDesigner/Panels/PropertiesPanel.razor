@@ -151,6 +151,17 @@
           </div>
         </PropCategory>
       }
+      else if (selected is { } inner && NestedBlocks.IsNested(Session.Document, inner))
+      {
+        var holder = NestedBlocks.TopPart(Session.Document, inner);
+        <ValueEditorHost Session="Session" ContentId="@inner[8..]" />
+        <PropCategory Id="layout" Title="@L["Layout"]" Note="@Views.Label(view)">
+          <p class="cd-pg__notice">@L["Inside {0}: it is laid out with it, and Content sets its order.", Title(holder)]</p>
+          <div class="cd-pg__actions">
+            <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => Session.Select(holder)">@L["Select {0}", Title(holder)]</button>
+          </div>
+        </PropCategory>
+      }
       else if (selected is { } missing)
       {
         var content = DesignEditor.IsContent(missing) && Session.Workspace?.Contents.Any(c => c.ContentId == missing[8..]) == true;

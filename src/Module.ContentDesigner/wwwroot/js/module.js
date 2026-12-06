@@ -45,6 +45,10 @@ function focusValue(id) {
 //  - selecting words inside a value (a [data-df-property] element) tells .NET the value, the range of its text (as
 //    textContent counts) and the words: OnTextSelected(blockId, property, start, end, text); a selection gone: nulls.
 //  - mousedown on a toolbar button keeps the canvas's selection (the button does not take it).
+//  - mark(parts): makes the blocks inside another selectable. DynamicFields' renderer writes no id on a child, so each
+//    one carries its node id in data-mb-keyword-link-xl (NestedBlocks.cs); its element gets data-block-id, and the
+//    element of its one plain text (key) too, with data-has-text, so MudCanvas edits that text in place. Again when the
+//    display renders anew.
 //  - Enter or F2 on the canvas (not in a field, a button or text being edited) activates the selection, as a
 //    double-click does (E2): .NET's OnActivate() opens its values' editor, or answers the block id of a text to edit in
 //    place, which gets a double-click here so MudCanvas starts its editor.
@@ -55,6 +59,53 @@ function attachToolbar(host, dotnet) {
   let reported = null;
   let timer = 0;
   const bar = () => host.querySelector('[data-cd-toolbar]');
+  let parts = [];
+
+  const NESTED = 'data-mb-keyword-link-xl';
+  const STAMPS = ['data-block-id', 'data-block-type', 'data-block-label', 'data-has-text', 'data-edit-key', 'data-cd-nested', 'data-cd-value'];
+
+  function stamp(element, wanted) {
+    for (const name of STAMPS) {
+      const value = wanted?.[name];
+      if (value === undefined) element.removeAttribute(name);
+      else if (element.getAttribute(name) !== value) element.setAttribute(name, value);
+    }
+    // Never dragged itself: MudCanvas leaves an element that says so, and a drag takes the block that holds it.
+    if (wanted && !element.isContentEditable) element.setAttribute('draggable', 'false');
+  }
+
+  /** The element of a block's one plain text: its own (not a child block's), holding nothing but the text. */
+  function textOf(block, key) {
+    const found = [...block.querySelectorAll(`[data-df-property="${escape(key)}"]`)]
+      .find((e) => e.parentElement.closest(`[${NESTED}]`) === block);
+    return found && found.childNodes.length === 1 && found.firstChild.nodeType === 3 ? found : null;
+  }
+
+  function stampAll() {
+    // Not while a text is edited in place: its element must keep what MudCanvas reads from it.
+    if (host.querySelector('[contenteditable]:not(input):not(textarea)')) return;
+    const wanted = new Map();
+    for (const part of parts) {
+      const block = host.querySelector(`[${NESTED}="${escape(part.node)}"]`);
+      if (!block) continue;
+      const attributes = { 'data-block-id': part.id, 'data-block-type': part.type, 'data-block-label': part.label };
+      wanted.set(block, { ...attributes, 'data-cd-nested': 'true' });
+      const text = part.key ? textOf(block, part.key) : null;
+      if (text) wanted.set(text, { ...attributes, 'data-cd-value': 'true', 'data-has-text': 'true', 'data-edit-key': part.key });
+    }
+    for (const element of host.querySelectorAll('[data-cd-nested], [data-cd-value]')) {
+      if (!wanted.has(element)) stamp(element, null);
+    }
+    for (const [element, attributes] of wanted) stamp(element, attributes);
+  }
+
+  const rendered = new MutationObserver(stampAll);
+  rendered.observe(host, { subtree: true, childList: true, attributes: true, attributeFilter: [NESTED, 'data-df-property'] });
+
+  function mark(list) {
+    parts = list ?? [];
+    stampAll();
+  }
 
   function place(id, node) {
     last = { id, node };
@@ -141,8 +192,10 @@ function attachToolbar(host, dotnet) {
   document.addEventListener('selectionchange', onSelection);
   return {
     place,
+    mark,
     dispose() {
       clearTimeout(timer);
+      rendered.disconnect();
       host.removeEventListener('click', onClick, true);
       host.removeEventListener('mousedown', onMouseDown, true);
       host.removeEventListener('keydown', onKeyDown);
