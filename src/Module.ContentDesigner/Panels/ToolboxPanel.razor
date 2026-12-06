@@ -132,7 +132,8 @@
   private string? SelectedContent => Session?.Selected is { } selected && DesignEditor.IsContent(selected) ? selected[8..] : null;
 
   private bool Applies(BlockTemplateDto template) =>
-    Session?.Selected is { } selected && DesignEditor.IsContent(selected) && Session.FieldOf(selected[8..]) == template.FieldKey;
+    Session?.Selected is { } selected && DesignEditor.IsContent(selected) && !NestedBlocks.IsNested(Session.Document, selected)
+    && Session.FieldOf(selected[8..]) == template.FieldKey;
 
   private void Apply(BlockTemplateDto template)
   {

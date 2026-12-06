@@ -242,7 +242,8 @@ public sealed partial class StudioSession
         Design = design;
         Views = Saved = StudioJson.From(design.Draft);
         if (clearHistory) { _undo.Clear(); _redo.Clear(); }
-        if (Selected is not null && Current is { } current && !DesignEditor.Exists(current, Selected)) Selected = null;
+        if (Selected is not null && Current is { } current && !DesignEditor.Exists(current, Selected)
+            && !NestedBlocks.IsNested(Document, Selected)) Selected = null;
     }
 
     // ───────────── editing ─────────────
@@ -264,6 +265,12 @@ public sealed partial class StudioSession
             return false;
         }
         if (ReferenceEquals(next, Views)) return false;
+        if (PlacesNested(Views, next))
+        {
+            // Delete, drop, a template or a display on it would give it a place of its own, which nothing renders.
+            _ = _toast(L["A block inside another is laid out with it: it has no place or style of its own on the page."], "warning");
+            return false;
+        }
         Push(Views);
         _redo.Clear();
         Views = next;
@@ -271,6 +278,11 @@ public sealed partial class StudioSession
         Notify();
         return true;
     }
+
+    /// <summary>Whether an edit adds a placement of a content that sits inside another one.</summary>
+    private bool PlacesNested(DViews before, DViews after) =>
+        Studio.Views.All.Any(view => DesignEditor.Resolve(after, view).AllPlacements.Any(p =>
+            NestedBlocks.IsNested(Document, p.Part) && DesignEditor.FindPlacement(DesignEditor.Resolve(before, view), p.Part) is null));
 
     /// <summary><see cref="Edit"/> for an edit that also says what to select (a region it added).</summary>
     public bool EditWith(Func<DViews, (DViews Views, string? Select)> edit)
@@ -375,6 +387,9 @@ public sealed partial class StudioSession
     {
         if (Views is null || Locked) return false;
         DropPlan plan;
+        // Dropped next to a block inside another: next to the content that holds it.
+        if (drop.TargetId is { } over && Palette.Parse(drop.Key)?.Kind != PaletteKind.Template && NestedBlocks.IsNested(Document, over))
+            drop = drop with { TargetId = NestedBlocks.TopPart(Document, over) };
         try
         {
             plan = DropPlanner.Plan(Views, View, drop, FieldOf, id => BlockTemplate(id) is { } t

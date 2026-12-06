@@ -47,10 +47,11 @@ public static class TextParts
     {
         if (part.StartsWith("prop:", StringComparison.Ordinal)) return document with { Root = Set(document.Root, key, text) };
         var id = part["content:".Length..];
-        return document with
-        {
-            Contents = [.. document.Contents.Select(b => b.Id == id ? b with { Content = Set(b.Content, key, text) } : b)]
-        };
+        RenderBlock Changed(RenderBlock block) =>
+            block.Id == id ? block with { Content = Set(block.Content, key, text) }
+            : block.Children is { Count: > 0 } children ? block with { Children = [.. children.Select(Changed)] }
+            : block;
+        return document with { Contents = [.. document.Contents.Select(Changed)] };
     }
 
     /// <summary>One line, trimmed: the values edited in place are single-line (the server does the same).</summary>
@@ -58,7 +59,7 @@ public static class TextParts
         string.Join(' ', text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).Trim();
 
     private static RenderBlock? BlockOf(RenderDocument document, string part) =>
-        document.Contents.FirstOrDefault(b => b.Id == part["content:".Length..]);
+        StudioThumbs.Block(document, part["content:".Length..]);
 
     /// <summary>A value that is a single string (an absent one counts: it can be written).</summary>
     private static bool IsText(JsonElement values, string key) =>

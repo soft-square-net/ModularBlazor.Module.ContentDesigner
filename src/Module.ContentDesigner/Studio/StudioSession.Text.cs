@@ -42,7 +42,7 @@ public sealed partial class StudioSession
         if (part.StartsWith("prop:", StringComparison.Ordinal))
             return workspace.KindValues.FirstOrDefault(v => v.Key == key) is { Required: true } value ? value.Label : null;
         var id = part["content:".Length..];
-        var fieldKey = Document?.Contents.FirstOrDefault(b => b.Id == id)?.FieldKey;
+        var fieldKey = Document is { } document ? StudioThumbs.Block(document, id)?.FieldKey : null;
         return fieldKey is not null && workspace.BlockFields is { } fields && fields.TryGetValue(fieldKey, out var defs)
             && defs.FirstOrDefault(v => v.Key == key) is { Required: true } def ? def.Label : null;
     }
@@ -65,7 +65,7 @@ public sealed partial class StudioSession
         if (next.Length == 0 && RequiredTextLabel(part, key) is { } label)
         {
             // An empty text would remove a required value: refused here, in Problems, and the old text stays.
-            var nodeId = contentId is null ? null : before.Contents.FirstOrDefault(b => b.Id == contentId)?.NodeId;
+            var nodeId = contentId is null ? null : StudioThumbs.Block(before, contentId)?.NodeId;
             var message = L["'{0}' is required: it cannot be empty.", label].Value;
             Refusals.Add(contentId, [new ContentRefusal(contentId, nodeId, null, "/content/" + key, message)]);
             Notify();

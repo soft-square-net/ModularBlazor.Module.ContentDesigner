@@ -338,7 +338,13 @@ published displays. The AMP view keeps ContentDesigner's AMP renderers, and the 
 templates (a placement keeps its template id).
 
 **The body part.** The Structure panel shows the body tree under the `body` part: what it shows, nested as Content holds
-it. Content owns the body's order, so those rows select (a nested block selects its top-level content) but do not move.
+it. Content owns the body's order, so those rows select but do not move.
+
+**Contents inside another** (a `post.news` body's heading and paragraphs) are selected on the canvas and in that tree, so
+their text is edited in place, their rich text formatted, their values edited and their problems marked like any
+content's. They have no placement: they are laid out with the content that holds them (no style tools, templates or
+display of their own, and a drag takes the holder). DynamicFields' renderer writes no id on a child, so the studio marks
+each one's style and the canvas turns the mark into its selection attributes (`NestedBlocks`, `wwwroot/js/module.js`).
 
 **The SEO checks use the drafts.** While the studio hosts Module.Seo's panel it sets the page-context key
 `contentdesigner.displays` to `draft`: the panel's checks render with the display drafts (Content's
@@ -623,8 +629,8 @@ SEO rollout wave 7a. The display is the shared design; a placement **overrides**
 - **Edit display** (Properties, Display): the display itself, not the page. Structure shows the tree the current view
   shows; Properties edits the picked node's tokens, moves it, leaves it out, gives the view a tree of its own or removes
   it; then save the display's draft or publish it (DynamicFields' rights). The canvas shows the display as edited.
-- **Text formatting**: words selected in a rich text value of a content placed on the page get **bold**, *italic* and
-  link in the toolbar. That edits the content's value, saved through Content at once like Properties' values (Content's
+- **Text formatting**: words selected in a rich text value of a content (placed, in the body or inside another) get
+  **bold**, *italic* and link in the toolbar. That edits the content's value, saved through Content at once like Properties' values (Content's
   rights, locks, review and translation rules), not the design.
 - **Rich text rights**: Content says what the caller may format in each content (`content.richtext.basic` or
   `content.richtext.full`, or their own work until they hand it in) and checks every save. The studio shows only that:

@@ -288,7 +288,7 @@
   }
 
   private bool CanApply(BlockTemplateDto template) =>
-    Session?.Selected is { } selected && DesignEditor.IsContent(selected)
+    Session?.Selected is { } selected && DesignEditor.IsContent(selected) && !NestedBlocks.IsNested(Session.Document, selected)
     && Session.FieldOf(selected[8..]) == template.FieldKey && template.View?.ToString() == Session.View
     && Session.Current is { } design && DesignEditor.FindPlacement(design, selected)?.BlockTemplateId != template.Id;
 
