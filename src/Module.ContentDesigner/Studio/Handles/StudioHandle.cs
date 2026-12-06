@@ -1,7 +1,9 @@
 using soft.square.net.ContentDesigner.Rendering.Model;
 using System.Globalization;
 using System.Text.Json;
+using soft.square.net.ModularBlazor.Abstractions.Shell;
 using DesignProblem = soft.square.net.Module.ContentDesigner.Studio.StudioProblem;
+using ShellProblem = soft.square.net.ModularBlazor.Abstractions.Shell.StudioProblem;
 using ProblemSeverity = soft.square.net.WebApi.Modules.ContentDesigner.Client.ProblemSeverity;
 
 namespace soft.square.net.Module.ContentDesigner.Studio.Handles;
@@ -63,11 +65,11 @@ public sealed class StudioHandle : IStudioHandle, IDisposable
         Changed?.Invoke();
     }
 
-    public IReadOnlyList<StudioProblem> Problems(string? selection = null)
+    public IReadOnlyList<ShellProblem> Problems(string? selection = null)
     {
         var views = _session.Views;
         var shown = _session.Current;
-        var result = new List<StudioProblem>();
+        var result = new List<ShellProblem>();
         foreach (var problem in _session.Problems)
         {
             var part = ProblemTargets.Of(problem, views, _session.Document)?.Id;
@@ -77,7 +79,7 @@ public sealed class StudioHandle : IStudioHandle, IDisposable
         return result;
     }
 
-    private static StudioProblem Map(DesignProblem problem, string? part) => new(
+    private static ShellProblem Map(DesignProblem problem, string? part) => new(
         problem.Code,
         problem.Message,
         problem.Severity == ProblemSeverity.Warning ? StudioProblemSeverity.Warning : StudioProblemSeverity.Problem,

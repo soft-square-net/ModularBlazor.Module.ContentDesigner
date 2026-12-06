@@ -3,6 +3,7 @@ using soft.square.net.ContentDesigner.Rendering.Model;
 using System.Globalization;
 using System.Net;
 using soft.square.net.Module.ContentDesigner.Studio.Handles;
+using soft.square.net.ModularBlazor.Abstractions.Shell;
 using soft.square.net.WebApi.Modules.ContentDesigner.Client;
 
 namespace soft.square.net.Module.ContentDesigner.Tests;
@@ -403,7 +404,7 @@ public class StudioHandleTests
         (await session.CheckAsync()).ShouldBeTrue();
 
         var all = handle.Problems();
-        all.Single(p => p.Code == "required").ShouldBe(new Studio.Handles.StudioProblem("required", "The headline is required.", StudioProblemSeverity.Problem,
+        all.Single(p => p.Code == "required").ShouldBe(new soft.square.net.ModularBlazor.Abstractions.Shell.StudioProblem("required", "The headline is required.", StudioProblemSeverity.Problem,
             "prop:headline", "/mobile/placements/0", "check"));
         all.Single(p => p.Code == "contrast").Severity.ShouldBe(StudioProblemSeverity.Warning);
 
@@ -438,7 +439,7 @@ public class StudioHandleTests
     public void The_registry_finds_the_open_post_until_it_closes()
     {
         var (_, handle, _, _) = Open();
-        var handles = new StudioHandleRegistry();
+        var handles = new soft.square.net.ModularBlazor.Abstractions.Shell.StudioHandleRegistry();
 
         using (handles.Register(handle))
             handles.Find("contentdesigner", "7").ShouldBeSameAs(handle);
