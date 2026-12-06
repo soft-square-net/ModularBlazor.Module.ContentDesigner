@@ -103,7 +103,7 @@ public sealed record DesignFileView(IReadOnlyList<Region>? Regions = null, IRead
 /// <summary>A <see cref="Placement"/> whose block template is a key of the file.</summary>
 public sealed record DesignFilePlacement(string Part, string RegionId, int Order = 0, bool Hidden = false, string? Span = null,
     IReadOnlyDictionary<string, string>? Tokens = null, string? BlockTemplate = null, string? Display = null,
-    IReadOnlyList<NodeOverride>? Nodes = null);
+    IReadOnlyList<NodeOverride>? Nodes = null, BlockPart? Block = null);
 
 /// <summary>A content the views place (<c>content:{Id}</c>): its block field, and which of the post's contents of it (from 0).</summary>
 public sealed record DesignFileContent(string Id, string Field, int Index);

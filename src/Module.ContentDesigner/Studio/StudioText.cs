@@ -1,3 +1,4 @@
+using soft.square.net.ContentDesigner.Rendering.Model;
 using System.Text.Json;
 using soft.square.net.WebApi.Modules.ContentDesigner.Client;
 
@@ -22,8 +23,17 @@ public static class StudioText
             return session.Workspace?.KindValues.FirstOrDefault(v => v.Key == key)?.Label ?? key;
         }
         if (id.StartsWith("content:", StringComparison.Ordinal)) return Content(session, id["content:".Length..]);
+        if (DesignEditor.IsBlock(id))
+            return session.Current is { } shown && DesignEditor.FindPlacement(shown, id)?.Block is { } block ? BlockLabel(block.Template) : id;
         return id;
     }
+
+    /// <summary>The name of a block template of the catalog ("related-links" → "Related links").</summary>
+    public static string BlockLabel(string template) => template switch
+    {
+        BlockCatalog.RelatedLinks => L["Related links"],
+        _ => template
+    };
 
     /// <summary>A content: its field's label and the start of its first text.</summary>
     public static string Content(StudioSession session, string contentId)

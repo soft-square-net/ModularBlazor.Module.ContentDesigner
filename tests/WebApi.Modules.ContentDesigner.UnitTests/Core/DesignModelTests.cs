@@ -11,6 +11,7 @@ public class DesignModelTests
     [Theory]
     [InlineData("prop:headline", PartKind.Prop, "headline")]
     [InlineData("content:abc", PartKind.Content, "abc")]
+    [InlineData("block:related-links-1", PartKind.Block, "related-links-1")]
     [InlineData("body", PartKind.Body, "")]
     public void PartsParseAndPrint(string text, PartKind kind, string key)
     {
@@ -22,7 +23,8 @@ public class DesignModelTests
     [Theory]
     [InlineData("headline")]
     [InlineData("prop:")]
-    [InlineData("block:x")]
+    [InlineData("block:")]
+    [InlineData("widget:x")]
     [InlineData("prop: headline")]
     public void BadPartsDoNotParse(string text) => PartRef.TryParse(text, out _).ShouldBeFalse();
 

@@ -756,14 +756,38 @@ context: `Find("contentdesigner", Context.ContextValue)`.
 | `Select(part)`, `CheckAsync()` | Selects a part (false when the design has none); checks the design again |
 
 The studio does `move` (to a region `region:{id}` at a position; the top for a region), `hide`, `show`, `span` (1–12 or
-`full`), `token` (`{ "property": "width", "token": "wide" }`, a value the theme pins, never a raw one) and `remove` (a part
-leaves the view's structure; a region must be empty). A view that inherits gets its own design first, as when the user
+`full`), `token` (`{ "property": "width", "token": "wide" }`, a value the theme pins, never a raw one), `insert` (below)
+and `remove` (a part leaves the view's structure, in every view that shares it; a region must be empty). A view that inherits gets its own design first, as when the user
 edits it. A call is refused with a code and a reason in the UI's language, never thrown: `forbidden` (the user may not
 arrange the post, or the studio is read only), `stale` (`BaseRevision` is not the revision any more), `invalid` (an
-unknown part, a container that cannot hold it, a token that is not pinned), `unsupported` (`insert`, another kind, or a
-view the studio does not offer) and `busy` (the studio is saving or reading the post). An applied layout is announced in
+unknown part, a container that cannot hold it, a token that is not pinned, a part to insert that does not fit), `unsupported`
+(another kind, or a view the studio does not offer) and `busy` (the studio is saving or reading the post). An applied layout is announced in
 the studio's toasts with its label and the module that asked, and Undo takes it back. Values (text, SEO, dates) are not
 in the handle: they are saved through Content's API.
+
+**`insert`** puts a new **block part** into a region: `StudioLayoutOp.Insert("region:main", index, part)` with
+`part = { "template": "related-links", "data": { ... } }`. The index is a position among the region's children (null: the
+end). The part is a block the **design holds itself** (`block:{template}-{n}`, such as `block:related-links-1`): its
+template and data live in the placement, not in the post's values, so the insert is one Undo step with the rest of the
+layout, needs no call to Content, and Undo and Redo take it out and bring it back. It is placed in every view that shares
+the structure (the web views with a design of their own, or AMP alone), as any structural edit is; Hide, Show, Move, Span and
+`remove` work on it like on any part. It is saved and published with the design, appears in the design file (export and
+import) and in the revision diff.
+
+The studio's catalog has one template so far:
+
+| Template | Data | Shows |
+|---|---|---|
+| `related-links` | `{ "items": [ { "title", "permalink", "publicId"?, "postId"?, "culture"? } ] }`, 1 to 8 links; `permalink` is a path of the site (`/news/x`) or an `http(s)` address, never `javascript:`, `data:` or `//host` | A `<nav>` with the heading "Related posts" (the page's language: Arabic, else English) and a list of plain links |
+
+The data is checked when it is inserted (`BlockCatalog.Check` in `ContentDesigner.Rendering`), and what is stored is the
+checked data, cut down to the fields the template knows: an unknown field is dropped, a number in an id field becomes text.
+A template the catalog does not have, a missing region, a negative index, or data that does not fit is refused with
+`invalid` and a reason, and nothing changes (so one bad operation refuses a whole call). The server stores the part as
+sent when its template is known and its data is a JSON object up to 16 KB, and **the renderer checks the links again**
+before writing them, so a saved design never writes a script address. The canvas, Preview, the published page and the AMP
+page all render it with the same component (`TemplateView`): plain links, no `style` attribute, no script, valid AMP; the
+look is the editorial pack's tokens on the placement (`token`, `span`), never a raw value.
 
 Until the Platform package with the contract is published (0.x-preview.21 or later; the module builds on preview.18),
 the module keeps an identical copy of the contract in `Studio/Handles/StudioContract.cs` and its own registry

@@ -16,6 +16,7 @@ public sealed class EditException(string message) : Exception(message);
 public static partial class DesignEditor
 {
     public const string RegionPrefix = "region:";
+    public const string BlockPrefix = "block:";
 
     /// <summary>The body part: the post's body tree and its contents no placement names (Displays D2; formerly <c>items</c>).</summary>
     public const string Body = "body";
@@ -225,6 +226,26 @@ public static partial class DesignEditor
         return result;
     }
 
+    /// <summary>
+    /// Inserts a new block (<c>block:{template}-{n}</c>) into a region at a position, in every view that shares the
+    /// structure (every web view with a design of its own, or AMP alone), as <see cref="Place"/> does; returns its id.
+    /// </summary>
+    public static (DViews Views, string PartId) InsertBlock(DViews views, string view, DBlock block, string regionId, int index)
+    {
+        var (result, targets) = StructureTargets(views, view);
+        if (FindRegion(result[view], regionId) is null) throw new EditException(L["The {0} view has no region '{1}'.", Views.Label(view), regionId]);
+        var taken = Views.All.SelectMany(v => result[v].AllPlacements).Select(p => p.Part).ToHashSet(StringComparer.Ordinal);
+        var part = Enumerable.Range(1, 10000).Select(n => $"{BlockPrefix}{block.Template}-{n}").First(candidate => !taken.Contains(candidate));
+        foreach (var target in targets)
+        {
+            var design = result[target];
+            if (FindRegion(design, regionId) is null) throw new EditException(L["The {0} view has no region '{1}'.", Views.Label(target), regionId]);
+            var placement = new DPlacement(part, regionId, NextOrder(design, regionId), Block: block);
+            result = result.With(target, design with { Placements = [.. design.AllPlacements, placement] });
+        }
+        return (Order(result, view, part, regionId, index), part);
+    }
+
     /// <summary>Places a part in a region (at the end), or moves it there when it is placed already.</summary>
     public static DViews Place(DViews views, string view, string part, string regionId)
     {
@@ -311,7 +332,11 @@ public static partial class DesignEditor
     }
 
     public static bool IsPart(string text) =>
-        text == Body || (text.StartsWith("prop:", StringComparison.Ordinal) && text.Length > 5) || (text.StartsWith("content:", StringComparison.Ordinal) && text.Length > 8);
+        text == Body || (text.StartsWith("prop:", StringComparison.Ordinal) && text.Length > 5) || (text.StartsWith("content:", StringComparison.Ordinal) && text.Length > 8)
+        || IsBlock(text);
+
+    /// <summary>A block the design holds itself (<c>block:{id}</c>): a template and its data, not a value of the post.</summary>
+    public static bool IsBlock(string text) => text.StartsWith(BlockPrefix, StringComparison.Ordinal) && text.Length > BlockPrefix.Length;
 
     public static bool IsContent(string text) => text.StartsWith("content:", StringComparison.Ordinal) && text.Length > 8;
 

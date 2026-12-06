@@ -98,6 +98,7 @@
   "The file has no such view; it inherits Mobile.": "لا يحتوي الملف على هذا العرض، فيرث عرض الجوال.",
   "A style this version does not know.": "نمط لا يعرفه هذا الإصدار.",
   "A part this version does not know.": "جزء لا يعرفه هذا الإصدار.",
+  "A block this version does not know.": "كتلة لا يعرفها هذا الإصدار.",
   "Its region is not in the file.": "منطقته غير موجودة في الملف.",
   "A template keeps no content of one post; it goes into the body.": "لا يحتفظ القالب بمحتوى منشور بعينه، فيدخل في المتن.",
   "The post has no matching content.": "ليس في المنشور محتوى مطابق.",

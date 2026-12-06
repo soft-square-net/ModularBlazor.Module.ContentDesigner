@@ -1,3 +1,5 @@
+using System.Text.Json;
+using soft.square.net.ContentDesigner.Rendering.Model;
 using System.Globalization;
 using System.Net;
 using soft.square.net.Module.ContentDesigner.Studio.Handles;
@@ -169,13 +171,203 @@ public class StudioHandleTests
     }
 
     [Fact]
-    public async Task Inserts_and_unknown_views_are_unsupported()
+    public async Task Unknown_views_and_operations_are_unsupported()
     {
         var (_, handle, _, _) = Open();
 
-        (await handle.ApplyLayoutAsync(StudioViews.Mobile, [StudioLayoutOp.Insert("region:head", 0, JsonSerializer.SerializeToElement(new { template = "x" }))]))
-            .Code.ShouldBe(StudioLayoutRefusals.Unsupported);
         (await handle.ApplyLayoutAsync("print", [StudioLayoutOp.Hide("prop:author")])).Code.ShouldBe(StudioLayoutRefusals.Unsupported);
+        (await handle.ApplyLayoutAsync(StudioViews.Mobile, [new StudioLayoutOp("rotate", "prop:author")])).Code.ShouldBe(StudioLayoutRefusals.Unsupported);
+    }
+
+    private static JsonElement Related(int count = 2) => JsonSerializer.SerializeToElement(new
+    {
+        template = "related-links",
+        data = new
+        {
+            items = Enumerable.Range(1, count).Select(n => new
+            {
+                publicId = $"p{n}", postId = n, culture = "en", title = $"Related post {n}", permalink = $"/news/related-{n}"
+            })
+        }
+    });
+
+    [Fact]
+    public async Task An_inserted_block_is_one_undo_step_and_redo_brings_it_back()
+    {
+        var (session, handle, _, toasts) = Open();
+        var before = session.Views;
+
+        var result = await handle.ApplyLayoutAsync(StudioViews.Mobile, [StudioLayoutOp.Insert("region:main", null, Related())],
+            new StudioLayoutOptions { Label = "Add related posts", Source = "Module.Search", BaseRevision = handle.Revision });
+
+        result.Applied.ShouldBeTrue();
+        result.Revision.ShouldBe(handle.Revision);
+        var mobile = session.Views!.Mobile;
+        var block = mobile.AllPlacements.Single(p => DesignEditor.IsBlock(p.Part));
+        block.Part.ShouldBe("block:related-links-1");
+        block.RegionId.ShouldBe("main");
+        block.Block!.Template.ShouldBe("related-links");
+        DesignEditor.Children(mobile, "main").ShouldBe(["content:a", "block:related-links-1"]); // the end of the container
+        BlockCatalog.Links(block.Block.Data).Select(l => l.Title).ShouldBe(["Related post 1", "Related post 2"]);
+        toasts.ShouldContain("Add related posts (by Module.Search). Undo takes it back.");
+        handle.Select("block:related-links-1").ShouldBeTrue();
+
+        var inserted = session.Views;
+        session.Undo(); // one step takes the whole block back
+        session.Views.ShouldBeSameAs(before);
+        session.CanUndo.ShouldBeFalse();
+        session.Redo();
+        session.Views.ShouldBeSameAs(inserted);
+    }
+
+    [Fact]
+    public async Task A_block_goes_in_at_the_index_asked_for_and_every_web_view_that_shares_the_structure_gets_it()
+    {
+        var (session, handle, _, _) = Open();
+        session.Edit(v => DesignEditor.Detach(v, Views.Desktop)).ShouldBeTrue(); // desktop has a design of its own now
+
+        (await handle.ApplyLayoutAsync(StudioViews.Mobile, [StudioLayoutOp.Insert("region:head", 1, Related(1))])).Applied.ShouldBeTrue();
+
+        DesignEditor.Children(session.Views!.Mobile, "head").ShouldBe(["prop:headline", "block:related-links-1", "prop:author"]);
+        DesignEditor.Children(session.Views.Desktop, "head").ShouldContain("block:related-links-1"); // the structure is shared by the web views
+        session.Views.Desktop.AllPlacements.Single(p => p.Part == "block:related-links-1").Block.ShouldNotBeNull();
+        session.Views.Amp.Inherits.ShouldBeTrue(); // AMP inherits mobile's design and shows the block through it
+    }
+
+    [Fact]
+    public async Task A_second_block_gets_its_own_id_and_the_block_can_be_removed_again()
+    {
+        var (session, handle, _, _) = Open();
+        (await handle.ApplyLayoutAsync(StudioViews.Mobile, [StudioLayoutOp.Insert("main", null, Related(1))])).Applied.ShouldBeTrue(); // "main" without "region:"
+        (await handle.ApplyLayoutAsync(StudioViews.Mobile, [StudioLayoutOp.Insert("region:main", 0, Related(1))])).Applied.ShouldBeTrue();
+
+        DesignEditor.Children(session.Views!.Mobile, "main").ShouldBe(["block:related-links-2", "content:a", "block:related-links-1"]);
+
+        (await handle.ApplyLayoutAsync(StudioViews.Mobile, [StudioLayoutOp.Remove("block:related-links-2")])).Applied.ShouldBeTrue();
+        DesignEditor.FindPlacement(session.Views.Mobile, "block:related-links-2").ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task The_canvas_draws_an_inserted_block_and_a_click_selects_it()
+    {
+        var (session, handle, _, _) = Open();
+        (await handle.ApplyLayoutAsync(StudioViews.Mobile, [StudioLayoutOp.Insert("region:main", null, Related())])).Applied.ShouldBeTrue();
+
+        var document = new soft.square.net.ContentDesigner.Rendering.Model.RenderDocument("post.news", "en", "Post", JsonSerializer.SerializeToElement(new { }), [], "ltr");
+        var page = RenderMapping.Page(document, RenderMapping.Design(session.Views!), Views.Mobile);
+
+        var node = page.Children.OfType<soft.square.net.ContentDesigner.Rendering.RegionNode>().Single(r => r.Id == "main").Children
+            .OfType<soft.square.net.ContentDesigner.Rendering.TemplateNode>().Single();
+        node.Attributes["data-block-id"].ShouldBe("block:related-links-1");
+        node.Attributes["data-block-type"].ShouldBe("related-links");
+        node.Attributes["data-block-label"].ToString().ShouldBe("Related links");
+        StudioText.Title(session, "block:related-links-1").ShouldBe("Related links");
+    }
+
+    [Fact]
+    public async Task An_insert_that_is_stale_is_refused_and_changes_nothing()
+    {
+        var (session, handle, _, _) = Open();
+        var seen = handle.Revision;
+        session.Edit(v => DesignEditor.SetHidden(v, Views.Mobile, "prop:headline", true)).ShouldBeTrue();
+        var before = session.Views;
+
+        var result = await handle.ApplyLayoutAsync(StudioViews.Mobile, [StudioLayoutOp.Insert("region:main", null, Related())],
+            new StudioLayoutOptions { BaseRevision = seen });
+
+        result.Code.ShouldBe(StudioLayoutRefusals.Stale);
+        result.Reason.ShouldNotBeNullOrWhiteSpace();
+        session.Views.ShouldBeSameAs(before);
+    }
+
+    [Fact]
+    public async Task A_user_who_may_not_arrange_the_post_cannot_insert()
+    {
+        var (session, handle, api, _) = Open();
+        api.Rights = """{ "postId": 7, "canArrange": false, "canPublish": false, "reason": "no-right" }""";
+        await session.VerifyRightsAsync();
+        var before = session.Views;
+
+        var result = await handle.ApplyLayoutAsync(StudioViews.Mobile, [StudioLayoutOp.Insert("region:main", null, Related())]);
+
+        result.Applied.ShouldBeFalse();
+        result.Code.ShouldBe(StudioLayoutRefusals.Forbidden);
+        result.Reason.ShouldNotBeNullOrWhiteSpace();
+        session.Views.ShouldBeSameAs(before);
+    }
+
+    [Theory]
+    [InlineData("unknown-template")]
+    [InlineData("missing-region")]
+    [InlineData("negative-index")]
+    [InlineData("no-data")]
+    [InlineData("no-items")]
+    [InlineData("too-many-links")]
+    [InlineData("script-address")]
+    [InlineData("protocol-relative-address")]
+    [InlineData("link-without-title")]
+    public async Task A_part_that_does_not_fit_the_design_is_refused_with_a_reason_and_nothing_is_changed(string problem)
+    {
+        var (session, handle, _, _) = Open();
+        var before = session.Views;
+        var parent = "region:main";
+        int? index = null;
+        var part = Related();
+        switch (problem)
+        {
+            case "unknown-template": part = JsonSerializer.SerializeToElement(new { template = "fancy-ad", data = new { } }); break;
+            case "missing-region": parent = "region:nope"; break;
+            case "negative-index": index = -1; break;
+            case "no-data": part = JsonSerializer.SerializeToElement(new { template = "related-links" }); break;
+            case "no-items": part = JsonSerializer.SerializeToElement(new { template = "related-links", data = new { items = Array.Empty<object>() } }); break;
+            case "too-many-links": part = Related(BlockCatalog.MaxLinks + 1); break;
+            case "script-address":
+                part = JsonSerializer.SerializeToElement(new { template = "related-links", data = new { items = new[] { new { title = "x", permalink = "javascript:alert(1)" } } } });
+                break;
+            case "protocol-relative-address":
+                part = JsonSerializer.SerializeToElement(new { template = "related-links", data = new { items = new[] { new { title = "x", permalink = "//evil.example/x" } } } });
+                break;
+            case "link-without-title":
+                part = JsonSerializer.SerializeToElement(new { template = "related-links", data = new { items = new[] { new { permalink = "/a" } } } });
+                break;
+        }
+
+        var result = await handle.ApplyLayoutAsync(StudioViews.Mobile, [StudioLayoutOp.Insert(parent, index, part)]);
+
+        result.Applied.ShouldBeFalse();
+        result.Code.ShouldBe(StudioLayoutRefusals.Invalid);
+        result.Reason.ShouldNotBeNullOrWhiteSpace();
+        session.Views.ShouldBeSameAs(before);
+        session.CanUndo.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task An_insert_among_other_operations_is_all_or_nothing()
+    {
+        var (session, handle, _, _) = Open();
+        var before = session.Views;
+
+        var result = await handle.ApplyLayoutAsync(StudioViews.Mobile,
+            [StudioLayoutOp.Insert("region:main", null, Related()), StudioLayoutOp.Hide("prop:missing")]);
+
+        result.Code.ShouldBe(StudioLayoutRefusals.Invalid);
+        session.Views.ShouldBeSameAs(before);
+    }
+
+    [Fact]
+    public async Task What_is_kept_is_the_checked_data_not_the_raw_value()
+    {
+        var (session, handle, _, _) = Open();
+        var part = JsonSerializer.SerializeToElement(new
+        {
+            template = "related-links",
+            data = new { onclick = "alert(1)", items = new[] { new { title = " A post ", permalink = "https://example.org/a", style = "color:red", postId = 4 } } }
+        });
+
+        (await handle.ApplyLayoutAsync(StudioViews.Mobile, [StudioLayoutOp.Insert("region:main", null, part)])).Applied.ShouldBeTrue();
+
+        var data = session.Views!.Mobile.AllPlacements.Single(p => p.Part == "block:related-links-1").Block!.Data;
+        data.GetRawText().ShouldBe("""{"items":[{"title":"A post","permalink":"https://example.org/a","postId":"4"}]}""");
     }
 
     [Fact]

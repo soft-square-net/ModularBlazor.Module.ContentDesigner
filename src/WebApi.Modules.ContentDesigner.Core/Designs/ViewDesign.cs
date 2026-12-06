@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace soft.square.net.WebApi.Modules.ContentDesigner.Core.Designs;
@@ -44,7 +45,8 @@ public sealed record Placement(
     IReadOnlyDictionary<string, string>? Tokens = null,
     int? BlockTemplateId = null,
     string? Display = null,
-    IReadOnlyList<NodeOverride>? Nodes = null)
+    IReadOnlyList<NodeOverride>? Nodes = null,
+    BlockPart? Block = null)
 {
     public const int MaxNodes = 100;
 
@@ -52,6 +54,21 @@ public sealed record Placement(
 
     /// <summary>The override of one node of the display, or null.</summary>
     public NodeOverride? NodeOf(string node) => AllNodes.FirstOrDefault(n => n.Node == node);
+}
+
+/// <summary>
+/// What a <c>block:{id}</c> part is: a <see cref="Template"/> of the studio's catalog (<see cref="Templates"/>) and its
+/// <see cref="Data"/>, a JSON object. The design holds it, so it is part of the one Undo step that inserted it, and every view
+/// that shares the structure shows it. The renderers check the data again before they write it (the page is the boundary).
+/// </summary>
+public sealed record BlockPart(string Template, JsonElement Data)
+{
+    /// <summary>The templates the studio knows (its catalog: <c>ContentDesigner.Rendering</c>'s <c>BlockCatalog</c>).</summary>
+    public static readonly IReadOnlyList<string> Templates = ["related-links"];
+
+    public const int MaxDataBytes = 16 * 1024;
+
+    public static bool IsTemplate(string? template) => template is not null && Templates.Contains(template);
 }
 
 /// <summary>
@@ -151,6 +168,16 @@ public sealed record ViewDesign(
             if (!parts.Add(part.ToString())) throw new DomainException($"{where}: '{part}' is placed twice.");
             if (!regions.ContainsKey(placement.RegionId)) throw new DomainException($"{where}: '{part}' is in region '{placement.RegionId}', which does not exist.");
             if (!StyleTokens.IsSpan(placement.Span)) throw new DomainException($"{where}: '{part}' spans 1 to {StyleTokens.MaxSpan} columns or 'full'.");
+            if ((part.Kind == PartKind.Block) != (placement.Block is not null))
+                throw new DomainException(part.Kind == PartKind.Block
+                    ? $"{where}: '{part}' is a block of the design and needs its template and data."
+                    : $"{where}: only a 'block:' part has a template and data, not '{part}'.");
+            if (placement.Block is { } block)
+            {
+                if (!BlockPart.IsTemplate(block.Template)) throw new DomainException($"{where}: '{part}' names the template '{block.Template}', which the studio does not know.");
+                if (block.Data.ValueKind != JsonValueKind.Object || block.Data.GetRawText().Length > BlockPart.MaxDataBytes)
+                    throw new DomainException($"{where}: the data of '{part}' is a JSON object of at most {BlockPart.MaxDataBytes} characters.");
+            }
             if (placement.BlockTemplateId is not null && part.Kind != PartKind.Content)
                 throw new DomainException($"{where}: only a content takes a block template, not '{part}'.");
             if (placement.Display is not null && part.Kind != PartKind.Content)
