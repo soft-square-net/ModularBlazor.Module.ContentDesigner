@@ -117,7 +117,7 @@ public sealed partial class StudioSession
             });
             if (saved)
             {
-                RaiseSaved();
+                RaiseSaved(ModularBlazor.Abstractions.Shell.StudioCommitTargets.Values, part);
                 await KeepTextLockAsync(part); // saving is activity too
             }
             return saved;
