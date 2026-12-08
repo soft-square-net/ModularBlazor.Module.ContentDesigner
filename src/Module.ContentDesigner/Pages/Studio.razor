@@ -135,7 +135,7 @@
             disabled="@(_dock is null)" @onclick="ResetLayoutAsync">@Icon("layout-dashboard")</button>
     @* Icon buttons (Lucide "focus", "maximize", "minimize"): their names are in aria-label and the tooltip. *@
     <button type="button" class="mud-button-root mud-button-small cd-icon-button @(_focus ? "mud-button-filled mud-button-primary" : "mud-button-text")"
-            aria-pressed="@(_focus ? "true" : "false")" aria-label="@(_focus ? L["Exit focus"] : L["Focus"])"
+            aria-pressed="@(_focus ? "true" : "false")" aria-label="@(_focus ? L["Exit focus"] : L["Fill the window"])"
             title="@(_focus ? L["Exit focus (Esc)"] : L["Fill the window (Ctrl+Shift+F)"])" @onclick="() => SetFocusAsync(!_focus)">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
            stroke-linejoin="round" aria-hidden="true">
