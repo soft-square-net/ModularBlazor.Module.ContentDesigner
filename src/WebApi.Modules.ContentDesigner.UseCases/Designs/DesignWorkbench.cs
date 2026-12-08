@@ -342,6 +342,83 @@ public sealed class DesignWorkbench(
     }
 
     /// <summary>
+    /// The post ids the document's Reference values name (DynamicFields' post references: <c>{ key, text }</c> items),
+    /// root and blocks, each once.
+    /// </summary>
+    public static IReadOnlyList<string> ReferenceIds(JsonElement document, PostFields postFields)
+    {
+        var ids = new List<string>();
+        void Add(JsonElement values, FieldVersionInfo field)
+        {
+            foreach (var value in field.Values.Where(v => v.Kind == "Reference"))
+                ids.AddRange(References.Of(values, value.Key).Select(r => r.Key));
+        }
+        if (postFields.Kind is { } kind) Add(PostDocuments.Root(document), kind);
+
+        void Walk(JsonElement node, int depth)
+        {
+            if (depth > 12) return;
+            foreach (var child in PostDocuments.Children(node))
+            {
+                if (postFields.Block(PostDocuments.Str(child, "schemaId") ?? "", PostDocuments.Int(child, "schemaVersion")) is { } field &&
+                    child.TryGetProperty("content", out var content))
+                    Add(content, field);
+                Walk(child, depth + 1);
+            }
+        }
+        Walk(document, 1);
+        return [.. ids.Distinct(StringComparer.Ordinal)];
+    }
+
+    /// <summary>
+    /// The posts the document's Reference values name, from Content (<see cref="IContentApi.ReferencedPostsAsync"/>), in
+    /// <paramref name="language"/>; empty without Content or when it cannot answer (each card then shows the headline it was
+    /// picked with).
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, ReferencedPost>> ReferencesAsync(JsonElement document, PostFields postFields, string language,
+        CancellationToken ct)
+    {
+        var ids = ReferenceIds(document, postFields);
+        if (ids.Count == 0 || posts is null) return new Dictionary<string, ReferencedPost>();
+        try { return await posts.ReferencedPostsAsync(ids, language, ct); }
+        catch (Exception e) when (e is ExternalApiException or HttpRequestException or System.Text.Json.JsonException
+                                      || (e is TaskCanceledException && !ct.IsCancellationRequested))
+        {
+            return new Dictionary<string, ReferencedPost>();
+        }
+    }
+
+    /// <summary>A referenced post's address as a reader follows it: absolute under the site, or as Content gave it.</summary>
+    private string? PostUrl(ReferencedPost post) =>
+        post.Path is not { Length: > 0 } path ? null : SiteBaseUrl.Length > 0 ? PublicAddresses.Absolute(SiteBaseUrl, path) ?? path : path;
+
+    /// <summary>The referenced posts for the renderer's cards (<see cref="RenderDocument.Posts"/>).</summary>
+    public IReadOnlyDictionary<string, RenderReferencedPost>? RenderPosts(IReadOnlyDictionary<string, ReferencedPost>? referenced) =>
+        referenced is not { Count: > 0 } ? null : referenced.ToDictionary(p => p.Key, p => new RenderReferencedPost(p.Value.Title,
+            p.Value.Live ? PostUrl(p.Value) : null, p.Value.Summary,
+            p.Value.Image is { } image ? new RenderAsset(PublicAddresses.Absolute(SiteBaseUrl, image.Url) ?? image.Url, image.Width, image.Height) : null,
+            p.Value.Live), StringComparer.Ordinal);
+
+    /// <summary>The referenced posts for the page's head (<c>RenderSources.Posts</c>: JSON-LD under each field's relation).</summary>
+    public IReadOnlyDictionary<string, RenderPost>? HeadPosts(IReadOnlyDictionary<string, ReferencedPost>? referenced) =>
+        referenced is not { Count: > 0 } ? null : referenced.ToDictionary(p => p.Key, p => new RenderPost(p.Value.Title,
+            p.Value.Live ? PostUrl(p.Value) : null, p.Value.Summary, Live: p.Value.Live), StringComparer.Ordinal);
+
+    /// <summary>DynamicFields' JSON-LD of the tree, with the referenced posts when the document names any.</summary>
+    private Task<JsonLdResult?> JsonLdAsync(JsonNode tree, string? url, string? language, IReadOnlyDictionary<string, RenderAsset> assets,
+        IReadOnlyDictionary<string, string> names, IReadOnlyDictionary<string, ReferencedPost>? referenced, CancellationToken ct) =>
+        JsonLdReferences(referenced) is { } references
+            ? fields.BuildJsonLdAsync(tree, url, language, assets, names, references, ct)
+            : fields.BuildJsonLdAsync(tree, url, language, assets, names, ct);
+
+    /// <summary>The referenced posts for DynamicFields' JSON-LD (<c>references</c>): only absolute web addresses.</summary>
+    public IReadOnlyDictionary<string, ReferencedPost>? JsonLdReferences(IReadOnlyDictionary<string, ReferencedPost>? referenced) =>
+        referenced is not { Count: > 0 } ? null : referenced.ToDictionary(p => p.Key, p => p.Value with
+        {
+            Path = p.Value.Live && PostUrl(p.Value) is { } url && PublicAddresses.IsWeb(url) ? url : null
+        }, StringComparer.Ordinal);
+
+    /// <summary>
     /// The names of the document's Keyword values (Keywords, in the page's language) and Term values (Taxonomies), with
     /// their addresses from <see cref="ContentDesignerOptions.KeywordUrlTemplate"/> and
     /// <see cref="ContentDesignerOptions.TermUrlTemplate"/>. An id neither module names is left out.
@@ -452,14 +529,17 @@ public sealed class DesignWorkbench(
         var postFields = await FieldsAsync(post.DocumentField, post.KindVersion, BlockFields(post.Document), ct);
         var postTerms = await TermsAsync(post.Document, postFields, culture, ct);
         // A working copy is never indexed and has no other languages yet.
-        var head = await HeadAsync(post.Document, postFields, postTerms, culture ?? "en", AddressesOf(post, culture), null, null, indexable: false, amp, ct);
-        var jsonLd = head is not null ? null : await fields.BuildJsonLdAsync(PostDocuments.ToFieldsTree(post.Document), JsonLdUrl(AddressesOf(post, culture)), culture,
-            Assets(post.Document, postFields), postTerms.Names, ct);
+        var referenced = await ReferencesAsync(post.Document, postFields, culture ?? "en", ct);
+        var head = await HeadAsync(post.Document, postFields, postTerms, culture ?? "en", AddressesOf(post, culture), null, null, indexable: false, amp, ct,
+            referenced);
+        var jsonLd = head is not null ? null : await JsonLdAsync(PostDocuments.ToFieldsTree(post.Document), JsonLdUrl(AddressesOf(post, culture)), culture,
+            Assets(post.Document, postFields), postTerms.Names, referenced, ct);
         var nodeIds = post.Contents.GroupBy(c => c.NodeId).ToDictionary(g => g.First().ContentId, g => g.Key, StringComparer.Ordinal);
         var document = Document(post, postFields, culture, jsonLd?.JsonLd, postTerms) with
         {
             PostLists = await PostListsAsync(post.Document, ByNode(nodeIds), post.PublicId, culture ?? "en", amp, ct),
-            Head = head
+            Head = head,
+            Posts = RenderPosts(referenced)
         };
         return amp ? await RenderAmpCheckedAsync(views, document, ct) : await RenderAsync(views, document, amp: false, ct);
     }
@@ -483,19 +563,24 @@ public sealed class DesignWorkbench(
         PostTerms? postTerms = null;
         JsonLdResult? jsonLd = null;
         PageHeadResult? head = null;
+        IReadOnlyDictionary<string, ReferencedPost>? referenced = null;
         try
         {
             postFields = await FieldsAsync(post.DocumentField, post.KindVersion, BlockFields(post.Document), ct);
             postTerms = await TermsAsync(post.Document, postFields, language, ct);
+            referenced = await ReferencesAsync(post.Document, postFields, language, ct);
             head = await HeadAsync(post.Document, postFields, postTerms, language, AddressesOf(post), Translations(post), post.OriginalLanguage,
-                indexable: true, amp, ct);
+                indexable: true, amp, ct, referenced);
             if (head is null)
-                jsonLd = await fields.BuildJsonLdAsync(PostDocuments.ToFieldsTree(post.Document), JsonLdUrl(AddressesOf(post)), language,
-                    Assets(post.Document, postFields), postTerms.Names, ct);
+                jsonLd = await JsonLdAsync(PostDocuments.ToFieldsTree(post.Document), JsonLdUrl(AddressesOf(post)), language,
+                    Assets(post.Document, postFields), postTerms.Names, referenced, ct);
         }
         catch (ExternalApiException) { }
         return await RenderAsync(design.Views,
-            Document(post, design.NodeIds, postFields, language, jsonLd?.JsonLd, postTerms) with { PostLists = postLists, Head = head }, amp, ct);
+            Document(post, design.NodeIds, postFields, language, jsonLd?.JsonLd, postTerms) with
+            {
+                PostLists = postLists, Head = head, Posts = RenderPosts(referenced)
+            }, amp, ct);
     }
 
     /// <summary>
@@ -523,7 +608,7 @@ public sealed class DesignWorkbench(
     /// </summary>
     public async Task<PageHeadResult?> HeadAsync(JsonElement document, PostFields postFields, PostTerms terms, string language,
         PageAddresses addresses, IReadOnlyDictionary<string, string>? translations, string? originalLanguage, bool indexable, bool amp,
-        CancellationToken ct)
+        CancellationToken ct, IReadOnlyDictionary<string, ReferencedPost>? referenced = null)
     {
         var root = PostDocuments.RenderTree(document);
         var catalog = new RenderCatalog();
@@ -544,7 +629,8 @@ public sealed class DesignWorkbench(
         var sources = new RenderSources
         {
             Files = Assets(document, postFields).ToDictionary(a => a.Key, a => new RenderFile(a.Value.Url), StringComparer.Ordinal),
-            Concepts = terms.Names.ToDictionary(t => t.Key, t => new RenderConcept(t.Value), StringComparer.Ordinal)
+            Concepts = terms.Names.ToDictionary(t => t.Key, t => new RenderConcept(t.Value), StringComparer.Ordinal),
+            Posts = HeadPosts(referenced)
         };
         var page = new PageInfo
         {
