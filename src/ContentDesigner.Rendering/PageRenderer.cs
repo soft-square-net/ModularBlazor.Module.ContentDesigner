@@ -59,6 +59,8 @@ public sealed class PageRenderer(IServiceProvider services, ILoggerFactory logge
         // Embeds: their placeholder's look, and the consent script that loads a player only when the reader asks.
         var embeds = body.Contains(soft.square.net.DynamicFields.Rendering.Embeds.EmbedMarkup.LoadAttribute, StringComparison.Ordinal);
         if (embeds) html.Append("<style>").Append(EmbedStyles.Web).Append("</style>");
+        // Proposal #20's boxes (a factbox, a correction note): their look, once.
+        if (body.Contains(NewsBoxes.Marker, StringComparison.Ordinal)) html.Append("<style>").Append(NewsBoxes.Web).Append("</style>");
         html.Append("</head><body>").Append(body);
         if (embeds) html.Append("<script>").Append(soft.square.net.DynamicFields.Rendering.Embeds.EmbedMarkup.ConsentScript).Append("</script>");
         html.Append("</body></html>");

@@ -29,7 +29,7 @@ public partial class DesignedBodyTests
                 { "nodeId": "n-deep", "schemaId": "block.paragraph", "schemaVersion": 1, "content": { "text": "The last song ended at midnight." }, "style": {}, "children": [] },
                 { "nodeId": "n-image", "schemaId": "block.image", "schemaVersion": 1,
                   "content": { "image": "asset-1", "alt": "The stage", "caption": "The main stage" }, "style": { "aspect": "16-9" }, "children": [] } ] },
-            { "nodeId": "n-custom", "schemaId": "block.factbox", "schemaVersion": 1, "content": { "title": "Facts" }, "style": {}, "children": [
+            { "nodeId": "n-custom", "schemaId": "block.stats", "schemaVersion": 1, "content": { "title": "Facts" }, "style": {}, "children": [
                 { "nodeId": "n-fact", "schemaId": "block.text", "schemaVersion": 1, "content": { "text": "40,000 people came." }, "style": {}, "children": [] } ] }
         ] }
       ]

@@ -1,0 +1,48 @@
+@namespace soft.square.net.ContentDesigner.Rendering.Blocks
+@inherits BlockComponent
+@*
+  block.factbox (proposal #20, schema.org WPSideBar): a side box of short facts, the markup DynamicFields' displays give
+  it: an aside named by its title, the title as a heading, the facts as a list (ul[data-df-list]) and a "Source:" line.
+  Valid AMP as it is. In the studio's canvas (Preview) it is a card (data-df-preview-card). Styles: NewsBoxes.Web and
+  AmpStyles.
+*@
+@{
+    var title = Context.Text("title");
+    var items = Context.Texts("items");
+}
+@if (title is not null || items.Count > 0)
+{
+    <aside @attributes="Box()">
+        @if (title is not null)
+        {
+            <h2 @attributes="Context.Part(TitleKey)">@title</h2>
+        }
+        @if (items.Count > 0)
+        {
+            <ul data-df-list="" @attributes="Context.Part(ItemsKey)">
+                @foreach (var item in items)
+                {
+                    <li>@item</li>
+                }
+            </ul>
+        }
+        @if (Context.Shows(SourceKey) && Context.Text(SourceKey) is { } source)
+        {
+            <p data-df-source="" @attributes="Context.Part(SourceKey)"><span>@NewsBoxes.SourceLabel(Context.Document.Culture)</span> @source</p>
+        }
+    </aside>
+}
+
+@code {
+    private const string TitleKey = "title", ItemsKey = "items", SourceKey = "source";
+
+    /// <summary>The studio's canvas: the box is a preview card.</summary>
+    [Parameter] public bool Preview { get; set; }
+
+    private Dictionary<string, object> Box()
+    {
+        var attributes = new Dictionary<string, object>(Context.Attributes, StringComparer.Ordinal);
+        foreach (var (name, value) in NewsBoxes.BoxAttributes(NewsBoxes.SideBarType, Context.Text, Preview)!) attributes[name] = value;
+        return attributes;
+    }
+}

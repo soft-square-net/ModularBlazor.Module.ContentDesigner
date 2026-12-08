@@ -32,6 +32,8 @@ public sealed class BlockRendererRegistry
         .Add(new("block.audio", typeof(AudioBlock), typeof(AmpAudioBlock)))
         .Add(new("block.gallery", typeof(GalleryBlock), typeof(AmpGalleryBlock)))
         .Add(new("block.embed", typeof(EmbedBlock), typeof(AmpEmbedBlock)))
+        .Add(new(NewsBoxes.Factbox, typeof(FactboxBlock), ampSafe: true))
+        .Add(new(NewsBoxes.Correction, typeof(CorrectionBlock), ampSafe: true))
         .Add(new(PostListText.FieldKey, typeof(PostListBlock), ampSafe: true))
         .Add(new(BodyBlock.FieldKey, typeof(BodyBlock), ampSafe: true))
         .Add(new(SectionBlock.FieldKey, typeof(SectionBlock), ampSafe: true));

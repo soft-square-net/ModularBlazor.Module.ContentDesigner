@@ -1,0 +1,44 @@
+@namespace soft.square.net.ContentDesigner.Rendering.Blocks
+@inherits BlockComponent
+@*
+  block.correction (proposal #20, schema.org CorrectionComment): a correction, update or clarification note, the markup
+  DynamicFields' displays give it: aside role="note" marked with its kind (data-df-note), the kind's label in the page's
+  language, the date as a <time>, then the text. Valid AMP as it is. In the studio's canvas (Preview) it is a card
+  (data-df-preview-card). The article's JSON-LD "correction" comes from DynamicFields' builders. Styles: NewsBoxes.Web
+  and AmpStyles, an accent per kind.
+*@
+@{
+    var text = Context.Text(TextKey);
+    var date = Context.Text(DateKey);
+}
+@if (text is not null || date is not null)
+{
+    var kind = NewsBoxes.KindOf(Context.Text(KindKey));
+    <aside @attributes="Box()">
+        <p data-df-note-head="">
+            <span data-df-note-label="">@NewsBoxes.Label(kind, Context.Document.Culture)</span>
+            @if (date is not null)
+            {
+                <time datetime="@date" @attributes="Context.Part(DateKey)">@NewsBoxes.DateText(date, Context.Culture)</time>
+            }
+        </p>
+        @if (text is not null)
+        {
+            <p @attributes="Context.Part(TextKey)">@text</p>
+        }
+    </aside>
+}
+
+@code {
+    private const string KindKey = "kind", TextKey = "text", DateKey = "date";
+
+    /// <summary>The studio's canvas: the note is a preview card.</summary>
+    [Parameter] public bool Preview { get; set; }
+
+    private Dictionary<string, object> Box()
+    {
+        var attributes = new Dictionary<string, object>(Context.Attributes, StringComparer.Ordinal);
+        foreach (var (name, value) in NewsBoxes.BoxAttributes(NewsBoxes.CorrectionType, Context.Text, Preview)!) attributes[name] = value;
+        return attributes;
+    }
+}
