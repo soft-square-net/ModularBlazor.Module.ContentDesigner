@@ -139,7 +139,7 @@ public sealed partial class StudioSession
             return false;
         }
         Edit(v => DesignEditor.RemoveMoved(v, part, result.Moved), part);
-        DisplaySaved?.Invoke(block.FieldKey, key);
+        DisplayWasSaved(block.FieldKey, key, part);
         await _toast(result.Kept.Count == 0
             ? L["Saved to the draft of the display {0}. Publish it to show it on every page.", key]
             : L["Saved to the draft of the display {0}; {1} stay on this page (see the toolbar). Publish the display to show it on every page.", key, result.Kept.Count],
@@ -213,7 +213,7 @@ public sealed partial class StudioSession
     {
         if (EditingDisplay is not { } edit || DisplayDrafts is not { } drafts) return false;
         var ok = await RunAsync(_ => call(drafts, edit));
-        if (ok) DisplaySaved?.Invoke(edit.Field, edit.Key);
+        if (ok) DisplayWasSaved(edit.Field, edit.Key);
         return ok;
     }
 

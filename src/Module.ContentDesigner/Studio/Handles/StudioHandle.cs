@@ -13,7 +13,7 @@ namespace soft.square.net.Module.ContentDesigner.Studio.Handles;
 /// revision and its problems, and layout operations applied as one Undo step. Values are not here: they are saved through
 /// Content's API, with its rights and version.
 /// </summary>
-public sealed class StudioHandle : IStudioHandle, IDisposable
+public sealed class StudioHandle : IStudioHandle, IStudioCommits, IDisposable
 {
     private readonly StudioSession _session;
     private Seen _seen;
@@ -44,6 +44,23 @@ public sealed class StudioHandle : IStudioHandle, IDisposable
     public long Revision => _revision;
 
     public event Action? Changed;
+
+    /// <summary>Raised after the server accepted a save, publish or unpublish made in this session (<see cref="StudioSession.Commit"/>).</summary>
+    public event Action<StudioCommit>? Committed;
+
+    /// <summary>
+    /// Tells each listener of <see cref="Committed"/>. A listener that throws is skipped: another module's mistake must not
+    /// turn a save the server accepted into a failure here.
+    /// </summary>
+    internal void Raise(StudioCommit commit)
+    {
+        if (Committed is not { } listeners) return;
+        foreach (var listener in listeners.GetInvocationList().Cast<Action<StudioCommit>>())
+        {
+            try { listener(commit); }
+            catch (Exception) { /* the other module's own fault */ }
+        }
+    }
 
     /// <summary>The contract's view key ("mobile") of a studio view ("Mobile").</summary>
     public static string ViewKey(string view) => view.ToLowerInvariant();
@@ -151,7 +168,13 @@ public sealed class StudioHandle : IStudioHandle, IDisposable
 
     public Task CheckAsync(CancellationToken cancellationToken = default) => _session.CheckAsync();
 
-    public void Dispose() => _session.Changed -= OnSessionChanged;
+    /// <summary>The session closed: it stops listening, and lets go of every listener (so no module is kept loaded by it).</summary>
+    public void Dispose()
+    {
+        _session.Changed -= OnSessionChanged;
+        Changed = null;
+        Committed = null;
+    }
 }
 
 /// <summary>The contract's layout operations as the studio's own edits of one view (all through <see cref="DesignEditor"/>).</summary>

@@ -150,7 +150,12 @@ public sealed partial class StudioSession
     /// </summary>
     public event Action? PageSaved;
 
-    internal void RaiseSaved() => PageSaved?.Invoke();
+    /// <summary>Something was saved: the page's listeners (the SEO panel) and other modules (<see cref="Commit"/>) are told.</summary>
+    internal void RaiseSaved(string target = ModularBlazor.Abstractions.Shell.StudioCommitTargets.Design, string? partId = null)
+    {
+        PageSaved?.Invoke();
+        Commit(ModularBlazor.Abstractions.Shell.StudioCommitKinds.Saved, target, partId: partId);
+    }
 
     /// <summary>A content value to focus in Properties once it shows (a finding's "go to"); taken by the form that shows it.</summary>
     public (string ContentId, string Property)? FocusValue { get; private set; }
@@ -524,7 +529,7 @@ public sealed partial class StudioSession
             throw;
         }
         await _toast(L["The content is saved."], "success");
-        RaiseSaved();
+        RaiseSaved(ModularBlazor.Abstractions.Shell.StudioCommitTargets.Values, ContentPartPrefix + contentId);
     });
 
     // ───────────── block templates ─────────────
@@ -676,9 +681,11 @@ public sealed partial class StudioSession
         if (!CanPublishNow || !await SavedFirstAsync()) return false;
         var published = await RunAsync(async api =>
         {
+            var republished = Design!.Published is not null;
             Design = await api.PublishDesignAsync(PostId, new PublishRequest { Version = Design!.Version, Culture = Culture });
             await _toast(L["Design published."], "success");
-            RaiseSaved();
+            PageSaved?.Invoke();
+            Commit(ModularBlazor.Abstractions.Shell.StudioCommitKinds.Published, ModularBlazor.Abstractions.Shell.StudioCommitTargets.Design, republished);
         });
         // The workflow may have moved since it was last asked: the button follows at once.
         if (!published) await VerifyRightsAsync();
@@ -692,6 +699,7 @@ public sealed partial class StudioSession
         {
             Design = await api.UnpublishDesignAsync(PostId, new UnpublishRequest { Version = Design!.Version });
             await _toast(L["The published design is down."], "success");
+            Commit(ModularBlazor.Abstractions.Shell.StudioCommitKinds.Unpublished, ModularBlazor.Abstractions.Shell.StudioCommitTargets.Design);
         });
     }
 

@@ -789,6 +789,14 @@ before writing them, so a saved design never writes a script address. The canvas
 page all render it with the same component (`TemplateView`): plain links, no `style` attribute, no script, valid AMP; the
 look is the editorial pack's tokens on the placement (`token`, `span`), never a raw value.
 
+**Saved, published, unpublished.** The handle also implements `IStudioCommits` (Platform 1.0.0-preview.22): its
+`Committed` event carries a `StudioCommit` after the server accepted a change, never for a refused one. `Kind` is
+`saved`, `published` (`Republished` when a design was already published) or `unpublished`. `Target` is `design` (Save,
+a template applied, a revision restored, an import, and every publish and unpublish), `values` (a text saved on the
+canvas or a value saved from Properties; `PartId` is the part, `Version` the post's) or `display` (a display draft saved
+or published). Each carries the signed-in user's id, the version, the session's revision, view and culture, and the
+time. A listener that throws is skipped, so another module cannot fail a save. Closing the post drops every listener.
+
 Until the Platform package with the contract is published (0.x-preview.21 or later; the module builds on preview.18),
 the module keeps an identical copy of the contract in `Studio/Handles/StudioContract.cs` and its own registry
 (`OpenStudios.Handles`). Moving to the package deletes the copy and registers through the host's `IStudioHandles`.

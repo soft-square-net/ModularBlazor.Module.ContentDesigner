@@ -26,7 +26,7 @@ public sealed partial class StudioSession
     {
         await LoadBlockTemplatesAsync(api);
         Templates = await api.ListDocumentTemplatesAsync(Workspace!.Post.Kind);
-        foreach (var display in displays) DisplaySaved?.Invoke(display.Field, display.Key);
+        foreach (var display in displays) DisplayWasSaved(display.Field, display.Key);
         if (!designChanged) return;
         var workspace = await api.GetWorkspaceAsync(PostId, Culture);
         Accept(workspace);
