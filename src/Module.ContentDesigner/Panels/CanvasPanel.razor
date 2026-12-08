@@ -307,13 +307,6 @@
     return null;
   }
 
-  /// <summary>Words selected in a value of a block, or none (null block).</summary>
-  [JSInvokable]
-  public Task OnTextSelected(string? blockId, string? property, int start, int end, string? text) =>
-    InvokeAsync(() => Session?.SelectText(blockId is null || property is null || string.IsNullOrEmpty(text)
-      ? null
-      : new TextSelection(blockId, property, start, end, text)));
-
   /// <summary>What the canvas should show; null while the panel has no open design. Read anew after every await.</summary>
   private CanvasState? CanvasNow() =>
     Session is { Views: not null } session

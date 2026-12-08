@@ -1,19 +1,13 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
 
 namespace soft.square.net.Module.ContentDesigner.Studio;
 
-/// <summary>Words selected in a rich text value on the canvas: the part, the value's key, the range of its text and the words.</summary>
-public sealed record TextSelection(string Part, string Property, int Start, int End, string Text);
-
 /// <summary>
 /// The canvas toolbar (SEO rollout wave 7a): the placement's overrides in the current view (or all views), "Save to
-/// display draft", the edit display mode, and bold, italic and link on a rich text value.
+/// display draft" and the edit display mode. Rich text is formatted in Properties, in MudTail's rich text editor.
 /// <list type="bullet">
 /// <item>Overrides are design edits: undo, unsaved until the design is saved.</item>
 /// <item>"Save to display draft" and the edit display mode write the display's draft in DynamicFields at once (they are the
 /// display's, not this page's); the overrides that moved come off the placement as one design edit.</item>
-/// <item>Text formatting is a content edit, saved through Content at once like any value edit (not the design's undo).</item>
 /// </list>
 /// </summary>
 public sealed partial class StudioSession
@@ -31,9 +25,6 @@ public sealed partial class StudioSession
 
     /// <summary>Whether toolbar edits apply to every view ("All views") instead of the current one.</summary>
     public bool AllViews { get; private set; }
-
-    /// <summary>Words selected in a rich text value of the selection (the toolbar offers bold, italic and link).</summary>
-    public TextSelection? Selection { get; private set; }
 
     /// <summary>The display being edited (the edit display mode), or null.</summary>
     public DisplayEdit? EditingDisplay { get; private set; }
@@ -56,20 +47,9 @@ public sealed partial class StudioSession
         Notify();
     }
 
-    public void SelectText(TextSelection? selection)
-    {
-        if (Selection == selection) return;
-        Selection = selection;
-        Notify();
-    }
-
-    /// <summary>
-    /// What the canvas toolbar offers on a target: the style tools when the view places it, and bold, italic and link
-    /// when words of one of its rich text values are selected (a content in the body or inside another has only those).
-    /// </summary>
-    public (bool Styled, TextSelection? Words) ToolbarShows(OverrideTarget target) =>
-        (Current is { } design && DesignEditor.FindPlacement(design, target.Part) is not null,
-         Selection is { } s && s.Part == target.Part && IsRichText(s.Part, s.Property) ? s : null);
+    /// <summary>Whether the canvas toolbar shows on a target: when the view places it (its style tools).</summary>
+    public bool ToolbarShows(OverrideTarget target) =>
+        Current is { } design && DesignEditor.FindPlacement(design, target.Part) is not null;
 
     // ───────────── overrides ─────────────
 
@@ -216,57 +196,4 @@ public sealed partial class StudioSession
         if (ok) DisplayWasSaved(edit.Field, edit.Key);
         return ok;
     }
-
-    // ───────────── text formatting ─────────────
-
-    /// <summary>The value's kind when it is one rich text a content holds (the toolbar formats only those).</summary>
-    public bool IsRichText(string part, string property)
-    {
-        if (!DesignEditor.IsContent(part) || Workspace is not { } workspace) return false;
-        var content = workspace.Contents.FirstOrDefault(c => c.ContentId == part["content:".Length..]);
-        return content is not null && workspace.BlockFields is { } fields && fields.TryGetValue(content.FieldKey, out var defs)
-            && defs.Any(d => d.Key == property && d.Kind == "RichText" && d.Multiple != true);
-    }
-
-    /// <summary>Whether the selected words have a format already (the button shows pressed).</summary>
-    public bool SelectionHas(TextFormat format) =>
-        Selection is { } s && ValueOf(s) is { } html && RichTextFormat.Has(html, s.Start, s.End, s.Text, format);
-
-    /// <summary>
-    /// Bold, italic or a link (null <paramref name="href"/>: off) on the selected words: a change of the content's value,
-    /// saved through Content at once (its draft, review and translation rules apply; Content decides who may).
-    /// </summary>
-    public async Task<bool> FormatTextAsync(TextFormat format, string? href = null)
-    {
-        if (Selection is not { } s || Document is null || !IsRichText(s.Part, s.Property)) return false;
-        var contentId = s.Part["content:".Length..];
-        if (StudioThumbs.Block(Document, contentId) is not { } block || ValueOf(s) is not { } html) return false;
-        if (LockedByOther(s.Part) is { } held)
-        {
-            await _toast(StudioText.Lock(held), "warning");
-            return false;
-        }
-        if (!CanFormat(contentId, format))
-        {
-            await _toast(RichTextOf(contentId) == "basic" ? L["Links need the full rich text right."] : L["You may not format rich text here."], "warning");
-            return false;
-        }
-        string formatted;
-        try { formatted = RichTextFormat.Apply(html, s.Start, s.End, s.Text, format, href); }
-        catch (EditException e)
-        {
-            await _toast(e.Message, "warning");
-            return false;
-        }
-        if (formatted == html) return true;
-        var values = block.Content.ValueKind == JsonValueKind.Object ? JsonNode.Parse(block.Content.GetRawText())!.AsObject() : [];
-        values[s.Property] = formatted;
-        var saved = await EditContentValuesAsync(contentId, JsonSerializer.SerializeToElement(values), block.Content);
-        if (saved) Selection = null;
-        return saved;
-    }
-
-    private string? ValueOf(TextSelection s) =>
-        Document is { } document && StudioThumbs.Block(document, s.Part["content:".Length..])?.Content is { ValueKind: JsonValueKind.Object } values
-        && values.TryGetProperty(s.Property, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 }

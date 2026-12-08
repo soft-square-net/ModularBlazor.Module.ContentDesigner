@@ -440,50 +440,15 @@ public class CanvasOverridesTests
     }
 
     [Fact]
-    public async Task Bold_on_selected_words_is_a_content_edit_saved_through_Content()
-    {
-        var (session, api, _, _) = await Opened();
-        session.Select(Part);
-        session.SelectText(new TextSelection(Part, "caption", 6, 9, "big"));
-        session.SelectionHas(TextFormat.Bold).ShouldBeFalse();
-
-        (await session.FormatTextAsync(TextFormat.Bold)).ShouldBeTrue(session.Error);
-
-        var edit = api.ValueEdits.ShouldHaveSingleItem();
-        edit.GetProperty("values").GetProperty("caption").GetString().ShouldBe("<p>Hello <strong>big</strong> world</p>");
-        edit.GetProperty("before").GetProperty("caption").GetString().ShouldBe("<p>Hello big world</p>");
-        session.Dirty.ShouldBeFalse(); // not a design change
-        session.Selection.ShouldBeNull();
-    }
-
-    [Theory]
-    [InlineData("none", false, false)]
-    [InlineData("basic", true, false)]
-    [InlineData("full", true, true)]
-    public async Task The_toolbar_formats_only_as_far_as_the_caller_s_rich_text_right(string level, bool bold, bool link)
-    {
-        var (session, api, _, _) = await Opened(level);
-        session.RichTextOf(ContentId).ShouldBe(level);
-        session.Select(Part);
-
-        session.SelectText(new TextSelection(Part, "caption", 6, 9, "big"));
-        (await session.FormatTextAsync(TextFormat.Bold)).ShouldBe(bold, session.Error);
-        session.SelectText(new TextSelection(Part, "caption", 6, 9, "big"));
-        (await session.FormatTextAsync(TextFormat.Link, "https://example.com/x")).ShouldBe(link, session.Error);
-
-        api.ValueEdits.Count.ShouldBe((bold ? 1 : 0) + (link ? 1 : 0));
-    }
-
-    [Fact]
-    public async Task Rights_read_again_change_what_may_be_formatted()
+    public async Task Rights_read_again_change_the_rich_text_level()
     {
         var (session, api, _, _) = await Opened("basic");
-        session.CanFormat(ContentId, TextFormat.Link).ShouldBeFalse();
+        session.RichTextOf(ContentId).ShouldBe("basic");
 
         api.RichText = "full";
         await session.VerifyRightsAsync(TestContext.Current.CancellationToken);
 
-        session.CanFormat(ContentId, TextFormat.Link).ShouldBeTrue();
+        session.RichTextOf(ContentId).ShouldBe("full");
     }
 
     [Theory]
@@ -499,15 +464,5 @@ public class CanvasOverridesTests
         (await session.EditContentValuesAsync(ContentId, values, before)).ShouldBeFalse();
 
         session.CanEditValues(ContentId).ShouldBe(editable);
-    }
-
-    [Fact]
-    public async Task Only_a_rich_text_value_is_formatted()
-    {
-        var (session, api, _, _) = await Opened();
-        session.SelectText(new TextSelection(Part, "credit", 0, 3, "abc"));
-
-        (await session.FormatTextAsync(TextFormat.Italic)).ShouldBeFalse();
-        api.ValueEdits.ShouldBeEmpty();
     }
 }

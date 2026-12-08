@@ -42,8 +42,6 @@ function focusValue(id) {
 //  - a click inside a block tells .NET which node of its display was under the pointer:
 //    OnNodePicked(blockId, nodeId | null, role | null, property | null). The role is the node's SEO role (data-df-role),
 //    or one a node inside it has, so a container holding the title is never hidden.
-//  - selecting words inside a value (a [data-df-property] element) tells .NET the value, the range of its text (as
-//    textContent counts) and the words: OnTextSelected(blockId, property, start, end, text); a selection gone: nulls.
 //  - mousedown on a toolbar button keeps the canvas's selection (the button does not take it).
 //  - mark(parts): makes the blocks inside another selectable. DynamicFields' renderer writes no id on a child, so each
 //    one carries its node id in data-mb-keyword-link-xl (NestedBlocks.cs); its element gets data-block-id, and the
@@ -57,8 +55,6 @@ const escape = (text) => (globalThis.CSS?.escape ? CSS.escape(text) : String(tex
 
 function attachToolbar(host, dotnet) {
   let last = { id: null, node: null };
-  let reported = null;
-  let timer = 0;
   const bar = () => host.querySelector('[data-cd-toolbar]');
   let parts = [];
 
@@ -183,37 +179,6 @@ function attachToolbar(host, dotnet) {
     if (e.target.closest('[data-cd-toolbar] button')) e.preventDefault();
   }
 
-  function selectionNow() {
-    const selection = document.getSelection();
-    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
-    const range = selection.getRangeAt(0);
-    const start = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
-    const value = start?.closest('[data-df-property]');
-    if (!value || !host.contains(value) || !value.contains(range.endContainer)) return null;
-    const block = value.closest('[data-block-id]');
-    if (!block) return null;
-    const before = document.createRange();
-    before.selectNodeContents(value);
-    before.setEnd(range.startContainer, range.startOffset);
-    const text = range.toString();
-    const at = before.toString().length;
-    return { id: block.dataset.blockId, property: value.dataset.dfProperty, start: at, end: at + text.length, text };
-  }
-
-  function onSelection() {
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      // Typing a link address in the toolbar moves the selection there: the words stay chosen.
-      if (document.activeElement?.closest?.('[data-cd-toolbar]')) return;
-      const now = selectionNow();
-      const key = now ? `${now.id}|${now.property}|${now.start}|${now.end}` : null;
-      if (key === reported) return;
-      reported = key;
-      dotnet.invokeMethodAsync('OnTextSelected', now?.id ?? null, now?.property ?? null, now?.start ?? 0, now?.end ?? 0, now?.text ?? null)
-        .catch(() => { });
-    }, 150);
-  }
-
   host.addEventListener('click', onClick, true);
   host.addEventListener('mousedown', onMouseDown, true);
   host.addEventListener('keydown', onKeyDown);
@@ -221,12 +186,10 @@ function attachToolbar(host, dotnet) {
   host.addEventListener('focusout', onFocusOut);
   host.addEventListener('scroll', again, true);
   window.addEventListener('resize', again);
-  document.addEventListener('selectionchange', onSelection);
   return {
     place,
     mark,
     dispose() {
-      clearTimeout(timer);
       rendered.disconnect();
       host.removeEventListener('click', onClick, true);
       host.removeEventListener('mousedown', onMouseDown, true);
@@ -235,7 +198,6 @@ function attachToolbar(host, dotnet) {
       host.removeEventListener('focusout', onFocusOut);
       host.removeEventListener('scroll', again, true);
       window.removeEventListener('resize', again);
-      document.removeEventListener('selectionchange', onSelection);
     },
   };
 }
