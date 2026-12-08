@@ -284,13 +284,17 @@
     }
   }
 
+  /// <summary>The publish gate's status when the deployment has no NewsRoom (PublishGateStatuses.NoNewsRoom on the server).</summary>
+  internal const string NoNewsRoom = "no-newsroom";
+
   private async Task ReadAsync()
   {
     if (_postId is not { } postId) return;
     try
     {
       _reader ??= new WorkflowReader(HttpClients.CreateClient(HttpClientNames.WebApi), Language);
-      var read = await _reader.ReadAsync(postId, _closing.Token);
+      // Without NewsRoom in the deployment (the publish gate says so) there is no project to ask for.
+      var read = await _reader.ReadAsync(postId, _closing.Token, newsRoom: Session?.Publishing?.Status != NoNewsRoom);
       if (_closed || postId != _postId) return;
 
       _failed = read.Run == RunAnswer.Failed ? read.FailedStatus : null;

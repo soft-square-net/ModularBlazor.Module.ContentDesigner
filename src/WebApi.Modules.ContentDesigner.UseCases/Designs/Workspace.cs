@@ -111,6 +111,11 @@ public sealed class GetWorkspaceHandler(IReadRepository<PostDesign> designs, ICo
             var categories = await CategoriesAsync(post, ct);
             var postTerms = await workbench.TermsAsync(post.Document, postFields, query.Culture, ct);
             var postUnit = names.Unit(post.UnitId);
+            var document = workbench.Document(post, postFields, query.Culture, null, postTerms);
+            // The canvas draws a Reference value as the public card does (image, linked headline, summary): the posts it
+            // names, as readers get them now; without Content's answer each card shows the headline it was picked with.
+            var referenced = await workbench.ReferencesAsync(post.Document, postFields, document.Culture, ct);
+            if (referenced.Count > 0) document = document with { Posts = workbench.RenderPosts(referenced) };
 
             return new WorkspaceDto(
                 new WorkspacePost(post.Id, post.PublicId, post.Title, post.Kind, post.KindVersion, post.Version, post.Permalink,
@@ -121,7 +126,7 @@ public sealed class GetWorkspaceHandler(IReadRepository<PostDesign> designs, ICo
                     c.ReviewNote, c.Drift, c.UnitId, names.Unit(c.UnitId)?.NameEn, names.Unit(c.UnitId)?.NameAr, names.Member(c.AssigneeId),
                     c.Lock is { } held ? new WorkspaceLock(held.HolderId, names.Member(held.HolderId), held.ExpiresAt, held.Mine) : null,
                     postFields.Block(c.FieldKey, c.FieldVersion)?.EditorDialog))],
-                workbench.Document(post, postFields, query.Culture, null, postTerms),
+                document,
                 [.. (postFields.Kind?.Values ?? []).Select(v => new WorkspaceValue(v.Key, v.Label, v.Kind, v.Required, v.SchemaProperty))],
                 styles,
                 design is null ? null : PostDesignDto.From(design),
