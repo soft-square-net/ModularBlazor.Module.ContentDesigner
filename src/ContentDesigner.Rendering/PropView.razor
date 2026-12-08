@@ -4,8 +4,8 @@
 @*
   One root value of the post (prop:{key}): the headline is the page's h1; an asset an image; a date a <time>; an
   address a link; keywords and terms their names (a link each where the site has a page for it; an id without a name
-  is left out); anything else its text. The value's kind comes from the document's Values (DynamicFields), else from
-  the value itself.
+  is left out); a post reference a card of the post (ReferenceCard); anything else its text. The value's kind comes
+  from the document's Values (DynamicFields), else from the value itself.
 *@
 @{ var texts = BlockContext.ValueTexts(Page.Document.Root, Node.Key); }
 @foreach (var value in Withdrawn.Of(Page.Document.Root, Node.Key))
@@ -14,7 +14,20 @@
         <WithdrawnBox Value="value" Culture="@Page.Document.Culture" Amp="Page.Amp" />
     </figure>
 }
-@if (texts.Count > 0)
+@if (Page.Document.Values?.GetValueOrDefault(Node.Key)?.Kind == "Reference")
+{
+    var references = References.Of(Page.Document.Root, Node.Key);
+    if (references.Count > 0)
+    {
+        <div @attributes="Node.Attributes">
+            @foreach (var (key, picked) in references)
+            {
+                <ReferenceCard Key="@key" Picked="@picked" Page="Page" />
+            }
+        </div>
+    }
+}
+else if (texts.Count > 0)
 {
     var kind = Kind(texts[0]);
     if (Node.Key == "headline")

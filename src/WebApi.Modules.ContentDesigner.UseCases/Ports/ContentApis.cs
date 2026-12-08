@@ -167,9 +167,31 @@ public sealed record PublicPost(string PublicId, string Title, string? Summary, 
 /// <summary>The posts of a public list; <see cref="Amp"/>: their HTML is AMP markup.</summary>
 public sealed record PublicPosts(IReadOnlyList<PublicPost> Items, bool Amp = false);
 
+/// <summary>
+/// A post a Reference value names (DynamicFields' post references), as readers get it now: its headline, its address on
+/// the site (null when it is not live, or not listed in the language asked), summary and lead image. <see cref="Live"/>
+/// false: it was published once and is not any more.
+/// </summary>
+public sealed record ReferencedPost(string Title, string? Path = null, string? Summary = null, ReferencedImage? Image = null, bool Live = true);
+
+/// <summary>A referenced post's lead image: a rendition's address and its size (AMP needs one).</summary>
+public sealed record ReferencedImage(string Url, int Width, int Height);
+
 /// <summary>Content's API, through the gateway (with the caller's token and tenant).</summary>
 public interface IContentApi
 {
+    /// <summary>The most posts one page's Reference values are looked up for.</summary>
+    public const int MaxReferencedPosts = 24;
+
+    /// <summary>
+    /// The posts these Reference values name, by post id (the key of Content's <c>content.posts</c> lookup): resolved
+    /// through the lookup (a gone post with its last headline), and each live one read from Content's public lists in
+    /// <paramref name="language"/>. An id Content does not answer is left out (the page shows the headline it was picked
+    /// with). None by default (a Content API that cannot look them up).
+    /// </summary>
+    Task<IReadOnlyDictionary<string, ReferencedPost>> ReferencedPostsAsync(IReadOnlyCollection<string> ids, string language, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<string, ReferencedPost>>(new Dictionary<string, ReferencedPost>());
+
     /// <summary>The post, or null when it does not exist (or the caller may not see it).</summary>
     Task<ContentPost?> GetPostAsync(int postId, CancellationToken ct);
 
@@ -288,6 +310,16 @@ public interface IFieldsApi
     /// </summary>
     Task<JsonLdResult?> BuildJsonLdAsync(JsonNode root, string? url, string? language, IReadOnlyDictionary<string, RenderAsset>? assets,
         IReadOnlyDictionary<string, string>? names, CancellationToken ct);
+
+    /// <summary>
+    /// <see cref="BuildJsonLdAsync(JsonNode, string?, string?, IReadOnlyDictionary{string, RenderAsset}?, IReadOnlyDictionary{string, string}?, CancellationToken)"/>
+    /// with the posts the Reference values name (DynamicFields' <c>references</c>, by post id; <see cref="ReferencedPost.Path"/>
+    /// an absolute address or null), so each goes under its field's relation with its address and headline. Without
+    /// them (the default) a reference is a CreativeWork with the headline it was picked with.
+    /// </summary>
+    Task<JsonLdResult?> BuildJsonLdAsync(JsonNode root, string? url, string? language, IReadOnlyDictionary<string, RenderAsset>? assets,
+        IReadOnlyDictionary<string, string>? names, IReadOnlyDictionary<string, ReferencedPost>? references, CancellationToken ct) =>
+        BuildJsonLdAsync(root, url, language, assets, names, ct);
 }
 
 /// <summary>A Keywords concept or a Taxonomies term: its name (in the asked language, for a concept), slug and, for a term, its scheme.</summary>

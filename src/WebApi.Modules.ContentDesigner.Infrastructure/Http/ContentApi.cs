@@ -79,6 +79,45 @@ public sealed class ContentApi(Gateway gateway) : IContentApi
         };
     }
 
+    private sealed record LookupItemWire(string? Key, string? Text, Dictionary<string, string?>? Extra);
+
+    private sealed record ReferencedListWire(List<ReferencedItemWire>? Items);
+
+    private sealed record ReferencedItemWire(string? PublicId, string? Title, string? Summary, string? Path, ListImageWire? LeadImage);
+
+    private sealed record ListImageWire(string? Url, int Width, int Height);
+
+    public async Task<IReadOnlyDictionary<string, ReferencedPost>> ReferencedPostsAsync(IReadOnlyCollection<string> ids, string language, CancellationToken ct)
+    {
+        var result = new Dictionary<string, ReferencedPost>(StringComparer.Ordinal);
+        var keys = ids.Where(id => id.Length > 0 && id.All(char.IsAsciiDigit)).Distinct(StringComparer.Ordinal).Take(IContentApi.MaxReferencedPosts).ToList();
+        if (keys.Count == 0) return result;
+
+        // The lookup answers a gone post too (its last headline, marked), so a stored reference never breaks. It needs a
+        // signed-in caller: an anonymous page shows the headlines the values were picked with.
+        using var response = await gateway.SendAsync(Service, HttpMethod.Get,
+            "/api/content/lookups/posts/keys?keys=" + Uri.EscapeDataString(string.Join(',', keys)), null, ct);
+        if (!response.IsSuccessStatusCode) return result;
+        var items = await response.Content.ReadFromJsonAsync<List<LookupItemWire>>(Gateway.Json, ct) ?? [];
+        foreach (var item in items)
+        {
+            if (item is not { Key.Length: > 0, Text.Length: > 0 }) continue;
+            var live = item.Extra?.GetValueOrDefault("Live") is not { } flag || !string.Equals(flag, "false", StringComparison.OrdinalIgnoreCase);
+            result[item.Key] = new ReferencedPost(item.Text, Live: live);
+            if (!live || item.Extra?.GetValueOrDefault("PublicId") is not { Length: > 0 } publicId) continue;
+
+            // The live post as the lists show it in this language: its headline, summary, lead image and address.
+            var route = $"/api/content/public/lists/{Uri.EscapeDataString(language)}?pageSize=1&post={Uri.EscapeDataString(publicId)}";
+            ReferencedListWire? list;
+            try { list = await Gateway.ReadAsync<ReferencedListWire>(Service, await gateway.SendAsync(Service, HttpMethod.Get, route, null, ct), ct); }
+            catch (ExternalApiException) { continue; } // its headline from the lookup, without an address
+            if (list?.Items?.FirstOrDefault(i => i.PublicId == publicId) is { Path.Length: > 0 } listed)
+                result[item.Key] = new ReferencedPost(listed.Title is { Length: > 0 } title ? title : item.Text, listed.Path, listed.Summary,
+                    listed.LeadImage is { Url.Length: > 0, Width: > 0, Height: > 0 } image ? new ReferencedImage(image.Url, image.Width, image.Height) : null);
+        }
+        return result;
+    }
+
     private sealed record PublicListWire(List<PublicItemWire>? Items, bool Amp);
 
     private sealed record PublicItemWire(string? PublicId, string? Title, string? Summary, string? Path, string? Html);

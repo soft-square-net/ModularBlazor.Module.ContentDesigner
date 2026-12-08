@@ -83,6 +83,13 @@ public sealed record RenderTerm(string Name, string? Url = null)
 }
 
 /// <summary>
+/// A post a Reference value names, as readers get it now: its headline, its absolute address (null when it is not live
+/// or the site has none), summary and lead image. <see cref="Live"/> false: it was unpublished (no link). A value whose
+/// post is not in <see cref="RenderDocument.Posts"/> shows the headline it was picked with.
+/// </summary>
+public sealed record RenderReferencedPost(string Title, string? Url = null, string? Summary = null, RenderAsset? Image = null, bool Live = true);
+
+/// <summary>
 /// One post of a post list block: its title, address and summary, and its HTML in the block's list display (null: the
 /// title and summary are drawn instead).
 /// </summary>
@@ -99,7 +106,7 @@ public sealed record RenderPostList(string Display, int HeadingLevel, IReadOnlyL
 /// when known), its contents in reading order, its culture and direction, and its URLs and JSON-LD. <see cref="Terms"/>:
 /// the names (and addresses) of the Keyword and Term values, by <see cref="RenderTerm.Key"/>; an id not there is left out.
 /// <see cref="PostLists"/>: the posts of each post list block, by block id; null: not read (the studio's canvas), and
-/// each block says what it will list.
+/// each block says what it will list. <see cref="Posts"/>: the posts the Reference values name, by post id.
 /// </summary>
 public sealed record RenderDocument(
     string Kind,
@@ -116,7 +123,8 @@ public sealed record RenderDocument(
     IReadOnlyDictionary<string, RenderAsset>? Assets = null,
     IReadOnlyDictionary<string, RenderTerm>? Terms = null,
     IReadOnlyDictionary<string, RenderPostList>? PostLists = null,
-    soft.square.net.DynamicFields.Rendering.Head.PageHeadResult? Head = null)
+    soft.square.net.DynamicFields.Rendering.Head.PageHeadResult? Head = null,
+    IReadOnlyDictionary<string, RenderReferencedPost>? Posts = null)
 {
     /// <summary>Arabic, Hebrew, Persian, Urdu and the other right-to-left languages.</summary>
     public static string DirectionOf(string culture)

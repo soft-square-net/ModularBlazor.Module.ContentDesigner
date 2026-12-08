@@ -1,0 +1,66 @@
+@namespace soft.square.net.ContentDesigner.Rendering
+@using soft.square.net.ContentDesigner.Rendering.Model
+@*
+  One Reference value (a post a post-reference field names) as a card, the same markup DynamicFields' displays give it:
+  the post's lead image, its headline linked to its page and its summary, as readers get the post now (the document's
+  Posts). A post the page knows nothing of shows the headline it was picked with; one that is not live any more
+  (data-df-gone) shows its headline without a link. Colours come from the theme only: the web page's palette variables,
+  the AMP page's AmpStyles.
+*@
+@{
+    var post = Page.Document.Posts?.GetValueOrDefault(Key);
+    var title = post?.Title ?? Picked;
+    var link = post is { Live: true, Url: { Length: > 0 } url } ? url : null;
+}
+<article data-df-card="" data-df-role="reference" data-df-gone="@(post is { Live: false } ? "" : null)" style="@(Page.Amp ? null : CardLook)">
+    @if (post?.Image is { Width: > 0, Height: > 0 } image)
+    {
+        if (Page.Amp)
+        {
+            <amp-img data-df-card-image="" src="@image.Url" width="@image.Width" height="@image.Height" layout="responsive" alt=""></amp-img>
+        }
+        else
+        {
+            <img data-df-card-image="" src="@image.Url" width="@image.Width" height="@image.Height" alt="" loading="lazy" decoding="async"
+                 style="max-width:100%;height:auto;border-radius:var(--mud-default-borderradius,8px)" />
+        }
+    }
+    <p data-df-card-title="" style="@(Page.Amp ? null : TitleLook)">
+        @if (link is not null)
+        {
+            <a href="@link">@title</a>
+        }
+        else
+        {
+            @title
+        }
+    </p>
+    @if (post?.Summary is { Length: > 0 } summary)
+    {
+        <p data-df-card-summary="" style="@(Page.Amp ? null : "margin:0;color:var(--mud-palette-text-secondary)")">@Cut(summary)</p>
+    }
+</article>
+
+@code {
+    /// <summary>The post id (the value's <c>key</c>).</summary>
+    [Parameter, EditorRequired] public string Key { get; set; } = "";
+
+    /// <summary>The headline the value was picked with (its <c>text</c>).</summary>
+    [Parameter, EditorRequired] public string Picked { get; set; } = "";
+
+    [Parameter, EditorRequired] public PageModel Page { get; set; } = default!;
+
+    /// <summary>The longest summary a card shows, as DynamicFields' cards.</summary>
+    public const int MaxSummary = 240;
+
+    private const string CardLook =
+        "display:grid;gap:.5rem;margin:0 0 1rem;padding:1rem;border:1px solid var(--mud-palette-lines-default);border-radius:var(--mud-default-borderradius,8px);background:var(--mud-palette-surface)";
+
+    private const string TitleLook = "margin:0;font-weight:600";
+
+    private static string Cut(string text)
+    {
+        var flat = text.ReplaceLineEndings(" ").Trim();
+        return flat.Length <= MaxSummary ? flat : flat[..MaxSummary].TrimEnd() + "…";
+    }
+}

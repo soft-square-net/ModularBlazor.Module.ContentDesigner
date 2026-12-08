@@ -99,6 +99,11 @@ public static class AmpStyles
         // Post lists (block.posts): no bullets, cards in a grid, and the list displays' own withdrawn box.
         css.Append("[data-cd-posts]{list-style:none;margin:0;padding:0;display:grid;gap:1rem}");
         css.Append("[data-cd-posts=card]{grid-template-columns:repeat(auto-fill,minmax(min(16rem,100%),1fr))}");
+        // Post references (ReferenceCard): a card in the theme's colors (an AMP page takes no style attribute).
+        css.Append($"[data-df-card]{{display:grid;gap:.5rem;margin:0 0 1rem;padding:{Space["md"]};border:1px solid {colors["muted"].Item1};border-radius:.5rem;background:{colors["surface"].Item1}}}");
+        css.Append($"[data-df-card-title]{{margin:0;font-family:{fonts["heading"]};font-weight:{ThemeScale.Weight["bold"]}}}");
+        css.Append($"[data-df-card-title] a{{color:{colors["primary"].Item1}}}");
+        css.Append($"[data-df-card-summary]{{margin:0;font-size:{TextSize["sm"]}}}");
         css.Append("amp-layout[data-df-withdrawn]>div{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;padding:1rem;background:#e5e7eb;color:#374151}");
         return css.ToString();
     }
