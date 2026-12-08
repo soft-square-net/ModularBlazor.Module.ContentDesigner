@@ -25,9 +25,9 @@ public class ReferenceCardTests
         }
     };
 
-    private static RenderDocument Document() =>
+    private static RenderDocument Document(string? relation = null) =>
         new("post.news", "en", "Budget day", Json(Values), [], "ltr", CanonicalUrl: "https://news.example/en/news/budget-day",
-            Values: new Dictionary<string, RenderValue> { ["related"] = new("Reference", "Related", Multiple: true) },
+            Values: new Dictionary<string, RenderValue> { ["related"] = new("Reference", "Related", Multiple: true, Relation: relation) },
             Posts: new Dictionary<string, RenderReferencedPost>
             {
                 ["9"] = new("Parliament passes the budget", "https://news.example/en/news/budget", "Approved <late> at night.",
@@ -41,10 +41,10 @@ public class ReferenceCardTests
         return new RenderDesign(view, view, view, view);
     }
 
-    private static async Task<List<string>> Cards(bool amp)
+    private static async Task<List<string>> Cards(bool amp, string? relation = null)
     {
         var renderer = Bench.Renderer();
-        var page = amp ? await renderer.AmpAsync(Document(), Design(), new RenderSettings()) : await renderer.CanonicalAsync(Document(), Design(), new RenderSettings());
+        var page = amp ? await renderer.AmpAsync(Document(relation), Design(), new RenderSettings()) : await renderer.CanonicalAsync(Document(relation), Design(), new RenderSettings());
         if (amp) page.AmpIssues.ShouldBeEmpty(string.Join("; ", page.AmpIssues.Select(i => i.Message)));
         return [.. System.Text.RegularExpressions.Regex.Matches(page.Html, "<article data-df-card[^>]*>.*?</article>", System.Text.RegularExpressions.RegexOptions.Singleline)
             .Select(m => System.Text.RegularExpressions.Regex.Replace(m.Value, @">\s+<", "><"))];
@@ -75,6 +75,20 @@ public class ReferenceCardTests
         cards[1].ShouldNotContain("<a ");
         cards[2].ShouldContain("Unknown to Content");
         cards[2].ShouldNotContain("<a ");
+    }
+
+    [Theory]
+    [InlineData(false, null, "mentions")]
+    [InlineData(false, "Mentions", "mentions")]
+    [InlineData(false, "Citation", "citation")]
+    [InlineData(true, "IsPartOf", "isPartOf")]
+    [InlineData(true, "is-part-of", "isPartOf")]
+    public async Task EachCardNamesTheFieldsRelationAsDynamicFieldsCardDoes(bool amp, string? relation, string schemaName)
+    {
+        var cards = await Cards(amp, relation);
+
+        cards.Count.ShouldBe(3);
+        cards.ShouldAllBe(c => c.Contains($"data-df-relation=\"{schemaName}\""));
     }
 
     [Fact]
@@ -131,4 +145,73 @@ public class ReferenceCardTests
         head["9"].ShouldBe(new RenderPost("Parliament passes the budget", "https://news.example/en/news/budget"));
         workbench.RenderPosts(new Dictionary<string, ReferencedPost>()).ShouldBeNull();
     }
+
+    [Fact]
+    public void TheHeadAndJsonLdCarryTheReferencedPostsSchemaType()
+    {
+        var workbench = Workbench(Bench.Fields(), null);
+        var referenced = new Dictionary<string, ReferencedPost>
+        {
+            ["9"] = new("Parliament passes the budget", "/en/news/budget", Kind: "post.news", Type: "NewsArticle"),
+            ["12"] = new("An old story", Live: false)
+        };
+
+        var head = workbench.HeadPosts(referenced)!;
+        head["9"].ShouldBe(new RenderPost("Parliament passes the budget", "https://news.example/en/news/budget", Type: "NewsArticle"));
+        head["12"].Type.ShouldBeNull(); // unknown: DynamicFields' PageHead says CreativeWork
+        workbench.JsonLdReferences(referenced)!["9"].Type.ShouldBe("NewsArticle");
+    }
+
+    [Fact]
+    public async Task TheReferencedPostsGetTheirKindsSchemaTypeFromDynamicFields()
+    {
+        var fields = Bench.Fields();
+        fields.ListPostKindsAsync(Arg.Any<CancellationToken>()).Returns(new List<PostKindInfo>
+        {
+            new("post.news", "News", null, "NewsArticle", "news", 1),
+            new("post.page", "Page", null, "", null, 1)
+        });
+        var posts = Substitute.For<IContentApi>();
+        posts.ReferencedPostsAsync(Arg.Any<IReadOnlyCollection<string>>(), "en", Arg.Any<CancellationToken>()).Returns(new Dictionary<string, ReferencedPost>
+        {
+            ["9"] = new("Parliament passes the budget", "/en/news/budget", Kind: "post.news"),
+            ["12"] = new("An old story", Live: false),
+            ["30"] = new("About us", "/en/about", Kind: "post.page"),
+            ["44"] = new("A review", "/en/reviews/x", Kind: "post.review", Type: "Review")
+        });
+        var kind = new FieldVersionInfo("post.news", 1, "NewsArticle", [new FieldValueInfo("related", "Related", "Reference", false, true, null)], []);
+        var document = Json(new
+        {
+            content = new { related = new object[] { new { key = "9", text = "a" }, new { key = "12", text = "b" }, new { key = "30", text = "c" }, new { key = "44", text = "d" } } }
+        });
+
+        var found = await Workbench(fields, posts).ReferencesAsync(document, new PostFields(kind, new Dictionary<string, FieldVersionInfo>()), "en",
+            TestContext.Current.CancellationToken);
+
+        found["9"].Type.ShouldBe("NewsArticle");
+        found["12"].Type.ShouldBeNull(); // gone: Content does not list its kind
+        found["30"].Type.ShouldBeNull(); // its kind has no schema type
+        found["44"].Type.ShouldBe("Review"); // a type already known is kept
+    }
+
+    [Fact]
+    public async Task ReferencedPostsKeepNoTypeWhenDynamicFieldsCannotListTheKinds()
+    {
+        var fields = Bench.Fields();
+        fields.ListPostKindsAsync(Arg.Any<CancellationToken>()).Returns<IReadOnlyList<PostKindInfo>>(_ => throw new HttpRequestException("down"));
+        var posts = Substitute.For<IContentApi>();
+        posts.ReferencedPostsAsync(Arg.Any<IReadOnlyCollection<string>>(), "en", Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<string, ReferencedPost> { ["9"] = new("Parliament passes the budget", "/en/news/budget", Kind: "post.news") });
+        var kind = new FieldVersionInfo("post.news", 1, "NewsArticle", [new FieldValueInfo("related", "Related", "Reference", false, true, null)], []);
+
+        var found = await Workbench(fields, posts).ReferencesAsync(Json(new { content = new { related = new { key = "9", text = "a" } } }),
+            new PostFields(kind, new Dictionary<string, FieldVersionInfo>()), "en", TestContext.Current.CancellationToken);
+
+        found["9"].ShouldBe(new ReferencedPost("Parliament passes the budget", "/en/news/budget", Kind: "post.news"));
+    }
+
+    private static DesignWorkbench Workbench(IFieldsApi fields, IContentApi? posts) =>
+        new(fields, Substitute.For<IReadRepository<soft.square.net.WebApi.Modules.ContentDesigner.Core.TemplateAggregate.BlockTemplate>>(),
+            Microsoft.Extensions.Options.Options.Create(Bench.Options), Bench.Renderer(), Substitute.For<soft.square.net.WebApi.Contracts.Tenancy.ITenantContext>(),
+            Substitute.For<ITermsApi>(), posts);
 }

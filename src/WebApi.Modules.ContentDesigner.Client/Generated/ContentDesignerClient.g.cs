@@ -7520,6 +7520,9 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Client
         [System.Text.Json.Serialization.JsonPropertyName("multiple")]
         public bool? Multiple { get; set; } = false;
 
+        [System.Text.Json.Serialization.JsonPropertyName("relation")]
+        public string? Relation { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
