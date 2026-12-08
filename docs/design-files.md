@@ -12,7 +12,13 @@ Arabic: [design-files.ar.md](design-files.ar.md).
 - **Studio**, Explorer panel: **Export** on each template; under *Design files*, **Export this design** (unsaved edits are
   saved first), **Import into this post…** and **Import a template…**.
 
-Import opens a dialog: pick the file, read what would happen, choose on the collisions, then **Import**. Nothing is saved
+Design files live in **Files** (Module.Storage), like every file the platform writes for you. **Export** opens Storage's
+*Save to Files* dialog: choose a folder you may add files to and the name; a name that is taken asks first, and
+replacing makes the file there a new version. Import picks the file with Storage's file picker (JSON files only) and
+reads it through Storage's API, so Storage's rights apply. Nothing is downloaded to or read from your device; without
+Files (Storage not installed, or no `storage.access`) the buttons are off.
+
+Import opens a dialog: choose the file in Files, read what would happen, choose on the collisions, then **Import**. Nothing is saved
 before that. Into a post, the file becomes the draft as a new revision (`imported` in History); the published design does
 not change, and Undo brings back the draft before it.
 
@@ -62,9 +68,10 @@ removed again. A replaced display is only ever a draft, so readers never see a f
 
 | Action | Needs |
 |---|---|
-| Export | `contentdesigner.read` (and DynamicFields' read right for the displays) |
+| Export | `contentdesigner.read` (and DynamicFields' read right for the displays); in Files, Create files on the folder (Write on a file it replaces) |
 | Import into a post | `contentdesigner.arrange` on that post |
 | Import a template | `contentdesigner.templates` |
+| Choose the file to import | In Files, Read on the file |
 | Bring displays in | `dynamicfields.displays`; without it, displays you have are kept and missing ones are left out |
 | Create block templates | `contentdesigner.templates` |
 

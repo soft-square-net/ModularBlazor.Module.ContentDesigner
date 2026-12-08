@@ -1,11 +1,13 @@
 @attribute [ClientDialog("Module.ContentDesigner/import-design", Title = "Import a design file")]
 @using System.Globalization
-@using Microsoft.AspNetCore.Components.Forms
+@using soft.square.net.ModularBlazor.Abstractions
 @inherits ContentDesignerPageBase
+@inject IModuleDialogs Dialogs
 
 @*
-  Dialog "Module.ContentDesigner/import-design" (X1): a design file (Export) picked from the computer, previewed, then
-  applied as previewed: all of it or nothing.
+  Dialog "Module.ContentDesigner/import-design" (X1): a design file (Export) picked in Files with Storage's file picker
+  and read through Storage's API (the user's rights apply), previewed, then applied as previewed: all of it or nothing.
+  Nothing here reads the device.
     parameters  { postId?: number }   a post's draft design (a new revision); without it, a document template
     result      the applied import (DesignImportDto); canceled when nothing was imported
 *@
@@ -16,8 +18,21 @@
       ? L["The file becomes a document template. Nothing is saved until you import."]
       : L["The file becomes this post's draft design, as a new revision. The published design does not change. Nothing is saved until you import."])
   </p>
-  <label class="cd-label" for="cd-import-file">@L["Design file (.json)"]</label>
-  <InputFile id="cd-import-file" class="cd-input" accept=".json,application/json" OnChange="PickAsync" disabled="@(_import?.Busy == true)" />
+  <div class="cd-import__file">
+    <span class="cd-label" id="cd-import-file">@L["Design file (.json)"]</span>
+    @if (_file is { } file)
+    {
+      <bdi class="cd-import__name" dir="auto">@file.Name</bdi>
+    }
+    <button type="button" class="mud-button-root mud-button-outlined mud-button-small" aria-describedby="cd-import-file"
+            disabled="@(_import?.Busy == true || _reading || !DesignFileStore.CanPick(Dialogs))" @onclick="PickAsync">
+      @(_file is null ? L["Choose a file in Files…"] : L["Choose another file…"])
+    </button>
+  </div>
+  @if (!DesignFileStore.CanPick(Dialogs))
+  {
+    <p class="mn-error" role="alert">@L["Design files are kept in Files. Files is not available to you here, so nothing can be imported."]</p>
+  }
 
   <p class="cd-muted" role="status">@Status()</p>
   @if (_import?.Error is { } error)
@@ -121,6 +136,7 @@
   private string Status()
   {
     if (_import is null) return "";
+    if (_reading) return L["Reading the file from Files…"];
     if (_import.Busy) return L["Checking the file…"];
     if (_import.Preview is not { } preview) return "";
     if (!preview.CanApply) return L["This file cannot be imported."];
@@ -128,27 +144,39 @@
     return unplaced == 0 ? L["Ready to import."] : L["Ready to import; items left out: {0}.", unplaced];
   }
 
-  private async Task PickAsync(InputFileChangeEventArgs args)
+  private StoredDesignFile? _file;
+  private bool _reading;
+
+  /// <summary>A design file chosen in Files, read through Storage's API, then previewed.</summary>
+  private async Task PickAsync()
   {
     if (_import is null) return;
-    var file = args.File;
-    if (file.Size > DesignFiles.MaxBytes)
-    {
-      _import.Refuse(L["The file is larger than {0} MB.", DesignFiles.MaxBytes / (1024 * 1024)]);
-      return;
-    }
-    string text;
-    try
-    {
-      using var reader = new StreamReader(file.OpenReadStream(DesignFiles.MaxBytes));
-      text = await reader.ReadToEndAsync();
-    }
-    catch (IOException e)
+    StoredDesignFile? file;
+    try { file = await DesignFileStore.PickAsync(Dialogs, L["Choose a design file"]); }
+    catch (ModuleDialogException e)
     {
       _import.Refuse(e.Message);
       return;
     }
-    await _import.LoadAsync(text);
+    if (file is null) return;
+    _file = file;
+    _reading = true;
+    StateHasChanged();
+    try
+    {
+      var read = await DesignFileStore.ReadAsync(HttpClients.CreateClient(HttpClientNames.WebApi), file);
+      if (read.Text is null) _import.Refuse(read.Refused ?? L["This is not a design file."]);
+      else
+      {
+        _reading = false;
+        await _import.LoadAsync(read.Text);
+      }
+    }
+    catch (HttpRequestException e)
+    {
+      _import.Refuse(e.Message);
+    }
+    finally { _reading = false; }
   }
 
   private async Task ApplyAsync()

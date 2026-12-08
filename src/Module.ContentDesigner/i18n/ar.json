@@ -866,5 +866,19 @@
   "A block inside another is laid out with it: it has no place or style of its own on the page.": "الكتلة التي داخل أخرى تُنسَّق معها، وليس لها موضع أو نمط خاص بها في الصفحة.",
   "Show HTML code": "عرض شيفرة HTML",
   "Show formatted": "عرض النص المنسّق",
-  "HTML code (read only)": "شيفرة HTML (للقراءة فقط)"
+  "HTML code (read only)": "شيفرة HTML (للقراءة فقط)",
+  "Choose a file in Files…": "اختر ملفًا من الملفات…",
+  "Choose another file…": "اختر ملفًا آخر…",
+  "Design files are kept in Files. Files is not available to you here, so nothing can be imported.": "تُحفظ ملفات التصميم في الملفات، والملفات غير متاحة لك هنا، فلا يمكن استيراد شيء.",
+  "Reading the file from Files…": "جارٍ قراءة الملف من الملفات…",
+  "Choose a design file": "اختر ملف تصميم",
+  "Save the design file": "حفظ ملف التصميم",
+  "Saved in Files: {0}": "حُفظ في الملفات: {0}",
+  "Design files are saved in Files, which is not available to you here.": "تُحفظ ملفات التصميم في الملفات، وهي غير متاحة لك هنا.",
+  "Design files are chosen in Files, which is not available to you here.": "تُختار ملفات التصميم من الملفات، وهي غير متاحة لك هنا.",
+  "This is not a file in Files.": "هذا ليس ملفًا في الملفات.",
+  "You may not read this file in Files.": "لا يحق لك قراءة هذا الملف في الملفات.",
+  "The file is no longer in Files.": "لم يعد الملف موجودًا في الملفات.",
+  "The file was withdrawn in Files.": "سُحب الملف في الملفات.",
+  "Files could not give the file ({0}).": "تعذّر على الملفات تقديم الملف ({0})."
 }

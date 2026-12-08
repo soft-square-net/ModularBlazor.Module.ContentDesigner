@@ -458,6 +458,8 @@ select.cd-pg__input option { background: var(--mud-palette-surface); color: var(
 .cd-import__table .cd-list__note { display: block; }
 .cd-import__table tr.is-warning td:nth-child(3) { font-weight: 600; }
 .cd-import__go { justify-content: flex-end; }
+.cd-import__file { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cd-import__name { font-weight: 600; overflow-wrap: anywhere; }
 
 /* A rich text block on the canvas (HtmlBlockView): its value formatted, an icon button at the inline end for its HTML
    code (read only). Theme tokens only, so it follows dark mode; logical properties, so it follows RTL. */
