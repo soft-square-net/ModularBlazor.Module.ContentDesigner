@@ -220,3 +220,16 @@ internal static class Problems
     public static ProblemHttpResult UnknownView(string view) =>
         TypedResults.Problem($"'{view}' is not a view (mobile, tablet, desktop, amp).", statusCode: StatusCodes.Status400BadRequest);
 }
+
+/// <summary>POST /designs/migrate-page-colors: the one-time move of raw page colors to theme tokens.</summary>
+public sealed class MigratePageColors : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
+        app.MapPost("/designs/migrate-page-colors", HandleAsync)
+            .RequirePermission(ContentDesignerPermissions.Publish)
+            .WithName("ContentDesigner_MigratePageColors")
+            .WithSummary("The one-time migration of raw page colors (color, color-dark) to theme tokens: each color becomes the nearest theme foreground, each dark-mode color is dropped; post designs (draft and published) and document templates; idempotent. dryRun=true only reports what would move.");
+
+    private static async Task<Results<Ok<PageColorMigrationReport>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct, bool dryRun = false) =>
+        (await sender.Send(new MigratePageColorsCommand(dryRun), ct)).ToOkResult();
+}

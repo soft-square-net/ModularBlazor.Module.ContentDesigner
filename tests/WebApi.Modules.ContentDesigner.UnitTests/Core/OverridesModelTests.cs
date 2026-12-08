@@ -5,7 +5,7 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.UnitTests.Core;
 
 /// <summary>
 /// SEO rollout wave 7a in the design model: a placement's overrides (the canvas toolbar), per view: its tokens may set the
-/// page-only weight and custom colors, and its nodes override single nodes of the content's display.
+/// page-only weight (colors are theme tokens only), and its nodes override single nodes of the content's display.
 /// </summary>
 public class OverridesModelTests
 {
@@ -14,14 +14,15 @@ public class OverridesModelTests
     private static Dictionary<string, string> T(params (string Token, string Value)[] tokens) => tokens.ToDictionary(t => t.Token, t => t.Value);
 
     [Fact]
-    public void A_placement_takes_weight_and_custom_colors_beside_the_shared_tokens()
+    public void A_placement_takes_weight_beside_the_shared_tokens_and_no_raw_color()
     {
-        var view = View(new("content:x", "a", Tokens: T(("tone", "muted"), ("weight", "bold"), ("color", "#1a73e8"), ("color-dark", "#8ab4f8")))).Checked("v");
+        var view = View(new("content:x", "a", Tokens: T(("tone", "muted"), ("weight", "bold"), ("foreground", "primary")))).Checked("v");
 
-        view.AllPlacements.Single().Tokens!.Count.ShouldBe(4);
+        view.AllPlacements.Single().Tokens!.Count.ShouldBe(3);
         Should.Throw<DomainException>(() => View(new("content:x", "a", Tokens: T(("weight", "heavy")))).Checked("v")).Message.ShouldContain("weight");
-        Should.Throw<DomainException>(() => View(new("content:x", "a", Tokens: T(("color", "red")))).Checked("v")).Message.ShouldContain("not a color");
-        Should.Throw<DomainException>(() => View(new("content:x", "a", Tokens: T(("color", "#1A73E8")))).Checked("v")); // lowercase only
+        Should.Throw<DomainException>(() => View(new("content:x", "a", Tokens: T(("color", "#1a73e8")))).Checked("v")).Message.ShouldContain("theme tokens only");
+        Should.Throw<DomainException>(() => View(new("content:x", "a", Nodes: [new NodeOverride("caption", T(("color-dark", "#8ab4f8")))])).Checked("v"))
+            .Message.ShouldContain("theme tokens only");
         Should.Throw<DomainException>(() => View(new("content:x", "a", Tokens: T(("typeface", "serif")))).Checked("v")).Message.ShouldContain("not a style token");
     }
 
@@ -32,7 +33,7 @@ public class OverridesModelTests
             ("fontSize", "4xl"), ("rows", "12"), ("columns", "9")))).Checked("v");
 
         view.AllPlacements.Single().Tokens!.Count.ShouldBe(6);
-        // Theme colors only: a raw color is a custom color (the "color" token), never a foreground.
+        // Theme colors only: never a raw color.
         Should.Throw<DomainException>(() => View(new("content:x", "a", Tokens: T(("foreground", "#1a73e8")))).Checked("v")).Message.ShouldContain("foreground");
         Should.Throw<DomainException>(() => View(new("content:x", "a", Tokens: T(("font", "comic-sans")))).Checked("v"));
         Should.Throw<DomainException>(() => View(new("content:x", "a", Tokens: T(("fontSize", "5xl")))).Checked("v"));
@@ -86,23 +87,6 @@ public class OverridesModelTests
         JsonSerializer.Deserialize<ViewDesign>("""{"regions":[{"id":"a","kind":"Section"}],"placements":[{"part":"content:x","regionId":"a"}]}""",
             new JsonSerializerOptions(JsonSerializerDefaults.Web))!.AllPlacements.Single().AllNodes.ShouldBeEmpty();
     }
-
-    [Theory]
-    [InlineData("#000000", "#ffffff", 21.0)]
-    [InlineData("#ffffff", "#ffffff", 1.0)]
-    [InlineData("#777", "#ffffff", 4.48)]
-    public void Contrast_is_WCAG_s_ratio(string a, string b, double ratio) =>
-        OverrideTokens.Contrast(a, b).ShouldBe(ratio, 0.01);
-
-    [Fact]
-    public void A_custom_color_hard_to_read_is_named_with_its_background()
-    {
-        OverrideTokens.HardToRead(T(("color", "#ffff00"))).ShouldContain(h => h.Token == "color" && h.Background == OverrideTokens.LightBackground);
-        // Without a dark color the light one is checked on the dark page too.
-        OverrideTokens.HardToRead(T(("color", "#202020"))).ShouldContain(h => h.Token == "color" && h.Background == OverrideTokens.DarkBackground);
-        OverrideTokens.HardToRead(T(("color", "#202020"), ("color-dark", "#e0e0e0"))).ShouldBeEmpty();
-        OverrideTokens.HardToRead(T(("tone", "muted"))).ShouldBeEmpty();
-    }
 }
 
 /// <summary>The design checks and a placement's overrides.</summary>
@@ -127,26 +111,11 @@ public class OverrideRulesTests
     }
 
     [Fact]
-    public void Weight_and_colors_are_not_checked_against_the_field_s_styles()
+    public void Weight_is_not_checked_against_the_field_s_styles()
     {
-        var problems = CheckWith(p => p with { Tokens = new Dictionary<string, string> { ["weight"] = "bold", ["color"] = "#1a1a1a", ["color-dark"] = "#f0f0f0" } });
+        var problems = CheckWith(p => p with { Tokens = new Dictionary<string, string> { ["weight"] = "bold" } });
 
         problems.ShouldNotContain(p => p.Code == DesignRules.Codes.Token);
         problems.HasErrors().ShouldBeFalse();
-    }
-
-    [Fact]
-    public void A_hard_to_read_color_warns_on_the_block_or_the_node()
-    {
-        var problems = CheckWith(p => p with
-        {
-            Tokens = new Dictionary<string, string> { ["color"] = "#ffff00", ["color-dark"] = "#ffff00" },
-            Nodes = [new NodeOverride("caption", new Dictionary<string, string> { ["color"] = "#eeeeee", ["color-dark"] = "#eeeeee" })]
-        });
-
-        var contrast = problems.Where(p => p.Code == DesignRules.Codes.Contrast).ToList();
-        contrast.ShouldAllBe(p => p.Severity == ProblemSeverity.Warning);
-        contrast.ShouldContain(p => p.Path.EndsWith("/tokens/color", StringComparison.Ordinal) && !p.Path.Contains("/nodes/"));
-        contrast.ShouldContain(p => p.Path.Contains("/nodes/0/tokens/color", StringComparison.Ordinal));
     }
 }

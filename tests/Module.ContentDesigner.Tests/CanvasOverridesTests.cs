@@ -48,16 +48,17 @@ public class CanvasOverridesTests
     [Fact]
     public void All_views_sets_it_in_every_view_with_a_design_of_its_own()
     {
-        var views = DesignEditor.SetOverride(Sample(), Views.Tablet, new OverrideTarget(Image), "color", "#1a73e8", allViews: true);
+        var views = DesignEditor.SetOverride(Sample(), Views.Tablet, new OverrideTarget(Image), "foreground", "accent", allViews: true);
 
-        foreach (var view in Views.All) In(views, view).Tokens!["color"].ShouldBe("#1a73e8");
+        foreach (var view in Views.All) In(views, view).Tokens!["foreground"].ShouldBe("accent");
         views.Tablet.Inherits.ShouldBeTrue(); // it follows Mobile, which has it
     }
 
     [Fact]
     public void Values_are_checked_and_a_node_never_takes_a_level()
     {
-        Should.Throw<EditException>(() => DesignEditor.SetOverride(Sample(), Views.Mobile, new OverrideTarget(Image), "color", "blue"));
+        Should.Throw<EditException>(() => DesignEditor.SetOverride(Sample(), Views.Mobile, new OverrideTarget(Image), "foreground", "blue"));
+        Should.Throw<EditException>(() => DesignEditor.SetOverride(Sample(), Views.Mobile, new OverrideTarget(Image), "color", "#1a73e8")); // theme tokens only
         Should.Throw<EditException>(() => DesignEditor.SetOverride(Sample(), Views.Mobile, new OverrideTarget(Image), "weight", "black"));
         Should.Throw<EditException>(() => DesignEditor.SetOverride(Sample(), Views.Mobile, new OverrideTarget(Image, "title"), "level", "h3"));
         Should.Throw<EditException>(() => DesignEditor.SetOverride(Sample(), Views.Mobile, new OverrideTarget("prop:headline", "x"), "tone", "muted"));
@@ -130,19 +131,19 @@ public class CanvasOverridesTests
     }
 
     [Fact]
-    public void Weight_colors_and_hidden_nodes_are_a_stylesheet_for_the_view_shown()
+    public void Weight_theme_colors_and_hidden_nodes_are_a_stylesheet_for_the_view_shown()
     {
         var design = new DView([new DRegion(Body, "Section")],
         [
             new DPlacement(Image, Body, Tokens: new Dictionary<string, string> { ["weight"] = "bold" },
-                Nodes: [new DNode("caption", new Dictionary<string, string> { ["color"] = "#1a73e8", ["color-dark"] = "#8ab4f8" }), new DNode("credit", Hidden: true)])
+                Nodes: [new DNode("caption", new Dictionary<string, string> { ["foreground"] = "accent" }), new DNode("credit", Hidden: true)])
         ]);
 
         var css = CanvasOverrides.Css(design, showHidden: false);
 
         css.ShouldContain(".cd-canvas [data-block-id=\"content:img\"]:not([data-cd-value]) { font-weight: 700; }");
-        css.ShouldContain("[data-block-id=\"content:img\"] [data-df-id=\"caption\"] { color: #1a73e8; }");
-        css.ShouldContain("[data-theme=\"dark\"] .cd-canvas [data-block-id=\"content:img\"] [data-df-id=\"caption\"] { color: #8ab4f8; }");
+        css.ShouldContain("[data-block-id=\"content:img\"] [data-df-id=\"caption\"] { color: var(--mb-color-accent); }");
+        css.ShouldNotContain("#"); // no raw color: the dark theme follows the palette's variables
         css.ShouldContain("[data-df-id=\"credit\"] { display: none !important; }");
         CanvasOverrides.Css(design, showHidden: true).ShouldContain("[data-df-id=\"credit\"] { opacity: .35");
     }
@@ -153,13 +154,6 @@ public class CanvasOverridesTests
         var design = new DView([new DRegion(Body, "Section")], [new DPlacement(Image, Body, Nodes: [new DNode("x\"]</style><script>", Hidden: true)])]);
 
         CanvasOverrides.Css(design, false).ShouldNotContain("</style>");
-    }
-
-    [Fact]
-    public void Contrast_warns_like_the_server_check()
-    {
-        ColorContrast.HardToRead(new Dictionary<string, string> { ["color"] = "#ffff00" }).ShouldContain(h => h.Background == ColorContrast.LightBackground);
-        ColorContrast.HardToRead(new Dictionary<string, string> { ["color"] = "#202020", ["color-dark"] = "#e0e0e0" }).ShouldBeEmpty();
     }
 
     // ───────────── "Save to display draft" ─────────────
@@ -176,7 +170,7 @@ public class CanvasOverridesTests
     public void One_look_in_every_view_goes_into_every_tree_and_what_a_display_cant_hold_stays()
     {
         var placement = new DPlacement(Image, Body, Tokens: new Dictionary<string, string> { ["spacing"] = "lg", ["weight"] = "bold", ["level"] = "h3" },
-            Nodes: [new DNode("caption", new Dictionary<string, string> { ["tone"] = "muted", ["color"] = "#333333" }), new DNode("credit", Hidden: true)]);
+            Nodes: [new DNode("caption", new Dictionary<string, string> { ["tone"] = "muted", ["weight"] = "bold" }), new DNode("credit", Hidden: true)]);
 
         var result = DisplayPromotion.Promote(Trees(), Same(placement));
 
@@ -185,7 +179,7 @@ public class CanvasOverridesTests
         tree["children"]!.AsArray().Count.ShouldBe(1); // the credit left the tree
         tree["children"]![0]!["tokens"]!["tone"]!.GetValue<string>().ShouldBe("muted");
         result.Trees.ContainsKey("mobile").ShouldBeFalse();
-        result.Kept.Select(k => (k.Node, k.Token)).Distinct().ShouldBe([(null, "weight"), (null, "level"), ("caption", "color")], ignoreOrder: true);
+        result.Kept.Select(k => (k.Node, k.Token)).Distinct().ShouldBe([(null, "weight"), (null, "level"), ("caption", "weight")], ignoreOrder: true);
         var moved = result.Moved[Views.Mobile];
         moved.Tokens.ShouldBe(["spacing"]);
         moved.NodeTokens["caption"].ShouldBe(["tone"]);

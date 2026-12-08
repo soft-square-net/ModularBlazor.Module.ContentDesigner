@@ -45,6 +45,7 @@ public sealed class ContentDesignerRoutes : ICarterModule
         Designs.Kinds.Map(designs);
         Designs.Units.Map(designs);
         Designs.Rights.Map(designs);
+        Designs.MigratePageColors.Map(designs);
         Formats.Suggest.Map(designs);
 
         var templates = app.MapGroup("").WithTags("Templates").AddEndpointFilter<ContentDesignerProblemsFilter>();

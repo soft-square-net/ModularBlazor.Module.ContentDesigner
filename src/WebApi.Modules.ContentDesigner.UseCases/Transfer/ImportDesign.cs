@@ -382,10 +382,10 @@ public sealed class DesignImporter(
                     Left($"{p.Part} · {display}", Texts.T("The display is not here; the content shows through its default one."));
                     display = null;
                 }
-                var tokens = Known(p.Tokens, (t, v) => OverrideTokens.IsKnown(t, v), t => Style($"{p.Part} · {t}"));
+                var tokens = Known(PageColors.Upgrade(p.Tokens), (t, v) => OverrideTokens.IsKnown(t, v), t => Style($"{p.Part} · {t}"));
                 var nodes = part.Kind != PartKind.Content ? null : p.Nodes?.Where(n => n is not null && NodeOverride.IsNodeId(n.Node))
                     .GroupBy(n => n.Node).Select(g => g.First())
-                    .Select(n => n with { Tokens = Known(n.Tokens, (t, v) => OverrideTokens.IsKnown(t, v, node: true), t => Style($"{p.Part} · {n.Node} · {t}")) })
+                    .Select(n => n with { Tokens = Known(PageColors.Upgrade(n.Tokens), (t, v) => OverrideTokens.IsKnown(t, v, node: true), t => Style($"{p.Part} · {n.Node} · {t}")) })
                     .ToList();
                 placements.Add((new Placement(part.ToString(), p.RegionId, p.Order, p.Hidden, StyleTokens.IsSpan(p.Span) ? p.Span : null,
                     tokens, null, display, nodes, part.Kind == PartKind.Block ? p.Block : null), part.Kind == PartKind.Content && p.BlockTemplate is { } key && usable.Contains(key) ? key : null));

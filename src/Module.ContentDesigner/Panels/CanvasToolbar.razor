@@ -2,9 +2,9 @@
   The canvas toolbar (SEO rollout wave 7a): a small floating bar above the selected item (below it near the canvas's
   top edge; wwwroot/js/module.js places it), like a WYSIWYG editor's. It acts on the selection as a whole or on the one
   node inside its display the pointer picked (the chip says which; × goes back to the block), and sets the placement's
-  overrides in the current view, or in every view with "All views": tone and color (a theme tone, or a custom color
-  with an optional dark-mode one; a hard-to-read color warns), the theme's text color and background (DynamicFields v2
-  typed style: a swatch, the select and "…" for the platform's color picker), weight, size, alignment, width, spacing and "hide in this
+  overrides in the current view, or in every view with "All views": the tone, the theme's text color and background
+  (DynamicFields v2 typed style: a swatch, the select and "…" for the platform's color picker; colors are theme tokens
+  only, never a raw color), weight, size, alignment, width, spacing and "hide in this
   view", which a title, lead image, byline or date never offers (SEO). "Clear" takes the target's overrides off; "⋯" opens
   Properties. Words selected in a rich text value add bold, italic and link: those edit the content's value, through
   Content, at once; a content without a placement (one in the body, or nested in another) offers only those. The buttons keep the canvas's text selection (mousedown does not take the focus).
@@ -28,28 +28,15 @@
 
     @if (styled)
     {
-    @* Tone and color *@
-    <select class="cd-ctb__select" title="@L["Tone and color"]" aria-label="@L["Tone and color"]" disabled="@locked"
-            value="@(tokens.ContainsKey(Tokens.Color) ? Custom : tokens.GetValueOrDefault("tone") ?? "")" @onchange="e => ToneAsync(e.Value as string)">
+    @* Tone *@
+    <select class="cd-ctb__select" title="@L["Tone"]" aria-label="@L["Tone"]" disabled="@locked"
+            value="@(tokens.GetValueOrDefault("tone") ?? "")" @onchange="SetTone">
       <option value="">@L["(default)"]</option>
       @foreach (var tone in Session.OverrideValues(target, "tone"))
       {
         <option value="@tone">@StudioText.Token(tone)</option>
       }
-      <option value="@Custom">@L["Custom color…"]</option>
     </select>
-    @if (tokens.GetValueOrDefault(Tokens.Color) is { } color)
-    {
-      <input type="color" class="cd-ctb__color" value="@color" title="@L["Color"]" aria-label="@L["Color"]" disabled="@locked"
-             @onchange="e => Set(Tokens.Color, (e.Value as string)?.ToLowerInvariant())" />
-      <input type="color" class="cd-ctb__color" value="@(tokens.GetValueOrDefault(Tokens.ColorDark) ?? color)" disabled="@locked"
-             title="@L["Color in dark mode"]" aria-label="@L["Color in dark mode"]" @onchange="e => Set(Tokens.ColorDark, (e.Value as string)?.ToLowerInvariant())" />
-      @foreach (var (token, _, background, ratio) in Contrast(tokens))
-      {
-        <span class="cd-ctb__warn" role="status"
-              title="@L["Hard to read on {0}: contrast {1}:1 (at least 4.5:1).", background, ratio.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)]">⚠</span>
-      }
-    }
 
     @* Theme colors (DynamicFields v2 typed style): text color and background, with the platform's color picker. *@
     @foreach (var token in new[] { "foreground", "background" })
@@ -142,8 +129,6 @@
 @code {
   [Parameter, EditorRequired] public StudioSession? Session { get; set; }
 
-  private const string Custom = "#custom";
-
   private static (string Value, string Glyph, string Name)[] Aligns =>
     [("start", "⇤", L["Align to the start"]), ("center", "↔", L["Center"]), ("end", "⇥", L["Align to the end"])];
 
@@ -152,22 +137,7 @@
 
   private void Set(string token, string? value) => Session?.SetOverride(token, value);
 
-  private Task ToneAsync(string? value)
-  {
-    if (Session is null) return Task.CompletedTask;
-    if (value == Custom)
-    {
-      Session.SetOverride(Tokens.Color, "#1a73e8");
-      return Task.CompletedTask;
-    }
-    Session.SetOverride(Tokens.Color, null);
-    Session.SetOverride(Tokens.ColorDark, null);
-    Session.SetOverride("tone", string.IsNullOrEmpty(value) ? null : value);
-    return Task.CompletedTask;
-  }
-
-  private static IEnumerable<(string Token, string Color, string Background, double Ratio)> Contrast(IReadOnlyDictionary<string, string> tokens) =>
-    ColorContrast.HardToRead(tokens);
+  private void SetTone(ChangeEventArgs e) => Set("tone", e.Value as string is { Length: > 0 } tone ? tone : null);
 
   private async Task LinkAsync()
   {

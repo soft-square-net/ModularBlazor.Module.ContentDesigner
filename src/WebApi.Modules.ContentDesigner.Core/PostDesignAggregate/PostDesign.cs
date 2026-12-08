@@ -122,7 +122,7 @@ public sealed class PostDesign : AggregateRoot<int>, ITenantOwned
     {
         if (revision.PostDesignId != Id || revision.PostId != PostId) throw new DomainException("The revision is of another design.");
         Baseline();
-        Draft = revision.Views.Checked();
+        Draft = PageColors.Migrate(revision.Views).Views.Checked(); // a revision from before 2026-12-08 may hold raw colors
         Touch(by, now);
         Record(DesignRevisionKinds.Restored, by, now, restoredFrom: revision.Number);
     }
@@ -194,6 +194,31 @@ public sealed class PostDesign : AggregateRoot<int>, ITenantOwned
         if (Published is null) throw new DomainException("The design is not published.");
         Published = null;
         Touch(by, now);
+    }
+
+    /// <summary>
+    /// Maps the raw page colors of the draft and the published design to theme tokens (<see cref="PageColors"/>). The
+    /// draft records a revision as a save does; the published design keeps its version (what it shows is the same
+    /// arrangement, now in theme colors). Returns what moved, the draft's first, then the published one's.
+    /// </summary>
+    public (IReadOnlyList<ColorMove> Draft, IReadOnlyList<ColorMove> Published) MigrateColors(string by, DateTimeOffset now)
+    {
+        var (draft, draftMoves) = PageColors.Migrate(Draft);
+        IReadOnlyList<ColorMove> publishedMoves = [];
+        if (draftMoves.Count == 0 && (Published is null || !PageColors.Holds(Published.Views))) return ([], []);
+        Baseline();
+        if (Published is { } published && PageColors.Holds(published.Views))
+        {
+            (var views, publishedMoves) = PageColors.Migrate(published.Views);
+            Published = published with { Views = views.Checked() };
+        }
+        if (draftMoves.Count > 0)
+        {
+            Draft = draft.Checked();
+            Record(DesignRevisionKinds.Saved, by, now);
+        }
+        Touch(by, now);
+        return (draftMoves, publishedMoves);
     }
 
     private void Record(string kind, string by, DateTimeOffset now, int? publishedVersion = null, int? restoredFrom = null, int? templateId = null) =>
