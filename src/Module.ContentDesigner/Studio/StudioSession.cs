@@ -370,6 +370,16 @@ public sealed partial class StudioSession
         Notify();
     }
 
+    /// <summary>
+    /// The language the post opens in: the user's UI language, so an Arabic UI reads the post in Arabic, right to left.
+    /// Only before the post is read (<see cref="OpenAsync"/>); without it the server falls back to English. The culture
+    /// box changes it afterwards.
+    /// </summary>
+    public void StartIn(string? culture)
+    {
+        if (Workspace is null && Culture is null && !string.IsNullOrWhiteSpace(culture)) Culture = culture.Trim();
+    }
+
     /// <summary>Reads the post in another language (its translation overlay, when Content serves one).</summary>
     public async Task SetCultureAsync(string? culture)
     {
