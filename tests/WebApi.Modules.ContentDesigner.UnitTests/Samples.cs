@@ -58,6 +58,28 @@ public static class Samples
         new("datePublished", "Published", "DateTime", true, false, "datePublished")
     ], []);
 
+    /// <summary>
+    /// DynamicFields' starter post.news (v2) as its version reads: every post's values in its order, the main image optional,
+    /// plus the news ones (dateline, free to read) and the SEO values, none of which is required.
+    /// </summary>
+    public static FieldVersionInfo NewsKind { get; } = new("post.news", 2, "NewsArticle",
+    [
+        new("headline", "Headline", "Text", true, false, "headline"),
+        new("description", "Summary", "Text", true, false, "description"),
+        new("image", "Main image", "Asset", false, false, "image"),
+        new("imageAlt", "Main image alternative text", "Text", false, false, null),
+        new("author", "Author", "Text", true, false, "author"),
+        new("staffAuthors", "Staff authors", "User", false, true, null),
+        new("datePublished", "Published", "DateTime", true, false, "datePublished"),
+        new("dateModified", "Modified", "DateTime", false, false, "dateModified"),
+        new("section", "Section", "Term", false, false, "articleSection"),
+        new("keywords", "Keywords", "Keyword", false, true, "keywords"),
+        new("about", "About", "Text", false, false, "about"),
+        new("dateline", "Dateline", "Text", false, false, "dateline"),
+        new("isAccessibleForFree", "Free to read", "Boolean", false, false, "isAccessibleForFree"),
+        new("seoTitle", "Search title", "Text", false, false, null)
+    ], []);
+
     public static FieldVersionInfo Block(string key) => key switch
     {
         "block.heading" => new(key, 1, "WebPageElement", [new("text", "Heading", "Text", true, false, "headline")],

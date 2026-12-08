@@ -24,6 +24,34 @@ public class DesignRulesTests
     [Fact]
     public void TheSampleDesignHasNoErrors() => Check(Samples.Design()).HasErrors().ShouldBeFalse();
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheStarterOfAKindShowsItsRequiredValuesInEveryView(bool news)
+    {
+        var kind = news ? Samples.NewsKind : Samples.Kind;
+        IReadOnlyList<KindValue> values = [.. kind.Values.Select(v => new KindValue(v.Key, v.Required, v.SchemaProperty))];
+        var context = Context() with { KindValues = values };
+
+        // The plain starter (headline and body) leaves the other required values out: bug C of the 2026-12-08 check.
+        Check(DesignViews.Starter, context).ShouldContain(p => p.Code == DesignRules.Codes.RequiredHidden && p.View == ViewKind.Mobile);
+
+        var starter = DesignViews.StarterFor(values);
+        Check(starter, context).Where(p => p.Severity == ProblemSeverity.Error).ShouldBeEmpty();
+        // The headline first, then the required values and the main image in the kind's order (optional values stay out), then the body.
+        starter.Mobile.AllPlacements.Select(p => p.Part)
+            .ShouldBe(["prop:headline", "prop:description", "prop:image", "prop:author", "prop:datePublished", "body"]);
+        starter.Amp.InheritsFrom.ShouldBe(ViewKind.Mobile);
+    }
+
+    [Fact]
+    public void TheStarterPutsTheHeadlineFirstWhereverTheKindHasIt()
+    {
+        var starter = ViewDesign.StarterFor([new("datePublished", true, "datePublished"), new("subtitle", false), new("headline", true, "headline")]);
+        starter.AllPlacements.Select(p => (p.Part, p.Order)).ShouldBe([("prop:headline", 0), ("prop:datePublished", 1), ("body", 2)]);
+        ViewDesign.StarterFor([]).AllPlacements.Select(p => p.Part).ShouldBe(["prop:headline", "body"]);
+    }
+
     [Fact]
     public void ADesignOnAnOlderKindVersionIsFlagged() =>
         DesignRules.Check(Samples.Design(), 2, Context(kindVersion: 3)).ShouldContain(p => p.Code == DesignRules.Codes.KindDrift && p.Severity == ProblemSeverity.Warning);

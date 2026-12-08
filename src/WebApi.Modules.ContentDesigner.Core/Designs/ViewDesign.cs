@@ -121,6 +121,29 @@ public sealed record ViewDesign(
         [new Region("main", RegionKind.Section, Tokens: new Dictionary<string, string> { ["layout"] = "standard" })],
         [new Placement("prop:headline", "main", 0), new Placement(PartRef.BodyText, "main", 1)]);
 
+    /// <summary>
+    /// The starter for a kind with these root values: one section with the headline, then every other value the kind
+    /// requires and its main image (schema.org <c>image</c>), in the kind's order, then every content. The design checks
+    /// want each required value shown in each view, so a new design passes them as it is. Without the kind's values
+    /// (DynamicFields did not answer) it is <see cref="Starter"/>.
+    /// </summary>
+    public static ViewDesign StarterFor(IReadOnlyList<KindValue> values)
+    {
+        if (values.Count == 0) return Starter;
+        var parts = values
+            .Where(v => v.Key == HeadlineKey || v.Required || v.SchemaProperty == ImageProperty)
+            .Select(v => v.Key)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(key => key == HeadlineKey ? 0 : 1) // stable: the rest keep the kind's order
+            .Select(PartRef.Prop)
+            .Append(PartRef.Body)
+            .Select((part, order) => new Placement(part.ToString(), "main", order));
+        return new([.. Starter.AllRegions], [.. parts]);
+    }
+
+    private const string HeadlineKey = "headline";
+    private const string ImageProperty = "image";
+
     public static ViewDesign Inherit(ViewKind from) => new(InheritsFrom: from);
 
     /// <summary>

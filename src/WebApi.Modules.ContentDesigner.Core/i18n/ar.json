@@ -35,6 +35,7 @@
   "This post has no '{0}' values: it was made from a title and a body only. Open it in Contents Management and fill in the values of its kind.": "ليست لهذا المنشور قيم «{0}»: أُنشئ من عنوان ونص فقط. افتحه في إدارة المحتويات واملأ قيم نوعه.",
   "DynamicFields built no JSON-LD for the post.": "لم تبنِ وحدة DynamicFields أي JSON-LD للمنشور.",
   "The JSON-LD has no '{0}'; search engines need it.": "لا يوجد «{0}» في JSON-LD، ومحركات البحث تحتاج إليه.",
+  "The JSON-LD has no '{0}'; search results show the post without it. The SEO policy says whether a post needs one.": "لا يوجد «{0}» في JSON-LD، فيظهر المنشور في نتائج البحث من دونه. سياسة تحسين محركات البحث هي التي تحدد إن كان المنشور يحتاج إليه.",
   "The AMP page's CSS is {0:N0} of {1:N0} bytes ({2} %).": "حجم CSS في صفحة AMP هو {0:N0} من {1:N0} بايت ({2} %).",
   "Post {0} has a design already.": "للمنشور {0} تصميم أصلاً.",
   "Template {0} is for '{1}', the post is a '{2}'.": "القالب {0} مخصص للنوع «{1}»، والمنشور من النوع «{2}».",

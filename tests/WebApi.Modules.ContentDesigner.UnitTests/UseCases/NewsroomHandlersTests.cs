@@ -149,7 +149,7 @@ public class NewsroomHandlersTests
         var rights = Bench.Rights(access, _content);
         var templates = Substitute.For<IReadRepository<DocumentTemplate>>();
 
-        (await new OpenDesignHandler(_designs, templates, _content, access, rights, _clock).Handle(new OpenDesignCommand(7), Ct))
+        (await new OpenDesignHandler(_designs, templates, _content, Bench.Fields(), access, rights, _clock).Handle(new OpenDesignCommand(7), Ct))
             .Status.ShouldBe(ResultStatus.Forbidden);
 
         _designs.FirstOrDefaultAsync(Arg.Any<ISpecification<PostDesign>>(), Arg.Any<CancellationToken>()).Returns(Design());
