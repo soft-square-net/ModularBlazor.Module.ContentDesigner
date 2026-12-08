@@ -1,7 +1,6 @@
 @inherits StudioPanelBase
 @inject IHttpClientFactory HttpClients
 @inject MudTailRuntime MudTail
-@inject IJSRuntime JS
 @using System.Globalization
 @using Microsoft.AspNetCore.Components.Authorization
 
@@ -187,9 +186,6 @@
 </div>
 
 @code {
-  /// <summary>How often the pane asks again while the page is visible.</summary>
-  private static readonly TimeSpan Every = TimeSpan.FromSeconds(10);
-
   [CascadingParameter] private Task<AuthenticationState>? Authentication { get; set; }
 
   private ElementReference _host;
@@ -201,6 +197,7 @@
   private IJSObjectReference? _window;
   private string? _windowRun;
   private long _event;
+  private long _workflow;
   private bool _rendered;
   private bool _reading;
   private bool _again;
@@ -229,11 +226,14 @@
 
   protected override void OnSessionAttached() => _ = InvokeAsync(FollowAsync);
 
-  /// <summary>The post's change feed moved: the workflow may have too.</summary>
+  /// <summary>
+  /// The post's change feed moved, or the workflow was pushed (NewsRoom, Elsa, a reconnect or the studio's one safety read,
+  /// see <see cref="StudioSession.WorkflowVersion"/>): the pane reads the workflow again. It has no timer of its own.
+  /// </summary>
   protected override void OnSessionChanged()
   {
-    if (Session is null || Session.LastEvent == _event) return;
-    _event = Session.LastEvent;
+    if (Session is null || (Session.LastEvent == _event && Session.WorkflowVersion == _workflow)) return;
+    (_event, _workflow) = (Session.LastEvent, Session.WorkflowVersion);
     if (_rendered) _ = RefreshAsync();
   }
 
@@ -245,7 +245,7 @@
     if (postId == _postId || _closed) return;
     _postId = postId;
     (_snapshot, _failed, _viewer) = (null, null, null);
-    _event = Session?.LastEvent ?? 0;
+    (_event, _workflow) = (Session?.LastEvent ?? 0, Session?.WorkflowVersion ?? 0);
     await CloseDiagramAsync();
     StateHasChanged();
     if (_rendered) await RefreshAsync();
@@ -255,26 +255,7 @@
   {
     if (!firstRender) return;
     _rendered = true;
-    // Before the first await: the dock may remove the pane while it still reads, which disposes the token's source.
-    _ = PollAsync(_closing.Token);
     await RefreshAsync();
-  }
-
-  private async Task PollAsync(CancellationToken ct)
-  {
-    using var timer = new PeriodicTimer(Every);
-    try
-    {
-      while (await timer.WaitForNextTickAsync(ct))
-        if (!await HiddenAsync()) await InvokeAsync(RefreshAsync);
-    }
-    catch (OperationCanceledException) { }
-  }
-
-  private async Task<bool> HiddenAsync()
-  {
-    try { return await JS.GetValueAsync<bool>("document.hidden"); }
-    catch (JSException) { return false; }
   }
 
   /// <summary>One read at a time: a call made while one runs makes it read once more.</summary>

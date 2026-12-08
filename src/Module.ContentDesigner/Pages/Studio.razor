@@ -249,9 +249,6 @@
   // Explorer, no Templates pane
   private const string LayoutKey = "contentdesigner.studio.layout.v3";
 
-  /// <summary>How often the studio asks for the caller's rights: a shift's rights end and return without a reload.</summary>
-  private static readonly TimeSpan RightsEvery = TimeSpan.FromSeconds(15);
-
   [Parameter] public int PostId { get; set; }
 
   [CascadingParameter] private Task<AuthenticationState>? Authentication { get; set; }
@@ -310,17 +307,6 @@
     return user.FindFirst("sub")?.Value ?? user.Identity?.Name;
   }
 
-  private async Task WatchRightsAsync(StudioSession session, CancellationToken ct)
-  {
-    using var timer = new PeriodicTimer(RightsEvery);
-    try
-    {
-      while (await timer.WaitForNextTickAsync(ct))
-        if (session.Rights is not null && !await HiddenAsync()) await session.VerifyRightsAsync(ct);
-    }
-    catch (OperationCanceledException) { }
-  }
-
   protected override async Task OnParametersSetAsync()
   {
     if (_openedFor == PostId) return;
@@ -366,8 +352,10 @@
       var ct = _poll.Token;
       reload.Revoked += _ => InvokeAsync(() => session.SuspendAsync(ct));
       session.RightsReturned += () => _ = reload.RejoinAsync();
+      // Rights and workflow are pushed on the post's topic (and read again on a reconnect and by the one safety read):
+      // the reload's timer is the studio's only one.
+      reload.Nudged += _ => InvokeAsync(() => session.RefreshPushedAsync(ct));
       _ = _reload.RunAsync(ct);
-      _ = WatchRightsAsync(session, ct);
       await _reload.StartAsync(ct);
     }
   }
