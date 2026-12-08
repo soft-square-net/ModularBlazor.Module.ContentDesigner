@@ -65,7 +65,7 @@ public sealed class PageRenderer(IServiceProvider services, ILoggerFactory logge
         foreach (var component in AmpChecker.Extensions.Keys.Where(c => body.Contains("<" + c, StringComparison.Ordinal)))
             html.Append(AmpChecker.ExtensionScript(component));
         html.Append(Boilerplate);
-        html.Append("<style amp-custom>").Append(AmpStyles.Css).Append("</style>");
+        html.Append("<style amp-custom>").Append(AmpStyles.For(settings.Theme)).Append("</style>");
         html.Append("</head><body>").Append(body).Append("</body></html>");
         var text = html.ToString();
         return new RenderedPage(text, true, AmpChecker.CustomCssBytes(text), AmpChecker.Check(text));

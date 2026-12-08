@@ -135,6 +135,12 @@ public sealed record RenderSettings
         "/_content/soft.square.net.UI.MudTail/css/packs/editorial.min.css"
     ];
 
+    /// <summary>
+    /// The tenant's brand (the branding core module's colors and font): the AMP page, which has no theme stylesheet, uses
+    /// it instead of MudTail's default palette (<see cref="soft.square.net.ContentDesigner.Rendering.Amp.AmpStyles.For"/>). Null: the default palette.
+    /// </summary>
+    public RenderTheme? Theme { get; init; }
+
     /// <summary>The URL of an asset the document does not describe; <c>{id}</c> is the asset id.</summary>
     public string AssetUrlTemplate { get; init; } = "/api/storage/items/{id}/content";
 
@@ -149,4 +155,28 @@ public sealed record RenderSettings
         ?? (known is not null && known.TryGetValue(id, out var asset)
             ? asset
             : new RenderAsset(AssetUrlTemplate.Replace("{id}", Uri.EscapeDataString(id), StringComparison.Ordinal)));
+}
+
+/// <summary>
+/// A tenant's brand as a page without the theme's stylesheet (AMP) needs it: <see cref="Primary"/> and
+/// <see cref="Secondary"/> (<c>#rrggbb</c>, MudTail's <c>--mud-palette-primary</c> and <c>--mud-palette-secondary</c>) and
+/// <see cref="Font"/> (a CSS font-family list, the body's and headings' font). Null fields keep the default.
+/// </summary>
+public sealed record RenderTheme(string? Primary = null, string? Secondary = null, string? Font = null)
+{
+    private static readonly System.Text.RegularExpressions.Regex Hex = new("^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})$");
+
+    // Letters, digits, spaces, commas, quotes, dots, dashes and underscores: a font-family list, never anything that
+    // could end a rule or the style element.
+    private static readonly System.Text.RegularExpressions.Regex Family = new(@"^[\p{L}\p{N} ,'""._-]{1,200}$");
+
+    /// <summary>The brand with every value a stylesheet can't safely take left out; null when nothing is left.</summary>
+    public RenderTheme? Safe()
+    {
+        var safe = new RenderTheme(
+            Primary is { } p && Hex.IsMatch(p) ? p.ToLowerInvariant() : null,
+            Secondary is { } s && Hex.IsMatch(s) ? s.ToLowerInvariant() : null,
+            Font is { } f && Family.IsMatch(f.Trim()) ? f.Trim() : null);
+        return safe is { Primary: null, Secondary: null, Font: null } ? null : safe;
+    }
 }

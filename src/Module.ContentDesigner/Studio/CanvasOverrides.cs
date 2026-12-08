@@ -9,12 +9,12 @@ namespace soft.square.net.Module.ContentDesigner.Studio;
 /// How the canvas shows a placement's overrides (SEO rollout wave 7a), in the order the design gives: the display → its
 /// device tree → the placement's overrides for the view.
 /// <list type="bullet">
-/// <item>A node's shared tokens (tone, size, align, width, spacing) go into the display's nodes before it renders
+/// <item>A node's shared tokens (tone, size, weight, align, width, spacing) go into the display's nodes before it renders
 /// (<see cref="Apply"/>), so DynamicFields writes them as the editorial pack's <c>data-mb-*</c> attributes like a
 /// display's own.</item>
-/// <item>What the pack has no attribute for (weight) and hiding a node are a small stylesheet for the
-/// view being shown (<see cref="Css"/>): a hidden node shows dimmed while "show hidden" is on, like a hidden block. Theme
-/// colors (foreground, background) are written there too, as the palette's variables.</item>
+/// <item>Hiding a node is a small stylesheet for the view being shown (<see cref="Css"/>): a hidden node shows dimmed
+/// while "show hidden" is on, like a hidden block. Weight and the theme colors (foreground, background, as the palette's
+/// variables) are written there too, so the canvas shows them whatever version of the stylesheet it has.</item>
 /// </list>
 /// </summary>
 public static class CanvasOverrides
@@ -23,7 +23,7 @@ public static class CanvasOverrides
     public static ResolvedDisplay Apply(ResolvedDisplay display, DPlacement? placement)
     {
         var nodes = placement?.AllNodes.Where(n => n.Tokens is { Count: > 0 })
-            .ToDictionary(n => n.Node, n => n.Tokens!.Where(t => !Tokens.PageOnly.Contains(t.Key)).ToList(), StringComparer.Ordinal);
+            .ToDictionary(n => n.Node, n => n.Tokens!.ToList(), StringComparer.Ordinal);
         if (nodes is null || nodes.Values.All(t => t.Count == 0)) return display;
         DisplayNode? Map(DisplayNode? node)
         {

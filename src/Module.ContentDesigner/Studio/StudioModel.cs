@@ -143,11 +143,8 @@ public static class Tokens
 
     public const string Weight = "weight";
 
-    /// <summary>The weights an override may set (not in the shared vocabulary yet: the page alone styles it).</summary>
-    public static IReadOnlyList<string> Weights { get; } = ["normal", "bold"];
-
-    /// <summary>Tokens only a page's overrides hold: a display's tree can't (DynamicFields refuses them).</summary>
-    public static IReadOnlySet<string> PageOnly { get; } = new HashSet<string>(StringComparer.Ordinal) { Weight };
+    /// <summary>The weights (<c>normal</c>, <c>bold</c>): a shared token since 2026-12-08, so a display's tree holds it too.</summary>
+    public static IReadOnlyList<string> Weights => Values[Weight];
 
     /// <summary>The tokens the toolbar sets on a node of a display: the shared ones a node takes, and the page's own.</summary>
     public static IReadOnlyList<string> ForNode { get; } = ["tone", "foreground", "background", "size", "fontSize", "font", "align", "width", "spacing"];
@@ -155,7 +152,7 @@ public static class Tokens
     /// <summary>Whether an override may set the token to the value; inside a display (<paramref name="node"/>) never <c>level</c>.</summary>
     public static bool IsOverride(string token, string value, bool node = false) =>
         !(node && token == "level")
-        && (IsKnown(token, value) || (token == Weight && Weights.Contains(value)));
+        && IsKnown(token, value);
 }
 
 /// <summary>JSON between the generated client's types and the studio's.</summary>

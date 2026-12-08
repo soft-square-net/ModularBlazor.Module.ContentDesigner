@@ -120,7 +120,7 @@ public static class DesignRules
                     var content = contents[part.Key];
                     if (context.FieldStyles.TryGetValue(content.FieldKey, out var styles))
                         foreach (var (token, value) in placement.Tokens ?? StyleTokens.Empty)
-                            if (!OverrideTokens.PageOnly.Contains(token) && (!styles.TryGetValue(token, out var allowed) || !allowed.Contains(value)))
+                            if (!OverrideTokens.AnyField.Contains(token) && (!styles.TryGetValue(token, out var allowed) || !allowed.Contains(value)))
                                 problems.Add(new(view, ProblemSeverity.Error, Codes.Token, $"{at}/tokens/{token}",
                                     styles.ContainsKey(token)
                                         ? Texts.T("'{0}' allows {1} {2}, not '{3}'.", content.FieldKey, token, string.Join(", ", styles[token]), value)

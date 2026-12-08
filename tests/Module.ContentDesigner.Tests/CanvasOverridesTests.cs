@@ -116,7 +116,7 @@ public class CanvasOverridesTests
     }));
 
     [Fact]
-    public void A_node_s_shared_tokens_go_into_the_display_and_the_page_only_ones_do_not()
+    public void A_node_s_shared_tokens_go_into_the_display_weight_too()
     {
         var placement = new DPlacement(Image, Body, Nodes: [new DNode("credit", new Dictionary<string, string> { ["tone"] = "accent", ["weight"] = "bold" })]);
 
@@ -124,7 +124,7 @@ public class CanvasOverridesTests
 
         var credit = shown.Trees.Default.Nodes![1];
         credit.Tokens!["tone"].GetString().ShouldBe("accent");
-        credit.Tokens.ContainsKey("weight").ShouldBeFalse();
+        credit.Tokens["weight"].GetString().ShouldBe("bold"); // a shared token since 2026-12-08
         shown.Trees.Default.Nodes[0].Tokens.ShouldBeNull();
         var plain = Display();
         CanvasOverrides.Apply(plain, new DPlacement(Image, Body)).ShouldBeSameAs(plain); // nothing to apply: the display as it is
@@ -179,10 +179,12 @@ public class CanvasOverridesTests
         tree["children"]!.AsArray().Count.ShouldBe(1); // the credit left the tree
         tree["children"]![0]!["tokens"]!["tone"]!.GetValue<string>().ShouldBe("muted");
         result.Trees.ContainsKey("mobile").ShouldBeFalse();
-        result.Kept.Select(k => (k.Node, k.Token)).Distinct().ShouldBe([(null, "weight"), (null, "level"), ("caption", "weight")], ignoreOrder: true);
+        tree["tokens"]!["weight"]!.GetValue<string>().ShouldBe("bold"); // weight is a shared token: it moves
+        tree["children"]![0]!["tokens"]!["weight"]!.GetValue<string>().ShouldBe("bold");
+        result.Kept.Select(k => (k.Node, k.Token)).Distinct().ShouldBe([(null, "level")]);
         var moved = result.Moved[Views.Mobile];
-        moved.Tokens.ShouldBe(["spacing"]);
-        moved.NodeTokens["caption"].ShouldBe(["tone"]);
+        moved.Tokens.ShouldBe(["spacing", "weight"], ignoreOrder: true);
+        moved.NodeTokens["caption"].ShouldBe(["tone", "weight"], ignoreOrder: true);
         moved.Hidden.ShouldBe(["credit"]);
         Trees()["default"]!["children"]!.AsArray().Count.ShouldBe(2); // the input is not changed
     }
@@ -214,7 +216,7 @@ public class CanvasOverridesTests
     }
 
     [Fact]
-    public void Moved_overrides_come_off_the_designs_and_kept_ones_stay()
+    public void Moved_overrides_come_off_the_designs_weight_too()
     {
         var views = DesignEditor.SetOverride(Sample(), Views.Mobile, new OverrideTarget(Image, "caption"), "tone", "muted");
         views = DesignEditor.SetOverride(views, Views.Mobile, new OverrideTarget(Image, "caption"), "weight", "bold");
@@ -224,8 +226,9 @@ public class CanvasOverridesTests
         var result = DisplayPromotion.Promote(Trees(), v => In(views, v), v => DesignEditor.SourceOf(views, v));
         var after = DesignEditor.RemoveMoved(views, Image, result.Moved);
 
+        result.Kept.ShouldBeEmpty();
         foreach (var view in Views.All)
-            In(after, view).NodeOf("caption")!.Tokens.ShouldBe(new Dictionary<string, string> { ["weight"] = "bold" });
+            (In(after, view).NodeOf("caption")?.Tokens ?? new Dictionary<string, string>()).ShouldBeEmpty();
     }
 
     [Fact]
@@ -395,9 +398,10 @@ public class CanvasOverridesTests
         var saved = drafts.Saved.ShouldHaveSingleItem();
         saved.Version.ShouldBe(3);
         saved.Trees["default"]!["children"]![0]!["tokens"]!["tone"]!.GetValue<string>().ShouldBe("muted");
+        saved.Trees["default"]!["children"]![0]!["tokens"]!["weight"]!.GetValue<string>().ShouldBe("bold"); // weight moves too
         var placement = DesignEditor.FindPlacement(session.Current!, Part)!;
-        placement.NodeOf("caption")!.Tokens.ShouldBe(new Dictionary<string, string> { ["weight"] = "bold" });
-        toasts.ShouldContain(t => t.Contains("stay on this page"));
+        (placement.NodeOf("caption")?.Tokens ?? new Dictionary<string, string>()).ShouldBeEmpty();
+        toasts.ShouldNotContain(t => t.Contains("stay on this page"));
         session.CanUndo.ShouldBeTrue(); // taking them off is a design edit
     }
 

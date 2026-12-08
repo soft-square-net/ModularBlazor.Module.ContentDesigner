@@ -47,7 +47,8 @@ read). Regions and placements carry editorial **tokens** (width, align, spacing,
 layout) and a span, an order and a hidden flag. A content's placement may name a DynamicFields **display** of its field
 (`display`: `card`, `list-item`, ...; none: the field's `default`) and override single **nodes** of that display in the
 view (`nodes`: `[{ node, tokens?, hidden? }]`, by the node's id; see [The canvas toolbar](#the-canvas-toolbar-and-overrides)).
-A placement's tokens may also set `weight` (`normal`, `bold`), which only a page sets. Colors are theme tokens only
+`weight` (`normal`, `bold`) is a shared token since 2026-12-08 (a display holds it too); a page may set it on any block,
+whatever its field's styles allow. Colors are theme tokens only
 (`tone`, `foreground`, `background`): the raw `color` and `color-dark` a page once set are gone, and
 `POST /designs/migrate-page-colors` (`?dryRun=true` first) maps stored ones to the nearest theme `foreground`, with a
 report of what moved. A view may inherit another instead (Tablet, Desktop and AMP inherit Mobile in the starter). Mobile,
@@ -310,7 +311,10 @@ The responsive page merges Mobile, Tablet and Desktop into one tree. Tokens beco
 `-md` (Tablet) and `-lg` (Desktop) variants where those views differ, plus `data-mb-order-*`, `data-mb-span-*` and
 `data-mb-hidden-*`; regions carry `data-mb-region` (their kind) and `data-mb-region-id`. MudTail's editorial
 stylesheet styles them. The AMP page is the AMP view alone, with the boilerplate, the runtime, the extension script of
-each component it uses and a generated base-only stylesheet in `<style amp-custom>` (under 75,000 bytes).
+each component it uses and a generated base-only stylesheet in `<style amp-custom>` (under 75,000 bytes). That
+stylesheet follows the tenant's brand (the branding core module's `GET /api/branding`, kept 5 minutes): its primary and
+secondary colors replace MudTail's default palette wherever the theme takes them (with a readable contrast color) and its
+font is the body's and the headings'; without a brand, or when the module can't be reached, the default palette.
 
 The render routes cache each page in memory per tenant, post, culture and AMP or web, for
 `ContentDesigner:RenderCacheMinutes`. A new publish of the post or of its design, and a change of the title, the
@@ -620,11 +624,13 @@ SEO rollout wave 7a. The display is the shared design; a placement **overrides**
   color…"); swatches and samples are `aria-hidden` and options read the name and the token; theme palettes set contrast;
   layouts use logical properties, so they mirror in Arabic. See DynamicFields' `docs/typed-style.md`.
 - **Order applied**: the display → its device tree → the placement's overrides for the view. On the canvas, node tokens
-  go into the display before it renders; weight, colors and hidden nodes are a stylesheet for the view shown.
+  go into the display before it renders; hidden nodes are a stylesheet for the view shown (weight and colors too, so the
+  canvas shows them whatever version of MudTail's stylesheet it has).
 - **Save to display draft** (Properties, Display): the overrides of every view showing that display move into the
   display's draft in DynamicFields (as the user; `dynamicfields.displays`), so every page gets them once it is published.
   The same overrides in every view go into every tree the display has; views that differ each get a device tree of their
-  own. Weight, a block's `level` and nodes a tree doesn't have stay on the page (the toast says how many).
+  own. A block's `level` and nodes a tree doesn't have stay on the page (the toast says how many); weight moves like the
+  other shared tokens.
   Taking the moved ones off the placement is a design edit (undo, save). A field whose display is still the library's
   starter gets a new display of that key.
 - **Edit display** (Properties, Display): the display itself, not the page. Structure shows the tree the current view
