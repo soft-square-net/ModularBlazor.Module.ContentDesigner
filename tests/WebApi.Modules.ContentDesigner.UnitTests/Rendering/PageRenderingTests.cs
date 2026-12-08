@@ -60,14 +60,50 @@ public class PageRenderingTests
     }
 
     [Fact]
-    public async Task TextIsEncodedAndParagraphsSplit()
+    public async Task PlainTextParagraphsSplitAndKeepTheirFormatting()
     {
         var html = await Canonical();
-        html.ShouldNotContain("<b>was</b>");
-        html.ShouldContain("&lt;b&gt;was&lt;/b&gt;");
-        html.ShouldContain("Doors opened at nine.");
+        html.ShouldContain("<p>Doors opened at nine.</p>");
+        html.ShouldContain("<p>The crowd <b>was</b> large.</p>");
         html.ShouldContain("The main stage");
         html.ShouldContain("Photo: Ali");
+    }
+
+    // The rich-text editor's markup (#17): formatted on the page, sanitized, never shown as tags.
+    private const string EditorMarkup =
+        "<h1 onclick=\"x()\">Overview</h1><p>The crowd <strong>was</strong> <em>large</em>, " +
+        "<a href=\"https://news.example/more\">more</a> <a href=\"javascript:alert(1)\">here</a>.</p>" +
+        "<ul><li>One</li></ul><blockquote><p>Quote</p></blockquote><script>alert(2)</script><img src=x onerror=alert(3)>";
+
+    private static soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Ports.ContentPost WithParagraph(string text)
+    {
+        var document = System.Text.Json.Nodes.JsonNode.Parse(Samples.DocumentJson)!;
+        document["children"]![1]!["content"]!["text"] = text;
+        return Samples.Post() with { Document = System.Text.Json.JsonSerializer.SerializeToElement(document) };
+    }
+
+    [Fact]
+    public async Task EditorMarkupIsRenderedSanitized()
+    {
+        var html = (await Bench.Workbench().RenderDraftAsync(Samples.Design(), WithParagraph(EditorMarkup), amp: false, null,
+            TestContext.Current.CancellationToken)).Html;
+        html.ShouldContain("<h2>Overview</h2>");
+        html.ShouldContain("<p>The crowd <strong>was</strong> <em>large</em>, <a href=\"https://news.example/more\" rel=\"noopener\">more</a> <a>here</a>.</p>");
+        html.ShouldContain("<ul><li>One</li></ul><blockquote><p>Quote</p></blockquote>");
+        html.ShouldNotContain("&lt;p&gt;");
+        html.ShouldNotContain("onclick");
+        html.ShouldNotContain("alert(");
+        html.ShouldNotContain("onerror");
+    }
+
+    [Fact]
+    public async Task EditorMarkupKeepsTheAmpPageValid()
+    {
+        var page = await Bench.Workbench().RenderDraftAsync(Samples.Design(), WithParagraph(EditorMarkup), amp: true, null,
+            TestContext.Current.CancellationToken);
+        page.AmpIssues.ShouldBeEmpty(string.Join("; ", page.AmpIssues.Select(i => i.Message)));
+        page.Html.ShouldContain("<strong>was</strong>");
+        page.Html.ShouldNotContain("alert(");
     }
 
     [Fact]
