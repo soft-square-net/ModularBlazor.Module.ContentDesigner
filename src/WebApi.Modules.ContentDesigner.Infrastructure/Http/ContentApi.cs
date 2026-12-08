@@ -83,7 +83,8 @@ public sealed class ContentApi(Gateway gateway) : IContentApi
 
     private sealed record ReferencedListWire(List<ReferencedItemWire>? Items);
 
-    private sealed record ReferencedItemWire(string? PublicId, string? Title, string? Summary, string? Path, ListImageWire? LeadImage);
+    private sealed record ReferencedItemWire(string? PublicId, string? Title, string? Summary, string? Path, ListImageWire? LeadImage,
+        string? PostKind = null);
 
     private sealed record ListImageWire(string? Url, int Width, int Height);
 
@@ -113,7 +114,8 @@ public sealed class ContentApi(Gateway gateway) : IContentApi
             catch (ExternalApiException) { continue; } // its headline from the lookup, without an address
             if (list?.Items?.FirstOrDefault(i => i.PublicId == publicId) is { Path.Length: > 0 } listed)
                 result[item.Key] = new ReferencedPost(listed.Title is { Length: > 0 } title ? title : item.Text, listed.Path, listed.Summary,
-                    listed.LeadImage is { Url.Length: > 0, Width: > 0, Height: > 0 } image ? new ReferencedImage(image.Url, image.Width, image.Height) : null);
+                    listed.LeadImage is { Url.Length: > 0, Width: > 0, Height: > 0 } image ? new ReferencedImage(image.Url, image.Width, image.Height) : null,
+                    Kind: listed.PostKind is { Length: > 0 } kind ? kind : null);
         }
         return result;
     }

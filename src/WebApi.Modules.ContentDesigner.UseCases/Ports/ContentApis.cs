@@ -170,9 +170,12 @@ public sealed record PublicPosts(IReadOnlyList<PublicPost> Items, bool Amp = fal
 /// <summary>
 /// A post a Reference value names (DynamicFields' post references), as readers get it now: its headline, its address on
 /// the site (null when it is not live, or not listed in the language asked), summary and lead image. <see cref="Live"/>
-/// false: it was published once and is not any more.
+/// false: it was published once and is not any more. <see cref="Kind"/>: its post kind (the root field key, as Content
+/// lists it; null when not listed); <see cref="Type"/>: that kind's schema.org type (NewsArticle, ...), null when unknown,
+/// so the page's head and JSON-LD fall back to CreativeWork.
 /// </summary>
-public sealed record ReferencedPost(string Title, string? Path = null, string? Summary = null, ReferencedImage? Image = null, bool Live = true);
+public sealed record ReferencedPost(string Title, string? Path = null, string? Summary = null, ReferencedImage? Image = null, bool Live = true,
+    string? Kind = null, string? Type = null);
 
 /// <summary>A referenced post's lead image: a rendition's address and its size (AMP needs one).</summary>
 public sealed record ReferencedImage(string Url, int Width, int Height);
@@ -252,8 +255,12 @@ public interface IContentApi
     Task SetPostRootAsync(int postId, int version, int fieldVersion, JsonElement content, JsonElement style, CancellationToken ct);
 }
 
+/// <summary>
+/// A value of a published field version. <see cref="Relation"/>: a Reference value's relation as DynamicFields names it
+/// (Mentions, Citation, IsPartOf; null: Mentions, or another kind).
+/// </summary>
 public sealed record FieldValueInfo(string Key, string Label, string Kind, bool Required, bool Multiple, string? SchemaProperty,
-    FieldValueForm? Form = null);
+    FieldValueForm? Form = null, string? Relation = null);
 
 /// <summary>
 /// What a form needs to edit a value (DynamicFields' property): its help, limits, a Choice's options, the files an Asset

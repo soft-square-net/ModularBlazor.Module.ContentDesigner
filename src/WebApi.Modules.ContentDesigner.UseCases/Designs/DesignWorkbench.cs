@@ -390,12 +390,37 @@ public sealed class DesignWorkbench(
     {
         var ids = ReferenceIds(document, postFields);
         if (ids.Count == 0 || posts is null) return new Dictionary<string, ReferencedPost>();
-        try { return await posts.ReferencedPostsAsync(ids, language, ct); }
+        IReadOnlyDictionary<string, ReferencedPost> found;
+        try { found = await posts.ReferencedPostsAsync(ids, language, ct); }
         catch (Exception e) when (e is ExternalApiException or HttpRequestException or System.Text.Json.JsonException
                                       || (e is TaskCanceledException && !ct.IsCancellationRequested))
         {
             return new Dictionary<string, ReferencedPost>();
         }
+        return await TypedAsync(found, ct);
+    }
+
+    /// <summary>
+    /// The referenced posts with their kind's schema.org type (DynamicFields' post kinds), so the page's head and JSON-LD
+    /// say NewsArticle rather than CreativeWork. A post whose kind is unknown, or a DynamicFields that cannot answer, keeps
+    /// no type.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<string, ReferencedPost>> TypedAsync(IReadOnlyDictionary<string, ReferencedPost> found, CancellationToken ct)
+    {
+        if (!found.Values.Any(p => p is { Kind.Length: > 0, Type: null })) return found;
+        IReadOnlyList<PostKindInfo> kinds;
+        try { kinds = await fields.ListPostKindsAsync(ct); }
+        catch (Exception e) when (e is ExternalApiException or HttpRequestException or System.Text.Json.JsonException
+                                      || (e is TaskCanceledException && !ct.IsCancellationRequested))
+        {
+            return found;
+        }
+        var types = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var kind in kinds)
+            if (kind.SchemaType is { Length: > 0 } type) types.TryAdd(PostKindKeys.Normalize(kind.Key), type);
+        return found.ToDictionary(p => p.Key, p => p.Value is { Kind.Length: > 0, Type: null } post
+                && types.TryGetValue(PostKindKeys.Normalize(post.Kind), out var type) ? post with { Type = type } : p.Value,
+            StringComparer.Ordinal);
     }
 
     /// <summary>The most embeds whose oEmbed text a page asks DynamicFields for; the rest show the provider's name.</summary>
@@ -466,7 +491,7 @@ public sealed class DesignWorkbench(
     /// <summary>The referenced posts for the page's head (<c>RenderSources.Posts</c>: JSON-LD under each field's relation).</summary>
     public IReadOnlyDictionary<string, RenderPost>? HeadPosts(IReadOnlyDictionary<string, ReferencedPost>? referenced) =>
         referenced is not { Count: > 0 } ? null : referenced.ToDictionary(p => p.Key, p => new RenderPost(p.Value.Title,
-            p.Value.Live ? PostUrl(p.Value) : null, p.Value.Summary, Live: p.Value.Live), StringComparer.Ordinal);
+            p.Value.Live ? PostUrl(p.Value) : null, p.Value.Summary, Type: p.Value.Type, Live: p.Value.Live), StringComparer.Ordinal);
 
     /// <summary>DynamicFields' JSON-LD of the tree, with the referenced posts when the document names any.</summary>
     private Task<JsonLdResult?> JsonLdAsync(JsonNode tree, string? url, string? language, IReadOnlyDictionary<string, RenderAsset> assets,
@@ -558,7 +583,7 @@ public sealed class DesignWorkbench(
             : null;
 
     private static IReadOnlyDictionary<string, RenderValue>? Values(PostFields postFields) =>
-        postFields.Kind?.Values.ToDictionary(v => v.Key, v => new RenderValue(v.Kind, v.Label, v.Multiple), StringComparer.Ordinal);
+        postFields.Kind?.Values.ToDictionary(v => v.Key, v => new RenderValue(v.Kind, v.Label, v.Multiple, v.Relation), StringComparer.Ordinal);
 
     /// <summary>The design in the renderer's terms: each view resolved, block templates loaded.</summary>
     public async Task<RenderDesign> RenderDesignAsync(DesignViews views, CancellationToken ct)

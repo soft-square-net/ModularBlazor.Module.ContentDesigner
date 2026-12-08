@@ -21,7 +21,10 @@ public sealed class FieldsApi(Gateway gateway, IMemoryCache cache, ITenantContex
 
     private sealed record PropertyWire(string Key, string? Label, JsonElement Kind, bool Required, bool Multiple, string? SchemaProperty,
         string? HelpText = null, int? MaxLength = null, decimal? Minimum = null, decimal? Maximum = null, List<string>? Options = null,
-        List<string>? Accept = null, JsonElement? Lookup = null);
+        List<string>? Accept = null, JsonElement? Lookup = null, ReferenceWire? Reference = null);
+
+    /// <summary>A Reference value's targets (DynamicFields' <c>ReferenceTarget</c>); its relation as a name or a number.</summary>
+    private sealed record ReferenceWire(List<string>? PostKinds, JsonElement Relation);
 
     private sealed record StyleWire(string Key, List<string>? Values, bool Responsive);
 
@@ -67,7 +70,7 @@ public sealed class FieldsApi(Gateway gateway, IMemoryCache cache, ITenantContex
         var info = new FieldVersionInfo(field.Key, field.Version, field.SchemaType ?? "",
             [.. (field.Properties ?? []).Select(p => new FieldValueInfo(p.Key, p.Label ?? p.Key, Kind(p.Kind), p.Required, p.Multiple, p.SchemaProperty,
                 new FieldValueForm(p.HelpText, p.MaxLength, p.Minimum, p.Maximum, p.Options, p.Accept,
-                    p.Lookup is { ValueKind: JsonValueKind.Object } lookup ? lookup.Clone() : null)))],
+                    p.Lookup is { ValueKind: JsonValueKind.Object } lookup ? lookup.Clone() : null), Relation(p.Reference)))],
             [.. (field.Style ?? []).Select(s => new FieldStyleInfo(s.Key, s.Values ?? [], s.Responsive))],
             string.IsNullOrWhiteSpace(field.Title) ? null : field.Title,
             string.IsNullOrWhiteSpace(field.EditorDialog) ? null : field.EditorDialog.Trim());
@@ -135,7 +138,7 @@ public sealed class FieldsApi(Gateway gateway, IMemoryCache cache, ITenantContex
             url,
             language,
             // DynamicFields 1.0.0-preview.6: the posts Reference values name, each under its field's relation.
-            references = references is { Count: > 0 } ? references.ToDictionary(r => r.Key, r => new Df.JsonLdReference(r.Value.Path, r.Value.Title)) : null
+            references = references is { Count: > 0 } ? references.ToDictionary(r => r.Key, r => new Df.JsonLdReference(r.Value.Path, r.Value.Title, r.Value.Type)) : null
         };
         using var response = await gateway.SendAsync(Service, HttpMethod.Post, "/api/dynamicfields/content/jsonld", body, ct);
         // An anonymous caller may not read DynamicFields, and a kind may have no published version: no JSON-LD then.
@@ -144,6 +147,14 @@ public sealed class FieldsApi(Gateway gateway, IMemoryCache cache, ITenantContex
         var wire = await response.Content.ReadFromJsonAsync<Df.JsonLdReport>(Gateway.Json, ct);
         return wire is null ? null : new JsonLdResult(wire.JsonLd.GetRawText(), [.. (wire.Skipped ?? []).Select(i => new ContentIssue(i.Path, i.Message, Code: i.Code, Args: i.Args))]);
     }
+
+    /// <summary>A Reference value's relation, written as its name (Mentions, Citation, IsPartOf) or its number; null when it has none.</summary>
+    private static string? Relation(ReferenceWire? reference) => reference?.Relation.ValueKind switch
+    {
+        JsonValueKind.String => reference.Relation.GetString() is { Length: > 0 } name ? name : null,
+        JsonValueKind.Number when reference.Relation.TryGetInt32(out var n) => n switch { 1 => "Citation", 2 => "IsPartOf", _ => "Mentions" },
+        _ => null
+    };
 
     /// <summary>A property kind, written as its name (Text, Asset, ...) or its number.</summary>
     private static string Kind(JsonElement kind) => kind.ValueKind switch

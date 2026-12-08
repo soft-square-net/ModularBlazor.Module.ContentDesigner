@@ -77,4 +77,18 @@ public class FieldsIssueTests
         var issue = issues.ShouldNotBeNull().ShouldHaveSingleItem();
         (issue.Message, issue.Code, issue.Args).ShouldBe(("Needed.", (string?)null, (IReadOnlyDictionary<string, string>?)null));
     }
+
+    [Fact]
+    public async Task AReferenceValueKeepsItsRelationWrittenAsANameOrANumber()
+    {
+        var field = await Api(new Fields("""
+            {"field":{"key":"post.news","version":3,"schemaType":"NewsArticle","properties":[
+              {"key":"related","kind":"Reference","required":false,"multiple":true,"reference":{"postKinds":["post.news"],"relation":"IsPartOf"}},
+              {"key":"sources","kind":14,"required":false,"multiple":true,"reference":{"relation":1}},
+              {"key":"seeAlso","kind":"Reference","required":false,"multiple":true},
+              {"key":"headline","kind":"Text","required":true,"multiple":false}]}}
+            """)).GetFieldVersionAsync("post.news", 3, Ct);
+
+        field.ShouldNotBeNull().Values.Select(v => v.Relation).ShouldBe(["IsPartOf", "Citation", null, null]);
+    }
 }

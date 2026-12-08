@@ -4955,6 +4955,12 @@
           "multiple": {
             "type": "boolean",
             "default": false
+          },
+          "relation": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

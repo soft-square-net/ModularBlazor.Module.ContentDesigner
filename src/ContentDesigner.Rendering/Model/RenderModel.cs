@@ -69,8 +69,11 @@ public sealed record RenderBlock(
 /// <summary>A file the post shows: its public URL and, when known, its size (AMP needs one) and type.</summary>
 public sealed record RenderAsset(string Url, int? Width = null, int? Height = null, string? EncodingFormat = null);
 
-/// <summary>What the renderer knows of a root value: its DynamicFields kind (Text, Asset, Date, ...) and label.</summary>
-public sealed record RenderValue(string Kind, string? Label = null, bool Multiple = false);
+/// <summary>
+/// What the renderer knows of a root value: its DynamicFields kind (Text, Asset, Date, ...) and label, and a Reference
+/// value's relation (Mentions, Citation, IsPartOf; null: Mentions).
+/// </summary>
+public sealed record RenderValue(string Kind, string? Label = null, bool Multiple = false, string? Relation = null);
 
 /// <summary>
 /// A Keywords concept or a Taxonomies term a value names by id: its name in the page's language and, when the site has

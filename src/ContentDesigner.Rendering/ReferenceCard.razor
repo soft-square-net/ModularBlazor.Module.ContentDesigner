@@ -1,10 +1,12 @@
 @namespace soft.square.net.ContentDesigner.Rendering
 @using soft.square.net.ContentDesigner.Rendering.Model
+@using soft.square.net.DynamicFields.Rendering.Model
 @*
   One Reference value (a post a post-reference field names) as a card, the same markup DynamicFields' displays give it:
   the post's lead image, its headline linked to its page and its summary, as readers get the post now (the document's
   Posts). A post the page knows nothing of shows the headline it was picked with; one that is not live any more
-  (data-df-gone) shows its headline without a link. Colours come from the theme only: the web page's palette variables,
+  (data-df-gone) shows its headline without a link. data-df-relation names the field's relation in schema.org terms
+  (mentions, citation, isPartOf), as DynamicFields' card does. Colours come from the theme only: the web page's palette variables,
   the AMP page's AmpStyles.
 *@
 @{
@@ -12,7 +14,7 @@
     var title = post?.Title ?? Picked;
     var link = post is { Live: true, Url: { Length: > 0 } url } ? url : null;
 }
-<article data-df-card="" data-df-role="reference" data-df-gone="@(post is { Live: false } ? "" : null)" style="@(Page.Amp ? null : CardLook)">
+<article data-df-card="" data-df-role="reference" data-df-relation="@(new RenderReference(Relation: Relation).SchemaName)" data-df-gone="@(post is { Live: false } ? "" : null)" style="@(Page.Amp ? null : CardLook)">
     @if (post?.Image is { Width: > 0, Height: > 0 } image)
     {
         if (Page.Amp)
@@ -49,6 +51,9 @@
     [Parameter, EditorRequired] public string Picked { get; set; } = "";
 
     [Parameter, EditorRequired] public PageModel Page { get; set; } = default!;
+
+    /// <summary>The field's relation as DynamicFields names it (Mentions, Citation, IsPartOf); null: mentions.</summary>
+    [Parameter] public string? Relation { get; set; }
 
     /// <summary>The longest summary a card shows, as DynamicFields' cards.</summary>
     public const int MaxSummary = 240;

@@ -19,10 +19,11 @@
     var references = References.Of(Page.Document.Root, Node.Key);
     if (references.Count > 0)
     {
+        var relation = Page.Document.Values?.GetValueOrDefault(Node.Key)?.Relation;
         <div @attributes="Node.Attributes">
             @foreach (var (key, picked) in references)
             {
-                <ReferenceCard Key="@key" Picked="@picked" Page="Page" />
+                <ReferenceCard Key="@key" Picked="@picked" Page="Page" Relation="@relation" />
             }
         </div>
     }
