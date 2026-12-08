@@ -1,0 +1,55 @@
+@using System.Net.Http.Json
+@using soft.square.net.DynamicFields.Rendering.Embeds
+@using soft.square.net.DynamicFields.Rendering.Host
+@inject IHttpClientFactory HttpClients
+@*
+  block.embed on the studio canvas: a preview card (DynamicFields' EmbedMarkup.Card), never the provider's frame or
+  script, whatever the view (web or AMP). The title, author and thumbnail come from DynamicFields' GET /embeds/preview
+  (oEmbed fetched and cached on the server, plain text only); without an answer the card names the provider and the
+  address. An address no provider has shows as text, marked.
+*@
+@{
+  var url = Context.Text("url");
+  var match = url is null ? null : EmbedProviders.Match(url, anyIframe: true);
+}
+@if (match is not null)
+{
+  <figure @attributes="Context.Attributes" data-df-embed="" data-df-embed-card="" data-df-provider="@match.Provider.Key">
+    @((MarkupString)EmbedMarkup.Card(match, _facts, Context.Document.Culture))
+    @if (Context.Text("caption") is { Length: > 0 } caption)
+    {
+      <figcaption>@caption</figcaption>
+    }
+  </figure>
+}
+else
+{
+  <p @attributes="Context.Attributes" data-df-embed-link="" data-cd-embed-unknown="">@(url ?? "")</p>
+}
+
+@code {
+  [Parameter, EditorRequired] public BlockContext Context { get; set; } = default!;
+
+  private RenderEmbed? _facts;
+  private string? _asked;
+
+  private sealed record PreviewWire(string? Title, string? AuthorName, string? ThumbnailUrl);
+
+  protected override async Task OnParametersSetAsync()
+  {
+    var url = Context.Text("url")?.Trim();
+    if (url == _asked) return;
+    _asked = url;
+    _facts = null;
+    if (url is not { Length: > 0 } || EmbedProviders.Match(url, anyIframe: true) is null) return;
+    try
+    {
+      var http = HttpClients.CreateClient(HttpClientNames.WebApi);
+      if (await http.GetFromJsonAsync<PreviewWire>("api/dynamicfields/embeds/preview?url=" + Uri.EscapeDataString(url)) is { } preview
+          && _asked == url)
+        _facts = new RenderEmbed(preview.Title, preview.AuthorName, preview.ThumbnailUrl);
+    }
+    catch (Exception e) when (e is HttpRequestException or System.Text.Json.JsonException or TaskCanceledException or NotSupportedException
+                                  or InvalidOperationException) { }
+  }
+}

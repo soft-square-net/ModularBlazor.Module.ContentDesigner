@@ -56,7 +56,12 @@ public sealed class PageRenderer(IServiceProvider services, ILoggerFactory logge
         foreach (var stylesheet in settings.Stylesheets) html.Append("<link rel=\"stylesheet\" href=\"").Append(Attr(stylesheet)).Append("\">");
         // DynamicFields' head writes amphtml itself, when the tenant's AMP is on.
         if (document.Head is null && document.AmpUrl is { } amp) html.Append("<link rel=\"amphtml\" href=\"").Append(Attr(amp)).Append("\">");
-        html.Append("</head><body>").Append(body).Append("</body></html>");
+        // Embeds: their placeholder's look, and the consent script that loads a player only when the reader asks.
+        var embeds = body.Contains(soft.square.net.DynamicFields.Rendering.Embeds.EmbedMarkup.LoadAttribute, StringComparison.Ordinal);
+        if (embeds) html.Append("<style>").Append(EmbedStyles.Web).Append("</style>");
+        html.Append("</head><body>").Append(body);
+        if (embeds) html.Append("<script>").Append(soft.square.net.DynamicFields.Rendering.Embeds.EmbedMarkup.ConsentScript).Append("</script>");
+        html.Append("</body></html>");
         return new RenderedPage(html.ToString(), false, 0, []);
     }
 

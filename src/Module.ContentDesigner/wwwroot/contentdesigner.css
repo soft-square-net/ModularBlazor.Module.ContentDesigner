@@ -477,3 +477,16 @@ select.cd-pg__input option { background: var(--mud-palette-surface); color: var(
 /* Each paragraph takes its own direction (an Arabic one after an English one aligns right). */
 .cd-canvas .cd-html__view { padding-inline-end: 32px; }
 .cd-canvas .cd-html__view > * { unicode-bidi: plaintext; text-align: start; }
+
+/* block.embed on the canvas (StudioEmbedCard, DynamicFields' EmbedMarkup.Card): a preview card, never the provider's
+   frame or script. Theme tokens only (light and dark); logical properties for RTL. */
+.cd-canvas [data-df-embed-card] { display: grid; gap: 4px; margin: 0 0 12px; padding: 12px 16px;
+  border: 1px dashed var(--mud-palette-lines-default); border-radius: var(--mud-default-borderradius);
+  background: var(--mud-palette-background-gray, var(--mud-palette-surface)); color: var(--mud-palette-text-primary); }
+.cd-canvas [data-df-embed-card] p { margin: 0; }
+.cd-canvas [data-df-embed-provider] { font-size: .75rem; font-weight: 600; color: var(--mud-palette-primary); }
+.cd-canvas [data-df-embed-title] { font-weight: 600; overflow-wrap: anywhere; }
+.cd-canvas [data-df-embed-author], .cd-canvas [data-df-embed-card] figcaption { font-size: .8125rem; color: var(--mud-palette-text-secondary); }
+.cd-canvas [data-df-embed-thumbnail] { max-inline-size: 12rem; block-size: auto; border-radius: var(--mud-default-borderradius); }
+.cd-canvas [data-df-embed-card] a { font-size: .8125rem; color: var(--mud-palette-primary); overflow-wrap: anywhere; }
+.cd-canvas [data-cd-embed-unknown] { color: var(--mud-palette-warning-darken, var(--mud-palette-warning)); overflow-wrap: anywhere; }

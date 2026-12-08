@@ -107,6 +107,8 @@ public sealed record RenderPostList(string Display, int HeadingLevel, IReadOnlyL
 /// the names (and addresses) of the Keyword and Term values, by <see cref="RenderTerm.Key"/>; an id not there is left out.
 /// <see cref="PostLists"/>: the posts of each post list block, by block id; null: not read (the studio's canvas), and
 /// each block says what it will list. <see cref="Posts"/>: the posts the Reference values name, by post id.
+/// <see cref="Embeds"/>: the oEmbed title and author of the addresses block.embed holds (DynamicFields' preview), by
+/// address; <see cref="EmbedProviders"/>: the providers the tenant allows now (null: all; another shows as a link).
 /// </summary>
 public sealed record RenderDocument(
     string Kind,
@@ -124,7 +126,9 @@ public sealed record RenderDocument(
     IReadOnlyDictionary<string, RenderTerm>? Terms = null,
     IReadOnlyDictionary<string, RenderPostList>? PostLists = null,
     soft.square.net.DynamicFields.Rendering.Head.PageHeadResult? Head = null,
-    IReadOnlyDictionary<string, RenderReferencedPost>? Posts = null)
+    IReadOnlyDictionary<string, RenderReferencedPost>? Posts = null,
+    IReadOnlyDictionary<string, soft.square.net.DynamicFields.Rendering.Host.RenderEmbed>? Embeds = null,
+    IReadOnlySet<string>? EmbedProviders = null)
 {
     /// <summary>Arabic, Hebrew, Persian, Urdu and the other right-to-left languages.</summary>
     public static string DirectionOf(string culture)

@@ -8,7 +8,7 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.UnitTests.Rendering;
 /// <summary>
 /// The AMP pages the official validator checks in CI: representative designed pages, in English and in Arabic
 /// (right to left), with every block the AMP renderer has (heading, text, paragraph, quote, image, gallery, a video file
-/// and a player, audio, a section, the body, a post list, a related-links block, a block without a renderer), root values
+/// and a player, audio, embeds of X, YouTube, Instagram and Facebook, a section, the body, a post list, a related-links block, a block without a renderer), root values
 /// of every kind, withdrawn files, the tenant's brand, and the published page's head (DynamicFields' PageHead).
 /// Each test checks the page with <c>AmpChecker</c>; with <c>CONTENTDESIGNER_AMP_PAGES</c> set to a folder it also writes
 /// the page there as <c>{name}.html</c>, for <c>tools/amp-validator</c> (the official validator) to check every file.
@@ -41,6 +41,7 @@ public class AmpPagesTests
         {
             var html = (await Pages[name]()).Html;
             foreach (var element in new[] { "<amp-img", "<amp-carousel", "<amp-iframe", "<amp-video", "<amp-audio", "<amp-layout", "<blockquote",
+                         "<amp-twitter", "<amp-youtube", "<amp-instagram", "<amp-facebook",
                          "data-mb-block=\"block.section\"", "data-mb-block=\"block.posts\"", "data-mb-template=\"related-links\"", "data-cd-withdrawn=\"image\"" })
                 html.ShouldContain(element, customMessage: $"{name} lacks {element}");
         }
@@ -102,6 +103,11 @@ public class AmpPagesTests
                 Block("player", "block.video", new { video = "https://www.youtube.com/watch?v=abc123", title = w.Video }, new { aspect = "16-9" }),
                 Block("file-video", "block.video", new { video = "asset-video", title = w.Video, description = w.Caption, thumbnail = "asset-1" }),
                 Block("audio", "block.audio", new { audio = "asset-audio", title = w.Audio }),
+                // DynamicFields' Embed kind (research #19): each provider's AMP component.
+                Block("embed-x", "block.embed", new { url = "https://x.com/newsroom/status/1234567890123", caption = w.Caption }),
+                Block("embed-youtube", "block.embed", new { url = "https://youtu.be/dQw4w9WgXcQ" }, new { width = "wide" }),
+                Block("embed-instagram", "block.embed", new { url = "https://www.instagram.com/p/CxYz123AbC/" }),
+                Block("embed-facebook", "block.embed", new { url = "https://www.facebook.com/newsroom/videos/1234567890/" }),
                 Block("section", "block.section", new { heading = w.Section }, new { level = "h3" },
                     Block("deep", "block.paragraph", new { text = w.Deep })),
                 Block("factbox", "block.factbox", new { title = "Facts", count = 40000 }, null,

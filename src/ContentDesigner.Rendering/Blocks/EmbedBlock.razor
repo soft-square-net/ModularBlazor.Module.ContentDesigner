@@ -1,0 +1,26 @@
+@namespace soft.square.net.ContentDesigner.Rendering.Blocks
+@inherits BlockComponent
+@using soft.square.net.DynamicFields.Rendering.Embeds
+@*
+  block.embed on the web page (DynamicFields research #19): a tweet, a YouTube video, an Instagram post or a Facebook
+  video behind a consent placeholder, the same markup DynamicFields' displays give it (EmbedMarkup.Consent): nothing of
+  the provider loads (no frame, no script, no image) until the reader clicks "Show content"; the page carries the small
+  consent script (PageRenderer). The player is an iframe built from the item's id, never the provider's HTML. A provider
+  the tenant has turned off since, or an address no provider has, is a link. Styles: EmbedStyles.Web (theme tokens).
+*@
+@if (Context.Text("url") is { Length: > 0 } url)
+{
+    var match = EmbedProviders.Match(url, anyIframe: true);
+    if (match is not null && Context.Document.EmbedProviders is { } allowed && !allowed.Contains(match.Provider.Key)) match = null;
+    if (match is null)
+    {
+        <p @attributes="Context.Attributes"><a data-df-embed-link="" href="@(url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? url : null)" rel="noopener nofollow external">@url</a></p>
+    }
+    else
+    {
+        <figure @attributes="Context.Attributes" data-df-embed="" data-df-provider="@match.Provider.Key">
+            @((MarkupString)EmbedMarkup.Consent(match, Context.Document.Embeds?.GetValueOrDefault(url), Context.Document.Culture))
+            <Caption Context="Context" Keys="@(["caption"])" />
+        </figure>
+    }
+}
