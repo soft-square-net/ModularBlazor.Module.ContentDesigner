@@ -1295,6 +1295,37 @@
         }
       }
     },
+    "/api/contentdesigner/designs/migrate-page-colors": {
+      "post": {
+        "tags": [
+          "Designs"
+        ],
+        "summary": "The one-time migration of raw page colors (color, color-dark) to theme tokens: each color becomes the nearest theme foreground, each dark-mode color is dropped; post designs (draft and published) and document templates; idempotent. dryRun=true only reports what would move.",
+        "operationId": "ContentDesigner_MigratePageColors",
+        "parameters": [
+          {
+            "name": "dryRun",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageColorMigrationReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/contentdesigner/posts/{postId}/formats": {
       "get": {
         "tags": [
@@ -2408,6 +2439,14 @@
           }
         }
       },
+      "ColorOwnerKind": {
+        "enum": [
+          "DesignDraft",
+          "DesignPublished",
+          "DocumentTemplate"
+        ],
+        "type": "string"
+      },
       "ContentLockAnswer": {
         "required": [
           "applies",
@@ -3501,6 +3540,30 @@
           }
         }
       },
+      "HeadTag": {
+        "required": [
+          "element",
+          "attributes"
+        ],
+        "type": "object",
+        "properties": {
+          "element": {
+            "type": "string"
+          },
+          "attributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KeyValuePairOfstringAndstring"
+            }
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ImportRequest": {
         "required": [
           "file"
@@ -3539,6 +3602,30 @@
         }
       },
       "JsonElement": { },
+      "JsonObject": {
+        "type": "object"
+      },
+      "KeyValuePairOfstringAndstring": {
+        "required": [
+          "key",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "LibraryContent": {
         "required": [
           "contentId",
@@ -3799,6 +3886,154 @@
               "integer"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "PageColorMigrationReport": {
+        "required": [
+          "dryRun",
+          "designs",
+          "documentTemplates",
+          "mapped",
+          "kept",
+          "dropped",
+          "moves"
+        ],
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "type": "boolean"
+          },
+          "designs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "documentTemplates": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "mapped": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kept": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dropped": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "moves": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PageColorMoveDto"
+            }
+          }
+        }
+      },
+      "PageColorMoveDto": {
+        "required": [
+          "owner",
+          "ownerId",
+          "postId",
+          "view",
+          "part",
+          "node",
+          "token",
+          "hex",
+          "outcome",
+          "to",
+          "distance",
+          "checkFieldStyles",
+          "checkByEye"
+        ],
+        "type": "object",
+        "properties": {
+          "owner": {
+            "$ref": "#/components/schemas/ColorOwnerKind"
+          },
+          "ownerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "postId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "view": {
+            "type": "string"
+          },
+          "part": {
+            "type": "string"
+          },
+          "node": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "token": {
+            "type": "string"
+          },
+          "hex": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "distance": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "checkFieldStyles": {
+            "type": "boolean"
+          },
+          "checkByEye": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PageHeadResult": {
+        "required": [
+          "tags",
+          "jsonLd"
+        ],
+        "type": "object",
+        "properties": {
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HeadTag"
+            }
+          },
+          "jsonLd": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonObject"
+              }
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -4516,6 +4751,16 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/RenderPostList"
             }
+          },
+          "head": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PageHeadResult"
+              }
+            ]
           }
         }
       },

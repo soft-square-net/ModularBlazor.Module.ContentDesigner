@@ -1,0 +1,85 @@
+# OpenAPI drift check: exports the module's OpenAPI document from the built module, running in a throwaway platform
+# host, and fails when it differs from the committed file (src/openapi/<id>.json). The typed client is generated from
+# that file, so an endpoint change without a re-export would ship a stale client.
+#
+# The export is the platform's own script (src/WebApi/scripts/Export-ModuleOpenApi.ps1), from the ModularBlazor.Platform
+# release this module builds against (the Module SDK version pinned in global.json). It runs on Windows because the
+# script calls curl.exe.
+#
+# To fix a failure, export the document again and commit it (README, "Building"):
+#   ./src/WebApi/scripts/Export-ModuleOpenApi.ps1 -Project <this repo>/src/WebApi.Modules.ContentDesigner.Web -ModuleId contentdesigner `
+#       -Output <this repo>/src/openapi/contentdesigner.json
+name: OpenAPI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  MODULE_ID: contentdesigner
+  MODULE_PROJECT: src/WebApi.Modules.ContentDesigner.Web
+  OPENAPI_DOCUMENT: src/openapi/contentdesigner.json
+
+jobs:
+  drift:
+    runs-on: windows-latest
+    env:
+      # NuGet.Config reads the feed's token from here.
+      GITHUB_PACKAGES_TOKEN: ${{ secrets.PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      # The exported document has LF line endings, like the committed one: keep the checkout byte for byte.
+      - run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+
+      - name: Platform release
+        id: platform
+        run: |
+          $sdk = (Get-Content global.json -Raw | ConvertFrom-Json).'msbuild-sdks'.'soft.square.net.ModularBlazor.Module.Sdk'
+          "tag=v$sdk" >> $env:GITHUB_OUTPUT
+          Write-Host "Exporting with ModularBlazor.Platform v$sdk"
+
+      - uses: actions/checkout@v4
+        with:
+          repository: soft-square-net/ModularBlazor.Platform
+          ref: ${{ steps.platform.outputs.tag }}
+          path: .platform
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Export the OpenAPI document
+        run: |
+          ./.platform/src/WebApi/scripts/Export-ModuleOpenApi.ps1 -Project "$env:GITHUB_WORKSPACE/$env:MODULE_PROJECT" `
+            -ModuleId $env:MODULE_ID -Output "$env:GITHUB_WORKSPACE/$env:OPENAPI_DOCUMENT"
+
+      - name: Compare with the committed document
+        run: |
+          git diff --stat --exit-code -- $env:OPENAPI_DOCUMENT
+          if ($LASTEXITCODE -ne 0) {
+            git diff -- $env:OPENAPI_DOCUMENT | Select-Object -First 200
+            Write-Host "::error file=$env:OPENAPI_DOCUMENT::The API changed but $env:OPENAPI_DOCUMENT was not exported again. Run Export-ModuleOpenApi.ps1 (see this workflow's header) and commit the result."
+            exit 1
+          }
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: openapi-exported
+          path: ${{ env.OPENAPI_DOCUMENT }}
