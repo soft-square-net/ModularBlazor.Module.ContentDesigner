@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.ContentDesigner.Core;
 using System.Text.Json.Serialization;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.TemplateAggregate;
@@ -45,7 +46,7 @@ public sealed class MigratePageColorsHandler(IRepository<PostDesign> designs, IR
 {
     public async ValueTask<Result<PageColorMigrationReport>> Handle(MigratePageColorsCommand command, CancellationToken ct)
     {
-        if (access.UserId is not { Length: > 0 } me) return Result<PageColorMigrationReport>.Unauthorized("Sign in first.");
+        if (access.UserId is not { Length: > 0 } me) return Result<PageColorMigrationReport>.Unauthorized(Texts.T("Sign in first."));
         var now = clock.GetUtcNow();
         var moves = new List<PageColorMoveDto>();
         var (designCount, templateCount) = (0, 0);

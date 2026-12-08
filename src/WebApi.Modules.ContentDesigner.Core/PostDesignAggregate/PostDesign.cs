@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.ContentDesigner.Core;
 using System.Text.Json;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.Designs;
 
@@ -71,11 +72,11 @@ public sealed class PostDesign : AggregateRoot<int>, ITenantOwned
     public static PostDesign Create(int postId, string publicId, string kind, int kindVersion, DesignViews views,
         int? basedOnTemplateId, string by, DateTimeOffset now)
     {
-        if (postId <= 0) throw new DomainException("A design is for a post (its id).");
-        if (string.IsNullOrWhiteSpace(by)) throw new DomainException("A design needs its author.");
-        if (string.IsNullOrWhiteSpace(publicId) || publicId.Length > PublicIdMaxLength) throw new DomainException("The post has no public id.");
+        if (postId <= 0) throw new DomainException(Texts.T("A design is for a post (its id)."));
+        if (string.IsNullOrWhiteSpace(by)) throw new DomainException(Texts.T("A design needs its author."));
+        if (string.IsNullOrWhiteSpace(publicId) || publicId.Length > PublicIdMaxLength) throw new DomainException(Texts.T("The post has no public id."));
         kind = PostKindKeys.Normalize(kind);
-        if (kind.Length == 0 || kind.Length > KindMaxLength) throw new DomainException("The post has no kind.");
+        if (kind.Length == 0 || kind.Length > KindMaxLength) throw new DomainException(Texts.T("The post has no kind."));
         var design = new PostDesign
         {
             PostId = postId,
@@ -120,7 +121,7 @@ public sealed class PostDesign : AggregateRoot<int>, ITenantOwned
     /// </summary>
     public void Restore(PostDesignRevision revision, string by, DateTimeOffset now)
     {
-        if (revision.PostDesignId != Id || revision.PostId != PostId) throw new DomainException("The revision is of another design.");
+        if (revision.PostDesignId != Id || revision.PostId != PostId) throw new DomainException(Texts.T("The revision is of another design."));
         Baseline();
         Draft = PageColors.Migrate(revision.Views).Views.Checked(); // a revision from before 2026-12-08 may hold raw colors
         Touch(by, now);
@@ -146,7 +147,7 @@ public sealed class PostDesign : AggregateRoot<int>, ITenantOwned
     /// </summary>
     public void ApplyTemplate(int templateId, string templateKind, DesignViews template, IReadOnlyCollection<ViewKind>? views, string by, DateTimeOffset now)
     {
-        if (PostKindKeys.Normalize(templateKind) != Kind) throw new DomainException($"The template is for '{templateKind}', the post is a '{Kind}'.");
+        if (PostKindKeys.Normalize(templateKind) != Kind) throw new DomainException(Texts.T("The template is for '{0}', the post is a '{1}'.", templateKind, Kind));
         Baseline();
         var draft = Draft;
         foreach (var view in views is { Count: > 0 } ? views : ViewKinds.All)
@@ -191,7 +192,7 @@ public sealed class PostDesign : AggregateRoot<int>, ITenantOwned
 
     public void Unpublish(string by, DateTimeOffset now)
     {
-        if (Published is null) throw new DomainException("The design is not published.");
+        if (Published is null) throw new DomainException(Texts.T("The design is not published."));
         Published = null;
         Touch(by, now);
     }

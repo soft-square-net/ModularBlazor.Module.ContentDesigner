@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.ContentDesigner.Core;
 namespace soft.square.net.WebApi.Modules.ContentDesigner.Core.Designs;
 
 /// <summary>
@@ -29,16 +30,16 @@ public static class OverrideTokens
     public static IReadOnlyDictionary<string, string> Checked(IReadOnlyDictionary<string, string>? tokens, string where, bool node = false)
     {
         if (tokens is null || tokens.Count == 0) return StyleTokens.Empty;
-        if (tokens.Count > StyleTokens.MaxTokens) throw new DomainException($"{where} has more than {StyleTokens.MaxTokens} style tokens.");
+        if (tokens.Count > StyleTokens.MaxTokens) throw new DomainException(Texts.T("{0} has more than {1} style tokens.", where, StyleTokens.MaxTokens));
         foreach (var (token, value) in tokens)
         {
             if (IsKnown(token, value, node)) continue;
-            if (node && token == Level) throw new DomainException($"{where}: an override inside a display can't change a heading's level, only its size and weight.");
-            if (PageColors.IsLegacy(token)) throw new DomainException($"{where}: '{token}' is gone: colors are theme tokens only (foreground, background, tone).");
+            if (node && token == Level) throw new DomainException(Texts.T("{0}: an override inside a display can't change a heading's level, only its size and weight.", where));
+            if (PageColors.IsLegacy(token)) throw new DomainException(Texts.T("{0}: '{1}' is gone: colors are theme tokens only (foreground, background, tone).", where, token));
             var values = StyleTokens.Values.GetValueOrDefault(token);
             throw new DomainException(values is not null
-                ? $"{where}: '{value}' is not a value of the style token '{token}' ({string.Join(", ", values)})."
-                : $"{where}: '{token}' is not a style token ({string.Join(", ", StyleTokens.Values.Keys)}).");
+                ? Texts.T("{0}: '{1}' is not a value of the style token '{2}' ({3}).", where, value, token, string.Join(", ", values))
+                : Texts.T("{0}: '{1}' is not a style token ({2}).", where, token, string.Join(", ", StyleTokens.Values.Keys)));
         }
         return new Dictionary<string, string>(tokens, StringComparer.Ordinal);
     }

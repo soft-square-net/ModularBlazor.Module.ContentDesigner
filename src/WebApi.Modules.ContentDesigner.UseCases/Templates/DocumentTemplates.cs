@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.ContentDesigner.Core;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate.Specifications;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.TemplateAggregate;
@@ -42,7 +43,7 @@ public sealed class CreateDocumentTemplateHandler(IRepository<DocumentTemplate> 
 {
     public async ValueTask<Result<DocumentTemplateDto>> Handle(CreateDocumentTemplateCommand command, CancellationToken ct)
     {
-        if (access.UserId is not { Length: > 0 } me) return Result<DocumentTemplateDto>.Unauthorized("Sign in first.");
+        if (access.UserId is not { Length: > 0 } me) return Result<DocumentTemplateDto>.Unauthorized(Texts.T("Sign in first."));
         var whole = DesignResults.CheckViews(command.Views);
         if (!whole.IsSuccess) return whole.As<DocumentTemplateDto>();
         var now = clock.GetUtcNow();
@@ -60,7 +61,7 @@ public sealed class SaveDesignAsTemplateHandler(IReadRepository<PostDesign> desi
 {
     public async ValueTask<Result<DocumentTemplateDto>> Handle(SaveDesignAsTemplateCommand command, CancellationToken ct)
     {
-        if (access.UserId is not { Length: > 0 } me) return Result<DocumentTemplateDto>.Unauthorized("Sign in first.");
+        if (access.UserId is not { Length: > 0 } me) return Result<DocumentTemplateDto>.Unauthorized(Texts.T("Sign in first."));
         if (await designs.FirstOrDefaultAsync(new DesignByPostSpec(command.PostId), ct) is not { } design)
             return Result<DocumentTemplateDto>.NotFound(DesignResults.NoDesign(command.PostId));
         var now = clock.GetUtcNow();

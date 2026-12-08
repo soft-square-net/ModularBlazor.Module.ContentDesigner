@@ -12,9 +12,12 @@ public enum ProblemSeverity
 /// <summary>
 /// One finding of the checks, for the studio's Problems panel. <see cref="View"/> is null for the whole design;
 /// <see cref="Path"/> is a JSON Pointer into the design (<c>/mobile/placements/3</c>) or the document.
-/// An error blocks publication; a warning does not.
+/// An error blocks publication; a warning does not. <see cref="Message"/> is in the request's language.
+/// <see cref="IssueCode"/> and <see cref="Args"/>: for a problem DynamicFields found (<see cref="Code"/> <c>content</c>),
+/// its stable issue code (<c>required</c>, <c>max-length</c>, …) and the values its text names; null otherwise.
 /// </summary>
-public sealed record DesignProblem(ViewKind? View, ProblemSeverity Severity, string Code, string Path, string Message, string? NodeId = null);
+public sealed record DesignProblem(ViewKind? View, ProblemSeverity Severity, string Code, string Path, string Message, string? NodeId = null,
+    string? IssueCode = null, IReadOnlyDictionary<string, string>? Args = null);
 
 /// <summary>A root value of the post's kind (a DynamicFields property of the root field version).</summary>
 public sealed record KindValue(string Key, bool Required, string? SchemaProperty = null);

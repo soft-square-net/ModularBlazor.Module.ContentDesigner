@@ -2852,6 +2852,21 @@
               "null",
               "string"
             ]
+          },
+          "issueCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "args": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         }
       },

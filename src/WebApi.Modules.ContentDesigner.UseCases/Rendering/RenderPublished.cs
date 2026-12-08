@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.ContentDesigner.Core;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Caching.Memory;
@@ -35,9 +36,9 @@ public sealed class RenderPublishedHandler(
         await DesignResults.Calling<RenderedHtml>(async () =>
         {
             if (await designs.FirstOrDefaultAsync(new DesignByPublicIdSpec(query.PublicId), ct) is not { Published: { } published })
-                return Result<RenderedHtml>.NotFound($"Post {query.PublicId} has no published design.");
+                return Result<RenderedHtml>.NotFound(Texts.T("Post {0} has no published design.", query.PublicId));
             if (await content.GetPublishedAsync(query.PublicId, query.Culture, ct) is not { } post)
-                return Result<RenderedHtml>.NotFound($"Post {query.PublicId} is not published.");
+                return Result<RenderedHtml>.NotFound(Texts.T("Post {0} is not published.", query.PublicId));
 
             var culture = query.Culture ?? post.ServedLanguages.FirstOrDefault() ?? "en";
             // The posts of the page's post list blocks, read before the cache: what they show is part of the page.
@@ -55,7 +56,7 @@ public sealed class RenderPublishedHandler(
             if (published.Views.Format is { } format)
             {
                 if (await content.RenderPublishedAsync(query.PublicId, format, query.Amp, culture, ct) is not { } formatted)
-                    return Result<RenderedHtml>.NotFound($"Post {query.PublicId} is not published.");
+                    return Result<RenderedHtml>.NotFound(Texts.T("Post {0} is not published.", query.PublicId));
                 html = new RenderedHtml(formatted);
             }
             else html = new RenderedHtml((await workbench.RenderPublishedAsync(published, post, query.Amp, culture, ct, lists)).Html);

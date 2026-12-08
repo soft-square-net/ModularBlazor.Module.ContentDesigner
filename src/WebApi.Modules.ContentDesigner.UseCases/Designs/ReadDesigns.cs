@@ -84,7 +84,7 @@ public sealed class CheckNodeHandler(IFieldsApi fields) : IQueryHandler<CheckNod
             if (await fields.ValidateNodeAsync(query.Field, query.FieldVersion, query.Content, style, ct) is not { } issues)
                 return Result<NodeReport>.NotFound(Texts.T("DynamicFields has no published field '{0}'.", query.Field));
             return new NodeReport([.. issues.Select(i => new DesignProblem(null, i.Warning ? ProblemSeverity.Warning : ProblemSeverity.Error,
-                DesignWorkbench.Codes.Content, i.Path, i.Message, query.NodeId))]);
+                DesignWorkbench.Codes.Content, i.Path, i.Message, query.NodeId, i.Code, i.Args))]);
         });
     }
 }

@@ -27,7 +27,7 @@ public sealed class FieldsApi(Gateway gateway, IMemoryCache cache, ITenantContex
 
     private sealed record VersionWire(SnapshotWire Field);
 
-    private sealed record IssueWire(string Path, string Message);
+    private sealed record IssueWire(string Path, string Message, string? Code = null, Dictionary<string, string>? Args = null);
 
     private sealed record ReportWire(bool Valid, List<IssueWire>? Issues, List<IssueWire>? Warnings);
 
@@ -102,8 +102,8 @@ public sealed class FieldsApi(Gateway gateway, IMemoryCache cache, ITenantContex
         var report = await response.Content.ReadFromJsonAsync<ReportWire>(Gateway.Json, ct);
         return
         [
-            .. (report?.Issues ?? []).Select(i => new ContentIssue(i.Path, i.Message)),
-            .. (report?.Warnings ?? []).Select(i => new ContentIssue(i.Path, i.Message, Warning: true))
+            .. (report?.Issues ?? []).Select(i => new ContentIssue(i.Path, i.Message, Code: i.Code, Args: i.Args)),
+            .. (report?.Warnings ?? []).Select(i => new ContentIssue(i.Path, i.Message, Warning: true, i.Code, i.Args))
         ];
     }
 
@@ -123,7 +123,7 @@ public sealed class FieldsApi(Gateway gateway, IMemoryCache cache, ITenantContex
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound) return null;
         if (!response.IsSuccessStatusCode) throw await Gateway.FailureAsync(Service, response, ct);
         var wire = await response.Content.ReadFromJsonAsync<JsonLdWire>(Gateway.Json, ct);
-        return wire is null ? null : new JsonLdResult(wire.JsonLd.GetRawText(), [.. (wire.Skipped ?? []).Select(i => new ContentIssue(i.Path, i.Message))]);
+        return wire is null ? null : new JsonLdResult(wire.JsonLd.GetRawText(), [.. (wire.Skipped ?? []).Select(i => new ContentIssue(i.Path, i.Message, Code: i.Code, Args: i.Args))]);
     }
 
     /// <summary>A property kind, written as its name (Text, Asset, ...) or its number.</summary>

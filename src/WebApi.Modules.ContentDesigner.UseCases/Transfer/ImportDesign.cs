@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.ContentDesigner.Core;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -167,7 +168,7 @@ public sealed class DesignImporter(
 
     internal async Task<Result<Plan>> PlanAsync(JsonElement json, DesignImportTarget? target, DesignImportChoices? choices, CancellationToken ct)
     {
-        if (access.UserId is not { Length: > 0 }) return Result<Plan>.Unauthorized("Sign in first.");
+        if (access.UserId is not { Length: > 0 }) return Result<Plan>.Unauthorized(Texts.T("Sign in first."));
         var (file, refusal) = DesignFile.Read(json);
         if (file is null) return Result<Plan>.Invalid(new ValidationError("file", refusal));
         choices ??= new();
