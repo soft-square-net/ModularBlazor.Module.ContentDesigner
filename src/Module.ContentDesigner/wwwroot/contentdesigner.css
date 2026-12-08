@@ -511,3 +511,9 @@ select.cd-pg__input option { background: var(--mud-palette-surface); color: var(
 .cd-canvas [data-df-note-head] { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-block-end: 4px; font-size: .8125rem; }
 .cd-canvas [data-df-note-label] { font-weight: 700; }
 .cd-canvas [data-df-box="note"] time { color: var(--mud-palette-text-secondary); }
+
+/* Toolbar icon buttons: the unsaved-changes dot sits on Save's corner; back/undo/redo arrows mirror right to left. */
+.cd-studio__bar .cd-icon-button { position: relative; display: inline-flex; align-items: center; }
+.cd-studio__bar .cd-icon-button .cd-dirty { position: absolute; top: 2px; inset-inline-end: 3px; font-size: 8px; line-height: 1; }
+.cd-flip { display: inline-flex; }
+[dir="rtl"] .cd-flip { transform: scaleX(-1); }
