@@ -706,6 +706,30 @@ public sealed partial class StudioSession
     // ───────────── hot reload ─────────────
 
     /// <summary>
+    /// The feed rows after which the rights are read again: what changes a content's lock, assignee or stage (and so its rich
+    /// text right), which contents the post uses, or the post's unit, press and categories (its scopes).
+    /// </summary>
+    public static IReadOnlySet<string> RightsRows { get; } = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "content.lock-changed", "content.assigned", "content.state-changed", "content.attached", "content.detached",
+        "post.changed", "post.state-changed"
+    };
+
+    /// <summary>Moves when the post's workflow may have changed (pushed, rejoined, or the safety read): the Workflow pane reads it again.</summary>
+    public long WorkflowVersion { get; private set; }
+
+    /// <summary>
+    /// What a nudge of <see cref="StudioHotReload.Nudged"/> does: reads the rights again (when the studio has them) and
+    /// tells the Workflow pane to read the workflow again. Replaces the studio's rights and workflow timers.
+    /// </summary>
+    public async Task RefreshPushedAsync(CancellationToken ct = default)
+    {
+        if (Rights is not null) await VerifyRightsAsync(ct);
+        WorkflowVersion++;
+        Notify();
+    }
+
+    /// <summary>
     /// Reads the post's change feed since the last event (<c>?after=</c>). When contents or the post changed, reloads the
     /// post (the design, the edits and the selection stay) and checks again. Returns whether anything changed.
     /// <see cref="StudioHotReload"/> calls it on a live message, after a reconnect or a gap, and on each polling tick.
@@ -745,6 +769,8 @@ public sealed partial class StudioSession
         var changed = events.Where(e => e.Type is not ("content.validation-failed" or "content.lock-changed"))
             .Select(e => e.ContentId).OfType<string>().ToHashSet(StringComparer.Ordinal);
         await ReloadPostAsync(changed);
+        // A lock, an assignment, a stage or the post's scopes moved: the rights (rich text, arrange, publish) may have too.
+        if (Rights is not null && events.Any(e => RightsRows.Contains(e.Type))) await VerifyRightsAsync(ct);
         Notify();
         // After a refusal, check at once: the designer's own findings then sit beside Content's.
         if (Report is not null || refused) await CheckAsync();

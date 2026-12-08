@@ -183,7 +183,8 @@ grant it `keywords.read` or `taxonomies.read`: without them public pages leave o
 `GET /posts/{postId}/rights` and the workspace answer with `publishing` (`allows`, `status`: `no-newsroom`,
 `no-project`, `open`, `closed` or `unknown`, `projectId`, `projectState`, `message`) for a caller who may publish. The
 studio shows the project's state under the toolbar, with a link to its NewsRoom page, disables Publish while the
-workflow does not allow it and says why. It follows the workflow with its rights check (every 15 s).
+workflow does not allow it and says why. It reads the rights again when the post's project or run moves (pushed on the
+post's live topic, see below).
 
 ### Content's refusals
 
@@ -567,7 +568,9 @@ for it and adds no right.
 - **No diagram** (no Studio, or a press's user on a tenant-made `system` workflow they cannot read): the timeline is all.
 - **The button is not a lock.** The viewer is not limited to one run, and what its user can read is what Elsa's API gives
   them, with or without the button.
-- The panel reads again every 10 seconds while the page is visible, and when the post's change feed moves.
+- The panel has no timer: it reads again when the post's change feed moves, when NewsRoom or Elsa says on the post's live
+  topic that the workflow moved, after a reconnect, and with the studio's one safety read (see "What the studio is
+  pushed").
 
 **A live message can be ahead of the feed.** Content sends it as soon as a change is committed, but its feed holds rows
 back until they are older than `Content:EventDelay` (2 s by default), so that a client that reads after the last id it
@@ -584,11 +587,27 @@ problem that both report (same node, same place in the node, same message) is on
 refusal leaves the list when the content changes or passes the step. The feed holds only the first few problems of a
 refusal.
 
+**What the studio is pushed (one timer per tab).** The post's live topic `content:post:{id}` carries everything the studio
+used to poll for:
+
+| Changes | Sent by | Message | The studio |
+|---|---|---|---|
+| Contents, the post, locks, assignments, stages | Content (a feed row) | `post.changed` with `eventId` | reads the feed; after a lock, assignment, stage, attach/detach or post row it also reads the rights (rich text, arrange) |
+| The post's project, its approval and binding | NewsRoom | `newsroom.project.changed`, no data | reads the rights (publish gate) and the workflow |
+| The post's run (a step ran, it waits, it ended) | Elsa | `elsa.run.changed`, no data | reads the rights and the workflow |
+| A join, a reconnect or a gap | the channel's resync | none | reads the feed, the rights and the workflow |
+
+Messages carry no data beyond a feed row's id: everything is read again through the API, which applies who may see what,
+and only those Content lets subscribe to the post hear them. One timer remains: the safety read every 60 s (feed, rights,
+workflow) while live, and, without the topic, the feed every 4 s with the rights and workflow every 15 s. Rights the
+platform grants (a shift's check-in, a new rich-text grant) send nothing yet; the safety read covers them, and their end
+revokes the topic at once.
+
 **Rights and shifts.** Without the right to arrange the post, the studio is read only and says why. When the right goes
 while the studio is open (the live topic is revoked, or the server answers 403 after it had allowed), a **"Your shift
 ended"** banner shows, editing stops, and unsaved work is kept in the browser's local storage (per user and post; if
-storage is off or full, the banner says the work lasts only while the page is open). The studio asks for the rights every
-15 seconds. When they return, it opens up again, rejoins the live topic and does any save that was refused. It never
+storage is off or full, the banner says the work lasts only while the page is open). Without the live topic, the studio
+asks for the rights every 15 seconds. When they return, it opens up again, rejoins the live topic and does any save that was refused. It never
 writes over a design that changed meanwhile: it shows that design and offers your copy ("Use my copy" or "Discard my
 copy"). Work kept from an earlier visit comes back in the same way.
 

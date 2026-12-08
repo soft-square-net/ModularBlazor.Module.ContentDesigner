@@ -2,6 +2,19 @@ using soft.square.net.ModularBlazor.Abstractions.Live;
 
 namespace soft.square.net.Module.ContentDesigner.Studio;
 
+/// <summary>Why the studio should read the post's rights and its workflow again (<see cref="StudioHotReload.Nudged"/>).</summary>
+public enum StudioNudge
+{
+    /// <summary>NewsRoom (the project, its approval) or Elsa (the run) said on the post's topic that the workflow moved.</summary>
+    Workflow,
+
+    /// <summary>Joined the topic, or joined it again after a reconnect or a gap: what was missed is read again.</summary>
+    Rejoined,
+
+    /// <summary>The one slow safety read (<see cref="StudioHotReload.LiveSafetyEvery"/>, or <see cref="StudioHotReload.PollingSafetyEvery"/> without the topic).</summary>
+    Safety
+}
+
 /// <summary>How the studio learns that the post's contents changed.</summary>
 public enum StudioSync
 {
@@ -21,6 +34,15 @@ public enum StudioSync
 /// revoked the topic (for example while Content does not offer it). While live, a slow safety read
 /// (<see cref="LiveSafetyEvery"/>) covers a message lost on the way (messages are best effort).
 /// Catch-ups never overlap: one asked for while another runs is done once more right after it.
+/// <para>The post's rights and workflow are pushed on the same topic (research #23): Content's feed rows already say when a
+/// lock, an assignment, a stage or the post's scopes change (the session reads the rights again after such rows), NewsRoom
+/// sends <c>newsroom.project.changed</c> when the post's project moves or is approved, and Elsa sends
+/// <c>elsa.run.changed</c> each time it saves the post's run. Those two carry no data and name no feed row: they raise
+/// <see cref="Nudged"/> (<see cref="StudioNudge.Workflow"/>), and the studio reads the rights and the workflow again
+/// through the API, which applies who may see what. A join or a reconnect raises it too (<see cref="StudioNudge.Rejoined"/>),
+/// and so does the one safety read (<see cref="StudioNudge.Safety"/>), so nothing else in the studio polls. Rights the
+/// platform grants (a shift's check-in) send nothing yet: the safety read, or the topic's revocation when they end, covers
+/// them.</para>
 /// <para>A nudge is ahead of the feed: Content sends it as the change commits, but its feed holds back the newest rows
 /// (<c>Content:EventDelay</c>, 2 s by default) so that a slower save cannot land behind an id a reader already passed. The
 /// message names the row (<c>eventId</c>), so while the studio has not read that far it reads again, after
@@ -31,6 +53,15 @@ public sealed class StudioHotReload : IAsyncDisposable
 {
     public static readonly TimeSpan PollEvery = TimeSpan.FromSeconds(4);
     public static readonly TimeSpan LiveSafetyEvery = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// The safety read of the rights and the workflow while the studio polls (no topic): nothing is pushed then, so it is as
+    /// often as the studio used to ask for the rights.
+    /// </summary>
+    public static readonly TimeSpan PollingSafetyEvery = TimeSpan.FromSeconds(15);
+
+    /// <summary>Content's message type (it names a feed row); others on the topic name none.</summary>
+    public const string FeedMessage = "post.changed";
 
     /// <summary>
     /// The waits before each further read while the row a message named is not in the feed yet: soon enough for the default
@@ -59,6 +90,7 @@ public sealed class StudioHotReload : IAsyncDisposable
     private Task? _running;
     private bool _again;
     private DateTimeOffset _lastCatchUp;
+    private DateTimeOffset _lastSafety;
     private CancellationToken _ct;
     private bool _disposed;
 
@@ -76,7 +108,7 @@ public sealed class StudioHotReload : IAsyncDisposable
         _hidden = hidden;
         _time = time ?? TimeProvider.System;
         _delay = delay ?? ((wait, ct) => Task.Delay(wait, _time, ct));
-        _lastCatchUp = _time.GetUtcNow();
+        _lastCatchUp = _lastSafety = _time.GetUtcNow();
     }
 
     /// <summary>The topic Content publishes the post's changes to (the hub adds the tenant).</summary>
@@ -92,6 +124,12 @@ public sealed class StudioHotReload : IAsyncDisposable
 
     /// <summary>Raised when <see cref="Mode"/> or <see cref="Refused"/> may have changed.</summary>
     public event Action? Changed;
+
+    /// <summary>
+    /// Raised when the post's rights and workflow should be read again: a workflow message, a join or reconnect, or the
+    /// safety read. The handler is awaited; a failure in it is the handler's.
+    /// </summary>
+    public event Func<StudioNudge, Task>? Nudged;
 
     /// <summary>Raised when the server revokes the topic: the caller's rights changed (a shift may have ended).</summary>
     public event Func<string, Task>? Revoked;
@@ -150,15 +188,32 @@ public sealed class StudioHotReload : IAsyncDisposable
     }
 
     /// <summary>
-    /// One timer tick: while polling, reads the feed when the page is visible; while live, only when the last read is
-    /// older than <see cref="LiveSafetyEvery"/>.
+    /// One timer tick, the studio's only one: while polling, reads the feed when the page is visible, and the rights and
+    /// workflow every <see cref="PollingSafetyEvery"/>; while live, reads the feed only when the last read is older than
+    /// <see cref="LiveSafetyEvery"/>, and the rights and workflow as often.
     /// </summary>
     public async Task TickAsync(CancellationToken ct)
     {
-        if (Mode == StudioSync.Live && _time.GetUtcNow() - _lastCatchUp < LiveSafetyEvery) return;
+        var live = Mode == StudioSync.Live;
+        var now = _time.GetUtcNow();
+        var safety = now - _lastSafety >= (live ? LiveSafetyEvery : PollingSafetyEvery);
+        if (live && now - _lastCatchUp < LiveSafetyEvery && !safety) return;
         if (await _hidden()) return;
-        await CatchUpAsync(ct);
+        if (!live || now - _lastCatchUp >= LiveSafetyEvery) await CatchUpAsync(ct);
+        if (safety) await NudgeAsync(StudioNudge.Safety);
     }
+
+    private async Task NudgeAsync(StudioNudge why)
+    {
+        _lastSafety = _time.GetUtcNow(); // any read of the rights and workflow resets the safety read's clock
+        if (Nudged is not { } nudged || _disposed) return;
+        try { await nudged(why); }
+        catch (Exception e) when (e is not OperationCanceledException) { /* the next nudge or safety read tries again */ }
+    }
+
+    /// <summary>Whether a message names the post's workflow rather than a feed row (NewsRoom's and Elsa's).</summary>
+    public static bool IsWorkflow(LiveMessage message) =>
+        message.Type.StartsWith("newsroom.", StringComparison.Ordinal) || message.Type.StartsWith("elsa.", StringComparison.Ordinal);
 
     /// <summary>Reads the feed now; when a read is running, once more after it.</summary>
     public Task CatchUpAsync(CancellationToken ct)
@@ -224,6 +279,11 @@ public sealed class StudioHotReload : IAsyncDisposable
     // The channel waits for its handlers, so the reads (and the waits between them) run on their own.
     private Task OnMessageAsync(LiveMessage message)
     {
+        if (IsWorkflow(message))
+        {
+            _ = NudgeAsync(StudioNudge.Workflow); // on its own, like the feed's reads
+            return Task.CompletedTask;
+        }
         var newer = false;
         if (EventOf(message) is { } id)
         {
@@ -252,6 +312,7 @@ public sealed class StudioHotReload : IAsyncDisposable
         Changed?.Invoke();
         lock (_gate) _settle = true; // a row committed just now is still held back, and no message will name it
         _ = CatchUpAsync(_ct);
+        _ = NudgeAsync(StudioNudge.Rejoined); // nothing pushed while away is replayed: read the rights and workflow again
         return Task.CompletedTask;
     }
 

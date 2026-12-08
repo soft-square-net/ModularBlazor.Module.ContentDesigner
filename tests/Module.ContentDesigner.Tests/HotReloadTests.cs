@@ -46,6 +46,9 @@ public class HotReloadTests
             if (state == LiveState.Connected && rejoin) await RaiseAsync(LiveResyncReason.Reconnected);
         }
 
+        /// <summary>A message with no feed row, as NewsRoom and Elsa send on the post's topic.</summary>
+        public Task SendWorkflowAsync(string type) => Handler!(new LiveMessage(Topic!, type, null, null, DateTimeOffset.UtcNow));
+
         public Task RevokeAsync(string reason) => Options!.OnRevoked!(reason);
 
         private Task RaiseAsync(LiveResyncReason reason) =>
@@ -353,5 +356,125 @@ public class HotReloadTests
 
         await reload.DisposeAsync();
         live.Left.ShouldBeTrue();
+    }
+
+    // ───────────── rights and workflow pushed on the post's topic (research #23) ─────────────
+
+    private static List<StudioNudge> Nudges(StudioHotReload reload)
+    {
+        var nudges = new List<StudioNudge>();
+        reload.Nudged += why =>
+        {
+            lock (nudges) nudges.Add(why);
+            return Task.CompletedTask;
+        };
+        return nudges;
+    }
+
+    private static async Task SettledAsync(StudioHotReload reload)
+    {
+        await reload.CatchUpAsync(TestContext.Current.CancellationToken);
+        await Task.Delay(20, TestContext.Current.CancellationToken); // the nudges run on their own
+    }
+
+    [Theory]
+    [InlineData("newsroom.project.changed")]
+    [InlineData("elsa.run.changed")]
+    public async Task A_workflow_message_nudges_the_rights_and_workflow_without_reading_the_feed(string type)
+    {
+        var live = new FakeLive();
+        var (reload, feed, _) = Make(live);
+        var nudges = Nudges(reload);
+        await reload.StartAsync(TestContext.Current.CancellationToken);
+        await SettledAsync(reload);
+        var reads = feed.Reads;
+        nudges.Clear();
+
+        await live.SendWorkflowAsync(type);
+        await SettledAsync(reload);
+
+        nudges.ShouldBe([StudioNudge.Workflow]);
+        feed.Reads.ShouldBe(reads + 1); // only the read SettledAsync asked for
+        StudioHotReload.IsWorkflow(new LiveMessage("t", type, null, null, DateTimeOffset.UtcNow)).ShouldBeTrue();
+        StudioHotReload.IsWorkflow(new LiveMessage("t", StudioHotReload.FeedMessage, null, null, DateTimeOffset.UtcNow)).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task A_join_and_a_reconnect_read_the_rights_and_workflow_again()
+    {
+        var live = new FakeLive();
+        var (reload, _, _) = Make(live);
+        var nudges = Nudges(reload);
+        await reload.StartAsync(TestContext.Current.CancellationToken);
+        await SettledAsync(reload);
+        nudges.ShouldBe([StudioNudge.Rejoined]);
+
+        await live.SetStateAsync(LiveState.Reconnecting);
+        await live.SetStateAsync(LiveState.Connected);
+        await SettledAsync(reload);
+
+        nudges.ShouldBe([StudioNudge.Rejoined, StudioNudge.Rejoined]);
+    }
+
+    [Fact]
+    public async Task While_live_the_one_safety_read_comes_every_minute()
+    {
+        var live = new FakeLive();
+        var (reload, feed, clock) = Make(live);
+        var nudges = Nudges(reload);
+        await reload.StartAsync(TestContext.Current.CancellationToken);
+        await SettledAsync(reload);
+        nudges.Clear();
+        var reads = feed.Reads;
+
+        clock.Now += StudioHotReload.PollingSafetyEvery;
+        await reload.TickAsync(TestContext.Current.CancellationToken);
+        nudges.ShouldBeEmpty(); // pushed: no 15 s rights check any more
+
+        clock.Now += StudioHotReload.LiveSafetyEvery;
+        await reload.TickAsync(TestContext.Current.CancellationToken);
+        await reload.TickAsync(TestContext.Current.CancellationToken);
+
+        nudges.ShouldBe([StudioNudge.Safety]);
+        feed.Reads.ShouldBe(reads + 1);
+    }
+
+    [Fact]
+    public async Task Without_the_topic_the_rights_and_workflow_are_read_every_fifteen_seconds()
+    {
+        var (reload, feed, clock) = Make(live: null);
+        var nudges = Nudges(reload);
+        await reload.StartAsync(TestContext.Current.CancellationToken);
+
+        await reload.TickAsync(TestContext.Current.CancellationToken);
+        nudges.ShouldBeEmpty();
+        clock.Now += StudioHotReload.PollingSafetyEvery;
+        await reload.TickAsync(TestContext.Current.CancellationToken);
+        await reload.TickAsync(TestContext.Current.CancellationToken);
+
+        nudges.ShouldBe([StudioNudge.Safety]);
+        feed.Reads.ShouldBe(3); // the feed still every tick
+
+        var (hidden, _, hiddenClock) = Make(live: null, hidden: true);
+        var none = Nudges(hidden);
+        hiddenClock.Now += StudioHotReload.LiveSafetyEvery;
+        await hidden.TickAsync(TestContext.Current.CancellationToken);
+        none.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_failing_nudge_handler_does_not_stop_the_reload()
+    {
+        var live = new FakeLive();
+        var (reload, feed, _) = Make(live);
+        reload.Nudged += _ => throw new InvalidOperationException("rights not answered");
+        await reload.StartAsync(TestContext.Current.CancellationToken);
+        await SettledAsync(reload);
+
+        await live.SendWorkflowAsync("elsa.run.changed");
+        await live.SendAsync();
+        await SettledAsync(reload);
+
+        feed.Reads.ShouldBeGreaterThanOrEqualTo(2);
     }
 }
