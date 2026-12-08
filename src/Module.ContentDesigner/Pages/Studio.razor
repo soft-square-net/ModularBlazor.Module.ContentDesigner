@@ -94,17 +94,17 @@
 
     <span class="cd-studio__spacer"></span>
 
-    <button type="button" class="mud-button-root mud-button-text mud-button-small cd-icon-button" aria-label="@L["Undo"]" title="@L["Undo (Ctrl+Z)"]"
+    <button type="button" class="mud-button-root mud-button-text mud-button-small cd-icon-button" aria-label="@L["Undo"]" title="@Tip(L["Undo (Ctrl+Z)"], UndoWhy)"
             disabled="@(_session?.CanUndo != true || _session.Locked)" @onclick="() => _session!.Undo()"><span class="cd-flip">@Icon("undo-2")</span></button>
-    <button type="button" class="mud-button-root mud-button-text mud-button-small cd-icon-button" aria-label="@L["Redo"]" title="@L["Redo (Ctrl+Y)"]"
+    <button type="button" class="mud-button-root mud-button-text mud-button-small cd-icon-button" aria-label="@L["Redo"]" title="@Tip(L["Redo (Ctrl+Y)"], RedoWhy)"
             disabled="@(_session?.CanRedo != true || _session.Locked)" @onclick="() => _session!.Redo()"><span class="cd-flip">@Icon("redo-2")</span></button>
     <button type="button" class="mud-button-root mud-button-text mud-button-small cd-icon-button" aria-label="@L["Revert"]"
-            title="@Tip(L["Revert"], L["Back to the saved design"])"
+            title="@Tip(L["Revert"], RevertWhy ?? L["Back to the saved design"])"
             disabled="@(_session?.Dirty != true || _session.Locked)" @onclick="() => _session!.Revert()">@Icon("rotate-ccw")</button>
     <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small cd-icon-button" aria-label="@L["Check"]" title="@L["Check"]"
             disabled="@(_session?.Views is null || _session.Checking)" @onclick="() => _session!.CheckAsync()">@Icon("circle-check")</button>
     <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small cd-icon-button" aria-label="@L["Save"]"
-            title="@(_session?.Dirty == true ? Tip(L["Save"], L["Unsaved changes"]) : L["Save"])"
+            title="@Tip(L["Save"], SaveWhy)"
             disabled="@(_session?.Dirty != true || _session.Busy)" @onclick="() => _session!.SaveAsync()">
       @Icon("save")
       @if (_session?.Dirty == true)
@@ -295,6 +295,15 @@
 
   /// <summary>An icon button's tooltip: its name, then what more it says (a shortcut, why it is off), when there is more.</summary>
   private static string Tip(string name, string? more) => string.IsNullOrWhiteSpace(more) ? name : $"{name}: {more}";
+
+  // Why a toolbar button is disabled, for its tooltip (null when it is enabled). A locked post says so first.
+  private string? LockedWhy => _session?.Locked == true ? L["You may not change this post now."] : null;
+  private string? UndoWhy => LockedWhy ?? (_session?.CanUndo == true ? null : L["Nothing to undo"]);
+  private string? RedoWhy => LockedWhy ?? (_session?.CanRedo == true ? null : L["Nothing to redo"]);
+  private string? RevertWhy => LockedWhy ?? (_session?.Dirty == true ? null : L["No changes since the last save"]);
+  private string? SaveWhy => _session?.Dirty == true
+      ? (_session.Busy ? L["Saving…"] : L["Unsaved changes"])
+      : L["Nothing to save"];
 
   private string? PublishHint => RightHint ?? (_session?.Publishing is { Allows: false } workflow ? workflow.Message : null);
 
