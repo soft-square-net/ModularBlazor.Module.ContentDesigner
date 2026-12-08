@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json.Nodes;
 using soft.square.net.DynamicFields.Rendering.Model;
 using soft.square.net.WebApi.Modules.ContentDesigner.Client;
+using JsonObject = System.Text.Json.Nodes.JsonObject;
 
 namespace soft.square.net.Module.ContentDesigner.Tests;
 
