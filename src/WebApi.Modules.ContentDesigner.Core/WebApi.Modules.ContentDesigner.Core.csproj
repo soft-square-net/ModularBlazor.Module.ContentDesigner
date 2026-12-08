@@ -12,4 +12,9 @@
     <ModuleLayer>Domain</ModuleLayer>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- The style vocabulary (MudTail's design-tokens.json): source only, nothing shipped. -->
+    <PackageReference Include="soft.square.net.DesignTokens" Version="$(DesignTokensVersion)" PrivateAssets="all" />
+  </ItemGroup>
+
 </Project>

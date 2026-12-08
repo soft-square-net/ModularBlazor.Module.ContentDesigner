@@ -87,8 +87,8 @@ public class StudioHandlersTests
     }
 
     /// <summary>
-    /// The style tokens, written out. DynamicFields' StyleVocabularyTests hold the same lines; a change here needs one
-    /// there and in MudTail's _style-tokens.scss.
+    /// The style tokens, written out: they come from the soft.square.net.DesignTokens package (MudTail's
+    /// design-tokens.json, which DynamicFields uses too), so a package version with another table shows up here.
     /// </summary>
     [Fact]
     public void TheStyleTokensAreTheSharedTable() =>

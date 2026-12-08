@@ -109,49 +109,25 @@ public static class Views
     public static ViewKind Kind(string view) => Enum.Parse<ViewKind>(view);
 }
 
-/// <summary>The style tokens a design may set: UI.MudTail's editorial pack (the server checks the same list).</summary>
+/// <summary>
+/// The style tokens a design may set: the platform's style vocabulary, the <c>soft.square.net.DesignTokens</c> package's
+/// table (generated from UI.MudTail's <c>design-tokens.json</c>; the server checks the same one).
+/// </summary>
 public static class Tokens
 {
-    // Declared before Values, which uses them (static initializers run in order).
     /// <summary>The theme colors (<c>foreground</c>, <c>background</c>): tokens the theme maps, never a raw color.</summary>
-    public static IReadOnlyList<string> Colors { get; } = ["primary", "secondary", "surface", "text", "muted", "accent", "inverse", "brand-1", "brand-2"];
+    public static IReadOnlyList<string> Colors => soft.square.net.DesignTokens.StyleTable.Colors;
 
     /// <summary>The theme's fonts (<c>font</c>).</summary>
-    public static IReadOnlyList<string> Fonts { get; } = ["body", "heading", "serif", "sans", "mono"];
+    public static IReadOnlyList<string> Fonts => soft.square.net.DesignTokens.StyleTable.Fonts;
 
-    private static IReadOnlyList<string> Counts => ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
-
-    public static IReadOnlyDictionary<string, IReadOnlyList<string>> Values { get; } = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
-    {
-        ["width"] = ["content", "wide", "full", "half", "third"],
-        ["align"] = ["start", "center", "end"],
-        ["spacing"] = ["none", "sm", "md", "lg", "xl"],
-        ["tone"] = ["default", "muted", "accent", "inverse"],
-        ["size"] = ["sm", "md", "lg", "xl"],
-        ["level"] = ["h1", "h2", "h3", "h4", "h5", "h6"],
-        ["aspect"] = ["auto", "1-1", "4-3", "3-2", "16-9", "21-9", "3-4", "9-16"],
-        ["columns"] = Counts,
-        ["layout"] = ["standard", "wide", "full"],
-        // The typed tokens (DynamicFields v2 P2): theme colors only, theme fonts, the type scale, rows.
-        ["foreground"] = Colors,
-        ["background"] = Colors,
-        ["font"] = Fonts,
-        ["fontSize"] = ["xs", "sm", "md", "lg", "xl", "2xl", "3xl", "4xl"],
-        ["rows"] = Counts
-    };
+    public static IReadOnlyDictionary<string, IReadOnlyList<string>> Values => soft.square.net.DesignTokens.StyleTable.Values;
 
     /// <summary>
     /// What kind of choice a token is: a theme <c>color</c>, a theme <c>font</c>, a <c>scale</c> step, a <c>count</c>, or a
     /// plain <c>token</c> (DynamicFields' style types; its catalog's <c>styleTypes</c> serves the same sets).
     /// </summary>
-    public static string TypeOf(string token) => token switch
-    {
-        "foreground" or "background" => "color",
-        "font" => "font",
-        "fontSize" => "scale",
-        "columns" or "rows" => "count",
-        _ => "token"
-    };
+    public static string TypeOf(string token) => soft.square.net.DesignTokens.StyleTable.TypeOf(token);
 
     /// <summary>The tokens offered for a region: its layout ones.</summary>
     public static IReadOnlyList<string> ForRegion { get; } = ["layout", "columns", "rows", "width", "spacing", "align", "tone", "background"];
