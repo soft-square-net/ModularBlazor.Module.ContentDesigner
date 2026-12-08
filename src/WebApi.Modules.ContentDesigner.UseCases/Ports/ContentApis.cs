@@ -320,6 +320,19 @@ public interface IFieldsApi
     Task<JsonLdResult?> BuildJsonLdAsync(JsonNode root, string? url, string? language, IReadOnlyDictionary<string, RenderAsset>? assets,
         IReadOnlyDictionary<string, string>? names, IReadOnlyDictionary<string, ReferencedPost>? references, CancellationToken ct) =>
         BuildJsonLdAsync(root, url, language, assets, names, ct);
+
+    /// <summary>
+    /// The embed providers the tenant allows now (DynamicFields' <c>GET /embeds/settings</c>, keys such as <c>youtube</c>);
+    /// null when DynamicFields cannot be read (every provider then shows).
+    /// </summary>
+    Task<IReadOnlySet<string>?> EmbedProvidersAsync(CancellationToken ct) => Task.FromResult<IReadOnlySet<string>?>(null);
+
+    /// <summary>
+    /// An embed address's oEmbed text (DynamicFields' <c>GET /embeds/preview</c>, fetched and cached by DynamicFields; plain
+    /// text, never the provider's HTML), or null.
+    /// </summary>
+    Task<soft.square.net.DynamicFields.Rendering.Host.RenderEmbed?> EmbedAsync(string url, CancellationToken ct) =>
+        Task.FromResult<soft.square.net.DynamicFields.Rendering.Host.RenderEmbed?>(null);
 }
 
 /// <summary>A Keywords concept or a Taxonomies term: its name (in the asked language, for a concept), slug and, for a term, its scheme.</summary>

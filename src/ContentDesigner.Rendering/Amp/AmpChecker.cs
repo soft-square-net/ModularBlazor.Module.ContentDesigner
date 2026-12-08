@@ -26,7 +26,12 @@ public static partial class AmpChecker
         ["amp-video"] = "0.1",
         ["amp-audio"] = "0.1",
         ["amp-carousel"] = "0.2",
-        ["amp-iframe"] = "0.1"
+        ["amp-iframe"] = "0.1",
+        // block.embed (DynamicFields' Embed kind): the providers' components.
+        ["amp-twitter"] = "0.1",
+        ["amp-youtube"] = "0.1",
+        ["amp-instagram"] = "0.1",
+        ["amp-facebook"] = "0.1"
     };
 
     private static readonly HashSet<string> Forbidden = new(StringComparer.OrdinalIgnoreCase)
@@ -34,7 +39,7 @@ public static partial class AmpChecker
         "img", "video", "audio", "iframe", "frame", "frameset", "embed", "object", "param", "applet", "base", "picture", "form", "input", "button", "select", "textarea"
     };
 
-    private static readonly HashSet<string> NeedsLayout = new(StringComparer.Ordinal) { "amp-img", "amp-video", "amp-iframe", "amp-carousel" };
+    private static readonly HashSet<string> NeedsLayout = new(StringComparer.Ordinal) { "amp-img", "amp-video", "amp-iframe", "amp-carousel", "amp-twitter", "amp-youtube", "amp-instagram", "amp-facebook" };
 
     public static string ExtensionScript(string component) =>
         $"<script async custom-element=\"{component}\" src=\"https://cdn.ampproject.org/v0/{component}-{Extensions[component]}.js\"></script>";

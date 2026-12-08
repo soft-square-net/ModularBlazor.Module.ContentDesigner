@@ -180,14 +180,14 @@
 
   private RenderFragment? ShowBlock(BlockNode node, bool amp)
   {
-    if (_displays is not { } displays || Session is not { } session) return null;
+    if (_displays is not { } displays || Session is not { } session) return EmbedCard(node, amp);
     var part = "content:" + node.Block.Id;
     // The display being edited shows as edited, even while it is still the field's starter.
     var editing = !amp && session.EditingDisplay is { } edit && edit.Part == part ? edit : null;
     string display;
     if (editing is not null) display = editing.Key;
     else if (displays.Choose(node.Block, amp, node.Display, _templated) is { Rendering: BlockRendering.Display, Display: { } chosen }) display = chosen;
-    else return RichHtml(node, amp);
+    else return RichHtml(node, amp) ?? EmbedCard(node, amp);
     var device = BlockDisplayChoice.DeviceOf(session.View);
     var culture = _page?.Document.Culture;
     var placement = session.Current is { } current ? DesignEditor.FindPlacement(current, part) : null;
@@ -221,6 +221,23 @@
     {
       builder.OpenComponent<HtmlBlockView>(0);
       builder.AddComponentParameter(1, nameof(HtmlBlockView.Context), context);
+      builder.SetKey(node.Block.Id);
+      builder.CloseComponent();
+    };
+  }
+
+  /// <summary>
+  /// An embed block (block.embed) without a display of its own: on the canvas a preview card (StudioEmbedCard), never
+  /// the provider's frame or script, in the web view and the AMP view alike.
+  /// </summary>
+  private RenderFragment? EmbedCard(BlockNode node, bool amp)
+  {
+    if (_page is not { } page || node.Block.FieldKey != "block.embed") return null;
+    var context = new BlockContext(node, page.Document, _settings, amp, page, BlockRendererRegistry.Default, _override);
+    return builder =>
+    {
+      builder.OpenComponent<StudioEmbedCard>(0);
+      builder.AddComponentParameter(1, nameof(StudioEmbedCard.Context), context);
       builder.SetKey(node.Block.Id);
       builder.CloseComponent();
     };

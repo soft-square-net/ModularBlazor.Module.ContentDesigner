@@ -388,6 +388,60 @@ public sealed class DesignWorkbench(
         }
     }
 
+    /// <summary>The most embeds whose oEmbed text a page asks DynamicFields for; the rest show the provider's name.</summary>
+    public const int MaxEmbeds = 12;
+
+    /// <summary>The addresses the document's Embed values hold (block.embed's <c>url</c>, root and contents), each once.</summary>
+    public static IReadOnlyList<string> EmbedUrls(JsonElement document, PostFields postFields)
+    {
+        var urls = new List<string>();
+        void Add(JsonElement values, FieldVersionInfo field)
+        {
+            if (values.ValueKind != JsonValueKind.Object) return;
+            foreach (var value in field.Values.Where(v => v.Kind == "Embed"))
+                if (values.TryGetProperty(value.Key, out var v))
+                    foreach (var item in v.ValueKind == JsonValueKind.Array ? v.EnumerateArray() : Enumerable.Repeat(v, 1))
+                        if (item.ValueKind == JsonValueKind.String && item.GetString()?.Trim() is { Length: > 0 } url) urls.Add(url);
+        }
+        if (postFields.Kind is { } kind) Add(PostDocuments.Root(document), kind);
+        void Walk(JsonElement node, int depth)
+        {
+            if (depth > 12) return;
+            foreach (var child in PostDocuments.Children(node))
+            {
+                if (postFields.Block(PostDocuments.Str(child, "schemaId") ?? "", PostDocuments.Int(child, "schemaVersion")) is { } field &&
+                    child.TryGetProperty("content", out var content))
+                    Add(content, field);
+                Walk(child, depth + 1);
+            }
+        }
+        Walk(document, 1);
+        return [.. urls.Distinct(StringComparer.Ordinal)];
+    }
+
+    /// <summary>
+    /// The document's embeds for the renderer (DynamicFields research #19): each address's oEmbed title and author, and the
+    /// providers the tenant allows now. Whatever DynamicFields does not answer is left out: the placeholder then names the
+    /// provider, and every provider shows.
+    /// </summary>
+    public async Task<(IReadOnlyDictionary<string, RenderEmbed>? Embeds, IReadOnlySet<string>? Providers)> EmbedsAsync(JsonElement document,
+        PostFields postFields, CancellationToken ct)
+    {
+        var urls = EmbedUrls(document, postFields);
+        if (urls.Count == 0) return (null, null);
+        var embeds = new Dictionary<string, RenderEmbed>(StringComparer.Ordinal);
+        IReadOnlySet<string>? providers = null;
+        try
+        {
+            providers = await fields.EmbedProvidersAsync(ct);
+            foreach (var url in urls.Take(MaxEmbeds))
+                if (await fields.EmbedAsync(url, ct) is { } embed) embeds[url] = embed;
+        }
+        catch (Exception e) when (e is ExternalApiException or HttpRequestException or System.Text.Json.JsonException
+                                      || (e is TaskCanceledException && !ct.IsCancellationRequested)) { }
+        return (embeds.Count == 0 ? null : embeds, providers);
+    }
+
     /// <summary>A referenced post's address as a reader follows it: absolute under the site, or as Content gave it.</summary>
     private string? PostUrl(ReferencedPost post) =>
         post.Path is not { Length: > 0 } path ? null : SiteBaseUrl.Length > 0 ? PublicAddresses.Absolute(SiteBaseUrl, path) ?? path : path;
@@ -535,11 +589,14 @@ public sealed class DesignWorkbench(
         var jsonLd = head is not null ? null : await JsonLdAsync(PostDocuments.ToFieldsTree(post.Document), JsonLdUrl(AddressesOf(post, culture)), culture,
             Assets(post.Document, postFields), postTerms.Names, referenced, ct);
         var nodeIds = post.Contents.GroupBy(c => c.NodeId).ToDictionary(g => g.First().ContentId, g => g.Key, StringComparer.Ordinal);
+        var (embeds, embedProviders) = await EmbedsAsync(post.Document, postFields, ct);
         var document = Document(post, postFields, culture, jsonLd?.JsonLd, postTerms) with
         {
             PostLists = await PostListsAsync(post.Document, ByNode(nodeIds), post.PublicId, culture ?? "en", amp, ct),
             Head = head,
-            Posts = RenderPosts(referenced)
+            Posts = RenderPosts(referenced),
+            Embeds = embeds,
+            EmbedProviders = embedProviders
         };
         return amp ? await RenderAmpCheckedAsync(views, document, ct) : await RenderAsync(views, document, amp: false, ct);
     }
@@ -564,11 +621,13 @@ public sealed class DesignWorkbench(
         JsonLdResult? jsonLd = null;
         PageHeadResult? head = null;
         IReadOnlyDictionary<string, ReferencedPost>? referenced = null;
+        (IReadOnlyDictionary<string, RenderEmbed>? Embeds, IReadOnlySet<string>? Providers) embeds = (null, null);
         try
         {
             postFields = await FieldsAsync(post.DocumentField, post.KindVersion, BlockFields(post.Document), ct);
             postTerms = await TermsAsync(post.Document, postFields, language, ct);
             referenced = await ReferencesAsync(post.Document, postFields, language, ct);
+            embeds = await EmbedsAsync(post.Document, postFields, ct);
             head = await HeadAsync(post.Document, postFields, postTerms, language, AddressesOf(post), Translations(post), post.OriginalLanguage,
                 indexable: true, amp, ct, referenced);
             if (head is null)
@@ -579,7 +638,7 @@ public sealed class DesignWorkbench(
         return await RenderAsync(design.Views,
             Document(post, design.NodeIds, postFields, language, jsonLd?.JsonLd, postTerms) with
             {
-                PostLists = postLists, Head = head, Posts = RenderPosts(referenced)
+                PostLists = postLists, Head = head, Posts = RenderPosts(referenced), Embeds = embeds.Embeds, EmbedProviders = embeds.Providers
             }, amp, ct);
     }
 

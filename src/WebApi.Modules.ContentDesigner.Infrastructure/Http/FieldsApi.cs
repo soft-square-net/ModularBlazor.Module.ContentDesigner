@@ -31,6 +31,21 @@ public sealed class FieldsApi(Gateway gateway, IMemoryCache cache, ITenantContex
 
     private sealed record RootPostFieldWire(string Key, string? Title, string? Description, string? SchemaType, string? UrlPrefix, int Version);
 
+    public async Task<IReadOnlySet<string>?> EmbedProvidersAsync(CancellationToken ct)
+    {
+        var settings = await Gateway.ReadAsync<Df.Embeds.EmbedSettingsDto>(Service,
+            await gateway.SendAsync(Service, HttpMethod.Get, "/api/dynamicfields/embeds/settings", null, ct), ct);
+        return settings is null ? null : new HashSet<string>(settings.Providers.Where(p => p.Allowed).Select(p => p.Key), StringComparer.Ordinal);
+    }
+
+    public async Task<DynamicFields.Rendering.Host.RenderEmbed?> EmbedAsync(string url, CancellationToken ct)
+    {
+        var preview = await Gateway.ReadAsync<Df.Embeds.EmbedPreview>(Service,
+            await gateway.SendAsync(Service, HttpMethod.Get, "/api/dynamicfields/embeds/preview?url=" + Uri.EscapeDataString(url), null, ct), ct);
+        return preview is { Title: { Length: > 0 } } or { AuthorName: { Length: > 0 } }
+            ? new DynamicFields.Rendering.Host.RenderEmbed(preview.Title, preview.AuthorName, preview.ThumbnailUrl) : null;
+    }
+
     public async Task<IReadOnlyList<PostKindInfo>> ListPostKindsAsync(CancellationToken ct)
     {
         var items = await Gateway.ReadAsync<List<RootPostFieldWire>>(Service,
@@ -135,7 +150,7 @@ public sealed class FieldsApi(Gateway gateway, IMemoryCache cache, ITenantContex
         JsonValueKind.Number when kind.TryGetInt32(out var n) => n switch
         {
             0 => "Text", 1 => "RichText", 2 => "Integer", 3 => "Decimal", 4 => "Boolean", 5 => "Date", 6 => "DateTime",
-            7 => "Url", 8 => "Choice", 9 => "Asset", 10 => "Keyword", 11 => "Term", 12 => "Lookup", 13 => "User", 14 => "Reference", _ => "Text"
+            7 => "Url", 8 => "Choice", 9 => "Asset", 10 => "Keyword", 11 => "Term", 12 => "Lookup", 13 => "User", 14 => "Reference", 15 => "Embed", _ => "Text"
         },
         _ => "Text"
     };

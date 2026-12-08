@@ -1,0 +1,24 @@
+@namespace soft.square.net.ContentDesigner.Rendering.Blocks
+@inherits BlockComponent
+@using soft.square.net.DynamicFields.Rendering.Embeds
+@*
+  block.embed on the AMP page: the provider's AMP component (amp-twitter, amp-youtube, amp-instagram, amp-facebook,
+  amp-iframe) with a responsive layout, as DynamicFields' displays give it (EmbedMarkup.Amp). Its extension script is
+  added by PageRenderer (AmpChecker.Extensions). A provider turned off, or an unknown address, is a link.
+*@
+@if (Context.Text("url") is { Length: > 0 } url)
+{
+    var match = EmbedProviders.Match(url, anyIframe: true);
+    if (match is not null && Context.Document.EmbedProviders is { } allowed && !allowed.Contains(match.Provider.Key)) match = null;
+    if (match is null)
+    {
+        <p @attributes="Context.Attributes"><a data-df-embed-link="" href="@(url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? url : null)" rel="noopener nofollow external">@url</a></p>
+    }
+    else
+    {
+        <figure @attributes="Context.Attributes" data-df-embed="" data-df-provider="@match.Provider.Key">
+            @((MarkupString)EmbedMarkup.Amp(match, Context.Document.Embeds?.GetValueOrDefault(url), Context.Document.Culture))
+            <Caption Context="Context" Keys="@(["caption"])" />
+        </figure>
+    }
+}
