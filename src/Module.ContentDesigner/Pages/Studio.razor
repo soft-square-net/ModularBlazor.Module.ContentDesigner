@@ -338,6 +338,8 @@
 
     // The AMP view follows the tenant's AMP setting in Module.Seo (asked as the post opens; offered when it can't say).
     var amp = session.ReadAmpAsync(TenantAmp(await TenantAsync()));
+    // The post opens in the user's language (and so its direction), not the server's English default.
+    session.StartIn(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
     var opened = await session.OpenAsync();
     await amp;
     if (_disposed || !ReferenceEquals(_session, session)) return; // nothing to watch for a page that is gone
