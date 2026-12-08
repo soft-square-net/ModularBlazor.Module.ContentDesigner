@@ -4,7 +4,7 @@ using soft.square.net.WebApi.Modules.ContentDesigner.Client;
 
 namespace soft.square.net.Module.ContentDesigner.Studio;
 
-/// <summary>Design files in the UI (X1): the name a download gets, and how the import's preview is worded.</summary>
+/// <summary>Design files in the UI (X1): the name a saved file is offered, and how the import's preview is worded.</summary>
 public static class DesignFiles
 {
     /// <summary>The largest file the API reads (2 MB).</summary>
@@ -24,7 +24,7 @@ public static class DesignFiles
         return $"{(stem.Length == 0 ? "design" : stem)}.{type}.json";
     }
 
-    /// <summary>The text of the downloaded file.</summary>
+    /// <summary>The text of the file saved in Files.</summary>
     public static string Text(DesignExportDto export) =>
         JsonSerializer.Serialize(export.File, new JsonSerializerOptions { WriteIndented = true,
             Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });

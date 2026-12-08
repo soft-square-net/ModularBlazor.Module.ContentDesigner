@@ -1,7 +1,6 @@
 @page "/contentdesigner"
 @inherits ContentDesignerPageBase
 @inject IModuleDialogs Dialogs
-@inject IJSRuntime JS
 
 @*
   The tenant's post designs a page at a time (GET /api/contentdesigner/designs), optionally of one kind (the picker
@@ -85,8 +84,10 @@
           </select>
         </div>
       </div>
-      <button type="submit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@(Busy || _export is null)">@L["Export"]</button>
-      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@Busy" @onclick="ImportAsync">@L["Import a template…"]</button>
+      <button type="submit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@(Busy || _export is null || !DesignFileStore.CanSave(Dialogs))"
+              title="@(DesignFileStore.CanSave(Dialogs) ? null : L["Design files are saved in Files, which is not available to you here."].Value)">@L["Export"]</button>
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@(Busy || !DesignFileStore.CanPick(Dialogs))"
+              title="@(DesignFileStore.CanPick(Dialogs) ? null : L["Design files are chosen in Files, which is not available to you here."].Value)" @onclick="ImportAsync">@L["Import a template…"]</button>
     </form>
     @if (_note is not null)
     {
@@ -192,8 +193,16 @@
     DesignExportDto? export = null;
     await RunAsync(async () => export = await Api.ExportDocumentTemplateAsync(template.Id));
     if (export is null) return;
-    _note = DesignFiles.Missing(export);
-    await JS.InvokeVoidAsync("contentDesigner.download", DesignFiles.FileName(template.Name, "template"), DesignFiles.Text(export));
+    try
+    {
+      // Saved in Files with Storage's save-to-folder dialog: nothing is downloaded to the device.
+      if (await DesignFileStore.SaveAsync(Dialogs, export, DesignFiles.FileName(template.Name, "template"), L["Save the design file"]) is not { } saved) return;
+      _note = DesignFiles.Missing(export) is { } missing ? $"{L["Saved in Files: {0}", saved]} {missing}" : L["Saved in Files: {0}", saved];
+    }
+    catch (ModuleDialogException e)
+    {
+      Error = e.Message;
+    }
   }
 
   private async Task ImportAsync()
