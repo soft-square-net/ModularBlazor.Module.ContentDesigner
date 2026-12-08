@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.ContentDesigner.Core;
 using soft.square.net.DesignTokens;
 
 namespace soft.square.net.WebApi.Modules.ContentDesigner.Core.Designs;
@@ -36,12 +37,12 @@ public static class StyleTokens
     public static IReadOnlyDictionary<string, string> Checked(IReadOnlyDictionary<string, string>? tokens, string where)
     {
         if (tokens is null || tokens.Count == 0) return Empty;
-        if (tokens.Count > MaxTokens) throw new DomainException($"{where} has more than {MaxTokens} style tokens.");
+        if (tokens.Count > MaxTokens) throw new DomainException(Texts.T("{0} has more than {1} style tokens.", where, MaxTokens));
         foreach (var (token, value) in tokens)
             if (!IsKnown(token, value))
                 throw new DomainException(Values.ContainsKey(token)
-                    ? $"{where}: '{value}' is not a value of the style token '{token}' ({string.Join(", ", Values[token])})."
-                    : $"{where}: '{token}' is not a style token ({string.Join(", ", Values.Keys)}).");
+                    ? Texts.T("{0}: '{1}' is not a value of the style token '{2}' ({3}).", where, value, token, string.Join(", ", Values[token]))
+                    : Texts.T("{0}: '{1}' is not a style token ({2}).", where, token, string.Join(", ", Values.Keys)));
         return new Dictionary<string, string>(tokens, StringComparer.Ordinal);
     }
 

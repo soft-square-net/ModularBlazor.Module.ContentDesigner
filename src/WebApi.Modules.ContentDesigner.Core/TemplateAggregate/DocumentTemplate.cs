@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.ContentDesigner.Core;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.Designs;
 
 namespace soft.square.net.WebApi.Modules.ContentDesigner.Core.TemplateAggregate;
@@ -28,10 +29,10 @@ public sealed class DocumentTemplate : AggregateRoot<int>, ITenantOwned
 
     public static DocumentTemplate Create(string name, string? description, string kind, int kindVersion, DesignViews views, string by, DateTimeOffset now)
     {
-        if (string.IsNullOrWhiteSpace(by)) throw new DomainException("A template needs its author.");
+        if (string.IsNullOrWhiteSpace(by)) throw new DomainException(Texts.T("A template needs its author."));
         kind = PostKindKeys.Normalize(kind);
-        if (kind.Length == 0 || kind.Length > PostDesignAggregate.PostDesign.KindMaxLength) throw new DomainException("A template is for a kind (a root field key).");
-        if (kindVersion < 1) throw new DomainException("A template is made on a published version of its kind.");
+        if (kind.Length == 0 || kind.Length > PostDesignAggregate.PostDesign.KindMaxLength) throw new DomainException(Texts.T("A template is for a kind (a root field key)."));
+        if (kindVersion < 1) throw new DomainException(Texts.T("A template is made on a published version of its kind."));
         var template = new DocumentTemplate { Kind = kind, KindVersion = kindVersion, CreatedBy = by, CreatedAt = now, UpdatedAt = now };
         template.Set(name, description, views);
         return template;
@@ -55,7 +56,7 @@ public sealed class DocumentTemplate : AggregateRoot<int>, ITenantOwned
     private void Set(string name, string? description, DesignViews views)
     {
         Name = Names.Checked(name, NameMaxLength, "A template");
-        if (description is { Length: > DescriptionMaxLength }) throw new DomainException($"A description is at most {DescriptionMaxLength} characters.");
+        if (description is { Length: > DescriptionMaxLength }) throw new DomainException(Texts.T("A description is at most {0} characters.", DescriptionMaxLength));
         Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
         Views = views.Checked();
     }
@@ -65,7 +66,7 @@ internal static class Names
 {
     public static string Checked(string? name, int max, string what)
     {
-        if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > max) throw new DomainException($"{what} needs a name (at most {max} characters).");
+        if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > max) throw new DomainException(Texts.T("{0} needs a name (at most {1} characters).", what, max));
         return name.Trim();
     }
 }

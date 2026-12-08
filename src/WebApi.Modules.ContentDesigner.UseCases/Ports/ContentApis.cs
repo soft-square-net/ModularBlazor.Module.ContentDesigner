@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.ContentDesigner.Core;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using soft.square.net.ContentDesigner.Rendering.Model;
@@ -248,7 +249,8 @@ public sealed record FieldStyleInfo(string Key, IReadOnlyList<string> Values, bo
 public sealed record FieldVersionInfo(string Key, int Version, string SchemaType, IReadOnlyList<FieldValueInfo> Values, IReadOnlyList<FieldStyleInfo> Styles,
     string? Title = null);
 
-public sealed record ContentIssue(string Path, string Message, bool Warning = false);
+/// <summary>A problem DynamicFields found, with its stable issue code and the values its text names (null from an older DynamicFields).</summary>
+public sealed record ContentIssue(string Path, string Message, bool Warning = false, string? Code = null, IReadOnlyDictionary<string, string>? Args = null);
 
 public sealed record JsonLdResult(string JsonLd, IReadOnlyList<ContentIssue> Skipped);
 
@@ -354,12 +356,12 @@ public sealed class ExternalApiException(string service, int? status, string mes
 
     public Result<T> ToResult<T>() => Status switch
     {
-        401 => Result<T>.Unauthorized($"{Service} did not accept the caller ({Detail})."),
+        401 => Result<T>.Unauthorized(Texts.T("{0} did not accept the caller ({1}).", Service, Detail)),
         403 => Result<T>.Forbidden($"{Service} refused: {Detail}"),
         404 => Result<T>.NotFound($"{Service}: {Detail}"),
         409 => Result<T>.Conflict($"{Service}: {Detail}"),
         422 when Problems.Count > 0 => Result<T>.Invalid([.. Problems.Select(ProblemErrors.Error)]),
         400 or 422 => Result<T>.Invalid(new ValidationError(Service, Detail)),
-        _ => Result<T>.Unavailable($"{Service} is not available: {Detail}")
+        _ => Result<T>.Unavailable(Texts.T("{0} is not available: {1}", Service, Detail))
     };
 }

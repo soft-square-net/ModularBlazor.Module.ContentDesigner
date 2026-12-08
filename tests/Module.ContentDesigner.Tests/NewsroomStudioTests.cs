@@ -402,4 +402,28 @@ public class ContentRefusalTests
         ContentRefusals.FromAnswer("Bad gateway").ShouldBeEmpty();
         ContentRefusals.FromAnswer("""{"detail":"no"}""").ShouldBeEmpty();
     }
+
+    [Fact]
+    public void A_422_answer_keeps_DynamicFields_issue_code()
+    {
+        var problem = ContentRefusals.FromAnswer(
+            """{"status":422,"problems":[{"path":"/content/title","message":"«title» 80 حرفاً على الأكثر.","nodeId":"n-1","code":"max-length","args":{"field":"title","max":"80"}}]}""")
+            .ShouldHaveSingleItem();
+
+        problem.IssueCode.ShouldBe("max-length");
+        ContentRefusals.FromAnswer("""{"problems":[{"path":"/p","message":"m"}]}""").ShouldHaveSingleItem().IssueCode.ShouldBeNull();
+    }
+
+    [Fact]
+    public void The_same_issue_code_on_the_same_node_is_one_row_even_in_two_languages()
+    {
+        var own = Own("n-1", "/content/title", "title is at most 80 characters.");
+        own.IssueCode = "max-length";
+        var refused = Refused("n-1", "/content/title", "«title» 80 حرفاً على الأكثر.") with { IssueCode = "max-length" };
+
+        var row = ContentRefusals.Merge([own], [refused], null).ShouldHaveSingleItem();
+
+        row.Refused.ShouldBeTrue();
+        ContentRefusals.Merge([own], [refused with { IssueCode = "required" }], null).Count.ShouldBe(2);
+    }
 }

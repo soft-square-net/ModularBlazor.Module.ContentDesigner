@@ -5559,6 +5559,12 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Client
         [System.Text.Json.Serialization.JsonPropertyName("nodeId")]
         public string? NodeId { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("issueCode")]
+        public string? IssueCode { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("args")]
+        public System.Collections.Generic.IDictionary<string, string>? Args { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]

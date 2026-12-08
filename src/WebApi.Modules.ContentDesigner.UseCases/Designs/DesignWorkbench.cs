@@ -201,7 +201,7 @@ public sealed class DesignWorkbench(
         }
         foreach (var issue in issues)
             problems.Add(new(null, issue.Warning ? ProblemSeverity.Warning : ProblemSeverity.Error, Codes.Content, issue.Path, issue.Message,
-                PostDocuments.NodeAt(post.Document, issue.Path)));
+                PostDocuments.NodeAt(post.Document, issue.Path), issue.Code, issue.Args));
 
         var postTerms = await TermsAsync(post.Document, postFields, culture, ct);
         var jsonLd = await fields.BuildJsonLdAsync(tree, JsonLdUrl(AddressesOf(post, culture)), culture, Assets(post.Document, postFields), postTerms.Names, ct);

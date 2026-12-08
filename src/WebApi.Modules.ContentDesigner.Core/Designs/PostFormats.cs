@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.ContentDesigner.Core;
 namespace soft.square.net.WebApi.Modules.ContentDesigner.Core.Designs;
 
 /// <summary>
@@ -29,7 +30,7 @@ public static class PostFormats
         if (string.IsNullOrWhiteSpace(format)) return null;
         var key = format.Trim();
         if (!IsFormat(key))
-            throw new DomainException($"'{format}' is not a format: a format is a page display, keyed full or full-… (such as full-visual).");
+            throw new DomainException(Texts.T("'{0}' is not a format: a format is a page display, keyed full or full-… (such as full-visual).", format));
         return key;
     }
 }

@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.ContentDesigner.Core;
 namespace soft.square.net.WebApi.Modules.ContentDesigner.Core.Designs;
 
 public enum PartKind
@@ -58,7 +59,7 @@ public readonly record struct PartRef(PartKind Kind, string Key)
     }
 
     public static PartRef Parse(string text) =>
-        TryParse(text, out var part) ? part : throw new DomainException($"'{text}' is not a part (prop:{{key}}, content:{{id}}, block:{{id}} or body).");
+        TryParse(text, out var part) ? part : throw new DomainException(Texts.T("'{0}' is not a part (prop:{{key}}, content:{{id}}, block:{{id}} or body).", text));
 
     public override string ToString() => Kind switch
     {

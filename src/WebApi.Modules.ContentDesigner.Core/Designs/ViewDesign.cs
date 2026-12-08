@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.ContentDesigner.Core;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -133,20 +134,20 @@ public sealed record ViewDesign(
         if (InheritsFrom is not null)
         {
             if (AllRegions.Count > 0 || AllPlacements.Count > 0)
-                throw new DomainException($"{where} inherits from {InheritsFrom.Value.Key()}, so it has no regions or placements of its own.");
+                throw new DomainException(Texts.T("{0} inherits from {1}, so it has no regions or placements of its own.", where, InheritsFrom.Value.Key()));
             return this;
         }
-        if (AllRegions.Count > MaxRegions) throw new DomainException($"{where} has more than {MaxRegions} regions.");
-        if (AllPlacements.Count > MaxPlacements) throw new DomainException($"{where} has more than {MaxPlacements} placements.");
+        if (AllRegions.Count > MaxRegions) throw new DomainException(Texts.T("{0} has more than {1} regions.", where, MaxRegions));
+        if (AllPlacements.Count > MaxPlacements) throw new DomainException(Texts.T("{0} has more than {1} placements.", where, MaxPlacements));
 
         var regions = new Dictionary<string, Region>(StringComparer.Ordinal);
         var checkedRegions = new List<Region>();
         foreach (var region in AllRegions)
         {
             if (string.IsNullOrWhiteSpace(region.Id) || region.Id.Length > MaxIdLength || region.Id.Trim() != region.Id)
-                throw new DomainException($"{where}: a region id is 1 to {MaxIdLength} characters, without spaces around.");
-            if (!regions.TryAdd(region.Id, region)) throw new DomainException($"{where}: the region id '{region.Id}' is used twice.");
-            if (!StyleTokens.IsSpan(region.Span)) throw new DomainException($"{where}: region '{region.Id}' spans 1 to {StyleTokens.MaxSpan} columns or 'full'.");
+                throw new DomainException(Texts.T("{0}: a region id is 1 to {1} characters, without spaces around.", where, MaxIdLength));
+            if (!regions.TryAdd(region.Id, region)) throw new DomainException(Texts.T("{0}: the region id '{1}' is used twice.", where, region.Id));
+            if (!StyleTokens.IsSpan(region.Span)) throw new DomainException(Texts.T("{0}: region '{1}' spans 1 to {2} columns or 'full'.", where, region.Id, StyleTokens.MaxSpan));
             checkedRegions.Add(region with { Tokens = StyleTokens.Checked(region.Tokens, $"{where}, region '{region.Id}'") });
         }
         foreach (var region in AllRegions)
@@ -154,9 +155,9 @@ public sealed record ViewDesign(
             var depth = 1;
             for (var parent = region.ParentId; parent is not null; parent = regions[parent].ParentId)
             {
-                if (!regions.ContainsKey(parent)) throw new DomainException($"{where}: region '{region.Id}' is in '{parent}', which does not exist.");
+                if (!regions.ContainsKey(parent)) throw new DomainException(Texts.T("{0}: region '{1}' is in '{2}', which does not exist.", where, region.Id, parent));
                 if (parent == region.Id || ++depth > MaxDepth)
-                    throw new DomainException($"{where}: region '{region.Id}' is nested in itself or deeper than {MaxDepth} levels.");
+                    throw new DomainException(Texts.T("{0}: region '{1}' is nested in itself or deeper than {2} levels.", where, region.Id, MaxDepth));
             }
         }
 
@@ -165,25 +166,25 @@ public sealed record ViewDesign(
         foreach (var placement in AllPlacements)
         {
             var part = PartRef.Parse(placement.Part);
-            if (!parts.Add(part.ToString())) throw new DomainException($"{where}: '{part}' is placed twice.");
-            if (!regions.ContainsKey(placement.RegionId)) throw new DomainException($"{where}: '{part}' is in region '{placement.RegionId}', which does not exist.");
-            if (!StyleTokens.IsSpan(placement.Span)) throw new DomainException($"{where}: '{part}' spans 1 to {StyleTokens.MaxSpan} columns or 'full'.");
+            if (!parts.Add(part.ToString())) throw new DomainException(Texts.T("{0}: '{1}' is placed twice.", where, part));
+            if (!regions.ContainsKey(placement.RegionId)) throw new DomainException(Texts.T("{0}: '{1}' is in region '{2}', which does not exist.", where, part, placement.RegionId));
+            if (!StyleTokens.IsSpan(placement.Span)) throw new DomainException(Texts.T("{0}: '{1}' spans 1 to {2} columns or 'full'.", where, part, StyleTokens.MaxSpan));
             if ((part.Kind == PartKind.Block) != (placement.Block is not null))
                 throw new DomainException(part.Kind == PartKind.Block
-                    ? $"{where}: '{part}' is a block of the design and needs its template and data."
-                    : $"{where}: only a 'block:' part has a template and data, not '{part}'.");
+                    ? Texts.T("{0}: '{1}' is a block of the design and needs its template and data.", where, part)
+                    : Texts.T("{0}: only a 'block:' part has a template and data, not '{1}'.", where, part));
             if (placement.Block is { } block)
             {
-                if (!BlockPart.IsTemplate(block.Template)) throw new DomainException($"{where}: '{part}' names the template '{block.Template}', which the studio does not know.");
+                if (!BlockPart.IsTemplate(block.Template)) throw new DomainException(Texts.T("{0}: '{1}' names the template '{2}', which the studio does not know.", where, part, block.Template));
                 if (block.Data.ValueKind != JsonValueKind.Object || block.Data.GetRawText().Length > BlockPart.MaxDataBytes)
-                    throw new DomainException($"{where}: the data of '{part}' is a JSON object of at most {BlockPart.MaxDataBytes} characters.");
+                    throw new DomainException(Texts.T("{0}: the data of '{1}' is a JSON object of at most {2} characters.", where, part, BlockPart.MaxDataBytes));
             }
             if (placement.BlockTemplateId is not null && part.Kind != PartKind.Content)
-                throw new DomainException($"{where}: only a content takes a block template, not '{part}'.");
+                throw new DomainException(Texts.T("{0}: only a content takes a block template, not '{1}'.", where, part));
             if (placement.Display is not null && part.Kind != PartKind.Content)
-                throw new DomainException($"{where}: only a content shows through a display, not '{part}'.");
+                throw new DomainException(Texts.T("{0}: only a content shows through a display, not '{1}'.", where, part));
             if (placement.Display is not null && !DisplayKeys.IsKey(placement.Display))
-                throw new DomainException($"{where}: '{placement.Display}' is not a display key (lowercase words joined by '-', such as card or list-item).");
+                throw new DomainException(Texts.T("{0}: '{1}' is not a display key (lowercase words joined by '-', such as card or list-item).", where, placement.Display));
             checkedPlacements.Add(placement with
             {
                 Part = part.ToString(),
@@ -197,15 +198,15 @@ public sealed record ViewDesign(
     private static IReadOnlyList<NodeOverride>? CheckedNodes(Placement placement, PartRef part, string where)
     {
         if (placement.AllNodes.Count == 0) return null;
-        if (part.Kind != PartKind.Content) throw new DomainException($"{where}: only a content has nodes to override, not '{part}'.");
-        if (placement.AllNodes.Count > Placement.MaxNodes) throw new DomainException($"{where}: '{part}' overrides more than {Placement.MaxNodes} nodes.");
+        if (part.Kind != PartKind.Content) throw new DomainException(Texts.T("{0}: only a content has nodes to override, not '{1}'.", where, part));
+        if (placement.AllNodes.Count > Placement.MaxNodes) throw new DomainException(Texts.T("{0}: '{1}' overrides more than {2} nodes.", where, part, Placement.MaxNodes));
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var nodes = new List<NodeOverride>();
         foreach (var node in placement.AllNodes)
         {
             if (node is null || !NodeOverride.IsNodeId(node.Node))
-                throw new DomainException($"{where}: '{part}' names a node without an id (1 to {NodeOverride.MaxNodeIdLength} characters, no spaces or quotes).");
-            if (!seen.Add(node.Node)) throw new DomainException($"{where}: '{part}' overrides the node '{node.Node}' twice.");
+                throw new DomainException(Texts.T("{0}: '{1}' names a node without an id (1 to {2} characters, no spaces or quotes).", where, part, NodeOverride.MaxNodeIdLength));
+            if (!seen.Add(node.Node)) throw new DomainException(Texts.T("{0}: '{1}' overrides the node '{2}' twice.", where, part, node.Node));
             var tokens = OverrideTokens.Checked(node.Tokens, $"{where}, '{part}', node '{node.Node}'", node: true);
             if (!node.Hidden && tokens.Count == 0) continue; // an empty override is dropped
             nodes.Add(node with { Tokens = tokens.Count == 0 ? null : tokens });

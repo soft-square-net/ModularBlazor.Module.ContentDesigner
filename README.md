@@ -188,8 +188,11 @@ workflow does not allow it and says why. It follows the workflow with its rights
 ### Content's refusals
 
 When Content (through DynamicFields) refuses a step with 422, this module passes it on as 422 with the same `problems`
-(`[{ path, message, nodeId }]`), for example on `POST /posts/{postId}/contents`. A finding of the designer's own checks
-now carries `nodeId` too.
+(`[{ path, message, nodeId, code, args }]`), for example on `POST /posts/{postId}/contents`. A finding of the designer's own checks
+now carries `nodeId` too. `code` and `args` are DynamicFields' stable issue code and its arguments (see DynamicFields'
+`docs/issue-codes.md`), null for a refusal of Content's own; a design problem that comes from a DynamicFields issue keeps
+them as `issueCode` and `args`, and the studio counts a refusal and a finding with the same node, path and code as one
+problem even when their words differ.
 
 The designer reads posts from Content (`/api/content/posts/{id}`, and the public `/api/content/public/{publicId}` for
 renders) and fields from DynamicFields (field versions, validation, JSON-LD) over HTTP through the gateway, with the
@@ -606,7 +609,8 @@ saves tab titles with its layout; the studio replaces them with the current lang
 user reads from the server (the checks' findings, publish and rights refusals, edit refusals) is in the request's
 language (`Accept-Language`; without one, the platform's default, Arabic), from
 `WebApi.Modules.ContentDesigner.Core/i18n/ar.json`. Names that come from data (field and value labels, titles) and
-messages that Content, DynamicFields or another service wrote show as they sent them. A few technical refusals that
+messages that Content, DynamicFields or another service wrote show as they sent them; the module asks those services
+in the caller's language (it forwards `Accept-Language` on every call), so their messages match the studio's. A few technical refusals that
 the studio does not provoke stay in English. Tests fail when a text has no Arabic.
 
 ### The Formats panel (Personalized Formatter)

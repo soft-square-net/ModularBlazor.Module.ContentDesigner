@@ -98,8 +98,8 @@ public sealed class FieldsApi(Gateway gateway, IMemoryCache cache, ITenantContex
         var report = await response.Content.ReadFromJsonAsync<Df.ContentReport>(Gateway.Json, ct);
         return
         [
-            .. (report?.Issues ?? []).Select(i => new ContentIssue(i.Path, i.Message)),
-            .. (report?.Warnings ?? []).Select(i => new ContentIssue(i.Path, i.Message, Warning: true))
+            .. (report?.Issues ?? []).Select(i => new ContentIssue(i.Path, i.Message, Code: i.Code, Args: i.Args)),
+            .. (report?.Warnings ?? []).Select(i => new ContentIssue(i.Path, i.Message, Warning: true, i.Code, i.Args))
         ];
     }
 
@@ -119,7 +119,7 @@ public sealed class FieldsApi(Gateway gateway, IMemoryCache cache, ITenantContex
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound) return null;
         if (!response.IsSuccessStatusCode) throw await Gateway.FailureAsync(Service, response, ct);
         var wire = await response.Content.ReadFromJsonAsync<Df.JsonLdReport>(Gateway.Json, ct);
-        return wire is null ? null : new JsonLdResult(wire.JsonLd.GetRawText(), [.. (wire.Skipped ?? []).Select(i => new ContentIssue(i.Path, i.Message))]);
+        return wire is null ? null : new JsonLdResult(wire.JsonLd.GetRawText(), [.. (wire.Skipped ?? []).Select(i => new ContentIssue(i.Path, i.Message, Code: i.Code, Args: i.Args))]);
     }
 
     /// <summary>A property kind, written as its name (Text, Asset, ...) or its number.</summary>

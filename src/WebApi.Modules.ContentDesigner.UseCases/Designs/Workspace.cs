@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.ContentDesigner.Core;
 using soft.square.net.ContentDesigner.Rendering.Model;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate.Specifications;
@@ -178,6 +179,6 @@ public sealed class GetPostEventsHandler(IContentApi content) : IQueryHandler<Ge
 {
     public async ValueTask<Result<FeedPage>> Handle(GetPostEventsQuery query, CancellationToken ct) =>
         query.After < 0
-            ? Result<FeedPage>.Invalid(new ValidationError(nameof(query.After), "'after' is an event id, 0 or more."))
+            ? Result<FeedPage>.Invalid(new ValidationError(nameof(query.After), Texts.T("'after' is an event id, 0 or more.")))
             : await DesignResults.Calling<FeedPage>(async () => await content.GetPostEventsAsync(query.PostId, query.After, ct));
 }

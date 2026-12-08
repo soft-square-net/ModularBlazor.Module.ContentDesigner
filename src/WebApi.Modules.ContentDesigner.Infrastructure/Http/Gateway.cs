@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -37,6 +38,8 @@ public sealed class Gateway(HttpClient http, IHttpContextAccessor accessor, ITen
 
         var tenantId = incoming?.Headers[TenancyNames.Header].ToString() is { Length: > 0 } header ? header : tenant.TenantId;
         if (tenantId is not null) request.Headers.TryAddWithoutValidation(TenancyNames.Header, tenantId);
+        // The other module answers in the caller's language (its messages reach the studio); without it, its default (Arabic).
+        request.Headers.AcceptLanguage.ParseAdd(CultureInfo.CurrentUICulture.Name is { Length: > 0 } culture ? culture : "en");
 
         try { return await http.SendAsync(request, ct); }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)

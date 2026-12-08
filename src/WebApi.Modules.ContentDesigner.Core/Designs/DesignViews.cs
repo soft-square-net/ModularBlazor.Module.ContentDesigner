@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.ContentDesigner.Core;
 namespace soft.square.net.WebApi.Modules.ContentDesigner.Core.Designs;
 
 /// <summary>
@@ -51,7 +52,7 @@ public sealed record DesignViews(ViewDesign Mobile, ViewDesign Tablet, ViewDesig
         var current = view;
         while (this[current].InheritsFrom is { } from)
         {
-            if (!seen.Add(current)) throw new DomainException($"The {view.Key()} view inherits in a loop.");
+            if (!seen.Add(current)) throw new DomainException(Texts.T("The {0} view inherits in a loop.", view.Key()));
             current = from;
         }
         return this[current];
@@ -70,7 +71,7 @@ public sealed record DesignViews(ViewDesign Mobile, ViewDesign Tablet, ViewDesig
         };
         foreach (var view in ViewKinds.All)
         {
-            if (views[view].InheritsFrom == view) throw new DomainException($"The {view.Key()} view cannot inherit from itself.");
+            if (views[view].InheritsFrom == view) throw new DomainException(Texts.T("The {0} view cannot inherit from itself.", view.Key()));
             views.Resolve(view);
         }
         return views;

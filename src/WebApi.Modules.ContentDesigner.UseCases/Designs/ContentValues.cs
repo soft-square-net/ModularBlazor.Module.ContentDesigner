@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.ContentDesigner.Core;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Ports;
@@ -75,7 +76,7 @@ public sealed class DetachContentHandler(IContentApi content, ISender sender, De
 {
     public async ValueTask<Result<WorkspaceDto>> Handle(DetachContentCommand c, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(c.ContentId)) return Result<WorkspaceDto>.Invalid(new ValidationError(nameof(c.ContentId), "Name the content to remove."));
+        if (string.IsNullOrWhiteSpace(c.ContentId)) return Result<WorkspaceDto>.Invalid(new ValidationError(nameof(c.ContentId), Texts.T("Name the content to remove.")));
         return await DesignResults.Calling<WorkspaceDto>(async () =>
         {
             if (await content.GetPostAsync(c.PostId, ct) is not { } post)
