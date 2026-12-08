@@ -16,4 +16,9 @@
     <ProjectReference Include="..\WebApi.Modules.ContentDesigner.UseCases\WebApi.Modules.ContentDesigner.UseCases.csproj" />
   </ItemGroup>
 
+  <!-- DynamicFields' wire types (Http/FieldsApi, Http/DisplaysApi), a private package. -->
+  <ItemGroup>
+    <PackageReference Include="soft.square.net.DynamicFields.Contracts" Version="$(DynamicFieldsContractsVersion)" />
+  </ItemGroup>
+
 </Project>
