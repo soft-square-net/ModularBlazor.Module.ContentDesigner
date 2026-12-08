@@ -74,15 +74,6 @@ public sealed class StudioHotReload : IAsyncDisposable
     /// <summary>The wait before the one further read after a join or a resync.</summary>
     public static readonly TimeSpan SettleDelay = TimeSpan.FromSeconds(3);
 
-    /// <summary>
-    /// How long the channel may say it is connected while the topic is still not joined before the studio subscribes again
-    /// (<see cref="TickAsync"/>). A reconnect joins the topic and says so (its resync) at once; a connection that came up
-    /// while the join failed never does, and the studio would otherwise poll until the next disconnect. Seen after ending
-    /// "act as": the platform's channel restarts for the new identity, and the old connection's late close starts another
-    /// connect round over a hub that is still connecting, whose joins fail while the channel reports Connected.
-    /// </summary>
-    public static readonly TimeSpan JoinGrace = TimeSpan.FromSeconds(10);
-
     private readonly Func<CancellationToken, Task<bool>> _catchUp;
     private readonly Func<long> _lastEvent;
     private readonly ILiveChannel? _live;
@@ -95,12 +86,10 @@ public sealed class StudioHotReload : IAsyncDisposable
     private CancellationTokenSource? _waiting; // the wait between two reads, which a newer message ends
     private readonly object _gate = new();
     private IAsyncDisposable? _subscription;
-    private bool _joined;
     private Task? _running;
     private bool _again;
     private DateTimeOffset _lastCatchUp;
     private DateTimeOffset _lastSafety;
-    private DateTimeOffset? _unjoinedSince; // connected, subscribed, not joined: since when (see JoinGrace)
     private CancellationToken _ct;
     private bool _disposed;
 
@@ -126,8 +115,18 @@ public sealed class StudioHotReload : IAsyncDisposable
 
     public int PostId { get; }
 
+    /// <summary>
+    /// Live while the channel is connected, the topic is joined and not refused; polling otherwise. Whether the topic is
+    /// joined is the platform's to say (<see cref="ILiveSubscription.IsJoined"/>): its channel reports Connected only once
+    /// every topic joined, and a join that fails makes it reconnect and join again (Platform 1.0.0-preview.29), so the
+    /// studio no longer tracks joins or subscribes again itself. A subscription that does not say (an older or another
+    /// channel) counts as joined while the channel is connected.
+    /// </summary>
     public StudioSync Mode =>
-        _live is { State: LiveState.Connected } && _subscription is not null && _joined && Refused is null ? StudioSync.Live : StudioSync.Polling;
+        _live is { State: LiveState.Connected } && _subscription is { } subscription && Refused is null
+            && (subscription is not ILiveSubscription tracked || tracked.IsJoined)
+            ? StudioSync.Live
+            : StudioSync.Polling;
 
     /// <summary>Why the live topic is not used (the server's answer: <c>unknown-topic</c>, <c>forbidden</c>, <c>revoked</c>...), or null.</summary>
     public string? Refused { get; private set; }
@@ -158,7 +157,6 @@ public sealed class StudioHotReload : IAsyncDisposable
     {
         if (_live is null || _disposed || Refused is null) return Task.CompletedTask;
         Refused = null;
-        _joined = false;
         return JoinAsync(_ct);
     }
 
@@ -167,7 +165,7 @@ public sealed class StudioHotReload : IAsyncDisposable
         try
         {
             var subscription = await _live!.SubscribeAsync(Topic(PostId), OnMessageAsync, _lastEvent(),
-                new LiveSubscribeOptions { OnResync = OnResyncAsync, OnRevoked = OnRevokedAsync }, ct);
+                new LiveSubscribeOptions { OnJoined = OnJoinedAsync, OnResync = OnResyncAsync, OnRevoked = OnRevokedAsync }, ct);
             if (_disposed || Refused is not null)
             {
                 await subscription.DisposeAsync();
@@ -204,7 +202,6 @@ public sealed class StudioHotReload : IAsyncDisposable
     /// </summary>
     public async Task TickAsync(CancellationToken ct)
     {
-        await HealAsync();
         var live = Mode == StudioSync.Live;
         var now = _time.GetUtcNow();
         var safety = now - _lastSafety >= (live ? LiveSafetyEvery : PollingSafetyEvery);
@@ -212,27 +209,6 @@ public sealed class StudioHotReload : IAsyncDisposable
         if (await _hidden()) return;
         if (!live || now - _lastCatchUp >= LiveSafetyEvery) await CatchUpAsync(ct);
         if (safety) await NudgeAsync(StudioNudge.Safety);
-    }
-
-    /// <summary>
-    /// Subscribes again when the channel has said it is connected for <see cref="JoinGrace"/> while the topic is not joined
-    /// (a reconnect whose join failed): the new subscription joins on the live connection and its resync makes it live.
-    /// </summary>
-    private async Task HealAsync()
-    {
-        if (_disposed || _live is not { State: LiveState.Connected } || _subscription is not { } stale || _joined || Refused is not null)
-        {
-            _unjoinedSince = null;
-            return;
-        }
-        var now = _time.GetUtcNow();
-        _unjoinedSince ??= now;
-        if (now - _unjoinedSince < JoinGrace) return;
-        _unjoinedSince = null;
-        _subscription = null;
-        try { await stale.DisposeAsync(); }
-        catch (Exception) { /* leaving a topic is best effort */ }
-        await JoinAsync(_ct);
     }
 
     private async Task NudgeAsync(StudioNudge why)
@@ -337,10 +313,16 @@ public sealed class StudioHotReload : IAsyncDisposable
         return Task.CompletedTask;
     }
 
+    // Joined, the first time or again after a reconnect (an identity change included): the tag may say live now.
+    private Task OnJoinedAsync()
+    {
+        Changed?.Invoke();
+        return Task.CompletedTask;
+    }
+
     private Task OnResyncAsync(LiveResync resync)
     {
         // Joined (first time or after a reconnect) or a gap: read whatever came since the last event read.
-        _joined = true;
         Changed?.Invoke();
         lock (_gate) _settle = true; // a row committed just now is still held back, and no message will name it
         _ = CatchUpAsync(_ct);
@@ -358,8 +340,7 @@ public sealed class StudioHotReload : IAsyncDisposable
 
     private void OnStateChanged(LiveState state)
     {
-        if (state != LiveState.Connected) _joined = false; // joined again on reconnect: its resync says so
-        Changed?.Invoke();
+        Changed?.Invoke(); // the subscription says whether the topic is joined (see Mode)
     }
 
     public async ValueTask DisposeAsync()

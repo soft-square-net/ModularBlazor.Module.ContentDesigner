@@ -11,7 +11,11 @@ public class HotReloadTests
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
-    /// <summary>Behaves like the platform's channel where the studio can see it: resync once joined, refusal, state.</summary>
+    /// <summary>
+    /// Behaves like the platform's channel (1.0.0-preview.29 and later) where the studio can see it: the subscription says
+    /// whether the topic is joined, the topic is joined before the channel says Connected, then OnJoined and the resync
+    /// follow; a refusal, a revocation and the state.
+    /// </summary>
     private sealed class FakeLive : ILiveChannel
     {
         public LiveState State { get; private set; } = LiveState.Connected;
@@ -25,40 +29,67 @@ public class HotReloadTests
         public Func<LiveMessage, Task>? Handler { get; private set; }
         public LiveSubscribeOptions? Options { get; private set; }
         public bool Left { get; private set; }
+        public int Subscribes { get; private set; }
+        private Subscription? _subscription;
 
         public async Task<IAsyncDisposable> SubscribeAsync(string topic, Func<LiveMessage, Task> handler, long? fromSequence = null,
             LiveSubscribeOptions? options = null, CancellationToken ct = default)
         {
             if (State == LiveState.Connected && Refuse is not null) throw new LiveSubscriptionException(topic, Refuse);
+            Subscribes++;
             (Topic, From, Handler, Options) = (topic, fromSequence, handler, options);
-            if (State == LiveState.Connected && fromSequence is not null) await RaiseAsync(LiveResyncReason.Subscribed);
-            return new Leave(this);
+            _subscription = new Subscription(this, topic);
+            if (State == LiveState.Connected)
+            {
+                _subscription.IsJoined = true;
+                await RaiseJoinedAsync(fromSequence is not null ? LiveResyncReason.Subscribed : null);
+            }
+            return _subscription;
         }
 
         public Task SendAsync(long? eventId = null) => Handler!(new LiveMessage(Topic!, "post.changed",
             eventId is null ? null : System.Text.Json.JsonSerializer.SerializeToElement(new { eventId, type = "post.changed" }),
             null, DateTimeOffset.UtcNow));
 
-        public async Task SetStateAsync(LiveState state, bool rejoin = true)
+        /// <summary>
+        /// Moves the channel to <paramref name="state"/>. Connected joins the topic first (as the platform does: it says
+        /// Connected only once every topic joined), then raises the join and the reconnect's resync. <paramref name="joined"/>
+        /// false is a connection whose join has not happened (the platform never reports it, the studio must still poll).
+        /// </summary>
+        public async Task SetStateAsync(LiveState state, bool joined = true)
         {
+            var join = state == LiveState.Connected && joined && _subscription is { IsJoined: false };
+            if (_subscription is not null) _subscription.IsJoined = state == LiveState.Connected && (joined || _subscription.IsJoined);
             State = state;
             StateChanged?.Invoke(state);
-            if (state == LiveState.Connected && rejoin) await RaiseAsync(LiveResyncReason.Reconnected);
+            if (join) await RaiseJoinedAsync(LiveResyncReason.Reconnected);
         }
 
         /// <summary>A message with no feed row, as NewsRoom and Elsa send on the post's topic.</summary>
         public Task SendWorkflowAsync(string type) => Handler!(new LiveMessage(Topic!, type, null, null, DateTimeOffset.UtcNow));
 
-        public Task RevokeAsync(string reason) => Options!.OnRevoked!(reason);
-
-        private Task RaiseAsync(LiveResyncReason reason) =>
-            Options?.OnResync?.Invoke(new LiveResync(Topic!, From, reason)) ?? Task.CompletedTask;
-
-        private sealed class Leave(FakeLive live) : IAsyncDisposable
+        public Task RevokeAsync(string reason)
         {
+            if (_subscription is not null) _subscription.IsJoined = false;
+            return Options!.OnRevoked!(reason);
+        }
+
+        private async Task RaiseJoinedAsync(LiveResyncReason? reason)
+        {
+            if (Options?.OnJoined is { } joined) await joined();
+            if (reason is { } why && Options?.OnResync is { } resync) await resync(new LiveResync(Topic!, From, why));
+        }
+
+        private sealed class Subscription(FakeLive live, string topic) : ILiveSubscription
+        {
+            public string Topic => topic;
+            public bool IsJoined { get; set; }
+            public Task WhenJoinedAsync(CancellationToken ct = default) => Task.CompletedTask;
+
             public ValueTask DisposeAsync()
             {
                 live.Left = true;
+                IsJoined = false;
                 return ValueTask.CompletedTask;
             }
         }
@@ -160,7 +191,7 @@ public class HotReloadTests
         feed.Reads.ShouldBe(before + 1);
 
         // Connected, but the topic not joined again yet: still polling.
-        await live.SetStateAsync(LiveState.Connected, rejoin: false);
+        await live.SetStateAsync(LiveState.Connected, joined: false);
         reload.Mode.ShouldBe(StudioSync.Polling);
 
         await live.SetStateAsync(LiveState.Connected); // the reconnect's resync
@@ -170,48 +201,68 @@ public class HotReloadTests
     }
 
     /// <summary>
-    /// The channel came back connected but the topic's join failed (after ending "act as", the channel restarts for the new
-    /// identity): no resync ever comes, so after <see cref="StudioHotReload.JoinGrace"/> the studio subscribes again and is live.
+    /// The reported case: ending "act as" restarts the platform's channel for the new identity, a join on the half-started
+    /// connection fails and the channel reconnects (Platform 1.0.0-preview.29). The studio polls meanwhile and, once the
+    /// channel is back with the topic joined, shows live again and catches up from the feed, on the subscription it had:
+    /// it neither leaves nor subscribes again.
     /// </summary>
     [Fact]
-    public async Task Connected_but_never_rejoined_subscribes_again_after_the_grace()
+    public async Task Act_as_ends_the_channel_reconnects_and_the_studio_is_live_again_without_its_own_heal()
     {
         var live = new FakeLive();
-        var (reload, _, clock) = Make(live);
+        var (reload, feed, clock) = Make(live);
+        var changes = 0;
+        reload.Changed += () => changes++;
         await reload.StartAsync(TestContext.Current.CancellationToken);
+        await reload.CatchUpAsync(TestContext.Current.CancellationToken);
         reload.Mode.ShouldBe(StudioSync.Live);
 
-        await live.SetStateAsync(LiveState.Reconnecting);
-        await live.SetStateAsync(LiveState.Connected, rejoin: false); // the join failed: no resync
-        await reload.TickAsync(TestContext.Current.CancellationToken);
+        await live.SetStateAsync(LiveState.Reconnecting); // "act as" ended: the channel restarts for the new identity
         reload.Mode.ShouldBe(StudioSync.Polling);
-        live.Left.ShouldBeFalse(); // not yet: a reconnect's resync may still be on its way
-
-        clock.Now += StudioHotReload.JoinGrace;
+        await live.SetStateAsync(LiveState.Reconnecting); // the join failed on the half-started connection: it reconnects
+        var before = feed.Reads;
+        clock.Now += TimeSpan.FromSeconds(30); // well past the old 10 s grace: the studio does nothing of its own
         await reload.TickAsync(TestContext.Current.CancellationToken);
+        feed.Reads.ShouldBe(before + 1); // still polling while away
+        reload.Mode.ShouldBe(StudioSync.Polling);
 
-        live.Left.ShouldBeTrue(); // the stale subscription is given up
+        changes = 0;
+        await live.SetStateAsync(LiveState.Connected); // back, the topic joined, then the reconnect's resync
+        await reload.CatchUpAsync(TestContext.Current.CancellationToken);
+
         reload.Mode.ShouldBe(StudioSync.Live);
+        changes.ShouldBeGreaterThan(0); // the tag is told to say live
+        feed.Reads.ShouldBeGreaterThan(before + 1); // the change-feed catch-up after the reconnect
+        live.Subscribes.ShouldBe(1);
+        live.Left.ShouldBeFalse();
         reload.Refused.ShouldBeNull();
     }
 
-    /// <summary>A topic joined again in time (the reconnect's resync) is never subscribed twice.</summary>
+    /// <summary>
+    /// Connected with the topic not joined (which the platform no longer reports): the studio polls and leaves the join to
+    /// the platform; it does not subscribe again however long it lasts.
+    /// </summary>
     [Fact]
-    public async Task A_rejoin_within_the_grace_keeps_the_subscription()
+    public async Task Connected_but_not_joined_keeps_polling_and_never_subscribes_again()
     {
         var live = new FakeLive();
-        var (reload, _, clock) = Make(live);
+        var (reload, feed, clock) = Make(live);
         await reload.StartAsync(TestContext.Current.CancellationToken);
+        await reload.CatchUpAsync(TestContext.Current.CancellationToken);
         await live.SetStateAsync(LiveState.Reconnecting);
-        await live.SetStateAsync(LiveState.Connected, rejoin: false);
-        await reload.TickAsync(TestContext.Current.CancellationToken);
+        await live.SetStateAsync(LiveState.Connected, joined: false);
 
-        await live.SetStateAsync(LiveState.Connected); // the resync
-        clock.Now += StudioHotReload.JoinGrace;
-        await reload.TickAsync(TestContext.Current.CancellationToken);
+        var before = feed.Reads;
+        for (var i = 0; i < 5; i++)
+        {
+            clock.Now += StudioHotReload.PollEvery * 4;
+            await reload.TickAsync(TestContext.Current.CancellationToken);
+        }
 
+        reload.Mode.ShouldBe(StudioSync.Polling);
+        feed.Reads.ShouldBe(before + 5);
+        live.Subscribes.ShouldBe(1);
         live.Left.ShouldBeFalse();
-        reload.Mode.ShouldBe(StudioSync.Live);
     }
 
     [Fact]
