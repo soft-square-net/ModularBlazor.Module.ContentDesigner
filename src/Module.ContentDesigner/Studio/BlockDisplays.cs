@@ -31,7 +31,8 @@ public readonly record struct BlockChoice(BlockRendering Rendering, string? Disp
 ///   <item>a block template its placement still names (one the migration has not taken yet);</item>
 ///   <item>the field's own <c>default</c> display, when the tenant has one;</item>
 ///   <item>a container of the body tree (<c>block.body</c>, <c>block.section</c>, any block with children): its field's
-///   <c>default</c> display all the same, which DynamicFields fills from its starter display or starter layout;</item>
+///   <c>default</c> display all the same, which DynamicFields fills from its starter display or starter layout, once
+///   the fields of the blocks inside it are loaded (<see cref="StudioDisplays.TreeLoaded"/>; its renderer until then);</item>
 ///   <item>otherwise ContentDesigner's block renderer for the field (a custom renderer), else its fallback, the starter layout.</item>
 /// </list>
 /// The AMP view keeps ContentDesigner's AMP renderers.
@@ -125,6 +126,12 @@ public sealed class StudioDisplays(IRenderCatalogSource source)
     private readonly RenderCatalogLoader _published = new(source);
     private readonly HashSet<(string Field, int Version, string Display)> _asked = [];
 
+    /// <summary>The field versions a load was started for (a block's own and those of the blocks inside it).</summary>
+    private readonly HashSet<(string Field, int Version)> _fieldsAsked = [];
+
+    /// <summary>The field versions whose load ended (found or not): a container waits for its whole tree's.</summary>
+    private readonly HashSet<(string Field, int Version)> _fieldsDone = [];
+
     public RenderCatalog Catalog { get; } = new();
 
     /// <summary>Whether the catalog holds display drafts (false once DynamicFields refused them to this user).</summary>
@@ -142,31 +149,61 @@ public sealed class StudioDisplays(IRenderCatalogSource source)
     /// <summary>
     /// Loads what the document's blocks need that is not loaded yet: each block's <c>default</c> display and the displays
     /// its placements name (<paramref name="named"/>, by content id); true when a block got a display.
+    /// A block whose tree holds a field version not asked yet (an embed, a factbox or a correction put in the body) is
+    /// loaded again, so the fields of the blocks inside it are in the catalog. <see cref="Changed"/> is raised whenever a
+    /// load ran, not only when a block got a display of its own: a body shown through its starter display needs the canvas
+    /// to render again once its children's fields are in the catalog (bug B: else they show as DynamicFields' placeholder).
     /// </summary>
     public async Task<bool> LoadAsync(CdDocument document, IReadOnlyDictionary<string, IReadOnlySet<string>>? named = null, CancellationToken ct = default)
     {
         var found = false;
+        var loaded = false;
         foreach (var block in document.Contents)
         {
+            var tree = FieldsOf(block).ToList();
+            var fresh = tree.Where(f => _fieldsAsked.Add(f)).ToList();
             var keys = new List<string> { BlockDisplayChoice.DefaultDisplay };
             if (named?.GetValueOrDefault(block.Id) is { } more) keys.AddRange(more.Where(k => k != BlockDisplayChoice.DefaultDisplay));
             foreach (var key in keys)
             {
-                if (!_asked.Add((block.FieldKey, block.FieldVersion, key))) continue;
+                var newKey = _asked.Add((block.FieldKey, block.FieldVersion, key));
+                if (!newKey && !(fresh.Count > 0 && key == BlockDisplayChoice.DefaultDisplay)) continue;
                 try
                 {
                     await LoadOneAsync(block, key, ct);
-                    found |= Has(block, key);
+                    found |= newKey && Has(block, key);
                 }
                 catch (Exception e) when (e is HttpRequestException or JsonException or NotSupportedException)
                 {
                     // No display then: the block shows as before. Asked again when the studio opens anew.
                 }
+                finally
+                {
+                    loaded = true; // even a load that failed half way may have put fields in the catalog
+                }
             }
+            _fieldsDone.UnionWith(fresh);
         }
-        if (found) Changed?.Invoke();
+        if (loaded) Changed?.Invoke();
         return found;
     }
+
+    /// <summary>The field versions of a block and of the blocks inside it (as deep as DynamicFields' loader walks).</summary>
+    private static IEnumerable<(string Field, int Version)> FieldsOf(CdBlock block, int depth = 1)
+    {
+        yield return (block.FieldKey, block.FieldVersion);
+        if (depth >= 12) yield break;
+        foreach (var child in block.Children ?? [])
+            foreach (var field in FieldsOf(child, depth + 1))
+                yield return field;
+    }
+
+    /// <summary>
+    /// Whether the loads of the block's field version and those of every block inside it have ended. Until then a
+    /// container shows through its renderer, not through its display: DynamicFields' display would show a child whose
+    /// field isn't in the catalog yet as a placeholder (‹block.embed 1›).
+    /// </summary>
+    public bool TreeLoaded(CdBlock block) => FieldsOf(block).All(_fieldsDone.Contains);
 
     private async Task LoadOneAsync(CdBlock block, string key, CancellationToken ct)
     {
@@ -228,5 +265,5 @@ public sealed class StudioDisplays(IRenderCatalogSource source)
     /// <summary>How the canvas shows a block now, given the display its placement names (null: none).</summary>
     public BlockChoice Choose(CdBlock block, bool amp, string? placementDisplay, IReadOnlySet<string> templated) =>
         BlockDisplayChoice.Choose(amp, placementDisplay, placementDisplay is not null && Has(block, placementDisplay),
-            templated.Contains(block.Id), HasDefault(block), BlockDisplayChoice.IsContainer(block));
+            templated.Contains(block.Id), HasDefault(block), BlockDisplayChoice.IsContainer(block) && TreeLoaded(block));
 }
