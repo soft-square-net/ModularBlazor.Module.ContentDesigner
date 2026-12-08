@@ -1,0 +1,39 @@
+@using soft.square.net.DynamicFields.Rendering
+@*
+  The canvas's view of a rich text block (block.paragraph holding the editor's markup): the published renderer encodes
+  the value (ParagraphBlock), so on the canvas the marks showed as literal tags. Here the value shows formatted, through
+  DynamicFields' sanitizer (Rich.Sanitize, the same allow list its displays use) and never as it was saved. An icon
+  button on the block switches to a read-only view of that HTML and back. The studio only: the public page and AMP are
+  rendered by ParagraphBlock, unchanged.
+*@
+<div @attributes="Context.Attributes" data-cd-html="@(_code ? "code" : "view")">
+  <button type="button" class="mud-button-root mud-button-icon cd-html__toggle"
+          title="@(_code ? L["Show formatted"] : L["Show HTML code"])"
+          aria-label="@(_code ? L["Show formatted"] : L["Show HTML code"])"
+          aria-pressed="@(_code ? "true" : "false")"
+          @onclick="Toggle" @onclick:stopPropagation="true" @onmousedown:stopPropagation="true" @ondblclick:stopPropagation="true">
+    @((MarkupString)StudioIcons.Svg("code"))
+  </button>
+  @if (_code)
+  {
+    <pre class="cd-html__code" dir="ltr" tabindex="0" aria-label="@L["HTML code (read only)"]"><code>@Safe</code></pre>
+  }
+  else
+  {
+    <div class="cd-html__view" dir="auto">@((MarkupString)Safe)</div>
+  }
+</div>
+
+@code {
+  [Parameter, EditorRequired] public BlockContext Context { get; set; } = default!;
+
+  /// <summary>The value's key (block.paragraph: "text").</summary>
+  [Parameter] public string Property { get; set; } = "text";
+
+  private bool _code;
+
+  /// <summary>The value as the canvas may show it: sanitized, never the raw markup.</summary>
+  private string Safe => Rich.Sanitize(Context.Text(Property) ?? "");
+
+  private void Toggle() => _code = !_code;
+}

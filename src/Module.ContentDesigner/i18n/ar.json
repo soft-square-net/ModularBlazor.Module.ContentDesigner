@@ -875,5 +875,8 @@
   "Not saved yet": "لم يُحفظ بعد",
   "Inside {0}: it is laid out with it, and Content sets its order.": "داخل {0}: يُنسَّق معه، ويحدّد Content ترتيبه.",
   "Select {0}": "حدّد {0}",
-  "A block inside another is laid out with it: it has no place or style of its own on the page.": "الكتلة التي داخل أخرى تُنسَّق معها، وليس لها موضع أو نمط خاص بها في الصفحة."
+  "A block inside another is laid out with it: it has no place or style of its own on the page.": "الكتلة التي داخل أخرى تُنسَّق معها، وليس لها موضع أو نمط خاص بها في الصفحة.",
+  "Show HTML code": "عرض شيفرة HTML",
+  "Show formatted": "عرض النص المنسّق",
+  "HTML code (read only)": "شيفرة HTML (للقراءة فقط)"
 }

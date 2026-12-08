@@ -187,7 +187,7 @@
     string display;
     if (editing is not null) display = editing.Key;
     else if (displays.Choose(node.Block, amp, node.Display, _templated) is { Rendering: BlockRendering.Display, Display: { } chosen }) display = chosen;
-    else return null;
+    else return RichHtml(node, amp);
     var device = BlockDisplayChoice.DeviceOf(session.View);
     var culture = _page?.Document.Culture;
     var placement = session.Current is { } current ? DesignEditor.FindPlacement(current, part) : null;
@@ -203,6 +203,24 @@
       builder.AddComponentParameter(6, nameof(DisplayBlock.Drafts), displays.Drafts);
       builder.AddComponentParameter(7, nameof(DisplayBlock.Placement), placement);
       builder.AddComponentParameter(8, nameof(DisplayBlock.Edited), edited);
+      builder.SetKey(node.Block.Id);
+      builder.CloseComponent();
+    };
+  }
+
+  /// <summary>
+  /// A rich text block the published renderer would show encoded (ParagraphBlock), when its value holds markup: on the
+  /// canvas it shows formatted (sanitized) with a button for its HTML code (HtmlBlockView). Plain text keeps ParagraphBlock.
+  /// </summary>
+  private RenderFragment? RichHtml(BlockNode node, bool amp)
+  {
+    if (_page is not { } page || BlockRendererRegistry.Default.Resolve(node.Block.FieldKey, amp) != typeof(soft.square.net.ContentDesigner.Rendering.Blocks.ParagraphBlock)) return null;
+    var context = new BlockContext(node, page.Document, _settings, amp, page, BlockRendererRegistry.Default, _override);
+    if (!CanvasHtml.HasMarkup(context.Text("text"))) return null;
+    return builder =>
+    {
+      builder.OpenComponent<HtmlBlockView>(0);
+      builder.AddComponentParameter(1, nameof(HtmlBlockView.Context), context);
       builder.SetKey(node.Block.Id);
       builder.CloseComponent();
     };
