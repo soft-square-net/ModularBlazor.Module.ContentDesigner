@@ -662,15 +662,16 @@ SEO rollout wave 7a. The display is the shared design; a placement **overrides**
 - **Edit display** (Properties, Display): the display itself, not the page. Structure shows the tree the current view
   shows; Properties edits the picked node's tokens, moves it, leaves it out, gives the view a tree of its own or removes
   it; then save the display's draft or publish it (DynamicFields' rights). The canvas shows the display as edited.
-- **Text formatting**: words selected in a rich text value of a content (placed, in the body or inside another) get
-  **bold**, *italic* and link in the toolbar. That edits the content's value, saved through Content at once like Properties' values (Content's
-  rights, locks, review and translation rules), not the design.
+- **Text formatting**: a rich text value is edited in Properties in the platform's one rich text editor
+  (`MudTailRichText`, ProseMirror, Platform 1.0.0-preview.27): bold, italic, underline and line breaks, and with the full
+  right links, headings h2-h4, lists and quotes. Saved through Content like the other values (Content's rights, locks,
+  review and translation rules), not the design. The canvas toolbar has no marks of its own.
 - **Rich text rights**: Content says what the caller may format in each content (`content.richtext.basic` or
   `content.richtext.full`, or their own work until they hand it in) and checks every save. The studio shows only that:
-  with *basic*, bold and italic without the link button; with neither, no formatting and rich values read only in
-  Properties. The levels come with the post's rights (`richText` of `GET .../rights`: content id → `none`, `basic`,
+  the editor runs in that level (*basic*: bold, italic, underline and line breaks; headings, lists, quotes and links
+  already there stay as they are); with neither, rich values are read only in Properties. The levels come with the post's rights (`richText` of `GET .../rights`: content id → `none`, `basic`,
   `full`), so they are read again while the studio is open. A save Content refuses for its formatting leaves the
-  content's other values editable. DynamicFields' editor dialog does not know the levels: Content refuses its save.
+  content's other values editable. DynamicFields' editor dialog gets the level as `richTextLevel` / `richTextReadOnly`.
   With a Content that does not say them, everything is offered, as before.
 
 ### The SEO panel

@@ -35,10 +35,6 @@ public sealed partial class StudioSession
     public string? RichTextRefusal(string contentId) =>
         RichTextOf(contentId) == "none" ? L["You may not change rich text here."].Value : null;
 
-    /// <summary>Whether the caller may give a content's words this format (a link needs the full right).</summary>
-    public bool CanFormat(string contentId, TextFormat format) =>
-        RichTextOf(contentId) switch { "full" => true, "basic" => format != TextFormat.Link, _ => false };
-
     /// <summary>The caller's right to publish or take down the design now.</summary>
     public bool CanPublish => !Locked && Rights?.CanPublish != false;
 

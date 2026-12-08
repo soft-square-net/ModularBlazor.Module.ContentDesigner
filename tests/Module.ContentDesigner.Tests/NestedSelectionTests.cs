@@ -182,23 +182,12 @@ public class NestedSelectionTests
     // ───────────── formatting and editing in place ─────────────
 
     [Fact]
-    public async Task Words_of_a_nested_paragraph_are_formatted_and_saved_through_Content()
+    public async Task A_nested_paragraph_has_no_canvas_toolbar()
     {
-        var (session, api, _) = await Opened();
+        var (session, _, _) = await Opened();
         session.PickNode(ParagraphPart, null, null, null);
-        session.SelectText(new TextSelection(ParagraphPart, "text", 6, 9, "big"));
 
-        var (styled, words) = session.ToolbarShows(session.Target!);
-        styled.ShouldBeFalse(); // no placement: no style tools
-        words.ShouldNotBeNull();
-        (await session.FormatTextAsync(TextFormat.Bold)).ShouldBeTrue(session.Error);
-
-        var edit = api.ValueEdits.ShouldHaveSingleItem();
-        edit.GetProperty("values").GetProperty("text").GetString().ShouldBe("<p>Hello <strong>big</strong> world</p>");
-        edit.GetProperty("before").GetProperty("text").GetString().ShouldBe("<p>Hello big world</p>");
-        session.SelectText(new TextSelection(ParagraphPart, "text", 6, 9, "big"));
-        session.SelectionHas(TextFormat.Bold).ShouldBeTrue();
-        session.Dirty.ShouldBeFalse();
+        session.ToolbarShows(session.Target!).ShouldBeFalse(); // no placement: no style tools, and its words are formatted in Properties
     }
 
     [Fact]

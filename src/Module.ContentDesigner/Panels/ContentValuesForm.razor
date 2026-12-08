@@ -108,8 +108,9 @@
         }
         else if (value.Kind == "RichText")
         {
-          <textarea id="@id" class="cd-pg__input cd-pg__textarea" rows="4" maxlength="@def.Form?.MaxLength" dir="auto" disabled="@(ReadOnly || NoRichText)"
-                    @bind="value.Value" @bind:event="oninput"></textarea>
+          @* The platform's one rich text editor (MudTail): in the caller's level for this content (Content's E1b right). *@
+          <MudTailRichText id="@id" @bind-Value="value.Value" Level="@(ReadOnly ? "none" : Session.RichTextOf(ContentId))"
+                           AriaLabel="@def.Label" MinHeight="5em" MaxHeight="18em" />
         }
         else
         {
@@ -268,6 +269,7 @@
         postId = Session.PostId,
         culture = Session.Culture,
         richTextReadOnly = NoRichText ? true : (bool?)null,
+        richTextLevel = NoRichText ? null : Session.RichTextOf(ContentId),
         richTextReason = Session.RichTextRefusal(ContentId)
       });
     }

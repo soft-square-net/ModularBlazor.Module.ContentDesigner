@@ -6,14 +6,14 @@
   (DynamicFields v2 typed style: a swatch, the select and "…" for the platform's color picker; colors are theme tokens
   only, never a raw color), weight, size, alignment, width, spacing and "hide in this
   view", which a title, lead image, byline or date never offers (SEO). "Clear" takes the target's overrides off; "⋯" opens
-  Properties. Words selected in a rich text value add bold, italic and link: those edit the content's value, through
-  Content, at once; a content without a placement (one in the body, or nested in another) offers only those. The buttons keep the canvas's text selection (mousedown does not take the focus).
+  Properties. A rich text value's words are formatted in Properties, in the platform's rich text editor (MudTail): the
+  toolbar has no marks of its own. The buttons keep the canvas's text selection (mousedown does not take the focus).
 *@
 
-@if (Session?.Target is { } target && Session.Current is { } design && Session.ToolbarShows(target) is var (styled, selection) && (styled || selection is not null))
+@if (Session?.Target is { } target && Session.Current is { } design && Session.ToolbarShows(target))
 {
-  var tokens = styled ? DesignEditor.OverridesOf(design, target) : new Dictionary<string, string>();
-  var hidden = styled && DesignEditor.HiddenIn(design, target);
+  var tokens = DesignEditor.OverridesOf(design, target);
+  var hidden = DesignEditor.HiddenIn(design, target);
   var role = target.Role is { } r && DesignEditor.SeoRoles.Contains(r);
   var locked = Session.Locked;
   <div class="cd-ctb" role="toolbar" aria-label="@L["Style toolbar"]" data-cd-toolbar aria-orientation="horizontal">
@@ -26,8 +26,6 @@
       }
     </span>
 
-    @if (styled)
-    {
     @* Tone *@
     <select class="cd-ctb__select" title="@L["Tone"]" aria-label="@L["Tone"]" disabled="@locked"
             value="@(tokens.GetValueOrDefault("tone") ?? "")" @onchange="SetTone">
@@ -82,47 +80,8 @@
 
     <button type="button" class="cd-ctb__btn" title="@L["Clear this item's overrides"]" aria-label="@L["Clear this item's overrides"]"
             disabled="@(locked || (tokens.Count == 0 && !hidden))" @onclick="() => Session.ClearOverrides()">↺</button>
-    }
     <button type="button" class="cd-ctb__btn" title="@L["All properties"]" aria-label="@L["All properties"]"
             @onclick='() => DesignerPanel.RequestShowAsync("properties")'>⋯</button>
-
-    @if (selection is not null)
-    {
-      <span class="cd-ctb__sep" aria-hidden="true"></span>
-      <span class="cd-ctb__label">@L["Text"]</span>
-      var formatted = selection.Part["content:".Length..];
-      if (!Session.CanFormat(formatted, TextFormat.Bold))
-      {
-        <span class="cd-ctb__note">@L["You may not format rich text here."]</span>
-      }
-      else
-      {
-      <button type="button" class="cd-ctb__btn" aria-pressed="@(Session.SelectionHas(TextFormat.Bold) ? "true" : "false")"
-              title="@L["Bold the selected words"]" aria-label="@L["Bold the selected words"]"
-              @onclick="() => Session.FormatTextAsync(TextFormat.Bold)"><strong>B</strong></button>
-      <button type="button" class="cd-ctb__btn" aria-pressed="@(Session.SelectionHas(TextFormat.Italic) ? "true" : "false")"
-              title="@L["Italicize the selected words"]" aria-label="@L["Italicize the selected words"]"
-              @onclick="() => Session.FormatTextAsync(TextFormat.Italic)"><em>I</em></button>
-      var mayLink = Session.CanFormat(formatted, TextFormat.Link);
-      @if (mayLink)
-      {
-        <button type="button" class="cd-ctb__btn" aria-pressed="@(_linking ? "true" : "false")"
-                title="@L["Link the selected words"]" aria-label="@L["Link the selected words"]" @onclick="() => _linking = !_linking">🔗</button>
-      }
-      @if (_linking && mayLink)
-      {
-        <input class="cd-ctb__href" type="url" placeholder="https://" aria-label="@L["Link address"]" @bind="_href" @bind:event="oninput"
-               @onkeydown="OnHrefKeyAsync" dir="ltr" />
-        <button type="button" class="cd-ctb__btn" title="@L["Add the link"]" aria-label="@L["Add the link"]" @onclick="LinkAsync">✓</button>
-        @if (Session.SelectionHas(TextFormat.Link))
-        {
-          <button type="button" class="cd-ctb__btn" title="@L["Remove the link"]" aria-label="@L["Remove the link"]"
-                  @onclick="UnlinkAsync">⊘</button>
-        }
-      }
-      <span class="cd-ctb__note">@L["Saved through Content"]</span>
-      }
-    }
   </div>
 }
 
@@ -132,25 +91,9 @@
   private static (string Value, string Glyph, string Name)[] Aligns =>
     [("start", "⇤", L["Align to the start"]), ("center", "↔", L["Center"]), ("end", "⇥", L["Align to the end"])];
 
-  private bool _linking;
-  private string? _href;
-
   private void Set(string token, string? value) => Session?.SetOverride(token, value);
 
   private void SetTone(ChangeEventArgs e) => Set("tone", e.Value as string is { Length: > 0 } tone ? tone : null);
-
-  private async Task LinkAsync()
-  {
-    if (Session is null || string.IsNullOrWhiteSpace(_href)) return;
-    if (await Session.FormatTextAsync(TextFormat.Link, _href.Trim())) (_linking, _href) = (false, null);
-  }
-
-  private Task OnHrefKeyAsync(KeyboardEventArgs e) => e.Key == "Enter" ? LinkAsync() : Task.CompletedTask;
-
-  private async Task UnlinkAsync()
-  {
-    if (Session is not null && await Session.FormatTextAsync(TextFormat.Link, null)) (_linking, _href) = (false, null);
-  }
 
   private RenderFragment Choice(OverrideTarget target, IReadOnlyDictionary<string, string> tokens, string token, string name, bool locked) => __builder =>
   {
