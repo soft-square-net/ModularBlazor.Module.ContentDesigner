@@ -53,9 +53,7 @@ public static partial class DesignEditor
         if (target.Node is not null && token == "level")
             throw new EditException(L["Inside a display the toolbar changes a heading's size and weight, not its level."]);
         if (value is not null && !Tokens.IsOverride(token, value, target.Node is not null))
-            throw new EditException(Tokens.PageOnly.Contains(token) && token != Tokens.Weight
-                ? L["'{0}' is not a color (#rgb or #rrggbb).", value]
-                : L["'{0}' is not a value of the token '{1}'.", value, token]);
+            throw new EditException(L["'{0}' is not a value of the token '{1}'.", value, token]);
         return Across(views, view, target.Part, allViews, p => target.Node is { } node
             ? WithNode(p, node, n => n with { Tokens = With(n.Tokens, token, value) })
             : p with { Tokens = With(p.Tokens, token, value) });

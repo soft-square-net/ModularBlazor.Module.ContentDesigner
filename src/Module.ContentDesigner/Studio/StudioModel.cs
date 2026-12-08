@@ -166,26 +166,20 @@ public static class Tokens
     // ───────────── overrides (the canvas toolbar) ─────────────
 
     public const string Weight = "weight";
-    public const string Color = "color";
-    public const string ColorDark = "color-dark";
 
     /// <summary>The weights an override may set (not in the shared vocabulary yet: the page alone styles it).</summary>
     public static IReadOnlyList<string> Weights { get; } = ["normal", "bold"];
 
     /// <summary>Tokens only a page's overrides hold: a display's tree can't (DynamicFields refuses them).</summary>
-    public static IReadOnlySet<string> PageOnly { get; } = new HashSet<string>(StringComparer.Ordinal) { Weight, Color, ColorDark };
+    public static IReadOnlySet<string> PageOnly { get; } = new HashSet<string>(StringComparer.Ordinal) { Weight };
 
     /// <summary>The tokens the toolbar sets on a node of a display: the shared ones a node takes, and the page's own.</summary>
     public static IReadOnlyList<string> ForNode { get; } = ["tone", "foreground", "background", "size", "fontSize", "font", "align", "width", "spacing"];
 
-    /// <summary>A custom color: <c>#rgb</c> or <c>#rrggbb</c>, lowercase (as the server checks).</summary>
-    public static bool IsColor(string? value) =>
-        value is { Length: 4 or 7 } && value[0] == '#' && value.Skip(1).All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
-
     /// <summary>Whether an override may set the token to the value; inside a display (<paramref name="node"/>) never <c>level</c>.</summary>
     public static bool IsOverride(string token, string value, bool node = false) =>
         !(node && token == "level")
-        && (IsKnown(token, value) || (token == Weight && Weights.Contains(value)) || (token is Color or ColorDark && IsColor(value)));
+        && (IsKnown(token, value) || (token == Weight && Weights.Contains(value)));
 }
 
 /// <summary>JSON between the generated client's types and the studio's.</summary>

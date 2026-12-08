@@ -12,7 +12,7 @@ namespace soft.square.net.Module.ContentDesigner.Studio;
 /// <item>A node's shared tokens (tone, size, align, width, spacing) go into the display's nodes before it renders
 /// (<see cref="Apply"/>), so DynamicFields writes them as the editorial pack's <c>data-mb-*</c> attributes like a
 /// display's own.</item>
-/// <item>What the pack has no attribute for (weight, custom colors) and hiding a node are a small stylesheet for the
+/// <item>What the pack has no attribute for (weight) and hiding a node are a small stylesheet for the
 /// view being shown (<see cref="Css"/>): a hidden node shows dimmed while "show hidden" is on, like a hidden block. Theme
 /// colors (foreground, background) are written there too, as the palette's variables.</item>
 /// </list>
@@ -42,8 +42,8 @@ public static class CanvasOverrides
     }
 
     /// <summary>
-    /// The stylesheet of the view's page-only overrides: weight and custom color on a block (its <c>data-block-id</c>) or
-    /// on a node inside it (<c>data-df-id</c>), the dark-mode color under <c>[data-theme="dark"]</c>, and hidden nodes.
+    /// The stylesheet of the view's page-only overrides: weight and the theme colors on a block (its <c>data-block-id</c>)
+    /// or on a node inside it (<c>data-df-id</c>), and hidden nodes.
     /// </summary>
     public static string Css(DView? design, bool showHidden)
     {
@@ -73,14 +73,11 @@ public static class CanvasOverrides
         var rules = new List<string>();
         if (tokens.GetValueOrDefault(Tokens.Weight) is { } weight && Tokens.Weights.Contains(weight))
             rules.Add($"font-weight: {(weight == "bold" ? 700 : 400)}");
-        if (tokens.GetValueOrDefault(Tokens.Color) is { } color && Tokens.IsColor(color)) rules.Add($"color: {color}");
         // Theme colors (typed style): the palette's variables, so they follow the dark theme. Written here too so the
         // canvas shows them whatever version of DynamicFields' renderer writes the display's attributes.
-        else if (tokens.GetValueOrDefault("foreground") is { } fg && Tokens.Colors.Contains(fg)) rules.Add($"color: var(--mb-color-{fg})");
+        if (tokens.GetValueOrDefault("foreground") is { } fg && Tokens.Colors.Contains(fg)) rules.Add($"color: var(--mb-color-{fg})");
         if (tokens.GetValueOrDefault("background") is { } bg && Tokens.Colors.Contains(bg)) rules.Add($"background-color: var(--mb-color-{bg})");
         if (rules.Count > 0) css.Append(selector).Append(" { ").Append(string.Join("; ", rules)).Append("; }\n");
-        if (tokens.GetValueOrDefault(Tokens.ColorDark) is { } dark && Tokens.IsColor(dark))
-            css.Append("[data-theme=\"dark\"] ").Append(selector).Append(" { color: ").Append(dark).Append("; }\n");
     }
 }
 

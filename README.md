@@ -47,8 +47,10 @@ read). Regions and placements carry editorial **tokens** (width, align, spacing,
 layout) and a span, an order and a hidden flag. A content's placement may name a DynamicFields **display** of its field
 (`display`: `card`, `list-item`, ...; none: the field's `default`) and override single **nodes** of that display in the
 view (`nodes`: `[{ node, tokens?, hidden? }]`, by the node's id; see [The canvas toolbar](#the-canvas-toolbar-and-overrides)).
-A placement's tokens may also set `weight` (`normal`, `bold`) and custom colors (`color`, `color-dark`: `#rgb` or
-`#rrggbb`), which only a page sets. A view may inherit another instead (Tablet, Desktop and AMP inherit Mobile in the starter). Mobile,
+A placement's tokens may also set `weight` (`normal`, `bold`), which only a page sets. Colors are theme tokens only
+(`tone`, `foreground`, `background`): the raw `color` and `color-dark` a page once set are gone, and
+`POST /designs/migrate-page-colors` (`?dryRun=true` first) maps stored ones to the nearest theme `foreground`, with a
+report of what moved. A view may inherit another instead (Tablet, Desktop and AMP inherit Mobile in the starter). Mobile,
 Tablet and Desktop share one tree, so a part cannot move to another region between them, only reorder, resize or hide.
 
 A post's **kind** is the key of its DynamicFields root post field (`post.news`, `post.article`, ... or any kind an
@@ -603,9 +605,8 @@ All show the same values and SEO roles in the post's reading order, so every for
 SEO rollout wave 7a. The display is the shared design; a placement **overrides** its look on one page, per view.
 
 - **The toolbar** floats above the selected block (below it near the canvas's top edge). A click inside a block shown
-  through a display picks the node under the pointer (the chip names it; × goes back to the block). It sets tone and
-  color (a theme tone, or a custom color with an optional dark-mode one; a contrast below 4.5:1 warns, here and in the
-  checks), weight, text size, alignment, width, spacing and "hide in this view"; "All views" sets it in every view with
+  through a display picks the node under the pointer (the chip names it; × goes back to the block). It sets the
+  tone, weight, text size, alignment, width, spacing and "hide in this view"; "All views" sets it in every view with
   a design of its own; "Clear" takes the item's overrides off; "⋯" opens Properties. The block's content values offer only
   its field's styles; a node takes the shared vocabulary. A node never gets a `level`, and a title, lead image, byline or
   date (or a node holding one) is never hidden.
@@ -614,7 +615,7 @@ SEO rollout wave 7a. The display is the shared design; a placement **overrides**
   `background` to regions. A color or font token shows a swatch or an "Aa" sample beside its select, and a "…" button
   opens the first installed picker: a dialog providing `picker:color` / `picker:font`, else the platform's
   `platform/pick-color` / `platform/pick-font`; with none the select is the control. Colors are theme tokens only, so they
-  follow dark mode and work in AMP (`AmpStyles` writes their CSS); the custom color with its contrast check stays as before.
+  follow dark mode and work in AMP (`AmpStyles` writes their CSS); there is no raw custom color (2026-12-08).
   Accessibility: every token keeps a native `<select>` and the "…" is a real button after it (named "Choose Text
   color…"); swatches and samples are `aria-hidden` and options read the name and the token; theme palettes set contrast;
   layouts use logical properties, so they mirror in Arabic. See DynamicFields' `docs/typed-style.md`.
@@ -623,7 +624,7 @@ SEO rollout wave 7a. The display is the shared design; a placement **overrides**
 - **Save to display draft** (Properties, Display): the overrides of every view showing that display move into the
   display's draft in DynamicFields (as the user; `dynamicfields.displays`), so every page gets them once it is published.
   The same overrides in every view go into every tree the display has; views that differ each get a device tree of their
-  own. Weight, custom colors, a block's `level` and nodes a tree doesn't have stay on the page (the toast says how many).
+  own. Weight, a block's `level` and nodes a tree doesn't have stay on the page (the toast says how many).
   Taking the moved ones off the placement is a design edit (undo, save). A field whose display is still the library's
   starter gets a new display of that key.
 - **Edit display** (Properties, Display): the display itself, not the page. Structure shows the tree the current view

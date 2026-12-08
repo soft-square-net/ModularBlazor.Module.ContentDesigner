@@ -33,11 +33,12 @@ public class TypedStyleTests
     public void Each_token_has_its_type(string token, string type) => Tokens.TypeOf(token).ShouldBe(type);
 
     [Fact]
-    public void A_theme_color_is_an_override_a_raw_color_only_as_the_custom_color()
+    public void A_theme_color_is_an_override_a_raw_color_never()
     {
         Tokens.IsOverride("foreground", "brand-2").ShouldBeTrue();
         Tokens.IsOverride("foreground", "#ff0000").ShouldBeFalse();
-        Tokens.IsOverride(Tokens.Color, "#ff0000").ShouldBeTrue();
+        Tokens.IsOverride("color", "#ff0000").ShouldBeFalse();
+        Tokens.IsOverride("color-dark", "#ff0000").ShouldBeFalse();
         Tokens.ForNode.ShouldContain("foreground");
         Tokens.ForRegion.ShouldContain("background");
     }

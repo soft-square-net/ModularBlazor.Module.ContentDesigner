@@ -65,7 +65,6 @@ public static class DesignRules
         public const string HeadingLevel = "heading-level";
         public const string AmpRenderer = "amp-renderer";
         public const string Fallback = "fallback";
-        public const string Contrast = "contrast";
     }
 
     public static IReadOnlyList<DesignProblem> Check(DesignViews views, int designKindVersion, DesignContext context, IReadOnlyCollection<ViewKind>? only = null)
@@ -100,15 +99,6 @@ public static class DesignRules
 
     public static bool HasErrors(this IEnumerable<DesignProblem> problems) => problems.Any(p => p.Severity == ProblemSeverity.Error);
 
-    /// <summary>A custom color hard to read against the page's background (light, or dark for <c>color-dark</c>) warns.</summary>
-    private static void Contrast(ViewKind view, string at, IReadOnlyDictionary<string, string>? tokens, List<DesignProblem> problems)
-    {
-        foreach (var (token, color, background, ratio) in OverrideTokens.HardToRead(tokens))
-            problems.Add(new(view, ProblemSeverity.Warning, Codes.Contrast, $"{at}/tokens/{token}",
-                Texts.T("The color {0} is hard to read on {1} (contrast {2}:1; at least 4.5:1).", color, background,
-                    ratio.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))));
-    }
-
     private static void Parts(ViewKind view, ViewDesign design, string path, Dictionary<string, DesignContent> contents,
         Dictionary<string, KindValue> values, DesignContext context, List<DesignProblem> problems)
     {
@@ -117,9 +107,6 @@ public static class DesignRules
             var placement = design.AllPlacements[i];
             var at = $"{path}/placements/{i}";
             var part = PartRef.Parse(placement.Part);
-            Contrast(view, at, placement.Tokens, problems);
-            for (var n = 0; n < placement.AllNodes.Count; n++)
-                Contrast(view, $"{at}/nodes/{n}", placement.AllNodes[n].Tokens, problems);
             switch (part.Kind)
             {
                 // A post without its kind's root has none of the kind's values: the caller reports that once.
