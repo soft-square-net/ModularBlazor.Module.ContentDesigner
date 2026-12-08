@@ -37,8 +37,13 @@ public sealed class ContentDesignerModule : IRuntimeModule
             ["ContentDesigner:UnitlessEditorPermissions"] = "newsroom.moderate,content.accept,content.publish"
         },
         Permissions = ContentDesignerPermissions.All,
-        // Document and block templates in configuration packs.
-        Providers = [new ModuleProvider(ProviderContracts.ConfigurationPack, DesignPackContributor.ModuleKey)]
+        // Document and block templates in configuration packs; the publish check Content asks before publishing a post
+        // (a file in a private Storage folder stops it: soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Designs.DesignPublishCheck).
+        Providers =
+        [
+            new ModuleProvider(ProviderContracts.ConfigurationPack, DesignPackContributor.ModuleKey),
+            new ModuleProvider(ProviderContracts.PublishCheck, soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Designs.DesignPublishCheck.ProviderKey)
+        ]
     };
 
     public void ConfigureServices(IServiceCollection services, IConfiguration settings) => services.AddServiceConfigs(settings);

@@ -21,7 +21,10 @@ public static class ServiceConfigs
 
         // Shared by the design use cases: the page renderer (HtmlRenderer over the Rendering components) and the workbench.
         services.AddScoped(sp => new PageRenderer(sp, sp.GetRequiredService<ILoggerFactory>()));
+        services.AddScoped<PublicAssetCheck>(); // files in private folders: the studio's Check and the publish check
         services.AddScoped<DesignWorkbench>();
+        // Content's publish gate asks it (the manifest declares the provider).
+        services.AddScoped<soft.square.net.WebApi.Contracts.Publishing.IPublishCheck, DesignPublishCheck>();
         services.AddScoped<DesignRights>();
         services.AddScoped<PublishGate>();
         services.AddScoped<soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Transfer.DesignImporter>();

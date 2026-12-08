@@ -36,6 +36,10 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<INewsRoomApi, NewsRoomApi>();
         services.AddScoped<ITermsApi, TermsApi>();
         services.AddScoped<IBrandingApi, BrandingApi>();
+        // A file's public address, asked as a reader who is not signed in, without following Storage's redirect.
+        services.AddHttpClient(PublicAssetsApi.ClientName, client => client.Timeout = TimeSpan.FromSeconds(5))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddScoped<IPublicAssetsApi, PublicAssetsApi>();
         services.AddHttpClient(OrganizationApi.ClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
         services.AddScoped<IOrganizationApi, OrganizationApi>();
         return services;

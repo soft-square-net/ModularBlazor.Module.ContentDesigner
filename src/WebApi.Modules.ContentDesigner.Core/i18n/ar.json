@@ -1,4 +1,7 @@
 {
+  "The image in '{0}' is in a private folder (or was deleted): readers would see a broken picture.": "الصورة في «{0}» موجودة في مجلد خاص (أو حُذفت): سيرى القرّاء صورة معطوبة.",
+  "Move the file to a public folder in Storage, or pick another one.": "انقل الملف إلى مجلد عام في التخزين، أو اختر ملفاً آخر.",
+  "Storage did not answer, so whether the post's images are public was not checked.": "لم يُجب التخزين، فلم يُتحقَّق من أن صور المنشور عامة.",
   "The design was made on version {0} of '{1}'; the post is on version {2}. Check the views.": "صُمّم التصميم على الإصدار {0} من «{1}»، والمنشور على الإصدار {2}. راجع العروض.",
   "'{0}' has no value '{1}'.": "لا توجد في «{0}» قيمة «{1}».",
   "Content {0} is not attached to the post any more.": "المحتوى {0} لم يعد مرفقاً بالمنشور.",

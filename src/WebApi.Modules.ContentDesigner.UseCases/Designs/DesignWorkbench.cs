@@ -44,7 +44,8 @@ public sealed class DesignWorkbench(
     ITenantContext tenant,
     ITermsApi terms,
     IContentApi? posts = null,
-    IBrandingApi? branding = null)
+    IBrandingApi? branding = null,
+    PublicAssetCheck? publicAssets = null)
 {
     /// <summary>The most posts one post list block shows, and how many when it does not say.</summary>
     public const int MaxListed = 20;
@@ -209,6 +210,8 @@ public sealed class DesignWorkbench(
         foreach (var issue in issues)
             problems.Add(new(null, issue.Warning ? ProblemSeverity.Warning : ProblemSeverity.Error, Codes.Content, issue.Path, issue.Message,
                 PostDocuments.NodeAt(post.Document, issue.Path), issue.Code, issue.Args));
+        // Files readers could not see (a private Storage folder): the same rule as the publish check.
+        if (publicAssets is not null) problems.AddRange(await publicAssets.ProblemsAsync(post, postFields, ct));
 
         var postTerms = await TermsAsync(post.Document, postFields, culture, ct);
         var jsonLd = await fields.BuildJsonLdAsync(tree, JsonLdUrl(AddressesOf(post, culture)), culture, Assets(post.Document, postFields), postTerms.Names, ct);
