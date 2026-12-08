@@ -45,6 +45,11 @@
     <AssemblyMetadata Include="UiOutput" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\src\Module.ContentDesigner\bin\$(Configuration)\net10.0\'))" />
     <AssemblyMetadata Include="RepoRoot" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))" />
     <AssemblyMetadata Include="PlaygroundData" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory).data'))" />
+    <!-- Dev loop: the projects "dotnet watch build" rebuilds on save, and the configuration it builds. Copied from
+         Module.Keywords; moves to the Module SDK's ModuleWatch items once a Platform release has them. -->
+    <AssemblyMetadata Include="ModuleProject" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)$(ModuleProject)'))" />
+    <AssemblyMetadata Include="UiProject" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\src\Module.ContentDesigner\Module.ContentDesigner.csproj'))" />
+    <AssemblyMetadata Include="Configuration" Value="$(Configuration)" />
   </ItemGroup>
 
   <Target Name="CheckPlatformCheckout" BeforeTargets="CollectPackageReferences;Restore;Build">
