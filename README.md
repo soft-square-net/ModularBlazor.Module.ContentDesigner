@@ -897,8 +897,27 @@ dotnet run --project playground --launch-profile dev
 
 | Profile | What it does |
 | --- | --- |
-| `dev` (default) | The WebApi loads the module straight from `src/WebApi.Modules.ContentDesigner.Web/bin/<Configuration>/net10.0` (`Modules:Local`), and the client parts from their build output (`ClientModules:Local`), Development only: installed and active on start. Change code, rebuild, restart the `webapi` resource in the dashboard |
+| `dev` (default) | The WebApi loads the module straight from `src/WebApi.Modules.ContentDesigner.Web/bin/<Configuration>/net10.0` (`Modules:Local`), and the client parts from their build output (`ClientModules:Local`), Development only: installed and active on start. Save: `watch-server` and `watch-client` rebuild, the WebApi swaps the new server build in without a restart, and the open page reloads the client module in place, still signed in (see "Watch reload") |
 | `install` | The platform starts without the module, as in production; upload `playground/out/contentdesigner.zip` on http://localhost:5070/host-modules (sign in as the dev platform admin) and activate it, then the API client's dll and `Module.ContentDesigner.zip` from `playground/out/client/` on http://localhost:5070/client-modules, in that order |
+
+### Watch reload
+
+The `dev` profile adds two resources to the dashboard: `watch-server` (`dotnet watch build` on
+`src/WebApi.Modules.ContentDesigner.Web`, the server part) and `watch-client` (on the UI project, which builds the API client too). Save a file
+and, a few seconds later, the change is live: the WebApi swaps the new server build in without a restart (blue/green,
+no 404), and the open page reloads the client module in place, signed in and on the same URL. Nothing to restart,
+pack or upload. A change to the platform itself (the WebApi host, the Blazor client) still needs a restart of that
+resource.
+
+- Build in the IDE instead: `dotnet run --project playground --launch-profile dev -- --Playground:Watch=false` (or
+  `Playground__Watch=false`), then build; every Debug build reloads the same way.
+- Something does not reload: look at the `watch-server` / `watch-client` log in the dashboard (a build error waits
+  for the next save) and at the `webapi` log.
+- `ContentDesigner.Rendering` is in both parts, so a save there rebuilds it in both watchers at the same time, and
+  both the server part and the client module reload. Should one of the two builds fail because the other holds a
+  file, save again.
+- How it works, timings and limits: the platform docs, "The module dev loop and hot reload"
+  (`docs/.../developer/dev-loop-hot-reload.md` in ModularBlazor.Platform).
 
 In Development the platform seeds the tenants `acme` and `globex`. The playground grants permissions in `acme` to the dev
 accounts through `Access:DevGrants`:
