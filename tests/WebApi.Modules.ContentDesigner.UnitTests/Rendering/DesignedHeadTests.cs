@@ -50,8 +50,12 @@ public class DesignedHeadTests
         Samples.Post().Contents.ToDictionary(c => c.ContentId, c => c.NodeId), "editor", DateTimeOffset.UnixEpoch);
 
     private static async Task<string> Render(bool amp, string culture = "en", bool answers = true) =>
-        (await Bench.Workbench(Fields(answers), options: Options)
-            .RenderPublishedAsync(Design(), Post(culture), amp, culture, Ct, new Dictionary<string, soft.square.net.ContentDesigner.Rendering.Model.RenderPostList>())).Html;
+        (await RenderPageAsync(amp, culture, answers)).Html;
+
+    /// <summary>The published page, for <see cref="AmpPagesTests"/> too.</summary>
+    internal static Task<soft.square.net.ContentDesigner.Rendering.RenderedPage> RenderPageAsync(bool amp, string culture = "en", bool answers = true) =>
+        Bench.Workbench(Fields(answers), options: Options)
+            .RenderPublishedAsync(Design(), Post(culture), amp, culture, Ct, new Dictionary<string, soft.square.net.ContentDesigner.Rendering.Model.RenderPostList>());
 
     /// <summary>The page's head, the AMP page's custom CSS left out (AmpStyles has its own tests).</summary>
     private static string Head(string html) => System.Text.RegularExpressions.Regex.Replace(
@@ -101,9 +105,6 @@ public class DesignedHeadTests
         page.Html.ShouldContain("<meta property=\"og:title\"");
         page.AmpIssues.ShouldBeEmpty(string.Join("; ", page.AmpIssues.Select(i => i.Message)));
     }
-
-    [Fact]
-    public async Task TheOfficialValidatorPassesTheAmpPage() => await AmpValidator.PassesAsync(await Render(amp: true));
 
     /// <summary>The page says the language its values are in: a reader of /ar/ gets the Arabic translation's page.</summary>
     [Fact]

@@ -10,8 +10,8 @@ namespace soft.square.net.ContentDesigner.Rendering.Amp;
 public sealed record AmpIssue(string Rule, string Message, string? Part = null);
 
 /// <summary>
-/// The AMP rules a page can be checked against offline (the official validator needs Node; tests run it when
-/// <c>CONTENTDESIGNER_AMP_VALIDATOR=1</c>). It checks the required markup (doctype, <c>&lt;html amp&gt;</c>, charset
+/// The AMP rules a page can be checked against offline (the official validator needs Node; CI runs it on the pages
+/// the unit tests write, with <c>tools/amp-validator</c>). It checks the required markup (doctype, <c>&lt;html amp&gt;</c>, charset
 /// first, viewport, canonical link, the runtime script, the boilerplate), the scripts (the runtime, the extension of every
 /// amp-* component used and JSON-LD only), the forbidden tags (img, video, audio, iframe, ...), inline styles and event
 /// handlers, the media layouts, and the custom CSS (one block, at most 75 KB, no <c>!important</c>).
