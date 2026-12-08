@@ -20,7 +20,7 @@ public class TypedStyleTests
                 + "font=body,heading,serif,sans,mono; fontSize=xs,sm,md,lg,xl,2xl,3xl,4xl; "
                 + "foreground=primary,secondary,surface,text,muted,accent,inverse,brand-1,brand-2; "
                 + "layout=standard,wide,full; level=h1,h2,h3,h4,h5,h6; rows=1,2,3,4,5,6,7,8,9,10,11,12; size=sm,md,lg,xl; spacing=none,sm,md,lg,xl; "
-                + "tone=default,muted,accent,inverse; width=content,wide,full,half,third");
+                + "tone=default,muted,accent,inverse; weight=normal,bold; width=content,wide,full,half,third");
 
     [Theory]
     [InlineData("foreground", "color")]

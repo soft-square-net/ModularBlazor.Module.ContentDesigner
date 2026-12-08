@@ -22,8 +22,8 @@ public sealed record PromotionResult(JsonObject Trees, IReadOnlyDictionary<strin
 /// <item>When every view has the same overrides, they go into every tree the display has. When views differ, each view
 /// gets a device tree of its own (a copy of the tree it showed, when it had none) with its own overrides, so no view
 /// changes another's look.</item>
-/// <item>What a display can't hold stays on the placement: weight and custom colors (the shared style vocabulary has
-/// none yet), <c>level</c> (a display can't set a level), the whole display hidden, and nodes a tree doesn't have.</item>
+/// <item>What a display can't hold stays on the placement: <c>level</c> (a display can't set a level), the whole display
+/// hidden, and nodes a tree doesn't have. Weight moves like any shared token (in the vocabulary since 2026-12-08).</item>
 /// </list>
 /// </summary>
 public static class DisplayPromotion
@@ -53,7 +53,7 @@ public static class DisplayPromotion
     }
 
     /// <summary>The tokens a display's tree can't take (they stay on the page).</summary>
-    public static bool StaysOnPage(string token, bool root) => Tokens.PageOnly.Contains(token) || (root && token == "level");
+    public static bool StaysOnPage(string token, bool root) => root && token == "level";
 
     /// <param name="trees">The display's trees, as DynamicFields holds them (not changed: the result has a copy).</param>
     /// <param name="placementIn">The placement as each view shows it; null for a view that doesn't show this display (not
@@ -143,9 +143,7 @@ public static class DisplayPromotion
         return new(root, nodes);
     }
 
-    private static string Reason(string token) => token == "level"
-        ? L["A display can't set a heading's level."]
-        : L["Displays have no weight or custom color yet: it stays on this page."];
+    private static string Reason(string token) => L["A display can't set a heading's level."];
 
     // ───────────── into a tree ─────────────
 

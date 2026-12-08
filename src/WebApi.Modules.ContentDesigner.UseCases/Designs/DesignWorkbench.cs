@@ -43,7 +43,8 @@ public sealed class DesignWorkbench(
     PageRenderer renderer,
     ITenantContext tenant,
     ITermsApi terms,
-    IContentApi? posts = null)
+    IContentApi? posts = null,
+    IBrandingApi? branding = null)
 {
     /// <summary>The most posts one post list block shows, and how many when it does not say.</summary>
     public const int MaxListed = 20;
@@ -122,6 +123,10 @@ public sealed class DesignWorkbench(
         AssetUrlTemplate = PublicAddresses.ForTenant(options.Value.AssetUrlTemplate, tenant),
         Stylesheets = [.. options.Value.Stylesheets.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)]
     };
+
+    /// <summary>The render settings of an AMP page: <see cref="Settings"/> in the tenant's brand (no theme stylesheet there).</summary>
+    public async Task<RenderSettings> AmpSettingsAsync(CancellationToken ct) =>
+        Settings with { Theme = branding is null ? null : await branding.ThemeAsync(ct) };
 
     public async Task<PostFields> FieldsAsync(string kind, int kindVersion, IEnumerable<(string Field, int Version)> blocks, CancellationToken ct)
     {
@@ -246,7 +251,7 @@ public sealed class DesignWorkbench(
     public async Task<RenderedPage> RenderAmpCheckedAsync(DesignViews views, RenderDocument document, CancellationToken ct)
     {
         var design = await RenderDesignAsync(views, ct);
-        var page = await renderer.AmpAsync(document, design, Settings);
+        var page = await renderer.AmpAsync(document, design, await AmpSettingsAsync(ct));
 
         var hidden = HiddenRegions(design.Amp.Regions);
         var byPart = new List<AmpIssue>();
@@ -438,7 +443,7 @@ public sealed class DesignWorkbench(
     public async Task<RenderedPage> RenderAsync(DesignViews views, RenderDocument document, bool amp, CancellationToken ct)
     {
         var design = await RenderDesignAsync(views, ct);
-        return amp ? await renderer.AmpAsync(document, design, Settings) : await renderer.CanonicalAsync(document, design, Settings);
+        return amp ? await renderer.AmpAsync(document, design, await AmpSettingsAsync(ct)) : await renderer.CanonicalAsync(document, design, Settings);
     }
 
     /// <summary>The draft as a page, with the post's working document and its JSON-LD.</summary>
