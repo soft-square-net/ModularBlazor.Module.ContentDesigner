@@ -12,13 +12,26 @@ public sealed class BlockContext
 {
     private readonly BlockNode _node;
 
-    public BlockContext(BlockNode node, RenderDocument document, RenderSettings settings, bool amp)
+    public BlockContext(BlockNode node, RenderDocument document, RenderSettings settings, bool amp,
+        PageModel? page = null, BlockRendererRegistry? registry = null, BlockOverride? @override = null)
     {
         _node = node;
         Document = document;
         Settings = settings;
         Amp = amp;
+        Page = page ?? new PageModel(document, [], amp);
+        Registry = registry ?? BlockRendererRegistry.Default;
+        Override = @override;
     }
+
+    /// <summary>The page the block is on: a container renders its children through it (<see cref="ChildNodes"/>).</summary>
+    public PageModel Page { get; }
+
+    /// <summary>The renderers the page uses, for a container's children.</summary>
+    public BlockRendererRegistry Registry { get; }
+
+    /// <summary>The host's own view of a block (the studio's), tried first for a container's children too.</summary>
+    public BlockOverride? Override { get; }
 
     public RenderBlock Block => _node.Block;
     public RenderDocument Document { get; }
@@ -72,14 +85,20 @@ public sealed class BlockContext
 
     /// <summary>The children (a gallery's images), each with its own style and no placement.</summary>
     public IEnumerable<BlockContext> Children() =>
+        ChildNodes().Select(child => new BlockContext(child, Document, Settings, Amp, Page, Registry, Override));
+
+    /// <summary>
+    /// The children as page nodes, each with its own style and no placement, in reading order: what a container (a post's
+    /// <c>block.body</c>, a <c>block.section</c>) renders through the page's renderers (<see cref="NodeView"/>).
+    /// </summary>
+    public IEnumerable<BlockNode> ChildNodes() =>
         (Block.Children ?? []).Select(child =>
         {
             var map = new TokenMap();
             map.SetStyle(child.Style, baseOnly: Amp);
             var attributes = map.Attributes();
             attributes["data-mb-block"] = child.FieldKey;
-            return new BlockContext(new BlockNode(child, attributes, [], new Dictionary<string, IReadOnlyDictionary<string, object>>(), new HashSet<string>()),
-                Document, Settings, Amp);
+            return new BlockNode(child, attributes, [], new Dictionary<string, IReadOnlyDictionary<string, object>>(), new HashSet<string>());
         });
 
     internal static IReadOnlyList<string> ValueTexts(JsonElement content, string key)

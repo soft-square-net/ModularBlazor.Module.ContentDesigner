@@ -1,0 +1,13 @@
+@namespace soft.square.net.ContentDesigner.Rendering.Blocks
+@*
+  A container's children in reading order, each through the page's renderers (its own on the web, its AMP one on the
+  AMP page), so a post's body and its sections show everywhere a design places them, not only in the studio.
+*@
+@foreach (var child in Context.ChildNodes())
+{
+    <NodeView Node="child" Page="Context.Page" Settings="Context.Settings" Registry="Context.Registry" Override="Context.Override" />
+}
+
+@code {
+    [Parameter, EditorRequired] public BlockContext Context { get; set; } = default!;
+}

@@ -1,10 +1,15 @@
 @namespace soft.square.net.ContentDesigner.Rendering.Blocks
 @inherits BlockComponent
-@* Any field without a renderer of its own: its values as a list, in the block template's order. Valid AMP too. *@
+@*
+  Any field without a renderer of its own: its values as a list, in the block template's order, then its children (a
+  container's contents) through their own renderers. Valid AMP too.
+*@
 @{ var groups = Context.AllValues().GroupBy(v => v.Key).OrderBy(g => Rank(g.Key)).ToList(); }
-@if (groups.Count > 0)
+@if (groups.Count > 0 || Context.Block.Children is { Count: > 0 })
 {
     <div @attributes="Context.Attributes">
+        @if (groups.Count > 0)
+        {
         <dl>
             @foreach (var group in groups)
             {
@@ -15,6 +20,8 @@
                 }
             }
         </dl>
+        }
+        <BlockChildren Context="Context" />
     </div>
 }
 

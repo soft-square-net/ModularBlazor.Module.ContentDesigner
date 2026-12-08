@@ -1,0 +1,16 @@
+@namespace soft.square.net.ContentDesigner.Rendering.Blocks
+@inherits BlockComponent
+@*
+  block.body: the post's body, a container with no values of its own: its contents in reading order (headings,
+  paragraphs, images, sections...). Valid AMP: each child renders through its own AMP renderer.
+*@
+@if (Context.Block.Children is { Count: > 0 })
+{
+    <div @attributes="Context.Attributes">
+        <BlockChildren Context="Context" />
+    </div>
+}
+
+@code {
+    public const string FieldKey = "block.body";
+}
