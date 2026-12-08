@@ -25,9 +25,12 @@ public enum ColorOwnerKind
     DocumentTemplate
 }
 
-/// <summary>One color the migration moved.</summary>
+/// <summary>
+/// One color the migration moved. <c>CheckFieldStyles</c>: a whole content now sets <c>foreground</c>, which its field's
+/// styles may not allow (the Problems panel says). <c>CheckByEye</c>: the theme color is far from the raw one (ΔE over 25).
+/// </summary>
 public sealed record PageColorMoveDto(ColorOwnerKind Owner, int OwnerId, int? PostId, string View, string Part, string? Node,
-    string Token, string Hex, string Outcome, string? To, double? Distance, bool CheckFieldStyles);
+    string Token, string Hex, string Outcome, string? To, double? Distance, bool CheckFieldStyles, bool CheckByEye);
 
 /// <summary>What the migration moved (or, on a dry run, would move).</summary>
 public sealed record PageColorMigrationReport(bool DryRun, int Designs, int DocumentTemplates, int Mapped, int Kept, int Dropped,
@@ -81,5 +84,6 @@ public sealed class MigratePageColorsHandler(IRepository<PostDesign> designs, IR
 
     private static PageColorMoveDto Dto(ColorMove m, ColorOwnerKind owner, int id, int? postId) =>
         new(owner, id, postId, m.View.Key(), m.Part, m.Node, m.Token, m.Hex, m.Outcome, m.To, m.Distance,
-            CheckFieldStyles: m.Outcome == PageColors.Mapped && m.Node is null && m.Part.StartsWith("content:", StringComparison.Ordinal));
+            CheckFieldStyles: m.Outcome == PageColors.Mapped && m.Node is null && m.Part.StartsWith("content:", StringComparison.Ordinal),
+            CheckByEye: m.Distance > PageColors.Far);
 }

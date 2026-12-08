@@ -50,13 +50,24 @@ public static class PageColors
         ("brand-2", "#ff4081")
     ];
 
+    private const string Surface = "surface";
+
+    /// <summary>The distance under which a raw color counts as white (CIE76 ΔE).</summary>
+    public const double NearWhite = 10;
+
+    /// <summary>The distance over which a mapped color is clearly another color: the report asks to check it by eye.</summary>
+    public const double Far = 25;
+
     public static bool IsLegacy(string token) => token is LegacyColor or LegacyColorDark;
 
     /// <summary>Whether any view still holds a raw color.</summary>
     public static bool Holds(DesignViews views) =>
         ViewKinds.All.Any(v => views[v].AllPlacements.Any(p => HasLegacy(p.Tokens) || p.AllNodes.Any(n => HasLegacy(n.Tokens))));
 
-    /// <summary>The nearest theme color to a raw one (<c>#rgb</c> or <c>#rrggbb</c>), with its distance; null when not a color.</summary>
+    /// <summary>
+    /// The nearest theme color to a raw one (<c>#rgb</c> or <c>#rrggbb</c>), with its distance; null when not a color.
+    /// <c>surface</c> (the page's background) is a candidate only for a near-white color.
+    /// </summary>
     public static (string Token, double Distance)? Nearest(string? hex)
     {
         if (ToLab(hex) is not { } lab) return null;
@@ -64,6 +75,9 @@ public static class PageColors
         foreach (var (token, value) in Palette)
         {
             var d = Distance(lab, ToLab(value)!.Value);
+            // A text color: the page's own background color only for a raw color that is near-white (white text on a
+            // dark tone), never for a light color far from it (yellow, light green), which would turn invisible.
+            if (token == Surface && d >= NearWhite) continue;
             if (best is null || d < best.Value.Distance - 1e-9) best = (token, d);
         }
         return best;

@@ -21,6 +21,9 @@ public class PageColorsTests
     [InlineData("#e91e63", "secondary")]
     [InlineData("#808080", "muted")]
     [InlineData("#6a5acd", "primary")]
+    [InlineData("#f5f5f5", "surface")] // near-white: white text on a dark tone
+    [InlineData("#ffeb3b", "muted")] // a light color far from white never becomes the page's background color
+    [InlineData("#4caf50", "muted")]
     public void A_raw_color_goes_to_the_nearest_theme_color(string hex, string token) =>
         PageColors.Nearest(hex)!.Value.Token.ShouldBe(token);
 
