@@ -22,6 +22,13 @@ public sealed record DesignViews(ViewDesign Mobile, ViewDesign Tablet, ViewDesig
         ViewDesign.Inherit(ViewKind.Mobile),
         ViewDesign.Inherit(ViewKind.Mobile));
 
+    /// <summary><see cref="ViewDesign.StarterFor"/> on Mobile; Tablet, Desktop and AMP inherit it.</summary>
+    public static DesignViews StarterFor(IReadOnlyList<KindValue> values) => new(
+        ViewDesign.StarterFor(values),
+        ViewDesign.Inherit(ViewKind.Mobile),
+        ViewDesign.Inherit(ViewKind.Mobile),
+        ViewDesign.Inherit(ViewKind.Mobile));
+
     public ViewDesign this[ViewKind view] => view switch
     {
         ViewKind.Mobile => Mobile,

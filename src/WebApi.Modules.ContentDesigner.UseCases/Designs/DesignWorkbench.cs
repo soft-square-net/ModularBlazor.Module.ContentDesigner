@@ -116,6 +116,13 @@ public sealed class DesignWorkbench(
     /// <summary>The values JSON-LD needs at its top (plan section 4.5).</summary>
     public static IReadOnlyList<string> JsonLdEssentials { get; } = ["headline", "image", "datePublished", "author"];
 
+    /// <summary>
+    /// The essentials whose absence only warns. A post may have no main image (a news post's is optional in
+    /// DynamicFields): whether it needs one is the tenant's SEO policy (Module.Seo), which Content's publish gate applies,
+    /// and a kind that requires it is refused by DynamicFields' own validation. The others are always values of the post.
+    /// </summary>
+    public static IReadOnlySet<string> JsonLdRecommended { get; } = new HashSet<string>(StringComparer.Ordinal) { "image" };
+
     public BlockRendererRegistry Registry { get; } = BlockRendererRegistry.Default;
 
     public RenderSettings Settings => new()
@@ -209,7 +216,10 @@ public sealed class DesignWorkbench(
             problems.Add(new(null, ProblemSeverity.Warning, Codes.JsonLd, "", Texts.T("DynamicFields built no JSON-LD for the post.")));
         else
             foreach (var missing in MissingEssentials(jsonLd.JsonLd))
-                problems.Add(new(null, ProblemSeverity.Error, Codes.JsonLd, "/" + missing, Texts.T("The JSON-LD has no '{0}'; search engines need it.", missing)));
+                problems.Add(JsonLdRecommended.Contains(missing)
+                    ? new(null, ProblemSeverity.Warning, Codes.JsonLd, "/" + missing,
+                        Texts.T("The JSON-LD has no '{0}'; search results show the post without it. The SEO policy says whether a post needs one.", missing))
+                    : new(null, ProblemSeverity.Error, Codes.JsonLd, "/" + missing, Texts.T("The JSON-LD has no '{0}'; search engines need it.", missing)));
 
         int? cssBytes = null;
         if (only is not { Count: > 0 } || only.Contains(ViewKind.Amp))

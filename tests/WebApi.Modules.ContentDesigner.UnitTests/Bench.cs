@@ -23,14 +23,21 @@ public static class Bench
      "datePublished":"2026-11-20T09:00:00Z","author":{"@type":"Person","name":"Mona"}}
     """;
 
+    /// <summary>The JSON-LD of a post without a main image.</summary>
+    public const string JsonLdWithoutImage = """
+    {"@context":"https://schema.org","@type":"NewsArticle","headline":"Final day","datePublished":"2026-11-20T09:00:00Z",
+     "author":{"@type":"Person","name":"Mona"}}
+    """;
+
     public static ContentDesignerOptions Options { get; } = new() { SiteBaseUrl = "https://news.example" };
 
-    public static IFieldsApi Fields(string? jsonLd = JsonLd, IReadOnlyList<ContentIssue>? issues = null)
+    /// <summary>DynamicFields answering with the sample fields (<paramref name="kind"/>: the post's kind, <see cref="Samples.Kind"/> by default).</summary>
+    public static IFieldsApi Fields(string? jsonLd = JsonLd, IReadOnlyList<ContentIssue>? issues = null, FieldVersionInfo? kind = null)
     {
         var fields = Substitute.For<IFieldsApi>();
         fields.GetFieldVersionAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult<FieldVersionInfo?>(call.ArgAt<string>(0).StartsWith("post.", StringComparison.Ordinal)
-                ? Samples.Kind
+                ? kind ?? Samples.Kind
                 : Samples.Block(call.ArgAt<string>(0))));
         fields.ValidateAsync(Arg.Any<JsonNode>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(issues ?? (IReadOnlyList<ContentIssue>)[]));

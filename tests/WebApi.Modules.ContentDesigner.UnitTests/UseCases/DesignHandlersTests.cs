@@ -21,6 +21,7 @@ public class DesignHandlersTests
     private readonly IReadRepository<PostDesign> _reads = Substitute.For<IReadRepository<PostDesign>>();
     private readonly IReadRepository<DocumentTemplate> _templates = Substitute.For<IReadRepository<DocumentTemplate>>();
     private readonly IContentApi _content = Substitute.For<IContentApi>();
+    private readonly IFieldsApi _fields = Bench.Fields();
     private readonly IAccessScopes _access = Substitute.For<IAccessScopes>();
     private readonly TestClock _clock = new();
     private DesignRights Rights => Bench.Rights(_access, _content);
@@ -93,7 +94,7 @@ public class DesignHandlersTests
         var template = DocumentTemplate.Create("News", null, "post.news", 2, Samples.Design(), "desk", TestClock.Start);
         _templates.ListAsync(Arg.Any<ISpecification<DocumentTemplate>>(), Arg.Any<CancellationToken>()).Returns([template]);
 
-        var result = await new OpenDesignHandler(_designs, _templates, _content, _access, Rights, _clock).Handle(new OpenDesignCommand(7), Ct);
+        var result = await new OpenDesignHandler(_designs, _templates, _content, _fields, _access, Rights, _clock).Handle(new OpenDesignCommand(7), Ct);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.Draft.Desktop.ShouldMatch(Samples.Design().Desktop);
@@ -102,17 +103,52 @@ public class DesignHandlersTests
     }
 
     [Fact]
-    public async Task WithoutADefaultANewDesignIsTheStarter()
+    public async Task WithoutADefaultANewDesignIsTheStarterOfItsKind()
     {
-        var result = await new OpenDesignHandler(_designs, _templates, _content, _access, Rights, _clock).Handle(new OpenDesignCommand(7), Ct);
+        var result = await new OpenDesignHandler(_designs, _templates, _content, _fields, _access, Rights, _clock).Handle(new OpenDesignCommand(7), Ct);
+        result.Value.Draft.Mobile.ShouldMatch(ViewDesign.StarterFor([.. Samples.Kind.Values.Select(v => new KindValue(v.Key, v.Required, v.SchemaProperty))]));
+        result.Value.Draft.Mobile.AllPlacements.Select(p => p.Part)
+            .ShouldBe(["prop:headline", "prop:description", "prop:image", "prop:author", "prop:datePublished", "body"]);
+    }
+
+    [Fact]
+    public async Task WithoutDynamicFieldsANewDesignIsThePlainStarter()
+    {
+        var fields = Substitute.For<IFieldsApi>();
+        fields.GetFieldVersionAsync(default!, default, default).ReturnsForAnyArgs<FieldVersionInfo?>(_ => throw new ExternalApiException("DynamicFields", 503, "Down."));
+        var result = await new OpenDesignHandler(_designs, _templates, _content, fields, _access, Rights, _clock).Handle(new OpenDesignCommand(7), Ct);
+
+        result.IsSuccess.ShouldBeTrue();
         result.Value.Draft.Mobile.ShouldMatch(ViewDesign.Starter);
+    }
+
+    [Fact]
+    public async Task TheStarterOfANewsPostPassesThePublishChecks()
+    {
+        // Bug C of the 2026-12-08 browser check: Studio's default canvas for a new post.news placed only the headline and
+        // the body, so publishing refused it (description, author and datePublished not placed, no JSON-LD image). The
+        // post is of DynamicFields' post.news v2, whose main image is optional, and it has none.
+        var fields = Bench.Fields(jsonLd: Bench.JsonLdWithoutImage, kind: Samples.NewsKind);
+        var opened = await new OpenDesignHandler(_designs, _templates, _content, fields, _access, Rights, _clock).Handle(new OpenDesignCommand(7), Ct);
+        opened.IsSuccess.ShouldBeTrue();
+        Existing(PostDesign.Create(7, "pub-7", "post.news", 2, opened.Value.Draft, null, "editor-1", TestClock.Start));
+        var workbench = Bench.Workbench(fields);
+
+        var check = await new CheckDesignHandler(_reads, _content, workbench).Handle(new CheckDesignQuery(7), Ct);
+        check.Value.Problems.Where(p => p.Severity == ProblemSeverity.Error).ShouldBeEmpty();
+        check.Value.Problems.ShouldContain(p => p.Code == DesignWorkbench.Codes.JsonLd && p.Path == "/image" && p.Severity == ProblemSeverity.Warning);
+
+        var published = await new PublishDesignHandler(_designs, _content, workbench, _access, Rights, Bench.Gate(), Bench.Events(), _clock)
+            .Handle(new PublishDesignCommand(7, 0), Ct);
+        published.IsSuccess.ShouldBeTrue(string.Join("; ", published.Errors));
+        published.Value.Published.ShouldNotBeNull();
     }
 
     [Fact]
     public async Task APostHasOneDesign()
     {
         _designs.AnyAsync(Arg.Any<ISpecification<PostDesign>>(), Arg.Any<CancellationToken>()).Returns(true);
-        var result = await new OpenDesignHandler(_designs, _templates, _content, _access, Rights, _clock).Handle(new OpenDesignCommand(7), Ct);
+        var result = await new OpenDesignHandler(_designs, _templates, _content, _fields, _access, Rights, _clock).Handle(new OpenDesignCommand(7), Ct);
         result.Status.ShouldBe(ResultStatus.Conflict);
     }
 
@@ -120,7 +156,7 @@ public class DesignHandlersTests
     public async Task ContentRefusingTheCallerIsForbidden()
     {
         _content.GetPostAsync(7, Arg.Any<CancellationToken>()).Returns<ContentPost?>(_ => throw new ExternalApiException("Content", 403, "No."));
-        var result = await new OpenDesignHandler(_designs, _templates, _content, _access, Rights, _clock).Handle(new OpenDesignCommand(7), Ct);
+        var result = await new OpenDesignHandler(_designs, _templates, _content, _fields, _access, Rights, _clock).Handle(new OpenDesignCommand(7), Ct);
         result.Status.ShouldBe(ResultStatus.Forbidden);
     }
 
@@ -167,6 +203,17 @@ public class DesignHandlersTests
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.Problems.ShouldContain(p => p.Code == DesignWorkbench.Codes.JsonLd && p.Path == "/datePublished" && p.Severity == ProblemSeverity.Error);
+    }
+
+    [Fact]
+    public async Task JsonLdWithoutAnImageOnlyWarns()
+    {
+        Existing(Design());
+        var workbench = Bench.Workbench(Bench.Fields(jsonLd: Bench.JsonLdWithoutImage));
+        var result = await new CheckDesignHandler(_reads, _content, workbench).Handle(new CheckDesignQuery(7), Ct);
+
+        result.Value.Problems.ShouldContain(p => p.Code == DesignWorkbench.Codes.JsonLd && p.Path == "/image" && p.Severity == ProblemSeverity.Warning);
+        result.Value.Problems.ShouldNotContain(p => p.Code == DesignWorkbench.Codes.JsonLd && p.Severity == ProblemSeverity.Error);
     }
 
     [Fact]

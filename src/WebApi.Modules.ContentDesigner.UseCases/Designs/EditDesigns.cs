@@ -11,12 +11,13 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Designs;
 
 /// <summary>
 /// Open a post in the designer: its design, made from the template named, else the kind's default template, else the
-/// starter (one section with the headline and every content). 409 if the post has a design already.
+/// starter (one section with the headline, the kind's other required values and main image, and every content, so it
+/// passes the publish checks). 409 if the post has a design already.
 /// </summary>
 public sealed record OpenDesignCommand(int PostId, int? TemplateId = null) : ICommand<Result<PostDesignDto>>, IChangesDesign;
 
 public sealed class OpenDesignHandler(IRepository<PostDesign> designs, IReadRepository<DocumentTemplate> templates, IContentApi content,
-    IAccessScopes access, DesignRights rights, TimeProvider clock) : ICommandHandler<OpenDesignCommand, Result<PostDesignDto>>
+    IFieldsApi fields, IAccessScopes access, DesignRights rights, TimeProvider clock) : ICommandHandler<OpenDesignCommand, Result<PostDesignDto>>
 {
     public async ValueTask<Result<PostDesignDto>> Handle(OpenDesignCommand command, CancellationToken ct) =>
         await DesignResults.Calling<PostDesignDto>(async () =>
@@ -38,10 +39,25 @@ public sealed class OpenDesignHandler(IRepository<PostDesign> designs, IReadRepo
             }
             else template = (await templates.ListAsync(new DefaultTemplatesSpec(post.Kind), ct)).FirstOrDefault();
 
-            var design = PostDesign.Create(post.Id, post.PublicId, post.Kind, post.KindVersion, template?.Views ?? DesignViews.Starter,
-                template?.Id, me, clock.GetUtcNow());
+            var views = template?.Views ?? DesignViews.StarterFor(await KindValuesAsync(post, ct));
+            var design = PostDesign.Create(post.Id, post.PublicId, post.Kind, post.KindVersion, views, template?.Id, me, clock.GetUtcNow());
             return PostDesignDto.From(await designs.AddAsync(design, ct));
         });
+
+    /// <summary>
+    /// The root values of the post's kind, for the starter; none for a post made from a title and a body only, or when
+    /// DynamicFields does not answer (the starter is then the headline and the body, and the checks say what to add).
+    /// </summary>
+    private async Task<IReadOnlyList<KindValue>> KindValuesAsync(ContentPost post, CancellationToken ct)
+    {
+        if (post.HasLegacyRoot) return [];
+        try
+        {
+            var kind = await fields.GetFieldVersionAsync(post.DocumentField, post.KindVersion, ct);
+            return [.. (kind?.Values ?? []).Select(v => new KindValue(v.Key, v.Required, v.SchemaProperty))];
+        }
+        catch (Exception e) when (e is ExternalApiException or HttpRequestException) { return []; }
+    }
 }
 
 /// <summary>Replace the whole draft (the four views). <see cref="Version"/> is the version the caller read.</summary>
