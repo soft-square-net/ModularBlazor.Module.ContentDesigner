@@ -175,6 +175,19 @@ public class WorkflowPanelTests
         gateway.Asked.ShouldNotContain(url => url.StartsWith("api/newsroom/projects/", StringComparison.Ordinal));
     }
 
+    /// <summary>A deployment without NewsRoom (the publish gate says so): its projects are not asked for, the timeline still is.</summary>
+    [Fact]
+    public async Task Without_newsroom_its_projects_are_not_asked_for()
+    {
+        var gateway = Everything();
+
+        var read = await gateway.Reader().ReadAsync(7, Ct, newsRoom: false);
+
+        read.Header.ShouldBeNull();
+        read.Run.ShouldBe(RunAnswer.Shown);
+        gateway.Asked.ShouldNotContain(url => url.StartsWith("api/newsroom/", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task An_empty_list_of_projects_gives_no_header()
     {

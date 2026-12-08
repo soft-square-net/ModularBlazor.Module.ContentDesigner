@@ -169,6 +169,51 @@ public class HotReloadTests
         feed.Reads.ShouldBeGreaterThan(before + 1);
     }
 
+    /// <summary>
+    /// The channel came back connected but the topic's join failed (after ending "act as", the channel restarts for the new
+    /// identity): no resync ever comes, so after <see cref="StudioHotReload.JoinGrace"/> the studio subscribes again and is live.
+    /// </summary>
+    [Fact]
+    public async Task Connected_but_never_rejoined_subscribes_again_after_the_grace()
+    {
+        var live = new FakeLive();
+        var (reload, _, clock) = Make(live);
+        await reload.StartAsync(TestContext.Current.CancellationToken);
+        reload.Mode.ShouldBe(StudioSync.Live);
+
+        await live.SetStateAsync(LiveState.Reconnecting);
+        await live.SetStateAsync(LiveState.Connected, rejoin: false); // the join failed: no resync
+        await reload.TickAsync(TestContext.Current.CancellationToken);
+        reload.Mode.ShouldBe(StudioSync.Polling);
+        live.Left.ShouldBeFalse(); // not yet: a reconnect's resync may still be on its way
+
+        clock.Now += StudioHotReload.JoinGrace;
+        await reload.TickAsync(TestContext.Current.CancellationToken);
+
+        live.Left.ShouldBeTrue(); // the stale subscription is given up
+        reload.Mode.ShouldBe(StudioSync.Live);
+        reload.Refused.ShouldBeNull();
+    }
+
+    /// <summary>A topic joined again in time (the reconnect's resync) is never subscribed twice.</summary>
+    [Fact]
+    public async Task A_rejoin_within_the_grace_keeps_the_subscription()
+    {
+        var live = new FakeLive();
+        var (reload, _, clock) = Make(live);
+        await reload.StartAsync(TestContext.Current.CancellationToken);
+        await live.SetStateAsync(LiveState.Reconnecting);
+        await live.SetStateAsync(LiveState.Connected, rejoin: false);
+        await reload.TickAsync(TestContext.Current.CancellationToken);
+
+        await live.SetStateAsync(LiveState.Connected); // the resync
+        clock.Now += StudioHotReload.JoinGrace;
+        await reload.TickAsync(TestContext.Current.CancellationToken);
+
+        live.Left.ShouldBeFalse();
+        reload.Mode.ShouldBe(StudioSync.Live);
+    }
+
     [Fact]
     public async Task A_revoked_topic_falls_back_to_polling()
     {

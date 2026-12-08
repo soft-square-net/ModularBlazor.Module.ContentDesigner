@@ -55,6 +55,49 @@ public class StudioHandlersTests
     }
 
     /// <summary>
+    /// A Reference value on the canvas is the public card (image, linked headline, summary): the workspace's document
+    /// carries the posts it names, as readers get them now, from Content.
+    /// </summary>
+    [Fact]
+    public async Task TheWorkspaceDocumentHasThePostsItsReferencesName()
+    {
+        var kind = Samples.Kind with { Values = [.. Samples.Kind.Values, new FieldValueInfo("relatedStory", "Related", "Reference", false, false, null)] };
+        var document = System.Text.Json.Nodes.JsonNode.Parse(Samples.DocumentJson)!;
+        document["content"]!["relatedStory"] = System.Text.Json.Nodes.JsonNode.Parse("""{ "key": "35", "text": "Picked headline" }""");
+        _content.GetPostAsync(7, Arg.Any<CancellationToken>())
+            .Returns(Samples.Post() with { Document = JsonSerializer.SerializeToElement(document) });
+        _content.ReferencedPostsAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyDictionary<string, ReferencedPost>>(new Dictionary<string, ReferencedPost>
+            {
+                ["35"] = new("Live headline", "/news/other", "What happened next.", new ReferencedImage("/media/35.jpg", 800, 450))
+            }));
+        var handler = new GetWorkspaceHandler(_designs, _content, Bench.Workbench(Bench.Fields(kind: kind), content: _content), Bench.Organization(),
+            Rights(), Bench.Gate());
+
+        var workspace = (await handler.Handle(new GetWorkspaceQuery(7, "ar"), Ct)).Value;
+
+        var post = workspace.Document.Posts.ShouldNotBeNull()["35"];
+        post.Title.ShouldBe("Live headline");
+        post.Url.ShouldBe("https://news.example/news/other");
+        post.Summary.ShouldBe("What happened next.");
+        post.Image.ShouldNotBeNull().Url.ShouldBe("https://news.example/media/35.jpg");
+        await _content.Received(1).ReferencedPostsAsync(Arg.Is<IReadOnlyCollection<string>>(ids => ids.SequenceEqual(new[] { "35" })),
+            Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>A post without Reference values asks Content for nothing and has no posts.</summary>
+    [Fact]
+    public async Task AWorkspaceWithoutReferencesHasNoPosts()
+    {
+        var handler = new GetWorkspaceHandler(_designs, _content, Bench.Workbench(content: _content), Bench.Organization(), Rights(), Bench.Gate());
+
+        var workspace = (await handler.Handle(new GetWorkspaceQuery(7, "ar"), Ct)).Value;
+
+        workspace.Document.Posts.ShouldBeNull();
+        await _content.DidNotReceiveWithAnyArgs().ReferencedPostsAsync(default!, default!, default);
+    }
+
+    /// <summary>
     /// A post Content's UI made before posts got their kind's root: the check still blocks it, with one error that says what
     /// to do, instead of "legacy.basic is not published" and an unknown "headline".
     /// </summary>

@@ -94,9 +94,13 @@ public sealed class WorkflowReader(HttpClient http, string language)
     private sealed record KindWire(string Key, string? Title);
     private sealed record Read<T>(T? Value, int Status) where T : class;
 
-    public async Task<WorkflowSnapshot> ReadAsync(int postId, CancellationToken ct = default)
+    /// <param name="newsRoom">
+    /// False when the deployment is known to have no NewsRoom (the post's publish gate said <c>no-newsroom</c>): its project
+    /// list is not asked for at all, so the browser shows no failed (404) request for a module that is not there.
+    /// </param>
+    public async Task<WorkflowSnapshot> ReadAsync(int postId, CancellationToken ct = default, bool newsRoom = true)
     {
-        var header = HeaderAsync(postId, ct);
+        var header = newsRoom ? HeaderAsync(postId, ct) : Task.FromResult<WorkflowHeader?>(null);
         var run = await RunAsync(postId, ct);
         return run with { Header = await header };
     }

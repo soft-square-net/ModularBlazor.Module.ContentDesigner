@@ -23,6 +23,7 @@ public class StudioCommitTests
         public int PostVersion { get; set; } = 1;
         public bool Published { get; set; }
         public bool Refuse { get; set; }
+        public int Checks { get; private set; }
 
         private object Design() => new
         {
@@ -49,7 +50,15 @@ public class StudioCommitTests
             if (path.EndsWith("/rights", StringComparison.Ordinal)) return Ok(new { postId = 7, canArrange = true, canPublish = true });
             if (path.EndsWith("/workspace", StringComparison.Ordinal)) return Ok(Workspace());
             if (path.EndsWith("/events", StringComparison.Ordinal)) return Ok(new { events = Array.Empty<object>(), last = 0, more = false });
-            if (path.EndsWith("/check", StringComparison.Ordinal)) return Ok(new { valid = true, errors = 0, warnings = 0, problems = Array.Empty<object>() });
+            if (path.EndsWith("/check", StringComparison.Ordinal))
+            {
+                Checks++;
+                return Ok(new
+                {
+                    valid = true, errors = 0, warnings = 1,
+                    problems = new[] { new { severity = "warning", path = "jsonld/image", message = "The JSON-LD has no 'image'." } }
+                });
+            }
             if (Refuse && request.Method != HttpMethod.Get)
                 return Task.FromResult(Json(new { status = 409, detail = "Changed meanwhile." }, HttpStatusCode.Conflict));
             if (path.EndsWith("/values", StringComparison.Ordinal))
@@ -135,6 +144,22 @@ public class StudioCommitTests
             (StudioCommitKinds.Unpublished, false)
         ]);
         commits.ShouldAllBe(c => c.Target == StudioCommitTargets.Design);
+    }
+
+    /// <summary>After publishing, Problems holds the publish check's findings (its warnings), not "not checked yet".</summary>
+    [Fact]
+    public async Task Publish_leaves_the_checks_warnings_in_problems()
+    {
+        var api = new Api();
+        var (session, _) = await Opened(api);
+        session.Report.ShouldBeNull();
+
+        (await session.PublishAsync()).ShouldBeTrue(session.Error);
+
+        api.Checks.ShouldBe(1);
+        session.Report.ShouldNotBeNull();
+        session.ReportStale.ShouldBeFalse();
+        session.Problems.ShouldContain(p => p.Message.Contains("JSON-LD has no 'image'"));
     }
 
     [Fact]

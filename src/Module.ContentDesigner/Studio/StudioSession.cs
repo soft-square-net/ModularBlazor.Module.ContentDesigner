@@ -689,6 +689,9 @@ public sealed partial class StudioSession
         });
         // The workflow may have moved since it was last asked: the button follows at once.
         if (!published) await VerifyRightsAsync();
+        // The publish check's warnings (e.g. a JSON-LD without an image) stand in Problems: the same check the server ran, of
+        // the views just published, so the panel does not say "not checked yet". A refusal keeps its own message instead.
+        if (published) await CheckAsync();
         return published;
     }
 

@@ -74,6 +74,15 @@ public sealed class StudioHotReload : IAsyncDisposable
     /// <summary>The wait before the one further read after a join or a resync.</summary>
     public static readonly TimeSpan SettleDelay = TimeSpan.FromSeconds(3);
 
+    /// <summary>
+    /// How long the channel may say it is connected while the topic is still not joined before the studio subscribes again
+    /// (<see cref="TickAsync"/>). A reconnect joins the topic and says so (its resync) at once; a connection that came up
+    /// while the join failed never does, and the studio would otherwise poll until the next disconnect. Seen after ending
+    /// "act as": the platform's channel restarts for the new identity, and the old connection's late close starts another
+    /// connect round over a hub that is still connecting, whose joins fail while the channel reports Connected.
+    /// </summary>
+    public static readonly TimeSpan JoinGrace = TimeSpan.FromSeconds(10);
+
     private readonly Func<CancellationToken, Task<bool>> _catchUp;
     private readonly Func<long> _lastEvent;
     private readonly ILiveChannel? _live;
@@ -91,6 +100,7 @@ public sealed class StudioHotReload : IAsyncDisposable
     private bool _again;
     private DateTimeOffset _lastCatchUp;
     private DateTimeOffset _lastSafety;
+    private DateTimeOffset? _unjoinedSince; // connected, subscribed, not joined: since when (see JoinGrace)
     private CancellationToken _ct;
     private bool _disposed;
 
@@ -194,6 +204,7 @@ public sealed class StudioHotReload : IAsyncDisposable
     /// </summary>
     public async Task TickAsync(CancellationToken ct)
     {
+        await HealAsync();
         var live = Mode == StudioSync.Live;
         var now = _time.GetUtcNow();
         var safety = now - _lastSafety >= (live ? LiveSafetyEvery : PollingSafetyEvery);
@@ -201,6 +212,27 @@ public sealed class StudioHotReload : IAsyncDisposable
         if (await _hidden()) return;
         if (!live || now - _lastCatchUp >= LiveSafetyEvery) await CatchUpAsync(ct);
         if (safety) await NudgeAsync(StudioNudge.Safety);
+    }
+
+    /// <summary>
+    /// Subscribes again when the channel has said it is connected for <see cref="JoinGrace"/> while the topic is not joined
+    /// (a reconnect whose join failed): the new subscription joins on the live connection and its resync makes it live.
+    /// </summary>
+    private async Task HealAsync()
+    {
+        if (_disposed || _live is not { State: LiveState.Connected } || _subscription is not { } stale || _joined || Refused is not null)
+        {
+            _unjoinedSince = null;
+            return;
+        }
+        var now = _time.GetUtcNow();
+        _unjoinedSince ??= now;
+        if (now - _unjoinedSince < JoinGrace) return;
+        _unjoinedSince = null;
+        _subscription = null;
+        try { await stale.DisposeAsync(); }
+        catch (Exception) { /* leaving a topic is best effort */ }
+        await JoinAsync(_ct);
     }
 
     private async Task NudgeAsync(StudioNudge why)
