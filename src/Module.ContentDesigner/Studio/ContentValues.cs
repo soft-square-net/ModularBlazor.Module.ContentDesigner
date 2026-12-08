@@ -3,6 +3,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using soft.square.net.ModularBlazor.Abstractions.Lookups;
 using soft.square.net.WebApi.Modules.ContentDesigner.Client;
+// The generated client has a JsonObject of its own (the API document names System.Text.Json.Nodes.JsonObject).
+using JsonObject = System.Text.Json.Nodes.JsonObject;
 
 namespace soft.square.net.Module.ContentDesigner.Studio;
 

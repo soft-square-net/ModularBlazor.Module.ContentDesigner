@@ -868,6 +868,9 @@ up in review:
     -Output <this repo>/src/openapi/contentdesigner.json
 ```
 
+CI checks this: the `OpenAPI` workflow (`.github/workflows/openapi.yml`) exports the document with the platform release
+pinned in `global.json` and fails when it differs from the committed file.
+
 ## Installing
 
 The server part is the build output of `WebApi.Modules.ContentDesigner.Web` (`bin/<Configuration>/net10.0`: every layer, the Rendering library
