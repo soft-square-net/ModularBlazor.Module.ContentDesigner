@@ -1,0 +1,21 @@
+@namespace soft.square.net.ContentDesigner.Rendering.Blocks
+@inherits BlockComponent
+@*
+  block.section: a part of the body with its heading (the level token, h2 by default) and its contents in reading order.
+*@
+@if (Context.Shows("heading") || Context.Block.Children is { Count: > 0 })
+{
+    <section @attributes="Context.Attributes">
+        @if (Context.Shows("heading"))
+        {
+            <DynamicHeading Level="@(Context.Token("level") ?? "h2")" Attributes="Empty">@Context.Text("heading")</DynamicHeading>
+        }
+        <BlockChildren Context="Context" />
+    </section>
+}
+
+@code {
+    public const string FieldKey = "block.section";
+
+    private static readonly IReadOnlyDictionary<string, object> Empty = new Dictionary<string, object>();
+}

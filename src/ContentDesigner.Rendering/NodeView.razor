@@ -41,7 +41,7 @@
         @shown
         break;
     case BlockNode block when Registry.Resolve(block.Block.FieldKey, Page.Amp) is { } component:
-        <DynamicComponent Type="component" Parameters="@(new Dictionary<string, object?> { ["Context"] = new BlockContext(block, Page.Document, Settings, Page.Amp) })" />
+        <DynamicComponent Type="component" Parameters="@(new Dictionary<string, object?> { ["Context"] = new BlockContext(block, Page.Document, Settings, Page.Amp, Page, Registry, Override) })" />
         break;
 }
 

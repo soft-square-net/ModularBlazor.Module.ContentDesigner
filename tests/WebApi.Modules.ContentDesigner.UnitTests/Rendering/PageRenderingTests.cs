@@ -122,13 +122,23 @@ public class PageRenderingTests
     /// CONTENTDESIGNER_AMP_VALIDATOR=1; it needs Node and the network.
     /// </summary>
     [Fact]
-    public async Task TheOfficialValidatorPassesTheAmpPage()
+    public async Task TheOfficialValidatorPassesTheAmpPage() => await AmpValidator.PassesAsync((await Amp()).Html);
+}
+
+/// <summary>
+/// The official validator (the amphtml-validator npm package, through npx) on an AMP page. Opt in with
+/// CONTENTDESIGNER_AMP_VALIDATOR=1; it needs Node and the network.
+/// </summary>
+internal static class AmpValidator
+{
+    public static async Task PassesAsync(string html)
     {
         if (Environment.GetEnvironmentVariable("CONTENTDESIGNER_AMP_VALIDATOR") != "1")
             Assert.Skip("Set CONTENTDESIGNER_AMP_VALIDATOR=1 to run the official AMP validator (needs Node and the network).");
 
+        var ct = TestContext.Current.CancellationToken;
         var file = Path.Combine(Path.GetTempPath(), $"contentdesigner-amp-{Guid.NewGuid():N}.html");
-        await File.WriteAllTextAsync(file, (await Amp()).Html, TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(file, html, ct);
         try
         {
             var npx = OperatingSystem.IsWindows() ? "npx.cmd" : "npx";
@@ -137,9 +147,8 @@ public class PageRenderingTests
                 RedirectStandardOutput = true,
                 RedirectStandardError = true
             })!;
-            var output = await process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken)
-                + await process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
-            await process.WaitForExitAsync(TestContext.Current.CancellationToken);
+            var output = await process.StandardOutput.ReadToEndAsync(ct) + await process.StandardError.ReadToEndAsync(ct);
+            await process.WaitForExitAsync(ct);
             process.ExitCode.ShouldBe(0, output);
         }
         finally { File.Delete(file); }
