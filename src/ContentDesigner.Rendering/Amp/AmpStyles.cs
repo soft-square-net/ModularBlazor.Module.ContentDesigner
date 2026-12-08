@@ -102,6 +102,19 @@ public static class AmpStyles
         // Embeds (block.embed): the provider's component in a figure; its caption muted.
         css.Append($"[data-df-embed]{{margin:0 0 1rem}}[data-df-embed] figcaption{{margin-top:.5rem;font-size:{TextSize["sm"]}}}");
         css.Append($"[data-df-embed-link]{{color:{colors["primary"].Item1};overflow-wrap:anywhere}}");
+        // Proposal #20's boxes (NewsBoxes): the factbox a muted panel (beside the text on a wide screen), its facts a list;
+        // a correction note an accent on its starting edge, one colour per kind. Logical properties, so it mirrors in Arabic.
+        var muted = tones.TryGetValue("muted", out var m) ? m.Item1 : colors["surface"].Item1;
+        css.Append($"[data-df-box=sidebar]{{display:block;box-sizing:border-box;margin:0 0 1rem;padding:{Space["md"]};border:1px solid {colors["muted"].Item1};border-radius:.5rem}}");
+        css.Append($"[data-df-box=sidebar]:not([data-mb-tone]):not([data-mb-bg]),[data-df-box=note]:not([data-mb-tone]):not([data-mb-bg]){{background-color:{muted}}}");
+        css.Append("@media (min-width:60rem){[data-df-box=sidebar]{float:inline-end;inline-size:min(20rem,40%);margin-inline-start:1.5rem}}");
+        css.Append($"[data-df-box=sidebar] h2{{margin:0 0 .5rem;font-family:{fonts["heading"]};font-size:{TextSize["lg"]};line-height:1.3}}");
+        css.Append("[data-df-list]{margin:0;padding-inline-start:1.25rem;list-style:disc}[data-df-list] li{margin-top:.25rem;margin-bottom:.25rem}");
+        css.Append($"[data-df-source]{{margin:.5rem 0 0;font-size:{TextSize["sm"]};color:{colors["muted"].Item1}}}");
+        css.Append($"[data-df-box=note]{{display:block;margin:0 0 1rem;padding:.75rem 1rem;border-inline-start:4px solid {colors["muted"].Item1};border-radius:.5rem}}");
+        foreach (var (kind, token) in NewsBoxes.AccentOf) css.Append($"[data-df-note={kind}]{{border-inline-start-color:{colors[token].Item1}}}");
+        css.Append($"[data-df-box=note] p{{margin:0}}[data-df-note-head]{{display:flex;flex-wrap:wrap;gap:.25rem .5rem;margin-bottom:.25rem;font-size:{TextSize["sm"]}}}");
+        css.Append($"[data-df-note-label]{{font-weight:{ThemeScale.Weight["bold"]}}}[data-df-box=note] time{{color:{colors["muted"].Item1}}}");
         // Post references (ReferenceCard): a card in the theme's colors (an AMP page takes no style attribute).
         css.Append($"[data-df-card]{{display:grid;gap:.5rem;margin:0 0 1rem;padding:{Space["md"]};border:1px solid {colors["muted"].Item1};border-radius:.5rem;background:{colors["surface"].Item1}}}");
         css.Append($"[data-df-card-title]{{margin:0;font-family:{fonts["heading"]};font-weight:{ThemeScale.Weight["bold"]}}}");

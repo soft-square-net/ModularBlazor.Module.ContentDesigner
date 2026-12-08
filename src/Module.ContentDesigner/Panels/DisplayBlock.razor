@@ -15,11 +15,19 @@
   Rich text with markup, its own or a block's inside it, gets the canvas's code button (StudioHtmlCode), after the
   rich-text hooks the services register.
 *@
-<div @attributes="_attributes" data-cd-display="@Display">
-  <FieldDisplay Content="BlockDisplayChoice.ToContent(Node.Block)" Display="@Display" Device="Device" Drafts="Drafts"
-                Culture="@Culture" Mode="soft.square.net.DynamicFields.Rendering.RenderMode.List" HeadingLevel="2" Catalog="Shown" Preview="true"
-                RichText="_richText" />
-</div>
+@if (_box is null)
+{
+  <div @attributes="_attributes" data-cd-display="@Display">
+    @Shows
+  </div>
+}
+else
+{
+  @* Proposal #20: a factbox (WPSideBar) or a correction note (CorrectionComment) is a card, DynamicFields' preview box. *@
+  <aside @attributes="_box" data-cd-display="@Display">
+    @Shows
+  </aside>
+}
 
 @code {
   [Parameter, EditorRequired] public CdBlockNode Node { get; set; } = default!;
@@ -47,6 +55,13 @@
     _richText = [.. Services.GetService(typeof(IEnumerable<IRichTextProcessor>)) as IEnumerable<IRichTextProcessor> ?? [], StudioHtmlCode.Instance];
 
   private IRenderCatalog Shown = default!;
+
+  /// <summary>The box's attributes (the block's, then DynamicFields' preview box) when the field is a box, else null.</summary>
+  private Dictionary<string, object>? _box;
+
+  private RenderFragment Shows => @<FieldDisplay Content="BlockDisplayChoice.ToContent(Node.Block)" Display="@Display" Device="Device" Drafts="Drafts"
+                Culture="@Culture" Mode="soft.square.net.DynamicFields.Rendering.RenderMode.List" HeadingLevel="2" Catalog="Shown" Preview="true"
+                RichText="_richText" />;
   private IReadOnlyDictionary<string, object> _attributes = default!;
 
   protected override void OnParametersSet()
@@ -54,6 +69,14 @@
     var placement = Placement;
     var edited = Edited;
     _attributes = NamingItsText(Node.Attributes);
+    var block = Node.Block;
+    var schemaType = Catalog.Field(block.FieldKey, block.FieldVersion)?.SchemaType ?? NewsBoxes.SchemaTypeOf(block.FieldKey);
+    _box = null;
+    if (NewsBoxes.BoxAttributes(schemaType, key => NewsBoxes.TextOf(block.Content, key), preview: true) is { } box)
+    {
+      _box = new Dictionary<string, object>(_attributes, StringComparer.Ordinal);
+      foreach (var (name, value) in box) _box[name] = value;
+    }
     Shown = placement is not { Nodes.Count: > 0 } && edited is null
       ? Catalog
       : new OverrideCatalog(Catalog, Node.Block.FieldKey, Node.Block.FieldVersion, Display,

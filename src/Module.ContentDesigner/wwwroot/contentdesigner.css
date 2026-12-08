@@ -490,3 +490,24 @@ select.cd-pg__input option { background: var(--mud-palette-surface); color: var(
 .cd-canvas [data-df-embed-thumbnail] { max-inline-size: 12rem; block-size: auto; border-radius: var(--mud-default-borderradius); }
 .cd-canvas [data-df-embed-card] a { font-size: .8125rem; color: var(--mud-palette-primary); overflow-wrap: anywhere; }
 .cd-canvas [data-cd-embed-unknown] { color: var(--mud-palette-warning-darken, var(--mud-palette-warning)); overflow-wrap: anywhere; }
+
+/* Proposal #20 on the canvas: a factbox (aside[data-df-box=sidebar]) and a correction note (aside[data-df-box=note],
+   one accent per kind) as DynamicFields' preview cards (data-df-preview-card), whether DisplayBlock or the block's
+   renderer shows them. Never floated on the canvas, so selecting and dragging work as for any block. Theme tokens only
+   (light and dark); logical properties for RTL. The published page's look is NewsBoxes.Web and AmpStyles. */
+.cd-canvas [data-df-preview-card] { display: block; box-sizing: border-box; margin: 0 0 12px; padding: 12px 16px;
+  border: 1px dashed var(--mud-palette-lines-default); border-radius: var(--mud-default-borderradius);
+  background: var(--mud-palette-background-gray, var(--mud-palette-surface)); color: var(--mud-palette-text-primary); }
+.cd-canvas [data-df-preview-card] p { margin: 0; }
+.cd-canvas [data-df-box="sidebar"][data-df-preview-card] { border-inline-start: 4px solid var(--mud-palette-primary); }
+.cd-canvas [data-df-box="sidebar"] h2 { margin: 0 0 8px; font-size: 1.0625rem; }
+.cd-canvas [data-df-list] { margin: 0; padding-inline-start: 20px; list-style: disc; }
+.cd-canvas [data-df-list] li { margin-block: 2px; }
+.cd-canvas [data-df-source] { margin-block-start: 8px; font-size: .8125rem; color: var(--mud-palette-text-secondary); }
+.cd-canvas [data-df-box="note"][data-df-preview-card] { border-style: solid; border-inline-start: 4px solid var(--mud-palette-text-secondary); }
+.cd-canvas [data-df-note="correction"][data-df-preview-card] { border-inline-start-color: var(--mud-palette-secondary); }
+.cd-canvas [data-df-note="update"][data-df-preview-card] { border-inline-start-color: var(--mud-palette-info); }
+.cd-canvas [data-df-note="clarification"][data-df-preview-card] { border-inline-start-color: var(--mud-palette-text-secondary); }
+.cd-canvas [data-df-note-head] { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-block-end: 4px; font-size: .8125rem; }
+.cd-canvas [data-df-note-label] { font-weight: 700; }
+.cd-canvas [data-df-box="note"] time { color: var(--mud-palette-text-secondary); }
