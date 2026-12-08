@@ -51,6 +51,18 @@ public static class PostDocuments
     }
 
     /// <summary>The top-level nodes of the document, in reading order.</summary>
+    /// <summary>
+    /// A post's document as DynamicFields' renderer reads it (the page's head): each node's field (its schema id) and
+    /// version, values, style, children and node id.
+    /// </summary>
+    public static soft.square.net.DynamicFields.Rendering.Model.RenderContent RenderTree(JsonElement document)
+    {
+        soft.square.net.DynamicFields.Rendering.Model.RenderContent Node(JsonElement node, int depth) =>
+            new(Str(node, "schemaId") ?? "", Int(node, "schemaVersion"), Get(node, "content").Clone(), Get(node, "style").Clone(),
+                depth > 12 ? [] : [.. Children(node).Select(c => Node(c, depth + 1))], Str(node, "nodeId"));
+        return Node(document, 1);
+    }
+
     public static IEnumerable<JsonElement> Children(JsonElement node) =>
         node.ValueKind == JsonValueKind.Object && node.TryGetProperty("children", out var children) && children.ValueKind == JsonValueKind.Array
             ? children.EnumerateArray()

@@ -30,7 +30,9 @@ public sealed class ContentApi(Gateway gateway) : IContentApi
 
     private sealed record PublishedWire(int Id, string PublicId, string? Permalink, string Title, DateTimeOffset PublishedAt,
         string SchemaId, int SchemaVersion, JsonElement Document, List<string>? ServedLanguages, string? PostKind = null,
-        string? CanonicalPath = null);
+        string? CanonicalPath = null, string? OriginalLanguage = null, List<string>? Languages = null, List<AddressWire>? Addresses = null);
+
+    private sealed record AddressWire(string? Culture, string? Path);
 
     private sealed record FeedEventWire(long Id, string Type, int? PostId, Guid? ContentId, int Version, int? Revision, string? Stage, string By, DateTimeOffset At,
         string? Detail = null);
@@ -69,7 +71,12 @@ public sealed class ContentApi(Gateway gateway) : IContentApi
         if (post is null) return null;
         var schema = DocumentSchema(post.Document, post.SchemaId, post.SchemaVersion);
         return new PublishedPost(post.Id, post.PublicId, post.Permalink, post.Title, post.PublishedAt, Kind(post.PostKind, schema.Id), schema.Version, post.Document,
-            post.ServedLanguages ?? [], schema.Id, post.CanonicalPath);
+            post.ServedLanguages ?? [], schema.Id, post.CanonicalPath)
+        {
+            OriginalLanguage = post.OriginalLanguage is { Length: > 0 } original ? original : null,
+            Languages = post.Languages ?? [],
+            Addresses = [.. (post.Addresses ?? []).Where(a => a.Culture is { Length: > 0 } && a.Path is { Length: > 0 }).Select(a => (a.Culture!, a.Path!))]
+        };
     }
 
     private sealed record PublicListWire(List<PublicItemWire>? Items, bool Amp);

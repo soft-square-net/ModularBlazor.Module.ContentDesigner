@@ -104,6 +104,21 @@ public sealed record PublishedPost(
 {
     /// <inheritdoc cref="ContentPost.DocumentField"/>
     public string DocumentField => DocumentSchemaId is { Length: > 0 } schema ? schema : Kind;
+
+    /// <summary>The language the post is written in (Content's <c>originalLanguage</c>); null from an older Content.</summary>
+    public string? OriginalLanguage { get; init; }
+
+    /// <summary>The languages of the post's live translations (Content's <c>languages</c>).</summary>
+    public IReadOnlyList<string> Languages { get; init; } = [];
+
+    /// <summary>The post's site path in each of its languages (Content's <c>addresses</c>), its own language first.</summary>
+    public IReadOnlyList<(string Language, string Path)> Addresses { get; init; } = [];
+
+    /// <summary>
+    /// The language the served values are in, as Content's own render reads it: the served translation's, else the
+    /// post's own language; else (an older Content) <paramref name="asked"/>.
+    /// </summary>
+    public string ValuesLanguage(string asked) => ServedLanguages.FirstOrDefault() ?? OriginalLanguage ?? asked;
 }
 
 /// <summary>One row of Content's change feed. <see cref="Detail"/> says more about some rows (a refused validation: its problems).</summary>
@@ -245,6 +260,13 @@ public interface IFieldsApi
 {
     /// <summary>A published field version (immutable, so cached), or null.</summary>
     Task<FieldVersionInfo?> GetFieldVersionAsync(string key, int version, CancellationToken ct);
+
+    /// <summary>
+    /// A published field version as DynamicFields' renderer reads it (its values with their kinds and schema.org roles,
+    /// and its kind's search and sharing defaults), for the page's head (<c>PageHead</c>); null when DynamicFields has none
+    /// or does not answer this caller.
+    /// </summary>
+    Task<soft.square.net.DynamicFields.Rendering.Model.RenderField?> GetRenderFieldAsync(string key, int version, CancellationToken ct);
 
     /// <summary>The post kinds: the published root post fields, with their URL prefixes.</summary>
     Task<IReadOnlyList<PostKindInfo>> ListPostKindsAsync(CancellationToken ct);

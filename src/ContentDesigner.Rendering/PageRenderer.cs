@@ -21,6 +21,9 @@ public sealed record RenderedPage(string Html, bool Amp, int CssBytes, IReadOnly
 /// every amp-* component it uses, its CSS inlined in <c>&lt;style amp-custom&gt;</c>, and checked by
 /// <see cref="AmpChecker"/>.</item>
 /// </list>
+/// The head is <see cref="RenderDocument.Head"/> when the host built one (DynamicFields' <c>PageHead</c>: Open Graph, X,
+/// hreflang, JSON-LD and the kind's defaults, the same as Content's pages); without it, a minimal head of the title,
+/// description, canonical and the given JSON-LD.
 /// </summary>
 public sealed class PageRenderer(IServiceProvider services, ILoggerFactory loggers, BlockRendererRegistry? registry = null)
 {
@@ -51,7 +54,8 @@ public sealed class PageRenderer(IServiceProvider services, ILoggerFactory logge
         var html = new StringBuilder();
         Head(html, document, amp: false);
         foreach (var stylesheet in settings.Stylesheets) html.Append("<link rel=\"stylesheet\" href=\"").Append(Attr(stylesheet)).Append("\">");
-        if (document.AmpUrl is { } amp) html.Append("<link rel=\"amphtml\" href=\"").Append(Attr(amp)).Append("\">");
+        // DynamicFields' head writes amphtml itself, when the tenant's AMP is on.
+        if (document.Head is null && document.AmpUrl is { } amp) html.Append("<link rel=\"amphtml\" href=\"").Append(Attr(amp)).Append("\">");
         html.Append("</head><body>").Append(body).Append("</body></html>");
         return new RenderedPage(html.ToString(), false, 0, []);
     }
@@ -77,6 +81,13 @@ public sealed class PageRenderer(IServiceProvider services, ILoggerFactory logge
             .Append("lang=\"").Append(Attr(document.Culture)).Append("\" dir=\"").Append(Attr(document.Direction)).Append("\">");
         html.Append("<head><meta charset=\"utf-8\">");
         html.Append("<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">");
+        if (document.Head is { } head)
+        {
+            // One head pipeline (DynamicFields' PageHead, as on Content's pages): title, description, robots, canonical,
+            // hreflang, amphtml, Open Graph, X and the JSON-LD, with the kind's search and sharing defaults.
+            html.Append(head.ToHtml());
+            return;
+        }
         html.Append("<title>").Append(WebUtility.HtmlEncode(document.Title)).Append("</title>");
         if (document.Description is { Length: > 0 } description)
             html.Append("<meta name=\"description\" content=\"").Append(Attr(description)).Append("\">");

@@ -22,6 +22,9 @@
     <PackageReference Include="soft.square.net.DesignTokens" Version="$(DesignTokensVersion)" PrivateAssets="all" />
     <SupportedPlatform Include="browser" />
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.*" PrivateAssets="all" />
+    <!-- The page's head (title, description, canonical, hreflang, Open Graph, X, JSON-LD) is DynamicFields' PageHead, as on
+         Content's pages: one head pipeline for every public post page. -->
+    <PackageReference Include="soft.square.net.DynamicFields.Rendering" Version="$(DynamicFieldsRenderingVersion)" />
   </ItemGroup>
 
   <ItemGroup>

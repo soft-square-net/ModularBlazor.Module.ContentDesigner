@@ -115,7 +115,8 @@ public sealed record RenderDocument(
     IReadOnlyDictionary<string, RenderValue>? Values = null,
     IReadOnlyDictionary<string, RenderAsset>? Assets = null,
     IReadOnlyDictionary<string, RenderTerm>? Terms = null,
-    IReadOnlyDictionary<string, RenderPostList>? PostLists = null)
+    IReadOnlyDictionary<string, RenderPostList>? PostLists = null,
+    soft.square.net.DynamicFields.Rendering.Head.PageHeadResult? Head = null)
 {
     /// <summary>Arabic, Hebrew, Persian, Urdu and the other right-to-left languages.</summary>
     public static string DirectionOf(string culture)
