@@ -12,6 +12,8 @@
     <ProjectReference Include="..\..\src\WebApi.Modules.ContentDesigner.Core\WebApi.Modules.ContentDesigner.Core.csproj" />
     <ProjectReference Include="..\..\src\WebApi.Modules.ContentDesigner.UseCases\WebApi.Modules.ContentDesigner.UseCases.csproj" />
     <ProjectReference Include="..\..\src\ContentDesigner.Rendering\ContentDesigner.Rendering.csproj" />
+    <!-- The lookups (ContentDesignerLookups) are declared in the Web layer. -->
+    <ProjectReference Include="..\..\src\WebApi.Modules.ContentDesigner.Web\WebApi.Modules.ContentDesigner.Web.csproj" />
   </ItemGroup>
 
 </Project>
