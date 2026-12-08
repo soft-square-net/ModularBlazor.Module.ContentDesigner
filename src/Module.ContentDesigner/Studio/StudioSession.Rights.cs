@@ -41,6 +41,13 @@ public sealed partial class StudioSession
     /// <summary>The newsroom workflow's say on publishing; null when nobody was asked (or an older server).</summary>
     public PublishGateDto? Publishing => Rights?.Publishing;
 
+    /// <summary>
+    /// Whether what the server says about the rights (and <see cref="Publishing"/>) is in: they came, the workspace came
+    /// without any (an older server), or opening failed. Until then a null <see cref="Publishing"/> means "not asked yet",
+    /// not "nobody was asked", so whatever depends on it (the Workflow pane asking NewsRoom) waits.
+    /// </summary>
+    public bool RightsKnown => Rights is not null || Workspace is { Rights: null } || Error is not null;
+
     /// <summary>Publishing needs the right and the workflow's leave; taking a design down needs only the right.</summary>
     public bool CanPublishNow => CanPublish && Publishing?.Allows != false;
 

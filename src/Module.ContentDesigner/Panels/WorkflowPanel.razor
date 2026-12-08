@@ -198,6 +198,7 @@
   private string? _windowRun;
   private long _event;
   private long _workflow;
+  private bool _rightsKnown;
   private bool _rendered;
   private bool _reading;
   private bool _again;
@@ -232,8 +233,8 @@
   /// </summary>
   protected override void OnSessionChanged()
   {
-    if (Session is null || (Session.LastEvent == _event && Session.WorkflowVersion == _workflow)) return;
-    (_event, _workflow) = (Session.LastEvent, Session.WorkflowVersion);
+    if (Session is null || (Session.LastEvent == _event && Session.WorkflowVersion == _workflow && Session.RightsKnown == _rightsKnown)) return;
+    (_event, _workflow, _rightsKnown) = (Session.LastEvent, Session.WorkflowVersion, Session.RightsKnown);
     if (_rendered) _ = RefreshAsync();
   }
 
@@ -245,7 +246,7 @@
     if (postId == _postId || _closed) return;
     _postId = postId;
     (_snapshot, _failed, _viewer) = (null, null, null);
-    (_event, _workflow) = (Session?.LastEvent ?? 0, Session?.WorkflowVersion ?? 0);
+    (_event, _workflow, _rightsKnown) = (Session?.LastEvent ?? 0, Session?.WorkflowVersion ?? 0, Session?.RightsKnown ?? false);
     await CloseDiagramAsync();
     StateHasChanged();
     if (_rendered) await RefreshAsync();
@@ -290,6 +291,10 @@
   private async Task ReadAsync()
   {
     if (_postId is not { } postId) return;
+    // The studio's rights carry the publish gate, which says whether NewsRoom is there at all: until they are in, the
+    // pane does not guess (that asked NewsRoom for a project on every studio load without it). Their arrival changes
+    // the session, and OnSessionChanged reads then.
+    if (Session is { RightsKnown: false }) return;
     try
     {
       _reader ??= new WorkflowReader(HttpClients.CreateClient(HttpClientNames.WebApi), Language);
