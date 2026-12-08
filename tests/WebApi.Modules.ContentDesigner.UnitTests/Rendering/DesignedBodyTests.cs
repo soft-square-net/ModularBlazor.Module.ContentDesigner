@@ -50,7 +50,10 @@ public partial class DesignedBodyTests
         return views with { Mobile = Strip(views.Mobile), Desktop = Strip(views.Desktop) };
     }
 
-    private static Task<soft.square.net.ContentDesigner.Rendering.RenderedPage> Render(bool amp) =>
+    private static Task<soft.square.net.ContentDesigner.Rendering.RenderedPage> Render(bool amp) => RenderAsync(amp);
+
+    /// <summary>The page, for <see cref="AmpPagesTests"/> too.</summary>
+    internal static Task<soft.square.net.ContentDesigner.Rendering.RenderedPage> RenderAsync(bool amp) =>
         Bench.Workbench().RenderDraftAsync(Design(), Post(), amp, null, TestContext.Current.CancellationToken);
 
     [Theory]
@@ -83,9 +86,6 @@ public partial class DesignedBodyTests
         page.Html.ShouldContain("<amp-img");
         Regex.IsMatch(page.Html, @"<img[\s>]").ShouldBeFalse();
     }
-
-    [Fact]
-    public async Task TheOfficialValidatorPassesTheAmpPage() => await AmpValidator.PassesAsync((await Render(amp: true)).Html);
 
     [Theory]
     [InlineData(false)]

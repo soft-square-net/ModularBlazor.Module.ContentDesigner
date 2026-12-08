@@ -32,6 +32,41 @@ jobs:
 
       - name: Test
         run: dotnet test ModularBlazor.Module.ContentDesigner.slnx -c Release --no-build
+        env:
+          # AmpPagesTests writes the AMP pages it checks here, for the official validator below.
+          CONTENTDESIGNER_AMP_PAGES: ${{ github.workspace }}/artifacts/amp-pages
+
+      # The official AMP validator (amphtml-validator, pinned in tools/amp-validator/package-lock.json) on every page the
+      # tests wrote. The validator's rules are JavaScript from the AMP CDN: the script downloads them fresh and falls
+      # back to the copy kept in the cache when the CDN can't be reached, so a CDN blip doesn't fail the build.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/amp-validator/package-lock.json
+
+      - name: Month stamp for the AMP validator cache
+        id: amp-month
+        run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: tools/amp-validator/.cache
+          key: amp-validator-js-${{ steps.amp-month.outputs.month }}
+          restore-keys: amp-validator-js-
+
+      - name: AMP validator
+        working-directory: tools/amp-validator
+        run: |
+          npm ci --no-audit --no-fund
+          node validate.mjs --refresh "$GITHUB_WORKSPACE/artifacts/amp-pages"
+
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: amp-pages
+          path: artifacts/amp-pages/
+          if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
         with:

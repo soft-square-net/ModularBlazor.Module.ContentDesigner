@@ -1,0 +1,12 @@
+{
+  "name": "contentdesigner-amp-validator",
+  "private": true,
+  "description": "Runs the official AMP validator (amphtml-validator) on AMP pages: files, folders or http(s) addresses.",
+  "type": "module",
+  "bin": { "amp-validate": "validate.mjs" },
+  "scripts": { "validate": "node validate.mjs" },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "amphtml-validator": "1.0.38"
+  }
+}

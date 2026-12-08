@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.RegularExpressions;
 using soft.square.net.ContentDesigner.Rendering.Amp;
 
@@ -115,42 +114,5 @@ public class PageRenderingTests
         Regex.Matches(page.Html, "data-cd-withdrawn=\"image\"").Count.ShouldBe(2); // the body's image and the gallery's
         page.Html.ShouldNotContain("withdrawn&quot;");
         if (amp) page.AmpIssues.ShouldBeEmpty(string.Join("; ", page.AmpIssues.Select(i => i.Message)));
-    }
-
-    /// <summary>
-    /// The official validator (the amphtml-validator npm package, through npx) on the AMP page. Opt in with
-    /// CONTENTDESIGNER_AMP_VALIDATOR=1; it needs Node and the network.
-    /// </summary>
-    [Fact]
-    public async Task TheOfficialValidatorPassesTheAmpPage() => await AmpValidator.PassesAsync((await Amp()).Html);
-}
-
-/// <summary>
-/// The official validator (the amphtml-validator npm package, through npx) on an AMP page. Opt in with
-/// CONTENTDESIGNER_AMP_VALIDATOR=1; it needs Node and the network.
-/// </summary>
-internal static class AmpValidator
-{
-    public static async Task PassesAsync(string html)
-    {
-        if (Environment.GetEnvironmentVariable("CONTENTDESIGNER_AMP_VALIDATOR") != "1")
-            Assert.Skip("Set CONTENTDESIGNER_AMP_VALIDATOR=1 to run the official AMP validator (needs Node and the network).");
-
-        var ct = TestContext.Current.CancellationToken;
-        var file = Path.Combine(Path.GetTempPath(), $"contentdesigner-amp-{Guid.NewGuid():N}.html");
-        await File.WriteAllTextAsync(file, html, ct);
-        try
-        {
-            var npx = OperatingSystem.IsWindows() ? "npx.cmd" : "npx";
-            using var process = Process.Start(new ProcessStartInfo(npx, ["--yes", "amphtml-validator", file])
-            {
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            })!;
-            var output = await process.StandardOutput.ReadToEndAsync(ct) + await process.StandardError.ReadToEndAsync(ct);
-            await process.WaitForExitAsync(ct);
-            process.ExitCode.ShouldBe(0, output);
-        }
-        finally { File.Delete(file); }
     }
 }

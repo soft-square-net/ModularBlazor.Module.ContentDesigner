@@ -324,11 +324,23 @@ published design uses, or of the settings, shows when the cached page expires.
 **AMP checks.** `AmpChecker` checks the rules of the official validator that this renderer could break: doctype,
 `<html amp>`, charset first, viewport, canonical, boilerplate, runtime, allowed scripts and their extensions, no
 forbidden tags, CSS only in `amp-custom` (no `!important`, under the size limit), no `style` attributes or event
-handlers, sized layouts, https media. They run on every preview, check and publish, and in the unit tests. The
-official validator (the `amphtml-validator` npm package) runs too when asked; it needs Node and the network:
+handlers, sized layouts, https media. They run on every preview, check and publish, and in the unit tests.
+
+**The official validator** (the `amphtml-validator` npm package) runs in CI on every build. `AmpPagesTests` renders
+representative AMP pages (the sample post in English and Arabic, a post written in one body, the published pages with
+DynamicFields' head in both languages, and a page with every block the AMP renderer has in each direction, the Arabic one
+with a tenant's brand) and, with `CONTENTDESIGNER_AMP_PAGES` set to a folder, writes them there; then
+`tools/amp-validator/validate.mjs` checks every file. The validator's rules are JavaScript from the AMP CDN: the script
+downloads them into `tools/amp-validator/.cache` (once, or fresh with `--refresh`, keeping the cached copy when the CDN
+can't be reached; CI keeps it in the Actions cache). The script takes files, folders and http(s) addresses, and exports
+`validatePages` for other suites (the end-to-end tests will check real pages with it). To run it yourself:
 
 ```powershell
-$env:CONTENTDESIGNER_AMP_VALIDATOR = '1'; dotnet test tests/WebApi.Modules.ContentDesigner.UnitTests --filter TheOfficialValidatorPassesTheAmpPage
+$env:CONTENTDESIGNER_AMP_PAGES = "$PWD/artifacts/amp-pages"; dotnet test tests/WebApi.Modules.ContentDesigner.UnitTests --filter AmpPagesTests
+```
+
+```powershell
+npm ci --prefix tools/amp-validator; node tools/amp-validator/validate.mjs artifacts/amp-pages
 ```
 
 ### Displays replace block templates
