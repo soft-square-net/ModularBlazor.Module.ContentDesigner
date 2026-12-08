@@ -43,6 +43,8 @@ function focusValue(id) {
 //    OnNodePicked(blockId, nodeId | null, role | null, property | null). The role is the node's SEO role (data-df-role),
 //    or one a node inside it has, so a container holding the title is never hidden.
 //  - mousedown on a toolbar button keeps the canvas's selection (the button does not take it).
+//  - the code button on rich text a display shows (StudioHtmlCode, [data-cd-html-toggle]) switches it between the
+//    formatted view and its read-only HTML, and never reaches the canvas (no selection, drag or in-place edit).
 //  - mark(parts): makes the blocks inside another selectable. DynamicFields' renderer writes no id on a child, so each
 //    one carries its node id in data-mb-keyword-link-xl (NestedBlocks.cs); its element gets data-block-id, and the
 //    element of its one plain text (key) too, with data-has-text, so MudCanvas edits that text in place. Again when the
@@ -151,7 +153,34 @@ function attachToolbar(host, dotnet) {
 
   const again = () => place(last.id, last.node);
 
+  // The code button on rich text a display shows (StudioHtmlCode): the display's markup, so switched here. It never
+  // selects, drags or edits the block under it.
+  const codeToggle = (e) => {
+    const button = e.target.closest?.('[data-cd-html-toggle]');
+    if (!button || !host.contains(button)) return null;
+    e.stopPropagation();
+    return button;
+  };
+
+  function toggleCode(button) {
+    const box = button.closest('[data-cd-html]');
+    const code = box.dataset.cdHtml !== 'code';
+    box.dataset.cdHtml = code ? 'code' : 'view';
+    box.querySelector(':scope > .cd-html__view').hidden = code;
+    box.querySelector(':scope > .cd-html__code').hidden = !code;
+    const label = code ? button.dataset.hide : button.dataset.show;
+    button.setAttribute('aria-pressed', code ? 'true' : 'false');
+    button.setAttribute('title', label);
+    button.setAttribute('aria-label', label);
+  }
+
+  function onDblClick(e) {
+    if (codeToggle(e)) e.preventDefault();
+  }
+
   function onClick(e) {
+    const button = codeToggle(e);
+    if (button) { e.preventDefault(); toggleCode(button); return; }
     if (e.target.closest('[data-cd-toolbar]')) return;
     let block = e.target.closest('[data-block-id]');
     // A value's element stands for its block: the nodes picked are the block's.
@@ -176,11 +205,13 @@ function attachToolbar(host, dotnet) {
   }
 
   function onMouseDown(e) {
+    if (codeToggle(e)) return;
     if (e.target.closest('[data-cd-toolbar] button')) e.preventDefault();
   }
 
   host.addEventListener('click', onClick, true);
   host.addEventListener('mousedown', onMouseDown, true);
+  host.addEventListener('dblclick', onDblClick, true);
   host.addEventListener('keydown', onKeyDown);
   host.addEventListener('focusin', onFocusIn);
   host.addEventListener('focusout', onFocusOut);
@@ -193,6 +224,7 @@ function attachToolbar(host, dotnet) {
       rendered.disconnect();
       host.removeEventListener('click', onClick, true);
       host.removeEventListener('mousedown', onMouseDown, true);
+      host.removeEventListener('dblclick', onDblClick, true);
       host.removeEventListener('keydown', onKeyDown);
       host.removeEventListener('focusin', onFocusIn);
       host.removeEventListener('focusout', onFocusOut);
