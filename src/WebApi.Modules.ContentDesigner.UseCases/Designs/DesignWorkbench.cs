@@ -1,6 +1,10 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Options;
 using soft.square.net.WebApi.Contracts.Tenancy;
+using soft.square.net.DynamicFields.Rendering.Catalog;
+using soft.square.net.DynamicFields.Rendering.Head;
+using soft.square.net.DynamicFields.Rendering.Host;
+using RenderContent = soft.square.net.DynamicFields.Rendering.Model.RenderContent;
 using soft.square.net.ContentDesigner.Rendering;
 using soft.square.net.ContentDesigner.Rendering.Amp;
 using soft.square.net.ContentDesigner.Rendering.Model;
@@ -442,12 +446,15 @@ public sealed class DesignWorkbench(
     {
         var postFields = await FieldsAsync(post.DocumentField, post.KindVersion, BlockFields(post.Document), ct);
         var postTerms = await TermsAsync(post.Document, postFields, culture, ct);
-        var jsonLd = await fields.BuildJsonLdAsync(PostDocuments.ToFieldsTree(post.Document), JsonLdUrl(AddressesOf(post, culture)), culture,
+        // A working copy is never indexed and has no other languages yet.
+        var head = await HeadAsync(post.Document, postFields, postTerms, culture ?? "en", AddressesOf(post, culture), null, null, indexable: false, amp, ct);
+        var jsonLd = head is not null ? null : await fields.BuildJsonLdAsync(PostDocuments.ToFieldsTree(post.Document), JsonLdUrl(AddressesOf(post, culture)), culture,
             Assets(post.Document, postFields), postTerms.Names, ct);
         var nodeIds = post.Contents.GroupBy(c => c.NodeId).ToDictionary(g => g.First().ContentId, g => g.Key, StringComparer.Ordinal);
         var document = Document(post, postFields, culture, jsonLd?.JsonLd, postTerms) with
         {
-            PostLists = await PostListsAsync(post.Document, ByNode(nodeIds), post.PublicId, culture ?? "en", amp, ct)
+            PostLists = await PostListsAsync(post.Document, ByNode(nodeIds), post.PublicId, culture ?? "en", amp, ct),
+            Head = head
         };
         return amp ? await RenderAmpCheckedAsync(views, document, ct) : await RenderAsync(views, document, amp: false, ct);
     }
@@ -464,18 +471,87 @@ public sealed class DesignWorkbench(
         IReadOnlyDictionary<string, RenderPostList>? postLists = null)
     {
         postLists ??= await PostListsAsync(post.Document, ByNode(design.NodeIds), post.PublicId, culture, amp, ct);
+        // The page is in the language its values are in (Content's own render does the same): its lang, Content-Language
+        // and og:locale never claim a translation the post does not have.
+        var language = post.ValuesLanguage(culture);
         PostFields? postFields = null;
         PostTerms? postTerms = null;
         JsonLdResult? jsonLd = null;
+        PageHeadResult? head = null;
         try
         {
             postFields = await FieldsAsync(post.DocumentField, post.KindVersion, BlockFields(post.Document), ct);
-            postTerms = await TermsAsync(post.Document, postFields, culture, ct);
-            jsonLd = await fields.BuildJsonLdAsync(PostDocuments.ToFieldsTree(post.Document), JsonLdUrl(AddressesOf(post)), culture,
-                Assets(post.Document, postFields), postTerms.Names, ct);
+            postTerms = await TermsAsync(post.Document, postFields, language, ct);
+            head = await HeadAsync(post.Document, postFields, postTerms, language, AddressesOf(post), Translations(post), post.OriginalLanguage,
+                indexable: true, amp, ct);
+            if (head is null)
+                jsonLd = await fields.BuildJsonLdAsync(PostDocuments.ToFieldsTree(post.Document), JsonLdUrl(AddressesOf(post)), language,
+                    Assets(post.Document, postFields), postTerms.Names, ct);
         }
         catch (ExternalApiException) { }
         return await RenderAsync(design.Views,
-            Document(post, design.NodeIds, postFields, culture, jsonLd?.JsonLd, postTerms) with { PostLists = postLists }, amp, ct);
+            Document(post, design.NodeIds, postFields, language, jsonLd?.JsonLd, postTerms) with { PostLists = postLists, Head = head }, amp, ct);
+    }
+
+    /// <summary>
+    /// The published post's address in each language readers can read it in (<c>hreflang</c>): its own language and its
+    /// live translations, as absolute addresses. None without <see cref="ContentDesignerOptions.SiteBaseUrl"/>.
+    /// </summary>
+    public IReadOnlyDictionary<string, string>? Translations(PublishedPost post)
+    {
+        if (SiteBaseUrl.Length == 0) return null;
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (language, path) in post.Addresses)
+            if ((string.Equals(language, post.OriginalLanguage, StringComparison.OrdinalIgnoreCase)
+                 || post.Languages.Contains(language, StringComparer.OrdinalIgnoreCase))
+                && PublicAddresses.Absolute(SiteBaseUrl, path) is { } url)
+                result.TryAdd(language, url);
+        return result;
+    }
+
+    /// <summary>
+    /// The page's head through DynamicFields' <see cref="PageHead"/>, as on Content's pages: the title (the kind's
+    /// defaults where the post has none), description, robots, canonical, hreflang, amphtml, Open Graph, X and the
+    /// JSON-LD. Files are given by their public addresses, keyword and term values by their names. Null when DynamicFields
+    /// gives no field for the post's root (an anonymous caller without the service client): the page then has the
+    /// minimal head.
+    /// </summary>
+    public async Task<PageHeadResult?> HeadAsync(JsonElement document, PostFields postFields, PostTerms terms, string language,
+        PageAddresses addresses, IReadOnlyDictionary<string, string>? translations, string? originalLanguage, bool indexable, bool amp,
+        CancellationToken ct)
+    {
+        var root = PostDocuments.RenderTree(document);
+        var catalog = new RenderCatalog();
+        var wanted = new HashSet<(string, int)>();
+        void Want(RenderContent node, int depth)
+        {
+            if (depth > 12) return;
+            wanted.Add((node.Field, node.FieldVersion));
+            foreach (var child in node.Children ?? []) Want(child, depth + 1);
+        }
+        Want(root, 1);
+        foreach (var (key, version) in wanted)
+            if (await fields.GetRenderFieldAsync(key, version, ct) is { } field) catalog.Add(field);
+        if (catalog.Field(root.Field, root.FieldVersion) is null) return null;
+
+        var site = SiteBaseUrl;
+        var siteName = options.Value.SiteName is { Length: > 0 } name ? name.Trim() : null;
+        var sources = new RenderSources
+        {
+            Files = Assets(document, postFields).ToDictionary(a => a.Key, a => new RenderFile(a.Value.Url), StringComparer.Ordinal),
+            Concepts = terms.Names.ToDictionary(t => t.Key, t => new RenderConcept(t.Value), StringComparer.Ordinal)
+        };
+        var page = new PageInfo
+        {
+            Url = addresses.Canonical,
+            AmpUrl = addresses.Amp,
+            AmpEnabled = addresses.Amp is { Length: > 0 },
+            Translations = translations is { Count: > 1 } ? translations : null,
+            OriginalLanguage = originalLanguage,
+            SiteName = siteName,
+            Publisher = siteName is null ? null : new RenderPublisher(siteName, site.Length == 0 ? null : site),
+            Indexable = indexable
+        };
+        return PageHead.Build(root, catalog, language, page, sources, amp);
     }
 }

@@ -26,6 +26,12 @@ public sealed class ContentDesignerOptions
     public string SiteBaseUrl { get; set; } = "";
 
     /// <summary>
+    /// The publication's name, as Content's <c>Render:SiteName</c>: <c>{site}</c> in page titles, <c>og:site_name</c> and
+    /// the JSON-LD <c>publisher</c> of designed pages. Empty: none of them.
+    /// </summary>
+    public string SiteName { get; set; } = "";
+
+    /// <summary>
     /// The AMP page's address; <c>{publicId}</c> is the post's public id, <c>{slug}</c> the last segment of its site path,
     /// <c>{tenant}</c> the tenant's id. Left at the default while <see cref="SiteBaseUrl"/> is set, a post with a site
     /// path links the site's <c>/amp/{publicId}/{slug}</c> instead.

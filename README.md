@@ -405,6 +405,16 @@ carry the relative addresses of the default `AssetUrlTemplate` and `Stylesheets`
 `/api/storage/...` and `/_content/...` through, or set those settings to absolute addresses. The JSON-LD already makes
 the assets absolute with `SiteBaseUrl`.
 
+**The page's head.** A designed page's head is DynamicFields' `PageHead` (DynamicFields.Rendering `1.0.0-preview.4` or
+later), the same as on Content's pages: the title (with `{site}` from `SiteName`), description, robots, canonical,
+`hreflang` for the post's own language and its live translations (with `SiteBaseUrl` set), `amphtml`, Open Graph, X
+and the JSON-LD with its `publisher` (when `SiteName` is set). The post kind's search and sharing defaults fill what
+the post leaves empty. The page is in the language its values are in (the served translation's, else the post's own
+language), so its `lang`, the site's `Content-Language` and `og:locale` agree. Files are named by their public
+addresses (`AssetUrlTemplate`), so a social image has no size yet. When DynamicFields does not give the post's field
+(an anonymous caller with no service client), the page keeps a minimal head: title, description, canonical and the
+JSON-LD.
+
 **Tenants.** `{tenant}` in `SiteBaseUrl`, `AmpUrlTemplate` and `AssetUrlTemplate` is the id of the tenant the server
 resolved for the request, URL-escaped; nothing the caller sends is put there. So `https://{tenant}.news.example` works.
 The settings are one set for the deployment and the tenant id is the only thing that varies: tenants on **unrelated host

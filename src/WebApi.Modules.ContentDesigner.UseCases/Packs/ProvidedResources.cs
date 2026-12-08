@@ -31,6 +31,10 @@ internal sealed class ProvidedResources(IReadOnlyList<PackResource> provided) : 
             .Where(f => f.Facts is { Root: true, Version: > 0 })
             .Select(f => new PostKindInfo(f.Key, f.Facts!.Title ?? f.Key, null, "", null, f.Facts.Version))]);
 
+    /// <summary>A pack's checks render no page head.</summary>
+    public Task<soft.square.net.DynamicFields.Rendering.Model.RenderField?> GetRenderFieldAsync(string key, int version, CancellationToken ct) =>
+        Task.FromResult<soft.square.net.DynamicFields.Rendering.Model.RenderField?>(null);
+
     public Task<FieldVersionInfo?> GetFieldVersionAsync(string key, int version, CancellationToken ct) =>
         Task.FromResult(Of(key) is { } facts
             ? new FieldVersionInfo(key, version, "",
