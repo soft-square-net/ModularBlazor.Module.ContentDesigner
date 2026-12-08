@@ -7926,6 +7926,9 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Client
         [System.Text.Json.Serialization.JsonPropertyName("lock")]
         public WorkspaceLock? Lock { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("editorDialog")]
+        public string? EditorDialog { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]

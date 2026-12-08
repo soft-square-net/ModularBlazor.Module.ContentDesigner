@@ -5381,6 +5381,12 @@
                 "$ref": "#/components/schemas/WorkspaceLock"
               }
             ]
+          },
+          "editorDialog": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

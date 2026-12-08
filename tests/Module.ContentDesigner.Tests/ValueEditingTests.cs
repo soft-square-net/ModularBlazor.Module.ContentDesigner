@@ -12,7 +12,7 @@ namespace soft.square.net.Module.ContentDesigner.Tests;
 /// Enter / F2 does, the editor's request (read only with the reason, Content's refusals, the token), and saving what
 /// the dialog answers through Content with the rights of text edited in place.
 /// </summary>
-public class ValueEditingTests
+public partial class ValueEditingTests
 {
     private const string Heading = "11111111-1111-1111-1111-111111111111";
     private const string Image = "22222222-2222-2222-2222-222222222222";
@@ -23,7 +23,7 @@ public class ValueEditingTests
     private readonly List<string> _toasts = [];
 
     /// <summary>The module's API with a heading and an image content; the values edit and the lock answer as a test sets.</summary>
-    private sealed class Api : HttpMessageHandler
+    internal sealed class Api : HttpMessageHandler
     {
         public string Caption { get; set; } = "Old caption";
         public object? ImageLock { get; set; }
@@ -38,6 +38,9 @@ public class ValueEditingTests
         /// <summary>The contents sit in a body, as a <c>post.news</c> post holds them.</summary>
         public bool InBody { get; set; }
 
+        /// <summary>P28: the dialog the image's field names to edit its values (its <c>editorDialog</c>).</summary>
+        public string? ImageDialog { get; set; }
+
         private object[] Held(params object[] blocks) => !InBody ? blocks :
             [new { id = "c-body", nodeId = "body", fieldKey = "block.body", fieldVersion = 1, content = new { }, style = new { }, children = blocks }];
 
@@ -47,7 +50,7 @@ public class ValueEditingTests
             contents = new object[]
             {
                 new { contentId = Heading, nodeId = "n-1", fieldKey = "block.heading", fieldVersion = 1, stage = "draft" },
-                new { contentId = Image, nodeId = "n-2", fieldKey = "block.image", fieldVersion = 3, stage = "draft", @lock = ImageLock }
+                new { contentId = Image, nodeId = "n-2", fieldKey = "block.image", fieldVersion = 3, stage = "draft", @lock = ImageLock, editorDialog = ImageDialog }
             },
             document = new
             {
@@ -119,7 +122,7 @@ public class ValueEditingTests
         public Task RemoveAsync(string key) => Task.CompletedTask;
     }
 
-    private async Task<StudioSession> Opened(Api api)
+    internal async Task<StudioSession> Opened(Api api)
     {
         var client = new ContentDesignerClient(new HttpClient(api) { BaseAddress = new Uri("http://localhost/") });
         var session = new StudioSession(7, () => client, e => e.Message, (text, _) => { _toasts.Add(text); return ValueTask.CompletedTask; },

@@ -10,6 +10,8 @@
   <!-- The client SDK the host provides to client modules (ILiveChannel for the hot reload tests). -->
   <ItemGroup>
     <PackageReference Include="soft.square.net.ModularBlazor.Abstractions" Version="$(ModularBlazorPlatformVersion)" />
+    <!-- Component tests (the Properties editor button, P28). -->
+    <PackageReference Include="bunit" Version="2.15.2" />
   </ItemGroup>
 
   <ItemGroup>

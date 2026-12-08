@@ -31,6 +31,7 @@ public sealed record WorkspaceBlockValue(string Key, string Label, string Kind =
 /// One content of the post for the studio's Contents tray: Content's view of it (unit, stage, section, assignee,
 /// revisions; unit and member names from Organization's directory, null when it does not know them),
 /// and the label of its block field (the field's title, or a label made from its key when the snapshot has none).
+/// <see cref="EditorDialog"/>: the dialog the field names to edit its values (P28), null for DynamicFields' own.
 /// </summary>
 public sealed record WorkspaceContent(
     string ContentId,
@@ -52,7 +53,8 @@ public sealed record WorkspaceContent(
     string? UnitNameEn = null,
     string? UnitNameAr = null,
     string? AssigneeName = null,
-    WorkspaceLock? Lock = null);
+    WorkspaceLock? Lock = null,
+    string? EditorDialog = null);
 
 /// <summary>
 /// Who holds a content's lock (their name from Organization, null when it does not know it), until when without more
@@ -117,7 +119,8 @@ public sealed class GetWorkspaceHandler(IReadRepository<PostDesign> designs, ICo
                     postFields.Block(c.FieldKey, c.FieldVersion)?.Title ?? Label(c.FieldKey),
                     c.Order, c.Required, c.Stage, c.SectionId, c.AssigneeId, c.Revision, c.AcceptedRevision, c.PinnedRevision,
                     c.ReviewNote, c.Drift, c.UnitId, names.Unit(c.UnitId)?.NameEn, names.Unit(c.UnitId)?.NameAr, names.Member(c.AssigneeId),
-                    c.Lock is { } held ? new WorkspaceLock(held.HolderId, names.Member(held.HolderId), held.ExpiresAt, held.Mine) : null))],
+                    c.Lock is { } held ? new WorkspaceLock(held.HolderId, names.Member(held.HolderId), held.ExpiresAt, held.Mine) : null,
+                    postFields.Block(c.FieldKey, c.FieldVersion)?.EditorDialog))],
                 workbench.Document(post, postFields, query.Culture, null, postTerms),
                 [.. (postFields.Kind?.Values ?? []).Select(v => new WorkspaceValue(v.Key, v.Label, v.Kind, v.Required, v.SchemaProperty))],
                 styles,

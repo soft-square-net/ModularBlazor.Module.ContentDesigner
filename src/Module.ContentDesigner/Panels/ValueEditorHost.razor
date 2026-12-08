@@ -3,6 +3,7 @@
 @inject IStudioPanels Panels
 @inject IPageContext PageContext
 @inject IJSRuntime JS
+@inject IModuleDialogs Dialogs
 @*
   E3: the selected content's values in Properties, edited with DynamicFields' own editor (its form modes and mode
   switcher), hosted inline: DynamicFields' dock panel "node-editor" of the hosting point "contentdesigner.values",
@@ -12,6 +13,9 @@
   answers (NodeEditorKeys.Apply) through Content, as the Properties form did. While values are typed the panel sets
   them (NodeEditorKeys.Draft) and the studio checks them, so Problems and the canvas follow (E4). Without DynamicFields' panel (an older
   DynamicFields, or none) the studio's own form shows instead (ContentValuesForm).
+  P28: under the editor, one full-width button opens the content's editor dialog (StudioSession.EditorDialogOf: the
+  field's own dialog, else DynamicFields'), labelled with the dialog's title. It opens read only while the values are; a
+  field's own dialog that cannot open read only disables it then, with the reason as its description.
 *@
 
 @if (Contribution is null)
@@ -22,6 +26,18 @@ else
 {
   <PropCategory Id="content" Title="@L["Content"]" Note="@StudioText.Field(_field ?? "")">
     <div class="cd-node-editor" @ref="_mount" aria-busy="@(_saving ? "true" : "false")"></div>
+    @if (Session.EditorButtonOf(Dialogs, ContentId) is { } button)
+    {
+      var reasonId = button.Disabled ? $"cd-editor-reason-{_uid}" : null;
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small cd-pg__wide-button cd-node-editor__open"
+              disabled="@(button.Disabled || _saving || _opening)" aria-describedby="@reasonId" data-dialog="@button.Dialog.Id"
+              title="@(button.ReadOnly ? L["Opens read only: {0}", button.Reason!].Value : null)"
+              @onclick="() => OpenDialogAsync()">@button.Label</button>
+      @if (reasonId is not null)
+      {
+        <p id="@reasonId" class="cd-muted cd-pg__notice">@button.Reason</p>
+      }
+    }
     @if (_mountError is { } error)
     {
       <p class="cd-error cd-pg__notice" role="alert">@error</p>
@@ -35,7 +51,9 @@ else
   /// <summary>The content (its id, without "content:").</summary>
   [Parameter, EditorRequired] public string ContentId { get; set; } = "";
 
+  private readonly string _uid = Guid.NewGuid().ToString("N")[..6];
   private ElementReference _mount;
+  private bool _opening;
   private IJSObjectReference? _panel;
   private string? _mountedFor;
   private string? _field;
@@ -162,6 +180,23 @@ else
       _focus = null; // after a save the editor opens on nothing in particular
       PageContext.Clear(NodeEditorKeys.Apply);
       Send(); // saved: new values, a new token; refused: the same token, Apply again
+      StateHasChanged();
+    }
+  }
+
+  /// <summary>P28: the content's editor dialog, on the value the editor was asked to open on; its answer is saved as the editor's.</summary>
+  private async Task OpenDialogAsync()
+  {
+    if (_opening) return;
+    _opening = true;
+    try
+    {
+      await Session.OpenValueEditorAsync(Dialogs, ContentId, _focus);
+    }
+    finally
+    {
+      _opening = false;
+      Send(); // saved: new values for the inline editor too
       StateHasChanged();
     }
   }

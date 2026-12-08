@@ -41,6 +41,8 @@ public class StudioHandlersTests
         workspace.Contents[4].FieldLabel.ShouldBe("Video clip"); // the field's title
         workspace.Contents[0].FieldLabel.ShouldBe("Heading"); // no title in the snapshot: a label made from the key
         workspace.Contents[0].Stage.ShouldBe("accepted");
+        workspace.Contents[4].EditorDialog.ShouldBe("Module.Media/edit-video"); // P28: the field's own editor dialog
+        workspace.Contents[0].EditorDialog.ShouldBeNull(); // none: DynamicFields' editor
 
         // The renderer's document names the top-level blocks by content id, in the post's language and direction.
         workspace.Document.Contents.Select(b => b.Id).ShouldBe([Samples.Heading, Samples.Paragraph, Samples.Image, Samples.Gallery, Samples.Video]);

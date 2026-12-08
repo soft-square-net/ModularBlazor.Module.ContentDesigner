@@ -266,10 +266,11 @@ public sealed record FieldStyleInfo(string Key, IReadOnlyList<string> Values, bo
 
 /// <summary>
 /// A published field version (DynamicFields' <c>GET /fields/{key}/versions/{n}</c>): its values and style tokens, and
-/// its title ("Video"), when the snapshot has one.
+/// its title ("Video"), when the snapshot has one, and the dialog that edits its values (<c>editorDialog</c>, a dialog id
+/// such as "Module.Media/edit-image"), when the field names one (P28).
 /// </summary>
 public sealed record FieldVersionInfo(string Key, int Version, string SchemaType, IReadOnlyList<FieldValueInfo> Values, IReadOnlyList<FieldStyleInfo> Styles,
-    string? Title = null);
+    string? Title = null, string? EditorDialog = null);
 
 /// <summary>A problem DynamicFields found, with its stable issue code and the values its text names (null from an older DynamicFields).</summary>
 public sealed record ContentIssue(string Path, string Message, bool Warning = false, string? Code = null, IReadOnlyDictionary<string, string>? Args = null);
