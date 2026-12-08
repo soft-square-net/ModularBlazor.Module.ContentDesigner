@@ -12,10 +12,13 @@
   The wrapper is never edited in place itself: MudCanvas would put its text back as plain text, over the display's
   elements Blazor keeps patching. It only names the value (data-cd-text); module.js (mark) stamps the editing
   attributes on that value's element, as for a block inside another.
+  Rich text with markup, its own or a block's inside it, gets the canvas's code button (StudioHtmlCode), after the
+  rich-text hooks the services register.
 *@
 <div @attributes="_attributes" data-cd-display="@Display">
   <FieldDisplay Content="BlockDisplayChoice.ToContent(Node.Block)" Display="@Display" Device="Device" Drafts="Drafts"
-                Culture="@Culture" Mode="soft.square.net.DynamicFields.Rendering.RenderMode.List" HeadingLevel="2" Catalog="Shown" Preview="true" />
+                Culture="@Culture" Mode="soft.square.net.DynamicFields.Rendering.RenderMode.List" HeadingLevel="2" Catalog="Shown" Preview="true"
+                RichText="_richText" />
 </div>
 
 @code {
@@ -35,6 +38,13 @@
 
   /// <summary>The display as edited in the edit display mode (shown instead of the loaded one), or null.</summary>
   [Parameter] public ResolvedDisplay? Edited { get; set; }
+
+  [Inject] private IServiceProvider Services { get; set; } = default!;
+
+  private IReadOnlyList<IRichTextProcessor> _richText = [];
+
+  protected override void OnInitialized() =>
+    _richText = [.. Services.GetService(typeof(IEnumerable<IRichTextProcessor>)) as IEnumerable<IRichTextProcessor> ?? [], StudioHtmlCode.Instance];
 
   private IRenderCatalog Shown = default!;
   private IReadOnlyDictionary<string, object> _attributes = default!;
