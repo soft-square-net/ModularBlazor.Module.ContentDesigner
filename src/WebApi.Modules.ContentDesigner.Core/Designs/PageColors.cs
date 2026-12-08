@@ -34,21 +34,11 @@ public static class PageColors
     public const string Dropped = "dropped";
 
     /// <summary>
-    /// The theme colors and their light palette value (MudTail's light palette, as the AMP page writes it), in the order a
-    /// tie goes: the named roles before the brand aliases that share their value.
+    /// The theme colors and their light palette value (the design tokens' static palette, as the AMP page writes it), in
+    /// the table's order, which is the order a tie goes: the named roles before the brand aliases that share their value.
     /// </summary>
     public static IReadOnlyList<(string Token, string Hex)> Palette { get; } =
-    [
-        ("text", "#1e293b"),
-        ("primary", "#594ae2"),
-        ("secondary", "#ff4081"),
-        ("accent", "#2196f3"),
-        ("muted", "#64748b"),
-        ("surface", "#ffffff"),
-        ("inverse", "#1e293b"),
-        ("brand-1", "#594ae2"),
-        ("brand-2", "#ff4081")
-    ];
+        [.. soft.square.net.DesignTokens.ThemeColors.Static.Select(c => (c.Key, c.Value.Color))];
 
     private const string Surface = "surface";
 

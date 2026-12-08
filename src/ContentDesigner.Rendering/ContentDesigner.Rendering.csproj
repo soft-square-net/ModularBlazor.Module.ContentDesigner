@@ -18,6 +18,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The style vocabulary (MudTail's design-tokens.json): source only, nothing shipped. -->
+    <PackageReference Include="soft.square.net.DesignTokens" Version="$(DesignTokensVersion)" PrivateAssets="all" />
     <SupportedPlatform Include="browser" />
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.*" PrivateAssets="all" />
   </ItemGroup>
