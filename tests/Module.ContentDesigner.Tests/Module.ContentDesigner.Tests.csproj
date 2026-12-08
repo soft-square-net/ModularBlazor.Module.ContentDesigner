@@ -12,6 +12,8 @@
     <PackageReference Include="soft.square.net.ModularBlazor.Abstractions" Version="$(ModularBlazorPlatformVersion)" />
     <!-- Component tests (the Properties editor button, P28). -->
     <PackageReference Include="bunit" Version="2.15.2" />
+    <!-- The module takes it as PrivateAssets: panels that read with the user's token (the Workflow pane) need it to run. -->
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" Version="10.0.*" />
   </ItemGroup>
 
   <ItemGroup>
