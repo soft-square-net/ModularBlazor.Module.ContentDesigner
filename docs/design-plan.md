@@ -83,6 +83,12 @@ BlockTemplate    per block field (block.video ...) and view: inner part order, s
    - no custom JS;
    - the AMP validator passes.
 5. JSON-LD essentials (headline, image, datePublished, ...), the same in all views.
+6. Public files (`asset-private`, an error): every file value of the post must answer at the page's file address
+   (`ContentDesigner:AssetUrlTemplate`, e.g. `/api/storage/public/{tenant}/{id}`), asked as a reader who is not signed
+   in. A file in a private Storage folder (or deleted) is a broken picture for readers, so the hint is to move it to a
+   public folder or pick another. The same rule is the module's publish check (`design`, the platform's
+   `IPublishCheck`), so Content's publish gate stops the post too. An address that needs sign-in, or is not a gateway
+   path, is not checked; when Storage does not answer, the studio warns and the publish check makes publishing wait.
 
 ## 5. Rendering
 
