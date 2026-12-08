@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.ContentDesigner.Core;
 using soft.square.net.ContentDesigner.Rendering.Model;
 using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Ports;
 
@@ -23,8 +24,8 @@ public sealed class ListLibraryHandler(IContentApi content) : IQueryHandler<List
 
     public async ValueTask<Result<LibraryPage>> Handle(ListLibraryQuery query, CancellationToken ct)
     {
-        if (query.Skip < 0) return Result<LibraryPage>.Invalid(new ValidationError(nameof(query.Skip), "'skip' is 0 or more."));
-        if (query.Take is < 1 or > MaxTake) return Result<LibraryPage>.Invalid(new ValidationError(nameof(query.Take), $"'take' is 1 to {MaxTake}."));
+        if (query.Skip < 0) return Result<LibraryPage>.Invalid(new ValidationError(nameof(query.Skip), Texts.T("'skip' is 0 or more.")));
+        if (query.Take is < 1 or > MaxTake) return Result<LibraryPage>.Invalid(new ValidationError(nameof(query.Take), Texts.T("'take' is 1 to {0}.", MaxTake)));
         return await DesignResults.Calling<LibraryPage>(async () =>
         {
             // One more than asked tells whether another page follows.
@@ -72,8 +73,8 @@ public sealed class AttachContentHandler(IContentApi content, ISender sender, De
 {
     public async ValueTask<Result<WorkspaceDto>> Handle(AttachContentCommand c, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(c.ContentId)) return Result<WorkspaceDto>.Invalid(new ValidationError(nameof(c.ContentId), "Name the content to add."));
-        if (c.Index is < 0) return Result<WorkspaceDto>.Invalid(new ValidationError(nameof(c.Index), "'index' is 0 or more."));
+        if (string.IsNullOrWhiteSpace(c.ContentId)) return Result<WorkspaceDto>.Invalid(new ValidationError(nameof(c.ContentId), Texts.T("Name the content to add.")));
+        if (c.Index is < 0) return Result<WorkspaceDto>.Invalid(new ValidationError(nameof(c.Index), Texts.T("'index' is 0 or more.")));
         return await DesignResults.Calling<WorkspaceDto>(async () =>
         {
             var allowed = await rights.RequireAsync(ContentDesignerPermissions.Arrange, c.PostId, await content.GetPostAsync(c.PostId, ct), ct);

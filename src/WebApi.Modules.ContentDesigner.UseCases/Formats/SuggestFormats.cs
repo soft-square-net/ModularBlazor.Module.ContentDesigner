@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.ContentDesigner.Core;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate.Specifications;
 using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Designs;
@@ -31,9 +32,9 @@ public sealed class SuggestFormatsHandler(IContentApi content, IDisplaysApi disp
         {
             var device = FormatDevice.Mobile;
             if (!string.IsNullOrWhiteSpace(query.Device) && !Enum.TryParse(query.Device.Trim(), ignoreCase: true, out device))
-                return Result<FormatSuggestions>.Invalid(new ValidationError(nameof(query.Device), "The device is mobile, tablet or desktop."));
+                return Result<FormatSuggestions>.Invalid(new ValidationError(nameof(query.Device), Texts.T("The device is mobile, tablet or desktop.")));
             if (await content.GetPostAsync(query.PostId, ct) is not { } post)
-                return Result<FormatSuggestions>.NotFound($"Post {query.PostId} was not found.");
+                return Result<FormatSuggestions>.NotFound(Texts.T("Post {0} was not found.", query.PostId));
 
             var features = PostFeatures.From(post.Kind, post.Document, post.Categories);
             var own = (await displays.ListAsync(post.Kind, ct)).Where(d => PostFormats.IsFormat(d.Key))

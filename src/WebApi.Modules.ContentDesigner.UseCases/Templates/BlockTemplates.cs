@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.ContentDesigner.Core;
 using System.Text.Json.Nodes;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate.Specifications;
@@ -51,7 +52,7 @@ public sealed class CreateBlockTemplateHandler(IRepository<BlockTemplate> templa
 {
     public async ValueTask<Result<BlockTemplateDto>> Handle(CreateBlockTemplateCommand c, CancellationToken ct)
     {
-        if (access.UserId is not { Length: > 0 } me) return Result<BlockTemplateDto>.Unauthorized("Sign in first.");
+        if (access.UserId is not { Length: > 0 } me) return Result<BlockTemplateDto>.Unauthorized(Texts.T("Sign in first."));
         var template = BlockTemplate.Create(c.Name, c.FieldKey, c.View, c.PartOrder, c.HiddenParts, c.Tokens, Json(c.Content), me, clock.GetUtcNow());
         return BlockTemplateDto.From(await templates.AddAsync(template, ct));
     }
@@ -109,9 +110,9 @@ public sealed class SaveBlockAsTemplateHandler(IReadRepository<PostDesign> desig
     public async ValueTask<Result<BlockTemplateDto>> Handle(SaveBlockAsTemplateCommand c, CancellationToken ct) =>
         await DesignResults.Calling<BlockTemplateDto>(async () =>
         {
-            if (access.UserId is not { Length: > 0 } me) return Result<BlockTemplateDto>.Unauthorized("Sign in first.");
+            if (access.UserId is not { Length: > 0 } me) return Result<BlockTemplateDto>.Unauthorized(Texts.T("Sign in first."));
             if (!PartRef.TryParse(c.Part, out var part) || part.Kind != PartKind.Content)
-                return Result<BlockTemplateDto>.Invalid(new ValidationError(nameof(c.Part), "A block template is saved from a content (content:{id})."));
+                return Result<BlockTemplateDto>.Invalid(new ValidationError(nameof(c.Part), Texts.T("A block template is saved from a content (content:{id}).")));
             if (c.Design is not null && DesignResults.CheckViews(c.Design, "design") is { IsSuccess: false } partial)
                 return partial.As<BlockTemplateDto>();
             if (await designs.FirstOrDefaultAsync(new DesignByPostSpec(c.PostId), ct) is not { } design)
@@ -119,7 +120,7 @@ public sealed class SaveBlockAsTemplateHandler(IReadRepository<PostDesign> desig
             if (await content.GetPostAsync(c.PostId, ct) is not { } post)
                 return Result<BlockTemplateDto>.NotFound(DesignResults.NoPost(c.PostId));
             if (post.Contents.FirstOrDefault(x => x.ContentId == part.Key) is not { } info)
-                return Result<BlockTemplateDto>.NotFound($"Content {part.Key} is not attached to post {c.PostId}.");
+                return Result<BlockTemplateDto>.NotFound(Texts.T("Content {0} is not attached to post {1}.", part.Key, c.PostId));
 
             var placement = (c.Design ?? design.Draft).Resolve(c.View).PlacementOf(part);
             BlockTemplate? used = placement?.BlockTemplateId is { } id ? await templates.FirstOrDefaultAsync(new BlockTemplateByIdSpec(id), ct) : null;
@@ -131,7 +132,7 @@ public sealed class SaveBlockAsTemplateHandler(IReadRepository<PostDesign> desig
             {
                 var node = PostDocuments.Children(post.Document).FirstOrDefault(n => PostDocuments.Str(n, "nodeId") == info.NodeId);
                 if (node.ValueKind != JsonValueKind.Object)
-                    return Result<BlockTemplateDto>.NotFound($"Content {part.Key} is not in the post's document.");
+                    return Result<BlockTemplateDto>.NotFound(Texts.T("Content {0} is not in the post's document.", part.Key));
                 var tree = (JsonObject)PostDocuments.ToFieldsTree(new JsonObject { ["children"] = new JsonArray(JsonNode.Parse(node.GetRawText())) }
                     .Deserialize<JsonElement>())["children"]![0]!;
                 tree.Remove("nodeId");

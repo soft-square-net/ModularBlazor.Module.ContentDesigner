@@ -10,9 +10,10 @@ namespace soft.square.net.Module.ContentDesigner.Studio;
 /// <summary>
 /// One problem Content refused a step with. <see cref="ContentId"/> is the content it checked (null: it checked the
 /// post), <see cref="Path"/> points into what it checked, <see cref="NodeId"/> is known only from a 422 answer, and
-/// <see cref="Action"/> is the step refused (null when the answer did not say).
+/// <see cref="Action"/> is the step refused (null when the answer did not say). <see cref="IssueCode"/> is DynamicFields'
+/// issue code, known only from a 422 answer of a Content that passes it on.
 /// </summary>
-public sealed record ContentRefusal(string? ContentId, string? NodeId, string? Action, string Path, string Message);
+public sealed record ContentRefusal(string? ContentId, string? NodeId, string? Action, string Path, string Message, string? IssueCode = null);
 
 /// <summary>A row of the Problems panel: a finding of the designer's checks, of Content's, or of both.</summary>
 public sealed record StudioProblem(DesignProblem? Design, ContentRefusal? Refusal, string? NodeId, string Message)
@@ -90,7 +91,7 @@ public sealed partial class ContentRefusals
         if (problems.Count > 0) _open[contentId ?? PostKey] = [.. problems];
     }
 
-    /// <summary>The <c>problems</c> of a 422 body (<c>[{ path, message, nodeId }]</c>); empty for any other body.</summary>
+    /// <summary>The <c>problems</c> of a 422 body (<c>[{ path, message, nodeId, code?, args? }]</c>); empty for any other body.</summary>
     public static IReadOnlyList<ContentRefusal> FromAnswer(string? body, string? contentId = null)
     {
         if (string.IsNullOrWhiteSpace(body) || !body.TrimStart().StartsWith('{')) return [];
@@ -104,7 +105,7 @@ public sealed partial class ContentRefusals
                 if (item.ValueKind != JsonValueKind.Object) continue;
                 string? Text(string name) => item.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
                 if (Text("message") is { Length: > 0 } message)
-                    found.Add(new ContentRefusal(contentId, Text("nodeId"), null, Text("path") ?? "", message));
+                    found.Add(new ContentRefusal(contentId, Text("nodeId"), null, Text("path") ?? "", message, Text("code")));
             }
             return found;
         }
@@ -136,11 +137,15 @@ public sealed partial class ContentRefusals
         RenderDocument? document)
     {
         var refused = new Dictionary<(string, string, string), ContentRefusal>();
+        // The same problem with DynamicFields' issue code on both sides is one, even if its words differ (another language).
+        var byCode = new Dictionary<(string, string, string), (string, string, string)>();
         foreach (var refusal in refusals)
         {
-            var key = Key(refusal.NodeId ?? NodeOf(document, refusal), refusal.Path, refusal.Message);
+            var node = refusal.NodeId ?? NodeOf(document, refusal);
+            var key = Key(node, refusal.Path, refusal.Message);
             // The same problem from the content's check and the post's check, or from the feed and a 422: once.
             if (!refused.TryGetValue(key, out var kept) || kept.Action is null) refused[key] = refusal;
+            if (refusal.IssueCode is { } code) byCode.TryAdd(Key(node, refusal.Path, "#" + code), key);
         }
 
         List<StudioProblem> merged = [];
@@ -148,6 +153,8 @@ public sealed partial class ContentRefusals
         foreach (var problem in design)
         {
             var key = Key(problem.NodeId, problem.Path, problem.Message);
+            if (!refused.ContainsKey(key) && problem.IssueCode is { } code && byCode.TryGetValue(Key(problem.NodeId, problem.Path, "#" + code), out var coded))
+                key = coded;
             var refusal = refused.GetValueOrDefault(key);
             if (refusal is not null) joined.Add(key);
             merged.Add(new StudioProblem(problem, refusal, problem.NodeId, problem.Message));

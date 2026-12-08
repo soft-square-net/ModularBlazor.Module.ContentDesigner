@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.ContentDesigner.Core;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate.Specifications;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.TemplateAggregate;
@@ -20,7 +21,7 @@ public sealed class OpenDesignHandler(IRepository<PostDesign> designs, IReadRepo
     public async ValueTask<Result<PostDesignDto>> Handle(OpenDesignCommand command, CancellationToken ct) =>
         await DesignResults.Calling<PostDesignDto>(async () =>
         {
-            if (access.UserId is not { Length: > 0 } me) return Result<PostDesignDto>.Unauthorized("Sign in first.");
+            if (access.UserId is not { Length: > 0 } me) return Result<PostDesignDto>.Unauthorized(Texts.T("Sign in first."));
             if (await designs.AnyAsync(new DesignByPostSpec(command.PostId), ct))
                 return Result<PostDesignDto>.Conflict(Texts.T("Post {0} has a design already.", command.PostId));
             if (await content.GetPostAsync(command.PostId, ct) is not { } post)
@@ -102,7 +103,7 @@ public sealed class PublishDesignHandler(IRepository<PostDesign> designs, IConte
     public async ValueTask<Result<PostDesignDto>> Handle(PublishDesignCommand command, CancellationToken ct) =>
         await DesignResults.Calling<PostDesignDto>(async () =>
         {
-            if (access.UserId is not { Length: > 0 } me) return Result<PostDesignDto>.Unauthorized("Sign in first.");
+            if (access.UserId is not { Length: > 0 } me) return Result<PostDesignDto>.Unauthorized(Texts.T("Sign in first."));
             if (await designs.FirstOrDefaultAsync(new DesignByPostSpec(command.PostId), ct) is not { } design)
                 return Result<PostDesignDto>.NotFound(DesignResults.NoDesign(command.PostId));
             var found = await content.GetPostAsync(command.PostId, ct);
@@ -187,7 +188,7 @@ internal static class DesignEdits
     public static async ValueTask<Result<PostDesignDto>> EditAsync(IRepository<PostDesign> designs, IAccessScopes access, DesignRights rights,
         string permission, int postId, int version, Action<PostDesign, string, ContentPost?> change, CancellationToken ct, Func<Result?>? refuse = null)
     {
-        if (access.UserId is not { Length: > 0 } me) return Result<PostDesignDto>.Unauthorized("Sign in first.");
+        if (access.UserId is not { Length: > 0 } me) return Result<PostDesignDto>.Unauthorized(Texts.T("Sign in first."));
         if (await designs.FirstOrDefaultAsync(new DesignByPostSpec(postId), ct) is not { } design)
             return Result<PostDesignDto>.NotFound(DesignResults.NoDesign(postId));
         var (allowed, post) = await rights.RequireAndReadAsync(permission, postId, ct);

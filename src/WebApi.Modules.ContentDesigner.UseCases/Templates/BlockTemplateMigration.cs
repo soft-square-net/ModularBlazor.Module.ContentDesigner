@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.ContentDesigner.Core;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate;
@@ -216,7 +217,7 @@ public sealed class MigrateBlockTemplatesHandler(IRepository<BlockTemplate> temp
 {
     public async ValueTask<Result<BlockTemplateMigrationReport>> Handle(MigrateBlockTemplatesCommand command, CancellationToken ct)
     {
-        if (access.UserId is not { Length: > 0 } me) return Result<BlockTemplateMigrationReport>.Unauthorized("Sign in first.");
+        if (access.UserId is not { Length: > 0 } me) return Result<BlockTemplateMigrationReport>.Unauthorized(Texts.T("Sign in first."));
         var now = clock.GetUtcNow();
         var owners = new MigrationOwners(designs, documents);
         await owners.LoadAsync(ct);
@@ -316,7 +317,7 @@ public sealed class RevertBlockTemplateMigrationHandler(IRepository<BlockTemplat
 {
     public async ValueTask<Result<BlockTemplateMigrationReport>> Handle(RevertBlockTemplateMigrationCommand command, CancellationToken ct)
     {
-        if (access.UserId is not { Length: > 0 } me) return Result<BlockTemplateMigrationReport>.Unauthorized("Sign in first.");
+        if (access.UserId is not { Length: > 0 } me) return Result<BlockTemplateMigrationReport>.Unauthorized(Texts.T("Sign in first."));
         var now = clock.GetUtcNow();
         var owners = new MigrationOwners(designs, documents);
         await owners.LoadAsync(ct);

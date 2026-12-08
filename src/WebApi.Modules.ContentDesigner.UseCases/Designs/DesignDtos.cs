@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.ContentDesigner.Core;
 using soft.square.net.ContentDesigner.Rendering.Amp;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate;
 using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Ports;
@@ -64,8 +65,8 @@ public sealed record PreviewDto(string Html, bool Amp, int CssBytes, IReadOnlyLi
 public static class DesignResults
 {
     public static Result CheckPage(int page, int pageSize, int maxPageSize) =>
-        page < 1 ? Result.Invalid(new ValidationError(nameof(page), "The page starts at 1."))
-        : pageSize < 1 || pageSize > maxPageSize ? Result.Invalid(new ValidationError(nameof(pageSize), $"The page size is 1 to {maxPageSize}."))
+        page < 1 ? Result.Invalid(new ValidationError(nameof(page), Texts.T("The page starts at 1.")))
+        : pageSize < 1 || pageSize > maxPageSize ? Result.Invalid(new ValidationError(nameof(pageSize), Texts.T("The page size is 1 to {0}.", maxPageSize)))
         : Result.Success();
 
     /// <summary>Invalid (400) unless the request holds all four views, each whole.</summary>
