@@ -4776,6 +4776,15 @@
                 "$ref": "#/components/schemas/PageHeadResult"
               }
             ]
+          },
+          "posts": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RenderReferencedPost"
+            }
           }
         }
       },
@@ -4830,6 +4839,43 @@
           "amp": {
             "type": "boolean",
             "default": false
+          }
+        }
+      },
+      "RenderReferencedPost": {
+        "required": [
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "summary": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "image": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RenderAsset"
+              }
+            ]
+          },
+          "live": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
