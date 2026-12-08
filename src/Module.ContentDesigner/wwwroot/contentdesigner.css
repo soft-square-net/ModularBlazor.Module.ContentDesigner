@@ -468,7 +468,10 @@ select.cd-pg__input option { background: var(--mud-palette-surface); color: var(
 .cd-canvas [data-cd-html]:hover > .cd-html__toggle, .cd-canvas .cd-html__toggle:focus-visible, .cd-canvas .cd-html__toggle[aria-pressed="true"] { opacity: 1; }
 .cd-canvas .cd-html__toggle[aria-pressed="true"] { color: var(--mud-palette-primary); border-color: var(--mud-palette-primary); }
 .cd-canvas .cd-html__toggle:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 1px; }
-.cd-canvas .cd-html__code { margin: 0; padding: 8px; padding-inline-end: 36px; overflow: auto; max-height: 24em; white-space: pre-wrap; word-break: break-word;
+/* The code is left to right whatever the page: its first line starts below the button, which sits at the page's inline end. */
+.cd-canvas .cd-html__code { margin: 0; padding: 8px; padding-block-start: 34px; overflow: auto; max-height: 24em; white-space: pre-wrap; word-break: break-word;
   text-align: left; font: .8125rem/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; border-radius: 6px;
   background: var(--mud-palette-background-gray, var(--mud-palette-background)); color: var(--mud-palette-text-primary); border: 1px solid var(--mud-palette-lines-default); }
+/* Each paragraph takes its own direction (an Arabic one after an English one aligns right). */
 .cd-canvas .cd-html__view { padding-inline-end: 32px; }
+.cd-canvas .cd-html__view > * { unicode-bidi: plaintext; text-align: start; }
