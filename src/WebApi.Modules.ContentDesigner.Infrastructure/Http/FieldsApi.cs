@@ -6,6 +6,8 @@ using Microsoft.Extensions.Caching.Memory;
 using soft.square.net.ContentDesigner.Rendering.Model;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Ports;
+// DynamicFields' own wire types; this module's ContentIssue (Ports) is what the use cases see.
+using Df = soft.square.net.DynamicFields.Contracts;
 
 namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Http;
 
@@ -26,12 +28,6 @@ public sealed class FieldsApi(Gateway gateway, IMemoryCache cache, ITenantContex
     private sealed record SnapshotWire(string Key, int Version, string? Title, string? SchemaType, List<PropertyWire>? Properties, List<StyleWire>? Style);
 
     private sealed record VersionWire(SnapshotWire Field);
-
-    private sealed record IssueWire(string Path, string Message, string? Code = null, Dictionary<string, string>? Args = null);
-
-    private sealed record ReportWire(bool Valid, List<IssueWire>? Issues, List<IssueWire>? Warnings);
-
-    private sealed record JsonLdWire(JsonElement JsonLd, List<IssueWire>? Skipped);
 
     private sealed record RootPostFieldWire(string Key, string? Title, string? Description, string? SchemaType, string? UrlPrefix, int Version);
 
@@ -90,7 +86,7 @@ public sealed class FieldsApi(Gateway gateway, IMemoryCache cache, ITenantContex
     public async Task<IReadOnlyList<ContentIssue>?> ValidateNodeAsync(string field, int fieldVersion, JsonElement content, JsonElement style, CancellationToken ct)
     {
         using var response = await gateway.SendAsync(Service, HttpMethod.Post, "/api/dynamicfields/content/validate-node",
-            new { field, fieldVersion, content, style }, ct);
+            new Df.NodeValues(field, fieldVersion, content, style), ct);
         if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
         if (!response.IsSuccessStatusCode) throw await Gateway.FailureAsync(Service, response, ct);
         return await IssuesAsync(response, ct);
@@ -99,7 +95,7 @@ public sealed class FieldsApi(Gateway gateway, IMemoryCache cache, ITenantContex
     /// <summary>DynamicFields sends errors and advice apart; one list here, each marked (an older DynamicFields sends no warnings).</summary>
     private static async Task<IReadOnlyList<ContentIssue>> IssuesAsync(HttpResponseMessage response, CancellationToken ct)
     {
-        var report = await response.Content.ReadFromJsonAsync<ReportWire>(Gateway.Json, ct);
+        var report = await response.Content.ReadFromJsonAsync<Df.ContentReport>(Gateway.Json, ct);
         return
         [
             .. (report?.Issues ?? []).Select(i => new ContentIssue(i.Path, i.Message, Code: i.Code, Args: i.Args)),
@@ -113,7 +109,7 @@ public sealed class FieldsApi(Gateway gateway, IMemoryCache cache, ITenantContex
         var body = new
         {
             root,
-            assets = assets?.ToDictionary(a => a.Key, a => new { url = a.Value.Url, width = a.Value.Width, height = a.Value.Height, encodingFormat = a.Value.EncodingFormat }),
+            assets = assets?.ToDictionary(a => a.Key, a => new Df.JsonLdAsset(a.Value.Url, a.Value.Width, a.Value.Height, a.Value.EncodingFormat)),
             names = names is { Count: > 0 } ? names : null,
             url,
             language
@@ -122,7 +118,7 @@ public sealed class FieldsApi(Gateway gateway, IMemoryCache cache, ITenantContex
         // An anonymous caller may not read DynamicFields, and a kind may have no published version: no JSON-LD then.
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound) return null;
         if (!response.IsSuccessStatusCode) throw await Gateway.FailureAsync(Service, response, ct);
-        var wire = await response.Content.ReadFromJsonAsync<JsonLdWire>(Gateway.Json, ct);
+        var wire = await response.Content.ReadFromJsonAsync<Df.JsonLdReport>(Gateway.Json, ct);
         return wire is null ? null : new JsonLdResult(wire.JsonLd.GetRawText(), [.. (wire.Skipped ?? []).Select(i => new ContentIssue(i.Path, i.Message, Code: i.Code, Args: i.Args))]);
     }
 

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Ports;
+using Df = soft.square.net.DynamicFields.Contracts;
 
 namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Http;
 
@@ -9,19 +10,15 @@ public sealed class DisplaysApi(Gateway gateway) : IDisplaysApi
 {
     private const string Service = "DynamicFields";
 
-    private sealed record DetailWire(int Version);
-
     private static string Path(string field, string key) =>
         $"/api/dynamicfields/fields/{Uri.EscapeDataString(field)}/displays/{Uri.EscapeDataString(key)}";
 
     public async Task<int?> VersionAsync(string field, string key, CancellationToken ct)
     {
-        var wire = await Gateway.ReadAsync<DetailWire>(Service,
+        var wire = await Gateway.ReadAsync<Df.DisplayDetailDto>(Service,
             await gateway.SendAsync(Service, HttpMethod.Get, Path(field, key) + "?draft=true", null, ct), ct);
         return wire?.Version;
     }
-
-    private sealed record SummaryWire(string Key, Dictionary<string, string>? Title, int LatestRevision);
 
     public async Task<IReadOnlyList<DisplayInfo>> ListAsync(string field, CancellationToken ct)
     {
@@ -30,7 +27,7 @@ public sealed class DisplaysApi(Gateway gateway) : IDisplaysApi
             using var response = await gateway.SendAsync(Service, HttpMethod.Get,
                 $"/api/dynamicfields/fields/{Uri.EscapeDataString(field)}/displays", null, ct);
             if (!response.IsSuccessStatusCode) return [];
-            var items = await response.Content.ReadFromJsonAsync<List<SummaryWire>>(Gateway.Json, ct) ?? [];
+            var items = await response.Content.ReadFromJsonAsync<List<Df.DisplaySummaryDto>>(Gateway.Json, ct) ?? [];
             return [.. items.Where(i => i.Key is { Length: > 0 })
                 .Select(i => new DisplayInfo(i.Key, i.Title ?? new Dictionary<string, string>(), i.LatestRevision > 0))];
         }
