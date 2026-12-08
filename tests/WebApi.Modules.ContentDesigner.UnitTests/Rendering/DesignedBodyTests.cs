@@ -103,8 +103,13 @@ public partial class DesignedBodyTests
 
     internal static string Lines(string html) => Tag().Replace(html, "\n<").TrimStart('\n') + "\n";
 
+    /// <summary>
+    /// The text of a <c>time</c> element is elided: how a date reads depends on the machine's culture data (ICU puts a
+    /// narrow no-break space before AM on Linux). Its <c>datetime</c> stays.
+    /// </summary>
     internal static void Golden(string name, string actual, [CallerFilePath] string here = "")
     {
+        actual = TimeText().Replace(actual, "$1…$2");
         var path = Path.Combine(Path.GetDirectoryName(here)!, "Golden", name + ".html");
         if (Environment.GetEnvironmentVariable("UPDATE_GOLDEN") == "1" || !File.Exists(path))
         {
@@ -118,4 +123,7 @@ public partial class DesignedBodyTests
 
     [GeneratedRegex("<(?!/)")]
     private static partial Regex Tag();
+
+    [GeneratedRegex("(<time [^>]*>)[^<]*(</time>)")]
+    private static partial Regex TimeText();
 }
