@@ -60,6 +60,9 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           node validate.mjs --refresh "$GITHUB_WORKSPACE/artifacts/amp-pages"
+          # The validator must reject a page that is not AMP (exit 1), so a pass above means something.
+          set +e; node validate.mjs --format text selftest/invalid.html > /dev/null; code=$?; set -e
+          [ "$code" -eq 1 ] || { echo "The AMP validator did not reject selftest/invalid.html (exit $code)."; exit 1; }
 
       - if: always()
         uses: actions/upload-artifact@v4
