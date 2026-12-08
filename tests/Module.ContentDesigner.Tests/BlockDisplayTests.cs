@@ -130,9 +130,17 @@ public class BlockDisplayTests
 
         public List<DisplayRequest> Asked { get; } = [];
 
-        public Task<RenderField?> FieldAsync(string key, int version, CancellationToken ct = default) =>
-            Fail ? throw new HttpRequestException("down")
-                : Task.FromResult<RenderField?>(new RenderField(key, version, key, "Thing", []));
+        /// <summary>Fields whose load waits for this task (a slow DynamicFields answer).</summary>
+        public Dictionary<string, Task> Slow { get; } = [];
+
+        public List<string> FieldsAsked { get; } = [];
+
+        public async Task<RenderField?> FieldAsync(string key, int version, CancellationToken ct = default)
+        {
+            FieldsAsked.Add(key);
+            if (Slow.GetValueOrDefault(key) is { } slow) await slow;
+            return Fail ? throw new HttpRequestException("down") : new RenderField(key, version, key, "Thing", []);
+        }
 
         public Task<IReadOnlyList<DisplayResolution>> ResolveAsync(IReadOnlyList<DisplayRequest> requests, CancellationToken ct = default)
         {
@@ -222,6 +230,93 @@ public class BlockDisplayTests
         source.Asked.ShouldContain(r => !r.Draft);
         displays.HasDefault(quote).ShouldBeTrue();
     }
+
+    // ───────────── bug B: a body's children on the first render ─────────────
+
+    private static RenderBlock Body(params RenderBlock[] children) => new("body", "n-body", "block.body", 1, Empty, Empty, children);
+
+    [Fact]
+    public async Task A_body_on_its_starter_display_has_the_canvas_render_again_once_its_children_s_fields_are_loaded()
+    {
+        // No tenant display for any field: the body shows through its starter display, so no block "got a display".
+        var displays = new StudioDisplays(new FakeSource());
+        var changed = 0;
+        displays.Changed += () => changed++;
+        var body = Body(Block("e", "block.embed"), Block("f", "block.factbox"), Block("c", "block.correction"));
+
+        (await displays.LoadAsync(Document(body))).ShouldBeFalse();
+
+        changed.ShouldBe(1); // before the fix: 0, and the canvas kept DynamicFields' ‹block.embed 1› placeholder
+        displays.Catalog.Field("block.embed", 1).ShouldNotBeNull();
+        displays.Catalog.Field("block.factbox", 1).ShouldNotBeNull();
+        displays.Catalog.Field("block.correction", 1).ShouldNotBeNull();
+        displays.Choose(body, amp: false, null, new HashSet<string>()).ShouldBe(new BlockChoice(BlockRendering.Display, "default"));
+    }
+
+    [Fact]
+    public async Task While_a_child_s_field_is_loading_the_body_keeps_its_renderer()
+    {
+        var embed = new TaskCompletionSource();
+        var source = new FakeSource { Slow = { ["block.embed"] = embed.Task } };
+        var displays = new StudioDisplays(source);
+        var changed = 0;
+        displays.Changed += () => changed++;
+        var body = Body(Block("p", "block.paragraph"), Block("e", "block.embed"));
+
+        var loading = displays.LoadAsync(Document(body));
+
+        // The first render: the body's field may be in the catalog, the embed's not yet. A display now would show the
+        // embed as DynamicFields' placeholder; the body's renderer shows it as the canvas's embed card.
+        displays.Catalog.Field("block.body", 1).ShouldNotBeNull();
+        displays.Catalog.Field("block.embed", 1).ShouldBeNull();
+        displays.TreeLoaded(body).ShouldBeFalse();
+        displays.Choose(body, amp: false, null, new HashSet<string>()).Rendering.ShouldBe(BlockRendering.Renderer);
+        changed.ShouldBe(0);
+
+        embed.SetResult();
+        await loading;
+
+        changed.ShouldBe(1);
+        displays.TreeLoaded(body).ShouldBeTrue();
+        displays.Choose(body, amp: false, null, new HashSet<string>()).ShouldBe(new BlockChoice(BlockRendering.Display, "default"));
+    }
+
+    [Fact]
+    public async Task An_embed_put_in_a_body_already_loaded_has_its_field_loaded()
+    {
+        var source = new FakeSource();
+        var displays = new StudioDisplays(source);
+        await displays.LoadAsync(Document(Body(Block("p", "block.paragraph"))));
+        var changed = 0;
+        displays.Changed += () => changed++;
+        var body = Body(Block("p", "block.paragraph"), Block("e", "block.embed"));
+
+        await displays.LoadAsync(Document(body));
+
+        source.FieldsAsked.Count(f => f == "block.embed").ShouldBe(1);
+        displays.Catalog.Field("block.embed", 1).ShouldNotBeNull();
+        changed.ShouldBe(1);
+        displays.Choose(body, amp: false, null, new HashSet<string>()).Rendering.ShouldBe(BlockRendering.Display);
+
+        await displays.LoadAsync(Document(body)); // nothing new: no load, no render
+        changed.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_second_load_while_the_first_runs_does_not_mark_the_body_loaded()
+    {
+        var embed = new TaskCompletionSource();
+        var displays = new StudioDisplays(new FakeSource { Slow = { ["block.embed"] = embed.Task } });
+        var body = Body(Block("e", "block.embed"));
+
+        var first = displays.LoadAsync(Document(body));
+        await displays.LoadAsync(Document(body)); // the canvas built again (a session change) while the first load runs
+
+        displays.Choose(body, amp: false, null, new HashSet<string>()).Rendering.ShouldBe(BlockRendering.Renderer);
+        embed.SetResult();
+        await first;
+        displays.Choose(body, amp: false, null, new HashSet<string>()).Rendering.ShouldBe(BlockRendering.Display);
+    }
 }
 
 /// <summary>The canvas's page with a block shown through its default display (DesignBody's Override, then DisplayBlock).</summary>
@@ -273,5 +368,64 @@ public class DisplayBlockRenderTests
         html.ShouldContain("data-block-id=\"content:q1\"");
         html.ShouldContain("Plain paragraph"); // the paragraph keeps its block renderer
         html.IndexOf("data-cd-display", StringComparison.Ordinal).ShouldBeLessThan(html.IndexOf("Said by display", StringComparison.Ordinal));
+    }
+
+    private sealed class BodySource : IRenderCatalogSource
+    {
+        public Task<RenderField?> FieldAsync(string key, int version, CancellationToken ct = default) =>
+            Task.FromResult<RenderField?>(key == "block.embed"
+                ? new RenderField(key, version, "Embed", "VideoObject", [new RenderProperty("caption", "Caption", PropertyKind.Text)])
+                : new RenderField(key, version, "Body", "Thing", []));
+
+        public Task<IReadOnlyList<DisplayResolution>> ResolveAsync(IReadOnlyList<DisplayRequest> requests, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<DisplayResolution>>([.. requests.Select(r => new DisplayResolution(r.Field, r.Version, r.Display, true, []))]);
+    }
+
+    /// <summary>
+    /// Bug B (browser check 2026-12-08): the body shown through its display before the embed's field is in the catalog
+    /// shows DynamicFields' placeholder ‹block.embed 1›; once StudioDisplays has loaded the body's tree it doesn't.
+    /// </summary>
+    [Fact]
+    public async Task A_body_s_embed_shows_as_a_placeholder_only_while_its_field_is_not_loaded()
+    {
+        var body = new RenderBlock("b1", "n-b1", "block.body", 1, Json("{}"), Json("{}"),
+            [new RenderBlock("n-e1", "n-e1", "block.embed", 1, Json("""{ "caption": "A video" }"""), Json("{}"))]);
+        var document = new RenderDocument("post.news", "en", "A post", Json("{}"), [body]);
+        var web = new DView([new DRegion("body", "Section")], [new DPlacement("content:b1", "body", 0)]);
+        var page = RenderMapping.Page(document, RenderMapping.Design(new DViews(web, DView.Inherit(Views.Mobile), DView.Inherit(Views.Mobile), DView.Inherit(Views.Mobile))), Views.Mobile);
+
+        async Task<string> Render(IRenderCatalog catalog)
+        {
+            soft.square.net.ContentDesigner.Rendering.BlockOverride show = (node, amp) =>
+                node.Block.FieldKey == "block.body" && !amp
+                    ? builder =>
+                    {
+                        builder.OpenComponent<soft.square.net.Module.ContentDesigner.Panels.DisplayBlock>(0);
+                        builder.AddComponentParameter(1, "Node", node);
+                        builder.AddComponentParameter(2, "Catalog", catalog);
+                        builder.CloseComponent();
+                    }
+                    : null;
+            var services = Microsoft.Extensions.DependencyInjection.ServiceCollectionContainerBuilderExtensions.BuildServiceProvider(new Microsoft.Extensions.DependencyInjection.ServiceCollection());
+            await using var renderer = new Microsoft.AspNetCore.Components.Web.HtmlRenderer(services, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
+            return await renderer.Dispatcher.InvokeAsync(async () =>
+            {
+                var output = await renderer.RenderComponentAsync<soft.square.net.ContentDesigner.Rendering.DesignBody>(
+                    Microsoft.AspNetCore.Components.ParameterView.FromDictionary(new Dictionary<string, object?> { ["Page"] = page, ["Override"] = show }));
+                // The encoder may write ‹ › as character references (it depends on what ran before): compare the text.
+                return System.Net.WebUtility.HtmlDecode(output.ToHtmlString());
+            });
+        }
+
+        // The race: the body's field is in the catalog, the embed's not yet.
+        var early = new RenderCatalog().Add(new RenderField("block.body", 1, "Body", "Thing", []));
+        (await Render(early)).ShouldContain("‹block.embed 1›");
+
+        var displays = new StudioDisplays(new BodySource());
+        await displays.LoadAsync(document);
+        displays.TreeLoaded(body).ShouldBeTrue();
+        var html = await Render(displays.Catalog);
+        html.ShouldNotContain("‹block.embed");
+        html.ShouldContain("A video");
     }
 }
