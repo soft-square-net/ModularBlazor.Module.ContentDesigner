@@ -880,5 +880,8 @@
   "You may not read this file in Files.": "لا يحق لك قراءة هذا الملف في الملفات.",
   "The file is no longer in Files.": "لم يعد الملف موجودًا في الملفات.",
   "The file was withdrawn in Files.": "سُحب الملف في الملفات.",
-  "Files could not give the file ({0}).": "تعذّر على الملفات تقديم الملف ({0})."
+  "Files could not give the file ({0}).": "تعذّر على الملفات تقديم الملف ({0}).",
+  "Opens read only: {0}": "يُفتح للقراءة فقط: {0}",
+  "You may not change this content now.": "لا يمكنك تغيير هذا المحتوى الآن.",
+  "Edit content": "تحرير المحتوى"
 }

@@ -97,23 +97,30 @@ public sealed partial class StudioSession
     }
 
     /// <summary>
-    /// E2: DynamicFields' editor dialog of a content, on one value (<paramref name="focus"/>), read only when the caller
-    /// may not change it now (with the reason). What it answers is saved through Content; true when saved.
+    /// E2 / P28: the editor dialog of a content (<see cref="EditorDialogOf"/>: the field's own, else DynamicFields'), on
+    /// one value (<paramref name="focus"/>), read only when the caller may not change it now (with the reason). A field's
+    /// own dialog that cannot open read only is not opened then (Q14 a). What it answers is checked (E4) and saved
+    /// through Content; true when saved.
     /// </summary>
     public async Task<bool> OpenValueEditorAsync(IModuleDialogs dialogs, string contentId, string? focus = null)
     {
-        if (!dialogs.IsAvailable(NodeEditorKeys.Dialog))
+        if (EditorDialogOf(dialogs, contentId) is not { } dialog)
         {
             await _toast(L["DynamicFields' editor is not available here: edit the values in Properties."], "info");
             return false;
         }
         await StartValuesEditAsync(contentId); // the lock first: someone else's makes the editor read only
         if (ValueEditing.For(this, contentId, focus) is not { } request) return false;
+        if (request.ReadOnly && !dialog.SupportsReadOnly)
+        {
+            await _toast(request.Reason ?? L["You may not change this content now."], "info");
+            return false;
+        }
         var before = ValueEditing.ValuesOf(Document, contentId);
         DialogResult result;
         try
         {
-            result = await dialogs.ShowAsync(NodeEditorKeys.Dialog, request.DialogParameters());
+            result = await dialogs.ShowAsync(dialog.Id, request.DialogParameters());
         }
         catch (ModuleDialogException e)
         {
