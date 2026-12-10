@@ -1,10 +1,13 @@
 @inherits StudioPanelBase
 @implements IAsyncDisposable
+@inject IJSRuntime JS
 @*
   The pages the server renders from the views as edited (POST .../design/preview): the responsive HTML, and the AMP
   page with its CSS against AMP's limit and the AMP rules it breaks. An issue a block causes names it: click to select
   it in the AMP view. While a page is shown, it renders again a second after the last edit. The AMP page only while the
-  tenant uses AMP (StudioSession.AmpOffered).
+  tenant uses AMP (StudioSession.AmpOffered). The code is shown indented for reading (HtmlPretty, JSON-LD included);
+  that is display only: the published page is the compact original, which "Show exact output" shows and "Copy exact
+  output" copies.
 *@
 
 <div class="cd-panel cd-output">
@@ -49,7 +52,13 @@
         }
       </ul>
     }
-    <CodeView Value="@preview.Html" Language="html" Label="@(preview.Amp ? "AMP HTML" : "HTML")" />
+    <div class="cd-toolbar">
+      <button type="button" class="mud-button-root mud-button-small mud-button-text" aria-pressed="@_exact.ToString().ToLowerInvariant()"
+              @onclick="() => _exact = !_exact">@(_exact ? L["Show indented"] : L["Show exact output"])</button>
+      <button type="button" class="mud-button-root mud-button-small mud-button-text" @onclick="CopyAsync">@L["Copy exact output"]</button>
+      <span class="cd-muted" role="status">@(_copied ? L["Copied."] : _exact ? L["The exact page the server publishes."] : L["Shown indented for reading; the published page is compact."])</span>
+    </div>
+    <CodeView Value="@Shown(preview)" Language="html" Label="@(preview.Amp ? "AMP HTML" : "HTML")" />
   }
   else if (Session?.Error is { } error && _tried)
   {
@@ -66,11 +75,40 @@
   private static readonly TimeSpan Settle = TimeSpan.FromSeconds(1);
 
   private PreviewDto? _preview;
+  private bool _exact;
+  private bool _copied;
+  private string? _prettyOf;
+  private string _pretty = "";
   private bool _amp;
   private bool _loading;
   private bool _tried;
   private DViews? _renderedFrom;
   private CancellationTokenSource? _pending;
+
+  private string Shown(PreviewDto preview)
+  {
+    if (_exact) return preview.Html;
+    if (!ReferenceEquals(_prettyOf, preview.Html))
+    {
+      _pretty = HtmlPretty.Format(preview.Html);
+      _prettyOf = preview.Html;
+    }
+    return _pretty;
+  }
+
+  private async Task CopyAsync()
+  {
+    if (_preview is null) return;
+    try
+    {
+      await JS.InvokeVoidAsync("navigator.clipboard.writeText", _preview.Html);
+      _copied = true;
+      StateHasChanged();
+      await Task.Delay(2000);
+      _copied = false;
+    }
+    catch (JSException) { }
+  }
 
   private async Task ShowAsync(bool amp)
   {
