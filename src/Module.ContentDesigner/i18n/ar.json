@@ -887,5 +887,11 @@
   "Files could not give the file ({0}).": "تعذّر على الملفات تقديم الملف ({0}).",
   "Opens read only: {0}": "يُفتح للقراءة فقط: {0}",
   "You may not change this content now.": "لا يمكنك تغيير هذا المحتوى الآن.",
-  "Edit content": "تحرير المحتوى"
+  "Edit content": "تحرير المحتوى",
+  "Show indented": "عرض بتنسيق مرتب",
+  "Show exact output": "عرض المخرجات الأصلية",
+  "Copy exact output": "نسخ المخرجات الأصلية",
+  "Copied.": "تم النسخ.",
+  "The exact page the server publishes.": "الصفحة الأصلية كما ينشرها الخادم.",
+  "Shown indented for reading; the published page is compact.": "معروضة بتنسيق مرتب للقراءة فقط؛ الصفحة المنشورة مضغوطة."
 }
