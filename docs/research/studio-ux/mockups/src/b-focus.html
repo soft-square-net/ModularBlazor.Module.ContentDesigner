@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>B · Focus canvas</title>
+<link rel="stylesheet" href="mock.css">
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<style>
+  .top { height: 56px; background: var(--surface); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; padding: 0 16px; }
+  .body { flex: 1; display: grid; grid-template-columns: 56px 1fr 340px; min-height: 0; }
+  .rail { background: var(--surface); border-inline-end: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 10px; }
+  .rail .btn { width: 40px; height: 40px; justify-content: center; flex-direction: column; gap: 1px; font-size: 9px; padding: 0; }
+  .stage { background: #e9ebf2; display: flex; justify-content: center; padding: 26px; overflow: hidden; position: relative; }
+  .page { width: 620px; padding: 28px 36px; }
+  .page h1 { font-size: 30px; }
+  .ins { height: 20px; display: flex; align-items: center; gap: 6px; color: var(--primary); opacity: .85; margin: 2px 0; }
+  .ins::before, .ins::after { content: ""; flex: 1; border-top: 1.5px dashed #c9c3f6; }
+  .ins span { display: inline-flex; align-items: center; gap: 4px; border: 1px solid #c9c3f6; border-radius: 999px; background: #fff; padding: 1px 8px; font-size: 11px; }
+  .insp { background: var(--surface); border-inline-start: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin: 10px; }
+  .chk div { display: flex; align-items: center; gap: 8px; height: 26px; }
+  .float { position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%); background: #1d2030; color: #fff; border-radius: 12px; display: flex; gap: 2px; padding: 5px; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+  .float .btn { color: #fff; height: 32px; }
+  .float .btn.on { background: #ffffff22; color: #fff; border-color: transparent; }
+  .area { border: 1px solid var(--line-2); border-radius: 8px; padding: 8px; font-size: 12px; line-height: 1.45; min-height: 60px; }
+  .sugg { background: var(--primary-soft); border-radius: 8px; padding: 8px; font-size: 12px; margin-top: 6px; }
+</style></head>
+<body><div class="app" style="position:relative">
+  <div class="top">
+    <button class="btn icon"><i data-lucide="arrow-left"></i></button>
+    <div><div style="font-weight:700;font-size:15px">Electric ferries join the morning route</div>
+      <div class="small muted row"><i data-lucide="building-2" style="width:12px;height:12px"></i>Economy desk · post.news · <span class="tag ok" style="padding:0 6px">writing</span></div></div>
+    <span class="grow"></span>
+    <div class="seg"><button class="btn on"><i data-lucide="smartphone"></i>Phone</button><button class="btn"><i data-lucide="monitor"></i>Desktop</button><button class="btn"><i data-lucide="zap"></i>AMP</button></div>
+    <button class="btn icon" title="Undo"><i data-lucide="undo-2"></i></button>
+    <button class="btn icon" title="Redo"><i data-lucide="redo-2"></i></button>
+    <span class="small muted row"><i data-lucide="cloud-check" style="color:var(--ok)"></i>Saved</span>
+    <button class="btn outline"><i data-lucide="scan-eye"></i>Preview</button>
+    <button class="btn primary"><i data-lucide="send-horizontal"></i>Send to desk</button>
+    <span class="avatar">WK</span>
+  </div>
+  <div class="body">
+    <div class="rail">
+      <button class="btn on"><i data-lucide="pencil"></i>Write</button>
+      <button class="btn"><i data-lucide="square-plus"></i>Add</button>
+      <button class="btn"><i data-lucide="images"></i>Media</button>
+      <button class="btn"><i data-lucide="sparkles"></i>AI</button>
+      <button class="btn"><i data-lucide="search-check"></i>SEO</button>
+      <button class="btn"><i data-lucide="message-square"></i>Notes</button>
+      <span class="grow"></span>
+      <button class="btn"><i data-lucide="layout-dashboard"></i>More</button>
+    </div>
+    <div class="stage">
+      <div class="page" style="width:420px">
+        <h1 style="font-size:26px">Electric ferries join the morning route</h1>
+        <div class="byline">Wafa Karim · 2 Dec 2026</div>
+        <div class="img"></div>
+        <div class="ins"><span><i data-lucide="plus" style="width:12px;height:12px"></i>Add block</span></div>
+        <div class="selbox" style="margin-top:22px"><span class="chip"><i data-lucide="text"></i>Body · rich text</span>
+          <p>Two quiet new boats will cut the crossing to twelve minutes, the port authority said on Monday.</p>
+          <p>Crews repaired the sea wall and cleared the channel before the first ferry arrived at dawn.</p></div>
+        <div class="adslot" style="height:60px"><i data-lucide="megaphone"></i>Ad · in-article (placed by the desk)</div>
+        <p>The new route runs every twenty minutes from January.</p>
+        <div class="ins"><span><i data-lucide="plus" style="width:12px;height:12px"></i>Add block</span></div>
+      </div>
+      <div class="float">
+        <button class="btn on"><i data-lucide="bold"></i></button><button class="btn"><i data-lucide="italic"></i></button><button class="btn"><i data-lucide="link"></i></button><button class="btn"><i data-lucide="quote"></i></button><button class="btn"><i data-lucide="list"></i></button>
+        <span style="width:1px;background:#ffffff33;margin:4px"></span>
+        <button class="btn"><i data-lucide="image-plus"></i>Image</button><button class="btn"><i data-lucide="youtube"></i>Embed</button><button class="btn"><i data-lucide="sparkles"></i>Rewrite</button>
+      </div>
+    </div>
+    <div class="insp">
+      <div class="card">
+        <div class="row" style="margin-bottom:8px"><i data-lucide="list-checks" style="color:var(--primary)"></i><b>Ready to send</b><span class="grow"></span><span class="tag warn">4 / 6</span></div>
+        <div class="chk">
+          <div><i data-lucide="circle-check" style="color:var(--ok)"></i>Headline (52 chars)</div>
+          <div><i data-lucide="circle-check" style="color:var(--ok)"></i>Lead image</div>
+          <div><i data-lucide="circle-check" style="color:var(--ok)"></i>Body, 3 paragraphs</div>
+          <div><i data-lucide="circle-check" style="color:var(--ok)"></i>Category: Economy</div>
+          <div><i data-lucide="circle-dashed" style="color:var(--warn)"></i>Alt text for the lead image<span class="grow"></span><a style="color:var(--primary)" class="small">Fix</a></div>
+          <div><i data-lucide="circle-dashed" style="color:var(--warn)"></i>Summary for search &amp; social<span class="grow"></span><a style="color:var(--primary)" class="small">Fix</a></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row" style="margin-bottom:8px"><i data-lucide="text"></i><b>Body</b><span class="grow"></span><span class="small muted">same in all views</span></div>
+        <div class="area">Two quiet new boats will cut the crossing to twelve minutes, the port authority said on Monday…</div>
+        <div class="sugg"><div class="row" style="margin-bottom:4px"><i data-lucide="sparkles" style="color:var(--primary)"></i><b>AI suggests</b></div>
+          A shorter lead: “New electric ferries cut the crossing to 12 minutes.”
+          <div class="row" style="margin-top:6px"><button class="btn outline">Use</button><button class="btn">Dismiss</button></div></div>
+      </div>
+      <div class="card small muted row"><i data-lucide="lock"></i>Layout, ads and views are set by the desk design. Ask an editor to change them.</div>
+    </div>
+  </div>
+  <div class="note" data-n="1" style="top:64px;left:520px">No docks to manage: a <b>rail</b> of tasks and one inspector</div>
+  <div class="note" data-n="2" style="top:640px;left:1150px">Problems become a <b>checklist</b> with Fix links</div>
+  <div class="note" data-n="3" style="top:760px;left:880px">Inline <b>Add block</b> and a floating format bar</div>
+</div>
+<script>lucide.createIcons();</script>
+</body></html>

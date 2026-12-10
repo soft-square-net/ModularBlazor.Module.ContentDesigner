@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>D · Ribbon and activity bar</title>
+<link rel="stylesheet" href="mock.css">
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<style>
+  .rtabs { height: 34px; background: var(--surface); display: flex; align-items: flex-end; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--line); }
+  .rtab { padding: 7px 14px; font-size: 12.5px; color: var(--muted); border-radius: 7px 7px 0 0; }
+  .rtab.on { background: var(--surface-2); color: var(--primary); font-weight: 600; box-shadow: inset 0 2px 0 var(--primary); }
+  .ribbon { height: 92px; background: var(--surface-2); border-bottom: 1px solid var(--line); display: flex; padding: 6px 8px 0; }
+  .rg { display: flex; flex-direction: column; padding: 0 8px; border-inline-end: 1px solid var(--line); }
+  .rg .items { display: flex; gap: 2px; flex: 1; align-items: flex-start; }
+  .rg .cap { font-size: 10px; color: var(--muted); text-align: center; padding: 2px 0 4px; }
+  .rb { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 58px; padding: 5px 2px; border-radius: 7px; font-size: 11px; text-align: center; line-height: 1.1; }
+  .rb svg.lucide { width: 22px; height: 22px; }
+  .rb.on { background: var(--primary-soft); color: var(--primary); }
+  .rb.ad { color: var(--ad); }
+  .rsmall { display: flex; flex-direction: column; gap: 1px; }
+  .rsmall .btn { height: 22px; font-size: 11.5px; padding: 0 6px; }
+  .body { flex: 1; display: grid; grid-template-columns: 48px 270px 1fr 290px; min-height: 0; }
+  .act { background: #1f2233; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 8px; }
+  .act .btn { color: #aab0c8; width: 38px; height: 38px; justify-content: center; position: relative; }
+  .act .btn.on { color: #fff; background: #ffffff1a; }
+  .act .btn.on::before { content: ""; position: absolute; inset-inline-start: -5px; top: 8px; bottom: 8px; width: 3px; background: #ffd479; border-radius: 2px; }
+  .act svg.lucide { width: 20px; height: 20px; }
+  .side { background: var(--surface); border-inline-end: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .sideh { height: 34px; display: flex; align-items: center; padding: 0 10px; font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .05em; }
+  .center { display: flex; flex-direction: column; min-height: 0; }
+  .doc-tabs { height: 32px; background: var(--surface-2); border-bottom: 1px solid var(--line); display: flex; align-items: flex-end; padding: 0 6px; gap: 2px; }
+  .doc-tabs .ptab { border-radius: 6px 6px 0 0; }
+  .canvas { padding: 16px; }
+  .page { width: 640px; }
+  .rightp { background: var(--surface); border-inline-start: 1px solid var(--line); display: flex; flex-direction: column; }
+  .slots div { display: flex; align-items: center; gap: 8px; height: 30px; border-bottom: 1px solid var(--line); font-size: 12px; }
+  .rolepick { position: absolute; top: 4px; right: 12px; }
+</style></head>
+<body><div class="app" style="position:relative">
+  <div class="titlebar">
+    <i data-lucide="pen-tool" style="color:var(--primary)"></i><span class="post">Electric ferries join the morning route</span>
+    <span class="tag">post.news</span><span class="tag ok">saved</span>
+    <span class="grow"></span>
+    <span class="small muted">Workspace</span>
+    <div class="seg"><button class="btn">Writer</button><button class="btn">Editor</button><button class="btn on">Designer</button><button class="btn">Admin</button></div>
+    <button class="btn icon" title="Search commands (Ctrl+K)"><i data-lucide="search"></i></button>
+    <span class="avatar">AA</span>
+  </div>
+  <div class="rtabs"><span class="rtab">Home</span><span class="rtab">Insert</span><span class="rtab">Layout</span><span class="rtab">Views</span><span class="rtab on">Ads</span><span class="rtab">Review</span><span class="rtab">Publish</span></div>
+  <div class="ribbon">
+    <div class="rg"><div class="items">
+      <div class="rb ad on"><i data-lucide="megaphone"></i>Ad slot</div>
+      <div class="rb ad"><i data-lucide="rows-3"></i>In-article rule</div>
+      <div class="rb ad"><i data-lucide="pin"></i>Anchor</div>
+      <div class="rb ad"><i data-lucide="clapperboard"></i>Video ads plan</div>
+    </div><div class="cap">Insert</div></div>
+    <div class="rg"><div class="items">
+      <div class="rsmall"><button class="btn"><i data-lucide="ruler"></i>Sizes 728×90, 970×250</button><button class="btn"><i data-lucide="target"></i>Targeting: section</button><button class="btn"><i data-lucide="box-select"></i>Reserve 90 px</button></div>
+    </div><div class="cap">Slot</div></div>
+    <div class="rg"><div class="items">
+      <div class="rb"><i data-lucide="smartphone"></i>Mobile</div><div class="rb"><i data-lucide="monitor"></i>Desktop</div><div class="rb"><i data-lucide="zap"></i>AMP variant</div>
+    </div><div class="cap">Per view</div></div>
+    <div class="rg"><div class="items">
+      <div class="rb"><i data-lucide="eye"></i>Preview fills</div><div class="rb"><i data-lucide="ban"></i>Ads off for post</div><div class="rb"><i data-lucide="settings-2"></i>Ads Server</div>
+    </div><div class="cap">Ads Server</div></div>
+  </div>
+  <div class="body">
+    <div class="act">
+      <button class="btn" title="Structure"><i data-lucide="list-tree"></i></button>
+      <button class="btn" title="Blocks"><i data-lucide="shapes"></i></button>
+      <button class="btn" title="Contents"><i data-lucide="layers"></i></button>
+      <button class="btn on" title="Ad slots"><i data-lucide="megaphone"></i></button>
+      <button class="btn" title="Templates"><i data-lucide="library"></i></button>
+      <button class="btn" title="History"><i data-lucide="history"></i></button>
+      <button class="btn" title="AI"><i data-lucide="sparkles"></i></button>
+      <span class="grow"></span>
+      <button class="btn" title="Layout"><i data-lucide="layout-dashboard"></i></button>
+      <button class="btn" title="Settings"><i data-lucide="settings"></i></button>
+    </div>
+    <div class="side">
+      <div class="sideh">AD SLOTS IN THIS POST</div>
+      <div class="pane-b slots">
+        <div><i data-lucide="megaphone" style="color:var(--ad)"></i>top-banner<span class="grow"></span><span class="tag">M T D</span><span class="tag ad">AMP</span></div>
+        <div><i data-lucide="megaphone" style="color:var(--ad)"></i>in-article · every 4 ¶<span class="grow"></span><span class="tag">all</span></div>
+        <div><i data-lucide="megaphone" style="color:var(--ad)"></i>sidebar 300×600<span class="grow"></span><span class="tag">D</span></div>
+        <div><i data-lucide="pin" style="color:var(--ad)"></i>mobile-anchor<span class="grow"></span><span class="tag">M</span><span class="tag ad">amp-sticky-ad</span></div>
+        <div class="muted"><i data-lucide="info"></i>Section rule "economy" adds 2 more</div>
+        <div class="sect" style="margin-top:14px"><i data-lucide="shield-check"></i>Policy</div>
+        <div class="small muted" style="border:0;height:auto;line-height:1.5;display:block">Max 6 slots per page · labels in Arabic and English · consent: TCF CMP. Set in Ads Server, read only here.</div>
+      </div>
+    </div>
+    <div class="center">
+      <div class="doc-tabs"><span class="ptab on"><i data-lucide="monitor"></i>Desktop</span><span class="ptab"><i data-lucide="smartphone"></i>Mobile</span><span class="ptab"><i data-lucide="zap"></i>AMP</span><span class="ptab"><i data-lucide="file-code-2"></i>desktop.html</span></div>
+      <div class="canvas">
+        <div class="page">
+          <div class="selbox" style="margin-top:22px"><span class="chip"><i data-lucide="megaphone"></i>Ad · top-banner</span><div class="adslot" style="height:70px;margin:0"><i data-lucide="megaphone"></i>top-banner · 728×90 / 970×250 · lazy</div></div>
+          <h1 style="margin-top:14px">Electric ferries join the morning route</h1>
+          <div class="byline">Wafa Karim · 2 Dec 2026</div>
+          <div class="img"></div>
+          <p>Two quiet new boats will cut the crossing to twelve minutes, the port authority said on Monday.</p>
+          <div class="adslot" style="height:50px">in-article 1 · after ¶4</div>
+        </div>
+      </div>
+    </div>
+    <div class="rightp">
+      <div class="pane-h"><span class="ptab on"><i data-lucide="sliders-horizontal"></i>Ad slot</span><span class="ptab"><i data-lucide="circle-alert"></i>Problems</span></div>
+      <div class="pane-b">
+        <div class="prop"><label>Slot type</label><div class="field">top-banner<i data-lucide="chevron-down"></i></div>
+          <label>Ad unit</label><div class="field">{section}/top<i data-lucide="lock"></i></div>
+          <label>Sizes</label><div class="field">728×90, 970×250<i data-lucide="pencil"></i></div>
+          <label>Reserve</label><div class="field">90 px<i data-lucide="chevron-down"></i></div>
+          <label>Lazy</label><div class="field">Yes<i data-lucide="toggle-right"></i></div></div>
+        <div class="sect"><i data-lucide="zap"></i>AMP variant</div>
+        <div class="prop"><label>Element</label><div class="field">amp-ad (doubleclick)<i data-lucide="chevron-down"></i></div>
+          <label>Size</label><div class="field">320×100 fixed<i data-lucide="chevron-down"></i></div>
+          <label>RTC</label><div class="field">Prebid Server<i data-lucide="chevron-down"></i></div></div>
+        <div class="small muted" style="margin-top:10px">Shown in: Mobile, Tablet, Desktop, AMP</div>
+      </div>
+    </div>
+  </div>
+  <div class="status"><span class="row"><i data-lucide="user-cog"></i>Designer workspace (saved for you)</span><span class="grow"></span><span class="row"><i data-lucide="megaphone"></i>5 slots · 2 from section rules</span><span class="row"><i data-lucide="cloud"></i>Saved</span></div>
+  <div class="note" data-n="1" style="top:6px;left:700px"><b>Workspace</b> by role: each gives its own ribbon tabs and panes</div>
+  <div class="note" data-n="2" style="top:174px;left:600px"><b>Ribbon</b> tabs by task; big labelled icons</div>
+  <div class="note" data-n="3" style="top:640px;left:60px"><b>Activity bar</b> switches the side pane, like VS Code</div>
+</div>
+<script>lucide.createIcons();</script>
+</body></html>
