@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>E2 · Post template library</title>
+<link rel="stylesheet" href="mock.css">
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<style>
+  .body { flex: 1; display: grid; grid-template-columns: 380px 1fr 280px; gap: 6px; padding: 6px; min-height: 0; }
+  .scope { padding: 10px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+  .field-name { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
+  .search { height: 30px; border: 1px solid var(--line-2); border-radius: 7px; display: flex; align-items: center; gap: 6px; padding: 0 8px; color: var(--muted); background: #fff; margin-top: 8px; }
+  .filters { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 8px; }
+  .filters .tag { font-size: 11px; padding: 2px 9px; }
+  .filters .tag.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .cards { padding: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; overflow: hidden; }
+  .card { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+  .card.use { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); }
+  .prev { height: 200px; background: #f1f2f7; padding: 10px; display: flex; flex-direction: column; gap: 4px; position: relative; }
+  .sk { background: #d4d8e4; border-radius: 3px; }
+  .skimg { background: linear-gradient(160deg,#a9c9e6 0 55%, #3d7aa0 55%); border-radius: 3px; }
+  .ad { background: repeating-linear-gradient(45deg,#fff3e0 0 5px,#fde5c2 5px 10px); border: 1px dashed #e0a654; border-radius: 3px; }
+  .cardf { padding: 7px 9px; display: flex; flex-direction: column; gap: 4px; }
+  .cardf b { font-size: 12px; }
+  .badge { position: absolute; top: 6px; inset-inline-end: 6px; }
+  .fields-list div { display: flex; align-items: center; gap: 8px; height: 30px; font-size: 12px; border-bottom: 1px solid var(--line); }
+  .canvas { padding: 14px; }
+</style></head>
+<body><div class="app" style="position:relative">
+  <div class="titlebar">
+    <i data-lucide="arrow-left"></i><i data-lucide="pen-tool" style="color:var(--primary)"></i>
+    <span class="post">Electric ferries join the morning route</span><span class="tag">post.news</span>
+    <span class="grow"></span>
+    <div class="seg"><button class="btn"><i data-lucide="smartphone"></i>Mobile</button><button class="btn"><i data-lucide="tablet"></i>Tablet</button><button class="btn on"><i data-lucide="monitor"></i>Desktop</button><button class="btn"><i data-lucide="zap"></i>AMP</button></div>
+    <button class="btn outline"><i data-lucide="circle-check"></i>Check</button>
+    <button class="btn primary"><i data-lucide="save"></i>Save</button>
+  </div>
+  <div class="body">
+    <div class="pane">
+      <div class="pane-h"><span class="ptab on"><i data-lucide="library"></i>Templates</span><span class="ptab"><i data-lucide="list-tree"></i>Structure</span><span class="ptab"><i data-lucide="layers"></i>Contents</span></div>
+      <div class="scope">
+        <div class="field-name"><i data-lucide="file-text" style="color:var(--primary)"></i>The whole post<span class="tag">post.news</span><span class="grow"></span><span class="small muted">6 templates</span></div>
+        <div class="search"><i data-lucide="search"></i>Filter post templates…</div>
+        <div class="filters"><span class="tag on">All</span><span class="tag">Tenant default</span><span class="tag">Mine</span><span class="tag">With ads</span><span class="tag">Long read</span><span class="tag">Breaking</span></div>
+      </div>
+      <div class="cards">
+        <div class="card use"><div class="prev"><span class="tag p badge">In use</span>
+          <div class="sk" style="height:10px;width:80%"></div><div class="skimg" style="height:60px"></div><div class="sk" style="height:5px"></div><div class="sk" style="height:5px;width:90%"></div><div class="ad" style="height:16px"></div><div class="sk" style="height:5px"></div><div class="sk" style="height:5px;width:70%"></div></div>
+          <div class="cardf"><b>Standard news</b><span class="small muted">default · 4 views · 3 ad slots</span></div></div>
+        <div class="card"><div class="prev" style="flex-direction:row;gap:6px"><div style="flex:2;display:flex;flex-direction:column;gap:4px"><div class="sk" style="height:10px"></div><div class="skimg" style="height:70px"></div><div class="sk" style="height:5px"></div><div class="sk" style="height:5px;width:80%"></div><div class="sk" style="height:5px"></div></div><div style="flex:1;display:flex;flex-direction:column;gap:4px"><div class="sk" style="height:5px"></div><div class="sk" style="height:5px;width:70%"></div><div class="ad" style="height:80px"></div></div></div>
+          <div class="cardf"><b>News with sidebar</b><span class="small muted">tenant · Desktop own</span></div></div>
+        <div class="card"><div class="prev" style="padding:0"><div class="skimg" style="height:110px;border-radius:0"></div><div style="padding:8px;display:flex;flex-direction:column;gap:4px"><div class="sk" style="height:10px;width:70%"></div><div class="sk" style="height:5px"></div><div class="sk" style="height:5px;width:85%"></div></div></div>
+          <div class="cardf"><b>Feature, hero image</b><span class="small muted">tenant · long read</span></div></div>
+        <div class="card"><div class="prev"><div style="background:var(--err);height:14px;border-radius:3px;width:50%"></div><div class="sk" style="height:12px"></div><div class="sk" style="height:5px"></div><div class="sk" style="height:5px;width:90%"></div><div class="sk" style="height:30px;margin-top:4px"></div><div class="sk" style="height:5px;width:60%"></div></div>
+          <div class="cardf"><b>Breaking, live updates</b><span class="small muted">starter · no lead image</span></div></div>
+      </div>
+      <div style="padding:0 10px 10px;display:flex;gap:6px"><button class="btn primary"><i data-lucide="check"></i>Apply to post</button><button class="btn outline"><i data-lucide="bookmark-plus"></i>Save this post's design as template</button></div>
+    </div>
+    <div class="pane">
+      <div class="pane-h"><span class="ptab on"><i data-lucide="monitor"></i>Canvas · Desktop</span><span class="pane-tools small">nothing selected → post templates</span></div>
+      <div class="canvas"><div class="page" style="width:560px">
+        <div class="adslot" style="height:40px;margin-top:0">Ad · top-banner</div>
+        <h1>Electric ferries join the morning route</h1><div class="byline">Wafa Karim · Wednesday, December 2, 2026</div>
+        <div class="img"></div><p>Two quiet new boats will cut the crossing to twelve minutes, the port authority said on Monday.</p>
+        <div class="adslot" style="height:40px">Ad · in-article</div><p>Crews repaired the sea wall and cleared the channel before the first ferry arrived.</p></div></div>
+    </div>
+    <div class="pane">
+      <div class="pane-h"><span class="ptab on"><i data-lucide="check-square"></i>Apply "News with sidebar"</span></div>
+      <div class="pane-b">
+        <div class="small muted" style="margin-bottom:8px">Apply to</div>
+        <div class="prop" style="grid-template-columns:1fr auto"><label>Mobile</label><i data-lucide="square"></i><label>Tablet</label><i data-lucide="square"></i><label style="color:var(--text)">Desktop</label><i data-lucide="square-check" style="color:var(--primary)"></i><label>AMP</label><i data-lucide="square"></i></div>
+        <div class="sect"><i data-lucide="list"></i>Each field takes</div>
+        <div class="fields-list">
+          <div><i data-lucide="heading"></i>Headline<span class="grow"></span><span class="tag">default</span></div>
+          <div><i data-lucide="image"></i>Lead image<span class="grow"></span><span class="tag p">side-by-side</span></div>
+          <div><i data-lucide="text"></i>Body<span class="grow"></span><span class="tag">default</span></div>
+          <div><i data-lucide="link"></i>Related links<span class="grow"></span><span class="tag p">compact list</span></div>
+          <div><i data-lucide="megaphone" style="color:var(--ad)"></i>Ad · sidebar<span class="grow"></span><span class="tag ad">added</span></div>
+        </div>
+        <div class="small muted" style="margin-top:8px;line-height:1.5">Content stays the same; only the layout and each field's template change. Undo with Ctrl+Z.</div>
+      </div>
+    </div>
+  </div>
+  <div class="note" data-n="1" style="top:52px;left:395px">With <b>nothing selected</b> (or the post picked in the breadcrumb) the sidebar lists <b>post templates</b></div>
+  <div class="note" data-n="2" style="top:640px;left:395px">Skeleton previews show the page's format: regions, image, ads</div>
+  <div class="note" data-n="3" style="top:520px;left:1170px">Applying a post template sets the layout and <b>each field's template</b> at once</div>
+</div>
+<script>lucide.createIcons();</script>
+</body></html>

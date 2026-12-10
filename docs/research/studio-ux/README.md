@@ -13,6 +13,8 @@ This report covers six topics. Each has options and a recommendation:
 
 The questions for you to decide are [at the end](#decisions-for-you).
 
+Section 7 adds the sidebar template library you asked for (mockups E1 and E2).
+
 Folders:
 
 - `current/`: screenshots of the Studio as it is today, taken by earlier browser-test sessions on 2026-12-05 to 2026-12-08.

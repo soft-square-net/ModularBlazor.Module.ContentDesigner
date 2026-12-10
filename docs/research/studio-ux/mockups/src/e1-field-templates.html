@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>E1 · Field template library</title>
+<link rel="stylesheet" href="mock.css">
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<style>
+  .body { flex: 1; display: grid; grid-template-columns: 380px 1fr 280px; gap: 6px; padding: 6px; min-height: 0; }
+  .lib { display: flex; flex-direction: column; }
+  .scope { padding: 10px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+  .scope .crumb { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .scope .field-name { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
+  .search { height: 30px; border: 1px solid var(--line-2); border-radius: 7px; display: flex; align-items: center; gap: 6px; padding: 0 8px; color: var(--muted); background: #fff; margin-top: 8px; }
+  .filters { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 8px; }
+  .filters .tag { font-size: 11px; padding: 2px 9px; }
+  .filters .tag.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .cards { padding: 10px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+  .card { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+  .card.use { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); }
+  .card.hov { box-shadow: 0 6px 20px rgba(40,30,120,.18); border-color: #b9b1f4; }
+  .prev { height: 150px; background: #f1f2f7; padding: 12px; display: flex; gap: 10px; position: relative; }
+  .sk { background: #d9dce7; border-radius: 4px; }
+  .skimg { background: linear-gradient(160deg,#a9c9e6 0 55%, #3d7aa0 55%); border-radius: 4px; }
+  .cap { height: 6px; background: #c7cbd9; border-radius: 3px; margin-top: 6px; }
+  .cardf { display: flex; align-items: center; gap: 6px; padding: 8px 10px; }
+  .cardf b { font-size: 12.5px; }
+  .badge { position: absolute; top: 8px; inset-inline-end: 8px; }
+  .apply { display: flex; gap: 6px; padding: 0 10px 10px; }
+  .apply .btn { height: 26px; font-size: 12px; }
+  .canvas { padding: 14px; }
+  .page { width: 560px; }
+  .ghost { outline: 2px dashed var(--primary); outline-offset: 3px; position: relative; border-radius: 4px; }
+  .ghost .chip { position: absolute; top: -24px; inset-inline-start: -3px; background: var(--primary); color: #fff; font-size: 10px; padding: 2px 6px; border-radius: 4px 4px 0 0; display: flex; gap: 4px; align-items: center; }
+</style></head>
+<body><div class="app" style="position:relative">
+  <div class="titlebar">
+    <i data-lucide="arrow-left"></i><i data-lucide="pen-tool" style="color:var(--primary)"></i>
+    <span class="post">Electric ferries join the morning route</span><span class="tag">post.news</span><span class="tag warn"><span class="dot"></span>unsaved</span>
+    <span class="grow"></span>
+    <div class="seg"><button class="btn"><i data-lucide="smartphone"></i>Mobile</button><button class="btn"><i data-lucide="tablet"></i>Tablet</button><button class="btn on"><i data-lucide="monitor"></i>Desktop</button><button class="btn"><i data-lucide="zap"></i>AMP</button></div>
+    <button class="btn icon"><i data-lucide="undo-2"></i></button><button class="btn icon"><i data-lucide="redo-2"></i></button>
+    <button class="btn outline"><i data-lucide="circle-check"></i>Check</button>
+    <button class="btn primary"><i data-lucide="save"></i>Save</button>
+    <button class="btn outline" style="color:var(--primary)"><i data-lucide="send"></i>Publish</button>
+  </div>
+  <div class="body">
+    <div class="pane lib">
+      <div class="pane-h"><span class="ptab on"><i data-lucide="library"></i>Templates</span><span class="ptab"><i data-lucide="list-tree"></i>Structure</span><span class="ptab"><i data-lucide="layers"></i>Contents</span></div>
+      <div class="scope">
+        <div class="crumb"><i data-lucide="file-text" style="width:12px;height:12px"></i>Post<i data-lucide="chevron-right" style="width:12px;height:12px"></i>main<i data-lucide="chevron-right" style="width:12px;height:12px"></i>Lead image</div>
+        <div class="field-name"><i data-lucide="image" style="color:var(--primary)"></i>Lead image<span class="tag">field · asset</span><span class="grow"></span><span class="small muted">12 templates</span></div>
+        <div class="search"><i data-lucide="search"></i>Filter templates…</div>
+        <div class="filters">
+          <span class="tag on">All</span><span class="tag">In use</span><span class="tag">Tenant</span><span class="tag">Starter</span><span class="tag">Mine</span>
+          <span class="tag"><i data-lucide="monitor" style="width:12px"></i>Fits Desktop</span><span class="tag"><i data-lucide="zap" style="width:12px"></i>AMP-ready</span>
+        </div>
+      </div>
+      <div class="cards">
+        <div class="card use">
+          <div class="prev"><span class="tag p badge"><i data-lucide="check"></i>In use · Desktop</span>
+            <div style="flex:1"><div class="skimg" style="height:96px"></div><div class="cap" style="width:70%"></div><div class="cap" style="width:40%"></div></div></div>
+          <div class="cardf"><b>Full width, caption below</b><span class="grow"></span><span class="tag">default</span><span class="tag ok">AMP</span></div>
+        </div>
+        <div class="card hov">
+          <div class="prev"><span class="tag badge"><i data-lucide="eye"></i>Previewing on canvas</span>
+            <div class="skimg" style="width:58%;height:126px"></div><div style="flex:1;padding-top:6px"><div class="cap"></div><div class="cap" style="width:80%"></div><div class="cap" style="width:60%"></div><div class="sk" style="height:18px;width:60%;margin-top:14px"></div></div></div>
+          <div class="cardf"><b>Side by side, credit box</b><span class="grow"></span><span class="tag">tenant</span><span class="tag"><i data-lucide="monitor" style="width:11px"></i>Desktop</span></div>
+          <div class="apply"><button class="btn primary"><i data-lucide="check"></i>Apply to this field</button><button class="btn outline">All views</button><button class="btn icon" title="More"><i data-lucide="ellipsis"></i></button></div>
+        </div>
+        <div class="card">
+          <div class="prev" style="padding:0"><div class="skimg" style="flex:1;height:150px;border-radius:0;position:relative"><div style="position:absolute;inset-inline-start:12px;bottom:12px;right:40%"><div class="cap" style="background:#fff;height:9px"></div><div class="cap" style="background:#ffffffaa;width:60%"></div></div></div></div>
+          <div class="cardf"><b>Hero with title over image</b><span class="grow"></span><span class="tag">starter</span><span class="tag ok">AMP</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="pane">
+      <div class="pane-h"><span class="ptab on"><i data-lucide="monitor"></i>Canvas · Desktop</span><span class="pane-tools small">template preview: <b style="color:var(--primary)">&nbsp;Side by side, credit box</b></span></div>
+      <div class="canvas">
+        <div class="page">
+          <h1>Electric ferries join the morning route</h1>
+          <div class="byline">Wafa Karim · Wednesday, December 2, 2026</div>
+          <div class="ghost" style="margin-top:26px"><span class="chip"><i data-lucide="eye"></i>Preview · not applied</span>
+            <div style="display:flex;gap:14px"><div class="img" style="width:60%;height:190px;margin:0"></div>
+              <div style="flex:1"><p style="font-size:12px">New electric ferries at the harbour at dawn.</p><div style="border:1px solid var(--line-2);border-radius:5px;padding:6px 8px;font-size:11px;color:var(--muted)"><i data-lucide="camera" style="width:12px;height:12px;vertical-align:-2px"></i> Port authority / Sami Adel</div></div></div></div>
+          <p style="margin-top:14px">Two quiet new boats will cut the crossing to twelve minutes, the port authority said on Monday.</p>
+          <p>Crews repaired the sea wall and cleared the channel before the first ferry arrived.</p>
+        </div>
+      </div>
+    </div>
+    <div class="pane">
+      <div class="pane-h"><span class="ptab on"><i data-lucide="sliders-horizontal"></i>Properties</span><span class="ptab"><i data-lucide="sparkles"></i>AI</span></div>
+      <div class="pane-b">
+        <div class="row" style="margin-bottom:8px"><i data-lucide="image"></i><b>Lead image</b></div>
+        <div class="prop"><label>Template</label><div class="field">Full width, caption…<i data-lucide="library"></i></div>
+          <label>Asset</label><div class="field">ferry-dawn.jpg<i data-lucide="folder-open"></i></div>
+          <label>Alt text</label><div class="field">A ferry at sunrise<i data-lucide="sparkles"></i></div>
+          <label>Caption</label><div class="field">New electric ferries…<i data-lucide="pencil"></i></div></div>
+        <div class="sect"><i data-lucide="library"></i>Template</div>
+        <div class="small muted" style="line-height:1.5">A template is one of the field's <b>displays</b> (DynamicFields). Applying it sets the display this placement uses, in this view or in every view.</div>
+        <button class="btn outline" style="margin-top:8px"><i data-lucide="bookmark-plus"></i>Save current look as template…</button>
+      </div>
+    </div>
+  </div>
+  <div class="note" data-n="1" style="top:70px;left:395px">Select a field on the canvas: the sidebar shows <b>only that field's templates</b></div>
+  <div class="note" data-n="2" style="top:330px;left:395px"><b>Big previews</b>: the field's real value rendered through each template, or a skeleton when it has none</div>
+  <div class="note" data-n="3" style="top:600px;left:395px">Hover previews on the canvas; <b>Apply</b> to this view or all views</div>
+</div>
+<script>lucide.createIcons();</script>
+</body></html>
