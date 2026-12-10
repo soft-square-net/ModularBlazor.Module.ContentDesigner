@@ -404,6 +404,72 @@ Pane tab icons: Structure `list-tree`, Blocks `shapes`, Contents `layers`, Prope
 
 ---
 
+## 7. A template library in the sidebar (your direction, 2026-12-11)
+
+**The idea:** a Templates pane in the sidebar. When you select a field of the post, the pane shows **only that field's templates**. Each template is a card with a big image or skeleton that shows its format. You filter the cards, and apply one to the field. With nothing selected, the same pane shows templates for the **whole post**.
+
+| E1: a field is selected | E2: nothing selected, so post templates |
+|---|---|
+| ![E1](mockups/e1-field-templates.png) | ![E2](mockups/e2-post-templates.png) |
+
+### What a "template" already is in the code
+
+| Scope | Existing concept | Where |
+|---|---|---|
+| **Field** | A DynamicFields **display** of the field, picked by key (`default`, `teaser`, `full-…`). A placement names the display it uses, and the canvas draws it with `<FieldDisplay>`. Displays replaced the old block templates (SEO wave 6b), and the migration moves any that are left. | `Studio/BlockDisplays.cs` (`BlockDisplayChoice`), `Studio/DisplayPromotion.cs`, DynamicFields displays |
+| **Post** | `DocumentTemplate`: a saved design for a post kind (regions, placements, and each placement's display). It is applied from the Explorer pane's "Templates" section. | `Core/TemplateAggregate/DocumentTemplate.cs`, permission `contentdesigner.templates` |
+| **Preview** | `StudioThumbs` renders a block alone through the page renderer and scales it down. It is a live render, never a stored picture. | `Studio/StudioThumbs.cs` |
+
+So the library needs **no new storage model**. It is a new way to browse and apply things that already exist.
+
+### Behaviour
+
+1. **Scope follows the selection.**
+   - Select a field on the canvas, in Structure or in Contents, and the pane shows the displays of that field's key.
+   - A breadcrumb (Post › main › Lead image) lets you move up a level. "Post" switches to post templates.
+   - Selecting a region could later list region templates. That is out of scope for now.
+2. **Cards with big previews.** Each card shows the field's **real value** rendered through that display, using `StudioThumbs` and `RenderMapping.Preview`.
+   - When the field has no value yet, the card shows a **skeleton** that DynamicFields generates from the display tree: grey bars for text, a box for an image.
+   - Admins may attach a curated preview image to a display (a new optional `preview` asset on the display) for the tenant's showcase templates.
+   - Post template cards are skeletons of the whole page, with ad slots striped.
+3. **Filters.** You can filter by:
+   - a text search;
+   - In use;
+   - who made it: Tenant, Starter or Mine;
+   - "Fits *view*" (the display has a tree for that view);
+   - "AMP-ready" (the display has an AMP tree or an AMP renderer);
+   - for post templates, tags such as long read, breaking or with ads. Tags are a new small `tags[]` on `DocumentTemplate`.
+
+   The filter state is remembered per user in `IUserPreferences`.
+4. **Preview, then apply.**
+   - Hovering or focusing a card draws it on the canvas as a dashed "Preview · not applied" ghost.
+   - **Apply to this field** sets `placement.Display` in the current view. **All views** sets it in every view (with V3, in the views Linked to it).
+   - For the post, **Apply to post** opens a short confirmation listing which views it applies to and the template each field will get, then applies everything as **one undo step**. Content never changes.
+5. **Save.**
+   - "Save current look as template…" promotes the placement's overrides into a display draft. This reuses `DisplayPromotion`, whose drafts are already reviewed in DynamicFields.
+   - "Save this post's design as template" creates a `DocumentTemplate`. It needs `contentdesigner.templates`.
+6. **Permissions.**
+   - Writers see the pane, read only, if their workspace shows it.
+   - Applying a field template needs `contentdesigner.arrange`.
+   - Saving templates needs `contentdesigner.templates`.
+   - Editing displays stays in DynamicFields.
+
+### Options
+
+| | **T1: one context-aware Templates pane** (E1 + E2) | T2: a template picker inside Properties | T3: a separate Template Gallery page |
+|---|---|---|---|
+| Fits your direction | Yes: a sidebar, scoped to the selected field | Partly: a small dropdown with no big previews | No: you leave the Studio |
+| Big previews | Yes | No | Yes |
+| Cost | M: the pane, a skeleton generator in DynamicFields, a ghost preview on the canvas | S | M |
+
+**Recommendation: T1.**
+
+- Properties keeps a one-line "Template: … (library icon)" row that opens the pane.
+- The current Explorer "Templates" section and the floating "Add existing content" library stay as they are. Their job is adding contents, not changing a format.
+- This pane replaces the Blocks/Toolbox tab as the **first tab of the left sidebar** in the Designer and Editor workspaces (§4).
+
+---
+
 ## Follow-ups found during the research (not done here)
 
 1. **Bug:** node overrides are not in server-rendered or published HTML, because `RenderPlacement` has no `Nodes` field (§1.10).
@@ -434,3 +500,11 @@ The recommended option is listed first each time.
    - Hide panes by permission only, with no workspaces.
    - Keep one layout for everyone.
 5. **Icons:** move the Content Designer to MudTail's `getIconSvg` with Lucide names and remove `StudioIcons.cs`? **Yes** (recommended) / keep the local copy.
+6. **Template library (§7)?**
+   - **T1**: one Templates pane in the sidebar that follows the selection (field → that field's displays; nothing selected → post templates), with big live or skeleton previews, filters, a ghost preview, and Apply to this view or all views. *Recommended.*
+   - T2: a picker inside Properties.
+   - T3: a separate gallery page.
+7. **Template previews?**
+   - **A live render of the field's own value, with a generated skeleton when it is empty**, plus an optional curated image per display. *Recommended.*
+   - Curated images only.
+   - Skeletons only.
