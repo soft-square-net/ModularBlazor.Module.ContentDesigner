@@ -88,6 +88,8 @@ public class AdSlotIntegrationTests
         var (_, handle) = await Open();
         handle.HoldsPermission("ads.place").ShouldBeTrue();
         handle.HoldsPermission("other.thing").ShouldBeFalse();
+        // The pane offers "make this view independent" only to who may fork (the studio's own right, not a block permission).
+        handle.HoldsPermission("contentdesigner.views").ShouldBeTrue();
         handle.SelectedRegion.ShouldBeNull();
 
         handle.Select("block:ad-slot-1");
