@@ -16,7 +16,7 @@ public sealed class ForkView : IEndpoint
 
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
         app.MapPost("/posts/{postId:int}/design/views/{view}/fork", HandleAsync)
-            .RequirePermission(ContentDesignerPermissions.Arrange)
+            .RequirePermission(ContentDesignerPermissions.Views, ContentDesignerPermissions.Arrange)
             .WithName("ContentDesigner_ForkView")
             .WithSummary("Give a view (mobile, tablet, desktop, amp) its own copy of what 'from' shows (default: the view it is linked to); it remembers that base and its version. 409 if it has its own design and no 'from' is named.");
 
@@ -35,7 +35,7 @@ public sealed class LinkView : IEndpoint
 
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
         app.MapPost("/posts/{postId:int}/design/views/{view}/link", HandleAsync)
-            .RequirePermission(ContentDesignerPermissions.Arrange)
+            .RequirePermission(ContentDesignerPermissions.Views, ContentDesignerPermissions.Arrange)
             .WithName("ContentDesigner_LinkView")
             .WithSummary("A view drops its own copy and follows 'base' live; the views linked to it follow along. 409 if 'base' follows the view (a loop).");
 
@@ -69,7 +69,7 @@ public sealed class ResyncView : IEndpoint
 
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
         app.MapPost("/posts/{postId:int}/design/views/{view}/resync", HandleAsync)
-            .RequirePermission(ContentDesignerPermissions.Arrange)
+            .RequirePermission(ContentDesignerPermissions.Views, ContentDesignerPermissions.Arrange)
             .WithName("ContentDesigner_ResyncView")
             .WithSummary("Re-sync an own view with its base: apply the base's changes named (null: all without a conflict) and take the base's version now, so the others are declined.");
 

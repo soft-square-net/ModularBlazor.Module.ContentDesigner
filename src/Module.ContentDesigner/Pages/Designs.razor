@@ -1,6 +1,7 @@
 @page "/contentdesigner"
 @inherits ContentDesignerPageBase
 @inject IModuleDialogs Dialogs
+@inject IServiceProvider Services
 
 @*
   The tenant's post designs a page at a time (GET /api/contentdesigner/designs), optionally of one kind (the picker
@@ -219,12 +220,24 @@
     }
   }
 
-  private void OpenRow(string postId) => Nav.NavigateTo($"contentdesigner/studio/{postId}");
-
-  private void OpenPost()
+  /// <summary>
+  /// A post opens in the studio the user's toggle selects: the classic one, or the new one when the tenant's setting offers it
+  /// and the user chose it (or has not chosen and the setting makes it their default). Any trouble asking opens the classic one.
+  /// </summary>
+  private async Task OpenStudioAsync(int postId)
   {
-    if (_postId is > 0 and var id) Nav.NavigateTo($"contentdesigner/studio/{id}");
+    var chooser = new StudioChooser(() => Api, Services.GetService(typeof(soft.square.net.ModularBlazor.Abstractions.Preferences.IUserPreferences)) as soft.square.net.ModularBlazor.Abstractions.Preferences.IUserPreferences);
+    Nav.NavigateTo(await chooser.RouteAsync(postId));
   }
+
+  private Task OpenRow(string postId)
+  {
+    if (int.TryParse(postId, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id)) return OpenStudioAsync(id);
+    Nav.NavigateTo($"contentdesigner/studio/{postId}");
+    return Task.CompletedTask;
+  }
+
+  private Task OpenPost() => _postId is > 0 and var id ? OpenStudioAsync(id) : Task.CompletedTask;
 
   private async Task FilterAsync()
   {

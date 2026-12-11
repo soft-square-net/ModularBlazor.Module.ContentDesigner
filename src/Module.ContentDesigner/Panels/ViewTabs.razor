@@ -52,7 +52,7 @@
 
   @if (_menu is { } menuView && Session?.Views is not null)
   {
-    var off = Session.Locked || Session.Busy;
+    var off = Session.Locked || Session.Busy || !Session.CanViews;
     var linked = Session.IsLinked(menuView);
     <div class="cd-views__menu" role="menu" tabindex="-1" data-anchor="@menuView" aria-label="@L["{0} view commands", Views.Label(menuView)]" @ref="_menuRef" @onkeydown="Key">
       @if (_confirm is { } confirm)

@@ -25,6 +25,15 @@ public static class PostRightsReasons
 public sealed record PostRightsDto(int PostId, bool CanArrange, bool CanPublish, string? Reason, Guid? UnitId, PublishGateDto? Publishing = null)
 {
     /// <summary>
+    /// The new studio permissions on this post (<c>contentdesigner.structure</c>, <c>views</c>, <c>source</c>,
+    /// <c>layouts.manage</c>); null when the server did not say (an older one): the studio then leaves the command on.
+    /// </summary>
+    public bool? CanStructure { get; init; }
+    public bool? CanViews { get; init; }
+    public bool? CanSource { get; init; }
+    public bool? CanManageLayouts { get; init; }
+
+    /// <summary>
     /// Content id → what the caller may do to that content's rich text now: <c>none</c>, <c>basic</c> or <c>full</c>, as
     /// Content says (it checks every save). A content Content did not say it for is left out.
     /// </summary>
@@ -65,14 +74,44 @@ public sealed class DesignRights(IAccessScopes access, IContentApi content, IOpt
         var arrange = await access.HasPermissionAsync(ContentDesignerPermissions.Arrange, scopes, ct);
         var publish = await access.HasPermissionAsync(ContentDesignerPermissions.Publish, scopes, ct);
         if (post is { UnitId: null } && (arrange || publish) && !await IsUnitlessEditorAsync(scopes, ct))
-            return new PostRightsDto(postId, false, false, PostRightsReasons.NoUnit, null);
+            return new PostRightsDto(postId, false, false, PostRightsReasons.NoUnit, null)
+            {
+                CanStructure = false, CanViews = false, CanSource = await HoldsAsync(ContentDesignerPermissions.Source, scopes, ct),
+                CanManageLayouts = await HoldsAsync(ContentDesignerPermissions.LayoutsManage, [], ct)
+            };
         var reason = arrange ? null : post is null ? PostRightsReasons.PostHidden : PostRightsReasons.NoRight;
         return new PostRightsDto(postId, arrange, publish, reason, post?.UnitId)
         {
+            // Structure and views are changes to the design, so they also need the right to arrange this post.
+            CanStructure = arrange && await HoldsAsync(ContentDesignerPermissions.Structure, scopes, ct),
+            CanViews = arrange && await HoldsAsync(ContentDesignerPermissions.Views, scopes, ct),
+            CanSource = await HoldsAsync(ContentDesignerPermissions.Source, scopes, ct),
+            CanManageLayouts = await HoldsAsync(ContentDesignerPermissions.LayoutsManage, [], ct),
             RichText = (post?.Contents ?? []).Where(c => c.RichText is not null)
                 .GroupBy(c => c.ContentId, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().RichText!, StringComparer.Ordinal)
         };
     }
+
+    /// <summary>
+    /// Whether the caller holds one of the new studio permissions for these scopes: the permission itself, or (while
+    /// <see cref="StudioOptions.ImplyNewPermissions"/> is on) the one that <see cref="ContentDesignerPermissions.ImpliedBy"/>
+    /// names. No scopes: held in some scope.
+    /// </summary>
+    public async Task<bool> HoldsAsync(string permission, IReadOnlyCollection<string> scopes, CancellationToken ct = default)
+    {
+        if (await HasAsync(permission, scopes, ct)) return true;
+        return options.Value.Studio.ImplyNewPermissions && ContentDesignerPermissions.ImpliedBy(permission) is { } implied
+            && await HasAsync(implied, scopes, ct);
+    }
+
+    private Task<bool> HasAsync(string permission, IReadOnlyCollection<string> scopes, CancellationToken ct) =>
+        scopes.Count == 0 ? access.HasPermissionAsync(permission, ct) : access.HasPermissionAsync(permission, scopes, ct);
+
+    /// <summary>Success when the caller holds a new studio permission (somewhere, or on the post's scopes when it is given); else 403.</summary>
+    public async Task<Result> RequireHeldAsync(string permission, ContentPost? post, CancellationToken ct) =>
+        await HoldsAsync(permission, post is null ? [] : ScopesOf(post), ct)
+            ? Result.Success()
+            : Result.Forbidden(Texts.T("You need the right «{0}» ({1}) to do this.", ContentDesignerPermissions.DisplayName(permission), permission));
 
     /// <summary>Success when the caller holds <paramref name="permission"/> (arrange or publish) on the post now; else 403.</summary>
     public async Task<Result> RequireAsync(string permission, int postId, ContentPost? post, CancellationToken ct)

@@ -1495,6 +1495,56 @@
         }
       }
     },
+    "/api/contentdesigner/studio-settings": {
+      "get": {
+        "tags": [
+          "Designs"
+        ],
+        "summary": "The tenant's new studio setting: off (the classic studio only), on (the new studio for everyone who has not chosen the classic one) or new-users (the default for users who have not used the classic studio yet).",
+        "operationId": "ContentDesigner_GetStudioSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioSettingsDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Designs"
+        ],
+        "summary": "Set the tenant's new studio setting: off, on or new-users. Needs contentdesigner.layouts.manage.",
+        "operationId": "ContentDesigner_SetStudioSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioSettingsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/contentdesigner/designs/migrate-page-colors": {
       "post": {
         "tags": [
@@ -4755,6 +4805,30 @@
               }
             ]
           },
+          "canStructure": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "canViews": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "canSource": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "canManageLayouts": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
           "richText": {
             "type": "object",
             "additionalProperties": {
@@ -5504,6 +5578,28 @@
           },
           "views": {
             "$ref": "#/components/schemas/DesignViews"
+          }
+        }
+      },
+      "SettingsRequest": {
+        "required": [
+          "newStudio"
+        ],
+        "type": "object",
+        "properties": {
+          "newStudio": {
+            "type": "string"
+          }
+        }
+      },
+      "StudioSettingsDto": {
+        "required": [
+          "newStudio"
+        ],
+        "type": "object",
+        "properties": {
+          "newStudio": {
+            "type": "string"
           }
         }
       },

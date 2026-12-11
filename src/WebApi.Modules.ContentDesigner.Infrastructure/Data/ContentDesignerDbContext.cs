@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate;
+using soft.square.net.WebApi.Modules.ContentDesigner.Core.SettingsAggregate;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.TemplateAggregate;
 
 namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data;
@@ -26,6 +27,7 @@ public sealed class ContentDesignerDbContext(DbContextOptions<ContentDesignerDbC
     public DbSet<PostDesignRevision> PostDesignRevisions => Set<PostDesignRevision>();
     public DbSet<DocumentTemplate> DocumentTemplates => Set<DocumentTemplate>();
     public DbSet<BlockTemplate> BlockTemplates => Set<BlockTemplate>();
+    public DbSet<StudioSettings> StudioSettings => Set<StudioSettings>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

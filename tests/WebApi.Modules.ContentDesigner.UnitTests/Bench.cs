@@ -65,6 +65,7 @@ public static class Bench
     public static IAccessScopes AllowEverything(IAccessScopes access)
     {
         access.HasPermissionAsync(default!, default!, default).ReturnsForAnyArgs(Task.FromResult(true));
+        access.HasPermissionAsync(default!, default).ReturnsForAnyArgs(Task.FromResult(true));
         return access;
     }
 
@@ -75,6 +76,8 @@ public static class Bench
         access.UserId.Returns("editor-1");
         access.HasPermissionAsync(default!, default!, default).ReturnsForAnyArgs(call => Task.FromResult(grants.Any(g =>
             g.Permission == call.ArgAt<string>(0) && ((IEnumerable<string>)call.Args()[1]).Contains(g.Scope, StringComparer.OrdinalIgnoreCase))));
+        // Held in some scope (the tenant-wide check of the new studio permissions).
+        access.HasPermissionAsync(default!, default).ReturnsForAnyArgs(call => Task.FromResult(grants.Any(g => g.Permission == call.ArgAt<string>(0))));
         return access;
     }
 

@@ -41,3 +41,31 @@ public sealed class Rights : IEndpoint
     private static async Task<Results<Ok<PostRightsDto>, ProblemHttpResult>> HandleAsync(int postId, ISender sender, CancellationToken ct) =>
         (await sender.Send(new GetPostRightsQuery(postId), ct)).ToOkResult();
 }
+
+/// <summary>GET /studio-settings: the tenant's «الاستوديو الجديد» setting (off, on, new-users).</summary>
+public sealed class GetStudioSettings : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
+        app.MapGet("/studio-settings", HandleAsync)
+            .RequirePermission(ContentDesignerPermissions.Read)
+            .WithName("ContentDesigner_GetStudioSettings")
+            .WithSummary("The tenant's new studio setting: off (the classic studio only), on (the new studio for everyone who has not chosen the classic one) or new-users (the default for users who have not used the classic studio yet).");
+
+    private static async Task<Results<Ok<StudioSettingsDto>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct) =>
+        (await sender.Send(new GetStudioSettingsQuery(), ct)).ToOkResult();
+}
+
+/// <summary>PUT /studio-settings: change the setting (needs contentdesigner.layouts.manage).</summary>
+public sealed class SetStudioSettings : IEndpoint
+{
+    public sealed record SettingsRequest(string NewStudio);
+
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
+        app.MapPut("/studio-settings", HandleAsync)
+            .RequirePermission(ContentDesignerPermissions.LayoutsManage, PlatformPermissions.GrantsManage)
+            .WithName("ContentDesigner_SetStudioSettings")
+            .WithSummary("Set the tenant's new studio setting: off, on or new-users. Needs contentdesigner.layouts.manage.");
+
+    private static async Task<Results<Ok<StudioSettingsDto>, ProblemHttpResult>> HandleAsync(SettingsRequest request, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new SetStudioSettingsCommand(request.NewStudio), ct)).ToOkResult();
+}

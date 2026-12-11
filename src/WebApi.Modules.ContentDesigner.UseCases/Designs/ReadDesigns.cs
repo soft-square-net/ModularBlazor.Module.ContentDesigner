@@ -95,12 +95,14 @@ public sealed class CheckNodeHandler(IFieldsApi fields) : IQueryHandler<CheckNod
 /// </summary>
 public sealed record PreviewDesignQuery(int PostId, bool Amp = false, string? Culture = null, DesignViews? Views = null) : IQuery<Result<PreviewDto>>;
 
-public sealed class PreviewDesignHandler(IReadRepository<PostDesign> designs, IContentApi content, DesignWorkbench workbench)
+public sealed class PreviewDesignHandler(IReadRepository<PostDesign> designs, IContentApi content, DesignWorkbench workbench, DesignRights rights)
     : IQueryHandler<PreviewDesignQuery, Result<PreviewDto>>
 {
     public async ValueTask<Result<PreviewDto>> Handle(PreviewDesignQuery query, CancellationToken ct) =>
         await DesignResults.Calling<PreviewDto>(async () =>
         {
+            // The Outputs pane shows the generated HTML: it needs contentdesigner.source (read implies it until the tenant tightens).
+            if (await rights.RequireHeldAsync(ContentDesignerPermissions.Source, null, ct) is { IsSuccess: false } refused) return refused.As<PreviewDto>();
             if (query.Views is not null && DesignResults.CheckViews(query.Views) is { IsSuccess: false } partial)
                 return partial.As<PreviewDto>();
             DesignViews views;

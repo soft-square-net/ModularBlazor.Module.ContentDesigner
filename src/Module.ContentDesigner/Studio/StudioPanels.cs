@@ -10,7 +10,7 @@ using soft.square.net.Module.ContentDesigner.Studio;
 [assembly: DockPanel("designer", "Designer", typeof(DesignerPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },
     Document = true, Icon = "layout-template", Order = 10)]
 [assembly: DockPanel("output", "Output", typeof(OutputPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },
-    Document = true, Icon = "file-code-2", Order = 20)]
+    Document = true, Icon = "file-code-2", Order = 20, Permissions = new[] { "contentdesigner.source", "contentdesigner.read" })]
 // The Templates pane «القوالب» (template library L3): on the dock's start side, first in its group. The dock mirrors in
 // right-to-left, so "left" is the start: the pane sits on the right in Arabic. A saved layout without it gets it added
 // (DockLayouts.AddMissing), without a new layout key.
@@ -25,15 +25,20 @@ using soft.square.net.Module.ContentDesigner.Studio;
 [assembly: DockPanel("workflow", "Workflow", typeof(WorkflowPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },
     Area = "right", Icon = "workflow", Order = 20)]
 [assembly: DockPanel("formats", "Formats", typeof(FormatsPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },
-    Area = "right", Icon = "paintbrush", Order = 25)]
+    Area = "right", Icon = "paintbrush", Order = 25, Permissions = new[] { "contentdesigner.source", "contentdesigner.read" })]
 [assembly: DockPanel("history", "History", typeof(HistoryPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },
     Area = "right", Icon = "history", Order = 28)]
 [assembly: DockPanel("jsonld", "JSON-LD", typeof(JsonLdPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },
-    Area = "right", Icon = "braces", Order = 30)]
+    Area = "right", Icon = "braces", Order = 30, Permissions = new[] { "contentdesigner.source", "contentdesigner.read" })]
 [assembly: DockPanel("problems", "Problems", typeof(ProblemsPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },
     Area = "bottom", Icon = "circle-alert", Order = 10)]
 [assembly: DockPanel("activity", "Activity", typeof(ActivityPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },
     Area = "bottom", Icon = "activity", Order = 20)]
+
+// The Output, Formats and JSON-LD panes need contentdesigner.source (new studio layout plan, S1). The shell only knows the
+// permission by name, not what implies it (contentdesigner.read does while ContentDesigner:Studio:ImplyNewPermissions is
+// on), so each lists "read" too and stays on offer to every reader; the pane itself says "no right" when the post's rights
+// do not give source (StudioSession.CanSource), and the server refuses the calls.
 
 // Inside the Designer panel.
 [assembly: DockPanel("canvas", "Canvas", typeof(CanvasPanel), ForStudio = StudioKeys.Designer, ForContext = new[] { StudioKeys.Post },
