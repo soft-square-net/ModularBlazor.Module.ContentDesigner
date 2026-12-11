@@ -1,5 +1,7 @@
 @inherits StudioPanelBase
 @inject IModuleDialogs Dialogs
+@inject IServiceProvider Services
+@using soft.square.net.ModularBlazor.Abstractions.Shell
 @*
   The selection in the current view, as a property grid in the manner of Visual Studio's Properties window (PropertyGrid):
   a content's values first (Content), then Layout (region: a change applies to this view and the views Linked to it;
@@ -34,6 +36,11 @@
         @if (DesignEditor.IsContent(id))
         {
           <ValueEditorHost Session="Session" ContentId="@id[8..]" />
+        }
+
+        @if (placement?.Block is { } blockOfModule && BlockContributions.For(Services.GetService(typeof(IStudioBlocks)) as IStudioBlocks, blockOfModule.Template) is not null)
+        {
+          <BlockEditorHost Session="Session" PartId="@id" Block="blockOfModule" />
         }
 
         <PropCategory Id="layout" Title="@L["Layout"]" Note="@Views.Label(view)">

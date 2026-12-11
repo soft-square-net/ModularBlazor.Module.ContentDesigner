@@ -1132,5 +1132,7 @@
   "The data of a block is a JSON object.": "بيانات الكتلة كائن JSON.",
   "Blocks from modules": "كتل من الوحدات",
   "This view follows the {0} view. Copy it first to add a block here.": "هذا العرض يتبع عرض {0}. انسخه أولًا لإضافة كتلة هنا.",
-  "This block cannot be added from the toolbox.": "لا يمكن إضافة هذه الكتلة من صندوق الأدوات."
+  "This block cannot be added from the toolbox.": "لا يمكن إضافة هذه الكتلة من صندوق الأدوات.",
+  "This editor failed: {0}": "تعذّر هذا المحرّر: {0}",
+  "This view follows the {0} view: change the block there, or copy the view first.": "هذا العرض يتبع عرض {0}: غيّر الكتلة هناك، أو انسخ العرض أولًا."
 }

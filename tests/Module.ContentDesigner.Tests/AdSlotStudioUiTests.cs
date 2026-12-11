@@ -1,0 +1,162 @@
+using System.Globalization;
+using System.Text.Json;
+using Bunit;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Rendering;
+using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
+using soft.square.net.Module.ContentDesigner.Panels;
+using soft.square.net.ModularBlazor.Abstractions;
+using soft.square.net.ModularBlazor.Abstractions.MudTail;
+using soft.square.net.ModularBlazor.Abstractions.Shell;
+using soft.square.net.Share.All;
+
+namespace soft.square.net.Module.ContentDesigner.Tests;
+
+/// <summary>A2-4, the Studio's UI for a module's block: the toolbox entry and the Properties editor, with and without ads.place.</summary>
+public sealed class AdSlotStudioUiTests : BunitContext
+{
+    private readonly CultureInfo _culture = CultureInfo.CurrentUICulture;
+
+    /// <summary>Stands in for the Ads module's editor: shows its parameters and answers a change with a new kind.</summary>
+    public sealed class StubEditor : ComponentBase
+    {
+        [Parameter] public JsonElement? Data { get; set; }
+        [Parameter] public bool ReadOnly { get; set; }
+        [Parameter] public string? View { get; set; }
+        [Parameter] public EventCallback<JsonElement> DataChanged { get; set; }
+
+        protected override void BuildRenderTree(RenderTreeBuilder b)
+        {
+            b.OpenElement(0, "div");
+            b.AddAttribute(1, "class", "stub-editor");
+            b.AddAttribute(2, "data-readonly", ReadOnly ? "true" : "false");
+            b.AddAttribute(3, "data-view", View);
+            b.AddContent(4, Data?.GetProperty("slot").GetString());
+            b.OpenElement(5, "button");
+            b.AddAttribute(6, "type", "button");
+            b.AddAttribute(7, "onclick", EventCallback.Factory.Create(this, () => DataChanged.InvokeAsync(
+                JsonSerializer.SerializeToElement(new { slot = "rail", kind = "rail" }))));
+            b.AddContent(8, "change");
+            b.CloseElement();
+            b.CloseElement();
+        }
+    }
+
+    private static readonly ShellContribution Ad = new("Ads:ad-slot", ShellContributionKinds.StudioBlock, "Ad slot", "Ads.Editor", Icon: "megaphone")
+    {
+        ForStudio = StudioKeys.Studio,
+        Titles = new Dictionary<string, string> { ["ar"] = "مساحة إعلان" }
+    };
+
+    public AdSlotStudioUiTests()
+    {
+        CultureInfo.CurrentUICulture = new CultureInfo("ar");
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        Services.AddSingleton(Substitute.For<IModuleDialogs>());
+        Services.AddSingleton(Substitute.For<IPageContext>());
+        var http = Substitute.For<IHttpClientFactory>();
+        http.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(new System.Net.Http.HttpClientHandler()) { BaseAddress = new Uri("http://localhost/") });
+        Services.AddSingleton(http);
+        Services.AddSingleton(sp => new MudTailRuntime(sp.GetRequiredService<Microsoft.JSInterop.IJSRuntime>()));
+        var blocks = Substitute.For<IStudioBlocks>();
+        blocks.BlocksFor(StudioKeys.Studio).Returns([Ad]);
+        Services.AddSingleton(blocks);
+        var shell = Substitute.For<IShellContributions>();
+        shell.ResolveAsync(Ad, Arg.Any<CancellationToken>()).Returns(Task.FromResult<Type?>(typeof(StubEditor)));
+        Services.AddSingleton(shell);
+    }
+
+    protected override ValueTask DisposeAsyncCore()
+    {
+        CultureInfo.CurrentUICulture = _culture;
+        return base.DisposeAsyncCore();
+    }
+
+    private static ContributionContext Open() => new("contentdesigner.pane", StudioKeys.Post, "7");
+
+    private static async Task<StudioSession> SessionAsync(string rights, string select)
+    {
+        var (session, _) = await AdSlotIntegrationTests.Open(rights);
+        // The toolbox shows its palette only with a workspace; the panel under test needs none of its values.
+        typeof(StudioSession).GetProperty(nameof(StudioSession.Workspace))!.SetValue(session, new soft.square.net.WebApi.Modules.ContentDesigner.Client.WorkspaceDto());
+        session.Select(select);
+        return session;
+    }
+
+    [Fact]
+    public async Task The_toolbox_lists_the_module_block_and_a_click_adds_it_in_one_undo_step()
+    {
+        var session = await SessionAsync(AdSlotIntegrationTests.Holds, "region:main");
+        StudioSessions.Add(session);
+        try
+        {
+            var cut = Render<ToolboxPanel>(p => p.Add(t => t.Context, Open()));
+            var entry = cut.WaitForElement("[data-block-entry='ad-slot']");
+            entry.TextContent.ShouldContain("مساحة إعلان");
+            entry.ClassList.ShouldNotContain("is-disabled");
+
+            var before = session.Current!.AllPlacements.Count(p => p.Block?.Template == "ad-slot");
+            entry.Click();
+            session.Current!.AllPlacements.Count(p => p.Block?.Template == "ad-slot").ShouldBe(before + 1);
+            session.Undo();
+            session.Current!.AllPlacements.Count(p => p.Block?.Template == "ad-slot").ShouldBe(before);
+        }
+        finally { StudioSessions.Remove(session); }
+    }
+
+    [Fact]
+    public async Task Without_ads_place_the_toolbox_entry_is_disabled_with_the_reason_and_adds_nothing()
+    {
+        var session = await SessionAsync(AdSlotIntegrationTests.NoAds, "region:main");
+        StudioSessions.Add(session);
+        try
+        {
+            var cut = Render<ToolboxPanel>(p => p.Add(t => t.Context, Open()));
+            var entry = cut.WaitForElement("[data-block-entry='ad-slot']");
+            entry.ClassList.ShouldContain("is-disabled");
+            entry.QuerySelector("[data-cd='why']")!.TextContent.ShouldContain("ads.place");
+            var before = session.Current!.AllPlacements.Count;
+            entry.Click();
+            session.Current!.AllPlacements.Count.ShouldBe(before);
+        }
+        finally { StudioSessions.Remove(session); }
+    }
+
+    [Fact]
+    public async Task Properties_mounts_the_modules_editor_and_its_change_is_one_undo_step_that_keeps_the_part()
+    {
+        var session = await SessionAsync(AdSlotIntegrationTests.Holds, "block:ad-slot-1");
+        StudioSessions.Add(session);
+        try
+        {
+            var cut = Render<PropertiesPanel>(p => p.Add(t => t.Context, Open()));
+            var editor = cut.WaitForElement(".stub-editor");
+            editor.GetAttribute("data-readonly").ShouldBe("false");
+            editor.TextContent.ShouldContain("top-banner");
+
+            cut.Find(".stub-editor button").Click();
+            var placement = session.Current!.AllPlacements.Single(p => p.Part == "block:ad-slot-1");
+            placement.Block!.Data.GetProperty("slot").GetString().ShouldBe("rail");
+            session.Undo();
+            session.Current!.AllPlacements.Single(p => p.Part == "block:ad-slot-1").Block!.Data.GetProperty("slot").GetString().ShouldBe("top-banner");
+        }
+        finally { StudioSessions.Remove(session); }
+    }
+
+    [Fact]
+    public async Task Without_ads_place_the_editor_is_read_only_and_a_change_is_refused()
+    {
+        var session = await SessionAsync(AdSlotIntegrationTests.NoAds, "block:ad-slot-1");
+        StudioSessions.Add(session);
+        try
+        {
+            var cut = Render<PropertiesPanel>(p => p.Add(t => t.Context, Open()));
+            cut.WaitForElement(".stub-editor").GetAttribute("data-readonly").ShouldBe("true");
+            cut.Find("[data-cd='why']").TextContent.ShouldContain("ads.place");
+            cut.Find(".stub-editor button").Click();
+            session.Current!.AllPlacements.Single(p => p.Part == "block:ad-slot-1").Block!.Data.GetProperty("slot").GetString().ShouldBe("top-banner");
+        }
+        finally { StudioSessions.Remove(session); }
+    }
+}
