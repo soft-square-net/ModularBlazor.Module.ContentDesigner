@@ -166,6 +166,7 @@
   background: var(--mud-palette-action-default-hover); max-width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cd-ctb__btn { min-width: 26px; height: 26px; padding: 0 4px; border: 0; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
 .cd-ctb__btn--small { min-width: 18px; height: 18px; }
+.cd-ctb__btn svg { display: block; margin: auto; }
 .cd-ctb__btn:hover:not(:disabled), .cd-ctb__btn:focus-visible { background: var(--mud-palette-action-default-hover); }
 .cd-ctb__btn[aria-pressed="true"] { background: var(--mud-palette-primary); color: var(--mud-palette-primary-text); }
 .cd-ctb__btn:disabled { opacity: .4; cursor: default; }

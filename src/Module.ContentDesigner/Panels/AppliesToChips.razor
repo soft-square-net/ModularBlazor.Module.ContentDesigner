@@ -17,7 +17,7 @@
           <button type="button" class="cd-chip @(current ? "is-selected" : "")" data-view="@view" aria-pressed="@(current ? "true" : "false")"
                   title="@(current ? L["The view you are editing"].Value : L["Linked to the {0} view: show it", Views.Label(Session.View)].Value)"
                   @onclick="() => Session.SelectView(view)">
-            <span aria-hidden="true">@((MarkupString)StudioIcons.Svg(current ? (Session.IsLinked(view) ? "link" : "git-fork") : "link", 12))</span>
+            <span aria-hidden="true">@((MarkupString)LucideIcons.Svg(current ? (Session.IsLinked(view) ? "link" : "git-fork") : "link", 12))</span>
             <span class="cd-chip__label">@Views.Label(view)</span>
           </button>
         </li>

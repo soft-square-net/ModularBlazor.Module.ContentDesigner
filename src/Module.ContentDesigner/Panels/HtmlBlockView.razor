@@ -12,7 +12,7 @@
           aria-label="@(_code ? L["Show formatted"] : L["Show HTML code"])"
           aria-pressed="@(_code ? "true" : "false")"
           @onclick="Toggle" @onclick:stopPropagation="true" @onmousedown:stopPropagation="true" @ondblclick:stopPropagation="true">
-    @((MarkupString)StudioIcons.Svg("code"))
+    @((MarkupString)LucideIcons.Svg("code"))
   </button>
   @if (_code)
   {

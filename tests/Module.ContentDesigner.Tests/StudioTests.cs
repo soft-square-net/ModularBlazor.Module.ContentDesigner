@@ -182,33 +182,3 @@ public class StudioReportTests
     }
 }
 
-public class StudioIconsTests
-{
-    [Fact]
-    public void A_lucide_name_becomes_svg_markup_for_the_dock()
-    {
-        var svg = StudioIcons.Svg("layers");
-        svg.ShouldStartWith("<svg ");
-        svg.ShouldContain("lucide-layers");
-        svg.ShouldContain("<path ");
-    }
-
-    [Theory]
-    [InlineData("layout-template")]
-    [InlineData("code")]
-    [InlineData("layers")]
-    [InlineData("list-tree")]
-    [InlineData("sliders-horizontal")]
-    [InlineData("shapes")]
-    [InlineData("folder-tree")]
-    [InlineData("braces")]
-    [InlineData("circle-alert")]
-    [InlineData("activity")]
-    public void Every_studio_panel_icon_is_carried(string name) => StudioIcons.Svg(name).ShouldNotBeEmpty(); // StudioPanels.cs
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("not-an-icon")]
-    public void An_unknown_icon_draws_nothing(string? name) => StudioIcons.Svg(name).ShouldBe("");
-}

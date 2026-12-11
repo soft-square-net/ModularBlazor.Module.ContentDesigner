@@ -22,7 +22,7 @@
       @if (target.Node is not null)
       {
         <button type="button" class="cd-ctb__btn cd-ctb__btn--small" title="@L["Back to the whole block"]" aria-label="@L["Back to the whole block"]"
-                @onclick="() => Session.PickNode(target.Part, null, null, null)">×</button>
+                @onclick="() => Session.PickNode(target.Part, null, null, null)">@Icon("x", 12)</button>
       }
     </span>
 
@@ -52,17 +52,17 @@
     @* Weight *@
     <button type="button" class="cd-ctb__btn" aria-pressed="@(tokens.GetValueOrDefault(Tokens.Weight) == "bold" ? "true" : "false")"
             title="@L["Bold (the whole item)"]" aria-label="@L["Bold (the whole item)"]" disabled="@locked"
-            @onclick="@(() => Set(Tokens.Weight, tokens.GetValueOrDefault(Tokens.Weight) == "bold" ? null : "bold"))"><b>B</b></button>
+            @onclick="@(() => Set(Tokens.Weight, tokens.GetValueOrDefault(Tokens.Weight) == "bold" ? null : "bold"))">@Icon("bold")</button>
 
     @Choice(target, tokens, "size", L["Text size"], locked)
 
     @* Alignment *@
-    @foreach (var (value, glyph, name) in Aligns)
+    @foreach (var (value, name) in Aligns)
     {
       var on = tokens.GetValueOrDefault("align") == value;
       <button type="button" class="cd-ctb__btn" aria-pressed="@(on ? "true" : "false")" title="@name" aria-label="@name"
               disabled="@(locked || !Session.OverrideValues(target, "align").Contains(value))"
-              @onclick="@(() => Set("align", on ? null : value))">@glyph</button>
+              @onclick="@(() => Set("align", on ? null : value))">@Icon(LucideIcons.Align(value, rtl))</button>
     }
 
     @Choice(target, tokens, "width", L["Width"], locked)
@@ -71,7 +71,7 @@
     @* Hide in this view *@
     <button type="button" class="cd-ctb__btn" aria-pressed="@(hidden ? "true" : "false")" disabled="@(locked || (role && !hidden))"
             title="@(role ? L["Part of the page's SEO: it can't be hidden"] : L["Hide in this view"])"
-            aria-label="@L["Hide in this view"]" @onclick="() => Session.SetTargetHidden(!hidden)">@(hidden ? "◌" : "◉")</button>
+            aria-label="@L["Hide in this view"]" @onclick="() => Session.SetTargetHidden(!hidden)">@Icon(hidden ? "eye-off" : "eye")</button>
 
     <label class="cd-ctb__all" title="@L["Set it in every view, not only {0}", Views.Label(Session.View)]">
       <input type="checkbox" checked="@Session.AllViews" @onchange="e => Session.SetAllViews(e.Value is true)" />
@@ -79,17 +79,21 @@
     </label>
 
     <button type="button" class="cd-ctb__btn" title="@L["Clear this item's overrides"]" aria-label="@L["Clear this item's overrides"]"
-            disabled="@(locked || (tokens.Count == 0 && !hidden))" @onclick="() => Session.ClearOverrides()">↺</button>
+            disabled="@(locked || (tokens.Count == 0 && !hidden))" @onclick="() => Session.ClearOverrides()">@Icon("eraser")</button>
     <button type="button" class="cd-ctb__btn" title="@L["All properties"]" aria-label="@L["All properties"]"
-            @onclick='() => DesignerPanel.RequestShowAsync("properties")'>⋯</button>
+            @onclick='() => DesignerPanel.RequestShowAsync("properties")'>@Icon("ellipsis")</button>
   </div>
 }
 
 @code {
   [Parameter, EditorRequired] public StudioSession? Session { get; set; }
 
-  private static (string Value, string Glyph, string Name)[] Aligns =>
-    [("start", "⇤", L["Align to the start"]), ("center", "↔", L["Center"]), ("end", "⇥", L["Align to the end"])];
+  private static (string Value, string Name)[] Aligns =>
+    [("start", L["Align to the start"]), ("center", L["Center"]), ("end", L["Align to the end"])];
+
+  // Lucide icons (MudTail's): the alignment ones swap right to left, where the start is the right.
+  private static bool rtl => LucideIcons.Rtl;
+  private static MarkupString Icon(string name, int size = 16) => (MarkupString)LucideIcons.Svg(name, size);
 
   private void Set(string token, string? value) => Session?.SetOverride(token, value);
 
