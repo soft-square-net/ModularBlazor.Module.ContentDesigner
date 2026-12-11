@@ -1,6 +1,7 @@
 @implements IDisposable
 @inject IModuleDialogs Dialogs
 @inject MudTailRuntime MudTail
+@inject IJSRuntime JS
 
 @*
   The studio's view tabs (independent views, V4). Each tab names its view and its mode: Lucide "link" and «مرتبط بـ‹الأساس›»
@@ -12,11 +13,14 @@
     «انسخ من…»        an Own view takes a fresh copy of another view (its own layout is dropped: confirmed first);
     «ربط بـ…»         Link: the view follows another one (an Own view's own layout is dropped: confirmed first);
     «مزامنة مع الأساس» Re-sync: opens the window Module.ContentDesigner/resync-view (through IModuleDialogs).
+  The menu opens under the chevron that was clicked (data-anchor names its view; wwwroot/js/module.js places it, flipping
+  to stay inside the window, right to left or left to right). The tab strip scrolls sideways when the window is narrow,
+  and keeps the active tab in view.
   The menu takes the focus when it opens (Tab reaches its commands); Esc closes the confirmation, then the menu.
 *@
 
 <span class="cd-viewtabs">
-  <span class="cd-views" role="tablist" aria-label="@L["Views"]">
+  <span class="cd-views" role="tablist" aria-label="@L["Views"]" @ref="_strip">
     @* The AMP view only while the tenant uses AMP (Module.Seo's setting; shown when Module.Seo can't say). *@
     @foreach (var view in Session?.OfferedViews ?? Views.All)
     {
@@ -50,7 +54,7 @@
   {
     var off = Session.Locked || Session.Busy;
     var linked = Session.IsLinked(menuView);
-    <div class="cd-views__menu" role="menu" tabindex="-1" aria-label="@L["{0} view commands", Views.Label(menuView)]" @ref="_menuRef" @onkeydown="Key">
+    <div class="cd-views__menu" role="menu" tabindex="-1" data-anchor="@menuView" aria-label="@L["{0} view commands", Views.Label(menuView)]" @ref="_menuRef" @onkeydown="Key">
       @if (_confirm is { } confirm)
       {
         <div class="cd-views__confirm" role="alertdialog" aria-labelledby="cd-views-confirm-text">
@@ -113,6 +117,8 @@
   private Command? _confirm;
   private ElementReference _menuRef;
   private bool _focusMenu;
+  private ElementReference _strip;
+  private string? _revealed;
 
   private static MarkupString Icon(string name, int size = 16) => (MarkupString)StudioIcons.Svg(name, size);
 
@@ -139,6 +145,17 @@
 
   protected override async Task OnAfterRenderAsync(bool firstRender)
   {
+    try
+    {
+      // The strip scrolls sideways when narrow: the active tab is brought into view when it changes.
+      if (Session?.View is { } active && active != _revealed)
+      {
+        _revealed = active;
+        await JS.InvokeVoidAsync("contentDesigner.viewTabs.reveal", _strip);
+      }
+      if (_menu is not null) await JS.InvokeVoidAsync("contentDesigner.viewTabs.place", _menuRef); // under the clicked chevron
+    }
+    catch (Exception e) when (e is InvalidOperationException or JSException) { }
     if (!_focusMenu || _menu is null) return;
     _focusMenu = false;
     try { await _menuRef.FocusAsync(); } // Tab goes on to its commands, Esc closes it

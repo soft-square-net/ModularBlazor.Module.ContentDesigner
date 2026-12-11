@@ -40,7 +40,11 @@
 .cd-views__tab.is-active { background: var(--mud-palette-primary); color: var(--mud-palette-primary-text); }
 .cd-views__tab:disabled { opacity: .5; cursor: default; }
 /* The view tabs (independent views, V4): the mode's icon, «مرتبط بـ…», the re-sync dot and each tab's menu. */
-.cd-viewtabs { position: relative; display: inline-flex; }
+.cd-viewtabs { position: relative; display: inline-flex; max-inline-size: 100%; min-inline-size: 0; }
+/* The strip scrolls sideways when the window is narrow (F2, 390 px): no tab is cut off or out of reach. */
+.cd-viewtabs .cd-views { overflow-x: auto; overflow-y: hidden; max-inline-size: 100%; scrollbar-width: thin; }
+.cd-views__item { flex: none; }
+.cd-views__tab { white-space: nowrap; }
 .cd-views__item { display: inline-flex; align-items: stretch; }
 .cd-views__item + .cd-views__item { border-inline-start: 1px solid var(--mud-palette-lines-default); }
 .cd-views__item.is-active { background: var(--mud-palette-primary); color: var(--mud-palette-primary-text); }
@@ -73,6 +77,7 @@
 .cd-resync__columns { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .cd-resync__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .cd-resync__item { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; }
+.cd-resync__item.is-same { opacity: .7; }
 .cd-resync__item.is-conflict { background: var(--mud-palette-warning-hover, rgb(255 160 0 / .08)); }
 .cd-resync__item input:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 2px; }
 .cd-dirty { color: var(--mud-palette-warning); }

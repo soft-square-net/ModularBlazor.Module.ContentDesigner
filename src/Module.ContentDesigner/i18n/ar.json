@@ -1012,6 +1012,8 @@
   "Pick none": "لا شيء",
   "This view changed the same thing since it was copied: taking the base's change replaces the view's.": "غيّر هذا العرض الشيء نفسه منذ نُسخ: أخذ تغيير الأساس يحلّ محل تغيير العرض.",
   "Conflict": "تعارض",
+  "Already the same": "مطابق بالفعل",
+  "This view made the same change itself: there is nothing to take.": "أجرى هذا العرض التغيير نفسه بنفسه: لا شيء يؤخذ.",
   "What this view changed since it was copied ({0})": "ما غيّره هذا العرض منذ نُسخ ({0})",
   "Open the window with a post id (postId) and a view (view).": "افتح النافذة برقم منشور (postId) وعرض (view).",
   "Keep the view as it is (mark re-synced)": "أبقِ العرض كما هو (علّمه متزامنًا)",

@@ -284,8 +284,38 @@ function observeCards(list, dotnet) {
 
 const cards = { observe: observeCards };
 
+// contentDesigner.viewTabs: the view tabs (ViewTabs.razor). reveal(strip) scrolls the active tab into view in the sideways
+// scrolling strip (nearest, so the page itself does not move). place(menu) puts a tab's command menu under the chevron of
+// the tab its data-anchor names: aligned to the tab's start edge (right in RTL, left in LTR), kept inside the window, and
+// above the tab when there is no room below. The menu is a child of the (not scrolling) .cd-viewtabs, so the strip does not clip it.
+const viewTabs = {
+  reveal(strip) {
+    strip?.querySelector('.cd-views__item.is-active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  },
+  place(menu) {
+    const host = menu?.offsetParent ?? menu?.parentElement;
+    const anchor = [...(host?.querySelectorAll('.cd-views__tab') ?? [])].find((t) => t.dataset.view === menu.dataset.anchor)?.closest('.cd-views__item');
+    if (!host || !anchor) return;
+    const margin = 4;
+    const area = host.getBoundingClientRect();
+    const item = anchor.getBoundingClientRect();
+    const width = menu.offsetWidth;
+    const height = menu.offsetHeight;
+    const rtl = getComputedStyle(menu).direction === 'rtl';
+    let left = rtl ? item.right - width : item.left;
+    left = Math.max(margin, Math.min(left, document.documentElement.clientWidth - width - margin));
+    let top = item.bottom + margin;
+    if (top + height > document.documentElement.clientHeight - margin && item.top - margin - height >= margin) top = item.top - margin - height;
+    menu.style.insetInlineStart = 'auto';
+    menu.style.insetInlineEnd = 'auto';
+    menu.style.insetBlockStart = 'auto';
+    menu.style.left = `${Math.round(left - area.left)}px`;
+    menu.style.top = `${Math.round(top - area.top)}px`;
+  },
+};
+
 export default function init() {
-  globalThis.contentDesigner = Object.assign(globalThis.contentDesigner ?? {}, { fullscreen, focusValue, toolbar, mountPanel, cards });
+  globalThis.contentDesigner = Object.assign(globalThis.contentDesigner ?? {}, { fullscreen, focusValue, toolbar, mountPanel, cards, viewTabs });
   return {
     dispose() {
       if (globalThis.contentDesigner?.fullscreen === fullscreen) delete globalThis.contentDesigner.fullscreen;
@@ -293,6 +323,7 @@ export default function init() {
       if (globalThis.contentDesigner?.toolbar === toolbar) delete globalThis.contentDesigner.toolbar;
       if (globalThis.contentDesigner?.mountPanel === mountPanel) delete globalThis.contentDesigner.mountPanel;
       if (globalThis.contentDesigner?.cards === cards) delete globalThis.contentDesigner.cards;
+      if (globalThis.contentDesigner?.viewTabs === viewTabs) delete globalThis.contentDesigner.viewTabs;
     },
   };
 }
