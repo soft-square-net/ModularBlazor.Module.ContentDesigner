@@ -33,10 +33,11 @@
   page: the session, the unsaved edits and undo are untouched. ?focus=1 opens the page in focus mode, and the toggle keeps
   the address in step without navigating.
 
-  Two routes, one page (new studio layout plan, S1): /contentdesigner/studio/{postId} is the classic studio and
-  /contentdesigner/studio-new/{postId} the new one, which for now is the same shell with its layout kept per user
-  (StudioLayoutStore: IUserPreferences "studio.layout/default", debounced, the browser's storage as the fallback, panes
-  added or dropped on load by DockLayouts.Merge instead of a layout key bump) and a link back to the classic studio.
+  Two routes, one page (new studio layout plan, S1, S3): /contentdesigner/studio/{postId} is the classic studio and
+  /contentdesigner/studio-new/{postId} the new one, whose shell is in Studio.New.cs: one dock level, a workspace picked from
+  the user's grants (StudioWorkspaces), a grouped toolbar (StudioToolbar), Ctrl+K (CommandPalette), and its layout kept per
+  user and workspace (StudioLayoutStore: IUserPreferences "studio.layout/{workspace}", debounced, the browser's storage as the
+  fallback, panes added or dropped on load by DockLayouts.Merge instead of a layout key bump) and a link back to the classic studio.
   The tenant's «الاستوديو الجديد» setting (off / on / new-users) and the user's toggle (StudioChoice) decide which one the
   Designs list opens; "off" sends the new route back to the classic studio. The classic route works as it did.
 
@@ -48,6 +49,37 @@
 
 @* tabindex -1: a click on plain content focuses the studio, so its keys (Esc, Ctrl+Shift+F) reach it, not the body. *@
 <div class="cd-studio @(_focus ? "cd-studio--focus" : "")" tabindex="-1" @ref="_root" @onkeydown="OnKeyAsync">
+  @if (IsNew)
+  {
+    var commands = BuildCommands();
+    _fit = FitFor(commands);
+    <StudioToolbar Session="_session" Commands="commands" Fit="_fit" Workspace="_workspace" Workspaces="StudioWorkspaces.Offered(_grants)"
+                   OnWorkspace="SetWorkspaceAsync" OnResetLayout="ResetNewLayoutAsync" OnSwitchClassic="SwitchToClassicAsync">
+      <TitleContent>
+        <a class="mud-button-root mud-button-text mud-button-small cd-icon-button" href="contentdesigner"
+           aria-label="@L["Designs"]" title="@L["Designs"]"><span class="cd-flip">@Icon("arrow-left")</span></a>
+        <strong class="cd-studio__title" title="@_session?.Workspace?.Post.PublicId">@Title</strong>
+        @if (_session?.Workspace is { } kindOf)
+        {
+          <span class="cd-tag"><bdi>@kindOf.Post.Kind</bdi></span>
+          @if (_session.Design?.Published is not null)
+          {
+            <span class="cd-tag cd-tag--ok">@L["published"]</span>
+          }
+        }
+        @if (_reload is { } live)
+        {
+          <span class="cd-tag @(live.Mode == StudioSync.Live ? "cd-tag--ok" : "")">@(live.Mode == StudioSync.Live ? L["live"] : L["polling"])</span>
+        }
+      </TitleContent>
+    </StudioToolbar>
+    @if (_paletteOpen)
+    {
+      <CommandPalette Items="BuildSearchItems(commands)" OnRun="item => RunSearchItemAsync(item, commands)" OnClose="ClosePaletteAsync" />
+    }
+  }
+  else
+  {
   <div class="cd-studio__bar" role="toolbar" aria-label="@L["Studio"]">
     @* The toolbar's buttons are icons (Lucide, MudTail's icons: LucideIcons): each one's name is its aria-label, and its tooltip says the
        name (with the shortcut or why it is off). Arrows that point back are mirrored right to left (cd-flip). *@
@@ -123,13 +155,7 @@
       <button type="button" class="mud-button-root mud-button-outlined mud-button-small cd-icon-button" aria-label="@L["Workflow"]"
               title="@Tip(L["Workflow"], L["Where the post's workflow run is now (read only)"])" @onclick="ShowWorkflowAsync">@Icon("workflow")</button>
     }
-    @if (IsNew)
-    {
-      <button type="button" class="mud-button-root mud-button-text mud-button-small cd-switch" data-command="switch-classic"
-              title="@L["Open this post in the classic Studio. You can come back from its toolbar."]"
-              @onclick="SwitchToClassicAsync">@L["Switch to the classic Studio"]</button>
-    }
-    else if (StudioChoice.Offered(_setting))
+    @if (StudioChoice.Offered(_setting))
     {
       <button type="button" class="mud-button-root mud-button-text mud-button-small cd-switch" data-command="switch-new"
               title="@L["Open this post in the new Studio. You can come back from its toolbar."]"
@@ -166,6 +192,7 @@
       </svg>
     </button>
   </div>
+  }
 
   @if (_session?.Workspace?.Post is { } post)
   {
@@ -260,9 +287,6 @@
   // Explorer, no Templates pane
   private const string LayoutKey = "contentdesigner.studio.layout.v3";
 
-  // The new route's own layout in the browser's storage (the offline fallback of the saved layout): no version to bump.
-  private const string NewLayoutKey = "contentdesigner.studio.layout/default";
-
   [Parameter] public int PostId { get; set; }
 
   [CascadingParameter] private Task<AuthenticationState>? Authentication { get; set; }
@@ -354,7 +378,10 @@
     if (_openedFor == PostId && _openedNew == openNew) return;
     var postId = _openedFor = PostId;
     _openedNew = openNew;
+    _mountedKey = null; // the other studio's dock is made again
+    _dockPanels = "";
     await CloseAsync();
+    DesignerPanel.OuterShow = openNew ? ShowPaneAsync : null; // the new studio has no Designer dock: its one dock shows the pane
     if (openNew)
     {
       // The new studio is offered only while the tenant's setting says so; otherwise the classic one opens.
@@ -399,6 +426,7 @@
     var opened = await session.OpenAsync();
     await amp;
     if (_disposed || !ReferenceEquals(_session, session)) return; // nothing to watch for a page that is gone
+    if (openNew) await MountNewDockAsync(); // the workspace follows from the post's rights, so the dock waits for them
     if (opened)
     {
       _poll = new CancellationTokenSource();
@@ -547,6 +575,7 @@
   {
     if (!firstRender) return;
     await WatchFullscreenAsync();
+    _hostReady = true;
     await MountDockAsync();
     if (_focus)
     {
@@ -558,6 +587,7 @@
   private void OnSessionChanged() => InvokeAsync(() =>
   {
     if (_session is { } session) _seo?.Show(session.Culture, session.Dirty);
+    RemountOnRightsChange();
     StateHasChanged();
   });
 
@@ -617,10 +647,15 @@
   /// <summary>Creates the dock with every panel for the studio; again when the list changed (a module came or went).</summary>
   private async Task MountDockAsync()
   {
+    if (IsNew)
+    {
+      await MountNewDockAsync(); // the new studio's one dock (Studio.New.cs)
+      return;
+    }
     var panels = Panels.For(StudioKeys.Studio, [StudioKeys.Post]);
     await LucideIcons.EnsureAsync(MudTail, panels.Select(p => p.Icon));
     // The language too: the tabs' titles are given to the dock when it is made.
-    var ids = (IsNew ? "new|" : "") + System.Globalization.CultureInfo.CurrentUICulture.Name + "|" + string.Join('|', panels.Select(p => p.Id));
+    var ids = System.Globalization.CultureInfo.CurrentUICulture.Name + "|" + string.Join('|', panels.Select(p => p.Id));
     _noPanels = panels.Count == 0;
     if (ids == _dockPanels && _dock is not null) return;
     _dockPanels = ids;
@@ -641,54 +676,15 @@
       document = p.Document,
       component = StudioPanels.RootComponent,
     }).ToList();
-    var storageKey = IsNew ? NewLayoutKey : LayoutKey;
-    if (IsNew)
-    {
-      // The user's layout on the server wins over the one this browser kept (the browser's copy is the offline fallback).
-      _layouts ??= new StudioLayoutStore(Preferences);
-      if (await _layouts.LoadAsync() is { } kept) await WriteStoredAsync(storageKey, kept);
-    }
-    else if (panels.FirstOrDefault(p => p.Id.EndsWith(":templates", StringComparison.Ordinal)) is { } templates)
+    var storageKey = LayoutKey;
+    if (panels.FirstOrDefault(p => p.Id.EndsWith(":templates", StringComparison.Ordinal)) is { } templates)
       // A layout saved before the Templates pane gets it, next to Contents (no new layout key: the user's arrangement stays).
       await DockLayouts.AddMissingSavedAsync(JS, LayoutKey, templates.Id, templates.LocalTitle,
         panels.FirstOrDefault(p => p.Id.EndsWith(":contents", StringComparison.Ordinal))?.Id);
     // A saved layout keeps its tabs' titles, in the language it was saved in: give them today's before the dock reads it.
     await DockLayouts.RetitleSavedAsync(JS, storageKey, panels.ToDictionary(p => p.Id, p => p.LocalTitle, StringComparer.Ordinal));
-    _self ??= DotNetObjectReference.Create(this);
-    _dock = await MudTail.CreateAsync("dock", _host, new { storageKey, layout = DefaultLayout(panels), definitions }, IsNew ? _self : null);
-    if (IsNew) await MergeLayoutAsync(panels);
+    _dock = await MudTail.CreateAsync("dock", _host, new { storageKey, layout = DefaultLayout(panels), definitions });
     StateHasChanged();
-  }
-
-  private async Task WriteStoredAsync(string key, string layout)
-  {
-    try { await JS.InvokeVoidAsync("localStorage.setItem", key, layout); }
-    catch (JSException) { } // no storage: the dock starts from the default
-  }
-
-  /// <summary>
-  /// The new route's merge on load: the panes on offer that the saved layout lacks are added to their declared area, and
-  /// the saved panes no longer offered are dropped (DockLayouts.Merge), so a new pane appears without a reset.
-  /// </summary>
-  private async Task MergeLayoutAsync(IReadOnlyList<ShellContribution> panels)
-  {
-    if (_dock is null) return;
-    try
-    {
-      var catalog = panels.Select(p => new LayoutPane(p.Id, p.LocalTitle, p.Area == DockPanelAreas.Left ? "left" : p.Area == DockPanelAreas.Bottom ? "bottom" : "right", p.Document)).ToList();
-      if (DockLayouts.Merge(await _dock.InvokeAsync<string>("serialize"), catalog).Json is { } merged)
-        await _dock.InvokeVoidAsync("load", merged);
-    }
-    catch (JSException) { }
-    catch (JSDisconnectedException) { }
-  }
-
-  /// <summary>The dock's events (a dock made for the new route): its layout changed, so it is kept for the user, a second later.</summary>
-  [JSInvokable]
-  public Task OnMudEvent(string name, JsonElement payload)
-  {
-    if (IsNew && name == "layout" && payload.ValueKind == JsonValueKind.String && payload.GetString() is { } layout) _layouts?.Changed(layout);
-    return Task.CompletedTask;
   }
 
   /// <summary>
@@ -723,7 +719,6 @@
     if (_dock is null) return;
     try { await _dock.InvokeVoidAsync("resetLayout"); }
     catch (JSException) { }
-    if (IsNew && _layouts is not null) await _layouts.ResetAsync(); // back to the default, not to the one saved
     await DesignerPanel.RequestResetAsync(); // the Designer panel's own dock (Properties, Toolbox) too
   }
 
@@ -782,6 +777,8 @@
     await closed;
     await MudTailInterop.DisposeHandleAsync(_dock);
     _dock = null;
+    await DisposeShellAsync();
+    if (DesignerPanel.OuterShow == ShowPaneAsync) DesignerPanel.OuterShow = null;
     if (_layouts is not null) await _layouts.DisposeAsync(); // a layout still waiting is kept
     await MudTailInterop.DisposeHandleAsync(_fullscreenWatch);
     _fullscreenWatch = null;

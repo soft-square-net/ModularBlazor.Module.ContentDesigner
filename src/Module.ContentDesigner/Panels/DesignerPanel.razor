@@ -37,7 +37,10 @@
   /// <summary>Brings one of the Designer's panes forward, by its local id ("properties"); opened if it was closed.</summary>
   private static event Func<string, Task>? ShowRequested;
 
-  internal static Task RequestShowAsync(string localId) => ShowRequested?.Invoke(localId) ?? Task.CompletedTask;
+  /// <summary>The new studio has no Designer panel: its page shows the pane in its one dock (set while it is open).</summary>
+  internal static Func<string, Task>? OuterShow { get; set; }
+
+  internal static Task RequestShowAsync(string localId) => OuterShow?.Invoke(localId) ?? ShowRequested?.Invoke(localId) ?? Task.CompletedTask;
 
   protected override void OnInitialized()
   {
