@@ -15,6 +15,10 @@ The questions for you to decide are [at the end](#decisions-for-you).
 
 Section 7 adds the sidebar template library you asked for (mockups E1 and E2).
 
+The template library is the first thing to build. Its plan, with Arabic and right-to-left as the designer's default, is in [template-library-plan.md](template-library-plan.md), with an Arabic mockup (E3).
+
+How the new and old Studios live together: they are two Studios in one codebase, with a switch. The new one runs next to the classic one on `main`, behind a tenant setting and a per-user toggle, and there is no long-lived branch.
+
 Folders:
 
 - `current/`: screenshots of the Studio as it is today, taken by earlier browser-test sessions on 2026-12-05 to 2026-12-08.
