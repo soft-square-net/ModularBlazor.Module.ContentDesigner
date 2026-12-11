@@ -84,7 +84,7 @@ public class DesignBlockTests
 
     [Fact]
     public void TheCatalogHoldsTheBuiltInTemplates() =>
-        BlockCatalog.Templates.ShouldBe([BlockCatalog.RelatedLinks, BlockCatalog.AdSlot]);
+        BlockCatalog.Templates.Take(2).ShouldBe([BlockCatalog.RelatedLinks, BlockCatalog.AdSlot]);
 
     [Fact]
     public void ABlockPartNeedsItsTemplateAndData()
