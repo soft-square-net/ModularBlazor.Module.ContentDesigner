@@ -240,6 +240,9 @@ public partial class Studio
     private async Task ResetNewLayoutAsync()
     {
         var workspace = _workspace;
+        // The dock writes its layout to storage when it is disposed: it goes first, or that write undoes the removal below (S7 R1).
+        await MudTailInterop.DisposeHandleAsync(_dock);
+        _dock = null;
         try { await JS.InvokeVoidAsync("localStorage.removeItem", StorageKey(workspace)); }
         catch (JSException) { }
         if (_layouts is not null) await _layouts.ResetAsync(workspace);
