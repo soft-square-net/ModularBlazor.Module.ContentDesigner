@@ -179,7 +179,12 @@ public sealed class StudioHandle : IStudioHandle, IStudioDesignView, IStudioComm
 
     public string? LinkedTo => _session.IsLinked(_session.View) && _session.BaseOf(_session.View) is { } baseView ? ViewKey(baseView) : null;
 
-    public bool HoldsPermission(string permission) => _session.HoldsBlockPermission(permission);
+    /// <summary>
+    /// A block permission the server lists for this post (<c>ads.place</c>), or the studio's own right to fork a view
+    /// (<c>contentdesigner.views</c>), which the pane asks for to offer "make this view independent".
+    /// </summary>
+    public bool HoldsPermission(string permission) =>
+        permission == "contentdesigner.views" ? _session.CanViews : _session.HoldsBlockPermission(permission);
 
     /// <summary>The blocks of a template in the view shown (a Linked view shows its base's), in region order.</summary>
     public IReadOnlyList<StudioBlock> Blocks(string template)
