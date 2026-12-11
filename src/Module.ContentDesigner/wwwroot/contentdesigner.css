@@ -779,3 +779,9 @@ button.cd-tpl__crumb:hover { color: var(--mud-palette-primary); text-decoration:
 .cd-writer-add { position: relative; display: flex; justify-content: center; padding: 8px; }
 .cd-writer-add__menu { inset-block-start: auto; inset-block-end: calc(100% + 4px); max-height: 240px; overflow: auto; min-width: 200px; }
 .cd-writer-locked { margin: 0; }
+
+/* The Outputs pane's facts (size, ads): a compact definition list under the toolbar. */
+.cd-output-facts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 8px; font-size: 12px; }
+.cd-output-facts > div { display: flex; gap: 6px; }
+.cd-output-facts dt { color: var(--mud-palette-text-secondary, #616161); }
+.cd-output-facts dd { margin: 0; }

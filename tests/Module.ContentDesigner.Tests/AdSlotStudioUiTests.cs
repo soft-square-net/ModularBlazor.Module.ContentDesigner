@@ -135,6 +135,11 @@ public sealed class AdSlotStudioUiTests : BunitContext
             editor.GetAttribute("data-readonly").ShouldBe("false");
             editor.TextContent.ShouldContain("top-banner");
 
+            // «يطبَّق على»: the ad block's edit reaches Mobile and the Tablet view that follows it, not the Own desktop view.
+            cut.Find(".cd-applies [data-view='Mobile']").ShouldNotBeNull();
+            cut.Find(".cd-applies [data-view='Tablet']").ShouldNotBeNull();
+            cut.FindAll(".cd-applies [data-view='Desktop']").ShouldBeEmpty();
+
             cut.Find(".stub-editor button").Click();
             var placement = session.Current!.AllPlacements.Single(p => p.Part == "block:ad-slot-1");
             placement.Block!.Data.GetProperty("slot").GetString().ShouldBe("rail");
@@ -197,5 +202,21 @@ public sealed class AdSlotStudioUiTests : BunitContext
         AdPreviews.Of(ad, "Desktop").Height.ShouldBe(250);
         AdPreviews.Of(ad, "Mobile").Height.ShouldBe(100);
         AdPreviews.Of(ad, "Tablet").Height.ShouldBe(100);
+    }
+
+    // ───────────── the Outputs pane's «الإعلانات» ─────────────
+
+    [Fact]
+    public void The_outputs_ads_column_counts_the_markers_of_the_rendered_page_by_kind()
+    {
+        const string html = """
+            <main><div class="cd-ad" data-ad-slot="top-banner" data-ad-kind="top-banner" data-ad-place="ad-slot-1" data-block-type="ad-slot"></div>
+            <p>x</p><div class="cd-ad" data-ad-slot="in-article" data-ad-kind="in-article" data-ad-place="ad-slot-2" data-ad-after="4" data-block-type="ad-slot"></div>
+            <div class="cd-ad" data-ad-slot="in-article" data-ad-kind="in-article" data-ad-place="ad-slot-3" data-ad-after="8" data-block-type="ad-slot"></div></main>
+            """;
+        OutputAds.Of(html).ShouldBe([("top-banner", 1), ("in-article", 2)]);
+        OutputAds.Summary(html).ShouldBe("٣ · أعلى الصفحة ١، داخل المقال ٢");
+        OutputAds.Of("<main><p>no ads</p></main>").ShouldBeEmpty();
+        OutputAds.Summary("<main></main>").ShouldBeNull();
     }
 }
