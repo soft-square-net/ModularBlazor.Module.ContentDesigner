@@ -1,3 +1,4 @@
+using soft.square.net.Share.All;
 using System.Net;
 using System.Text.Json;
 using soft.square.net.Module.ContentDesigner.Studio.Handles;
@@ -191,5 +192,18 @@ public class AdSlotIntegrationTests
         session.Notify();
 
         raised.ShouldBe(1);
+    }
+
+    [Fact]
+    public void The_ad_slots_pane_is_in_the_designer_and_admin_workspaces_folded_for_the_editor_and_absent_for_the_writer()
+    {
+        var pane = new ShellContribution("Ads:adslots", ShellContributionKinds.DockPanel, "Ad slots", "Ads.Panel") { ForStudio = StudioKeys.Studio };
+        var grants = new StudioGrants(true, true, true, true, true);
+        PanePlace? PlaceIn(string workspace) => StudioWorkspaces.Catalog(workspace, [pane], grants).Select(p => (PanePlace?)p.Place).SingleOrDefault();
+
+        PlaceIn(StudioWorkspaces.Designer).ShouldBe(PanePlace.Right);
+        PlaceIn(StudioWorkspaces.Admin).ShouldBe(PanePlace.Right);
+        PlaceIn(StudioWorkspaces.Editor).ShouldBe(PanePlace.StripRight);
+        PlaceIn(StudioWorkspaces.Writer).ShouldBeNull();
     }
 }
