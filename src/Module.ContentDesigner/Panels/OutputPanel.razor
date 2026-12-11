@@ -11,6 +11,12 @@
 *@
 
 <div class="cd-panel cd-output">
+  @if (Session is { CanSource: false })
+  {
+    <p class="cd-empty" role="status">@L["You may not see the generated output (contentdesigner.source)."]</p>
+  }
+  else
+  {
   <div class="cd-toolbar" role="toolbar" aria-label="@L["Output"]">
     <button type="button" class="mud-button-root mud-button-small @(_amp ? "mud-button-text" : "mud-button-filled mud-button-primary")"
             disabled="@(Session?.Views is null)" @onclick="() => ShowAsync(false)">@L["Responsive HTML"]</button>
@@ -67,6 +73,7 @@
   else
   {
     <p class="cd-empty">@L["Render the page the server would publish."]</p>
+  }
   }
 </div>
 

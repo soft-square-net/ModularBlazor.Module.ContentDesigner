@@ -210,5 +210,12 @@
   "The responsive page could not be rendered: {0}": "تعذّر إنشاء الصفحة المتجاوبة: {0}",
   "The {0} page has no JSON-LD in its head; every page of the post needs the same JSON-LD.": "صفحة {0} ليس في رأسها JSON-LD، وكل صفحات المنشور تحتاج إلى JSON-LD نفسه.",
   "The responsive page has no JSON-LD in its head.": "الصفحة المتجاوبة ليس في رأسها JSON-LD.",
-  "The view '{0}' is not one of mobile, tablet or desktop.": "العرض «{0}» ليس الجوال ولا الجهاز اللوحي ولا سطح المكتب."
+  "The view '{0}' is not one of mobile, tablet or desktop.": "العرض «{0}» ليس الجوال ولا الجهاز اللوحي ولا سطح المكتب.",
+  "The new studio setting is off, on or new-users.": "إعداد الاستوديو الجديد هو off أو on أو new-users.",
+  "A setting needs the user who changed it.": "يحتاج الإعداد إلى المستخدم الذي غيّره.",
+  "You need the right «{0}» ({1}) to do this.": "تحتاج إلى الصلاحية «{0}» ({1}) للقيام بذلك.",
+  "Change the structure": "تغيير البنية",
+  "Manage the views": "إدارة العروض",
+  "See the generated output": "الاطلاع على المخرجات المولَّدة",
+  "Manage the studio layouts": "إدارة تخطيطات الاستوديو"
 }

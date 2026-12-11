@@ -1024,5 +1024,11 @@
   "Linked to the {0} view: it shows that view's design, and edits there reach it.": "مرتبط بعرض {0}: يُظهر تصميم ذلك العرض، وتصل إليه التعديلات هناك.",
   "Its own design, copied from the {0} view.": "تصميم مستقل، منسوخ من عرض {0}.",
   "Its own design; the other views start from it.": "تصميم مستقل؛ ومنه تبدأ العروض الأخرى.",
-  "Link, copy from another view and re-sync are in the view tab's menu.": "الربط والنسخ من عرض آخر والمزامنة في قائمة تبويب العرض."
+  "Link, copy from another view and re-sync are in the view tab's menu.": "الربط والنسخ من عرض آخر والمزامنة في قائمة تبويب العرض.",
+  "You may not add or remove blocks here (contentdesigner.structure).": "لا يجوز لك إضافة الكتل أو إزالتها هنا (contentdesigner.structure).",
+  "You may not see the generated output (contentdesigner.source).": "لا يجوز لك الاطلاع على المخرجات المولَّدة (contentdesigner.source).",
+  "Switch to the classic Studio": "التبديل إلى الاستوديو الكلاسيكي",
+  "Try the new Studio": "جرّب الاستوديو الجديد",
+  "Open this post in the classic Studio. You can come back from its toolbar.": "افتح هذا المنشور في الاستوديو الكلاسيكي. يمكنك العودة من شريط أدواته.",
+  "Open this post in the new Studio. You can come back from its toolbar.": "افتح هذا المنشور في الاستوديو الجديد. يمكنك العودة من شريط أدواته."
 }

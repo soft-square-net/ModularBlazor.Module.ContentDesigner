@@ -195,21 +195,25 @@ internal static class DesignEdits
 {
     /// <summary>Load, check the caller, their right on the post and the version, change through the aggregate, save.</summary>
     public static async ValueTask<Result<PostDesignDto>> EditAsync(IRepository<PostDesign> designs, IAccessScopes access, DesignRights rights,
-        string permission, int postId, int version, Action<PostDesign, string> change, CancellationToken ct, Func<Result?>? refuse = null) =>
-        await EditAsync(designs, access, rights, permission, postId, version, (design, me, _) => change(design, me), ct, refuse);
+        string permission, int postId, int version, Action<PostDesign, string> change, CancellationToken ct, Func<Result?>? refuse = null,
+        string? also = null) =>
+        await EditAsync(designs, access, rights, permission, postId, version, (design, me, _) => change(design, me), ct, refuse, also);
 
     /// <summary>
     /// As above, for a change that also needs the post as Content showed it (null: it showed none). <paramref name="refuse"/>
     /// asked after the change: a failure it returns is answered, and nothing is saved.
     /// </summary>
     public static async ValueTask<Result<PostDesignDto>> EditAsync(IRepository<PostDesign> designs, IAccessScopes access, DesignRights rights,
-        string permission, int postId, int version, Action<PostDesign, string, ContentPost?> change, CancellationToken ct, Func<Result?>? refuse = null)
+        string permission, int postId, int version, Action<PostDesign, string, ContentPost?> change, CancellationToken ct, Func<Result?>? refuse = null,
+        string? also = null)
     {
         if (access.UserId is not { Length: > 0 } me) return Result<PostDesignDto>.Unauthorized(Texts.T("Sign in first."));
         if (await designs.FirstOrDefaultAsync(new DesignByPostSpec(postId), ct) is not { } design)
             return Result<PostDesignDto>.NotFound(DesignResults.NoDesign(postId));
         var (allowed, post) = await rights.RequireAndReadAsync(permission, postId, ct);
         if (!allowed.IsSuccess) return allowed.As<PostDesignDto>();
+        // A new studio permission the change needs too (the view commands: contentdesigner.views), on the post's scopes.
+        if (also is not null && await rights.RequireHeldAsync(also, post, ct) is { IsSuccess: false } refusedAlso) return refusedAlso.As<PostDesignDto>();
         if (design.Version != version)
             return Result<PostDesignDto>.Conflict(DesignResults.Stale(Texts.T("The design of post {0}", postId), design.Version, version));
         if (post is not null) design.Follow(post.Kind);

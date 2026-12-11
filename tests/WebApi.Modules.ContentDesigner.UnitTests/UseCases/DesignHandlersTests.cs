@@ -84,7 +84,7 @@ public class DesignHandlersTests
             .Status.ShouldBe(ResultStatus.Invalid);
         (await new CheckDesignHandler(_reads, _content, Bench.Workbench()).Handle(new CheckDesignQuery(7, Design: partial), Ct))
             .Status.ShouldBe(ResultStatus.Invalid);
-        (await new PreviewDesignHandler(_reads, _content, Bench.Workbench()).Handle(new PreviewDesignQuery(7, Views: partial), Ct))
+        (await new PreviewDesignHandler(_reads, _content, Bench.Workbench(), Rights).Handle(new PreviewDesignQuery(7, Views: partial), Ct))
             .Status.ShouldBe(ResultStatus.Invalid);
     }
 
@@ -223,7 +223,7 @@ public class DesignHandlersTests
         var broken = Samples.Design() with { Mobile = new ViewDesign([new("a", RegionKind.Section)], [new("items", "missing")]) };
         // A malformed design is a DomainException, which the module's endpoint filter answers with 409.
         await Should.ThrowAsync<DomainException>(async () =>
-            await new PreviewDesignHandler(_reads, _content, Bench.Workbench()).Handle(new PreviewDesignQuery(7, Views: broken), Ct));
+            await new PreviewDesignHandler(_reads, _content, Bench.Workbench(), Rights).Handle(new PreviewDesignQuery(7, Views: broken), Ct));
     }
 
     public class Rendering

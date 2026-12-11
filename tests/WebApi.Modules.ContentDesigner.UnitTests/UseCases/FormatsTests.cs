@@ -151,7 +151,7 @@ public class FormatsTests
         var design = PostDesign.Create(7, "pub-7", "post.news", 2, Samples.Design() with { Format = "full-skim" }, null, "editor-1", TestClock.Start);
         designs.FirstOrDefaultAsync(Arg.Any<ISpecification<PostDesign>>(), Arg.Any<CancellationToken>()).Returns(design);
 
-        var result = await new SuggestFormatsHandler(content, displays, designs).Handle(new SuggestFormatsQuery(7, "Desktop"), Ct);
+        var result = await new SuggestFormatsHandler(content, displays, designs, Bench.Rights(Bench.AllowEverything(Substitute.For<IAccessScopes>()), content)).Handle(new SuggestFormatsQuery(7, "Desktop"), Ct);
 
         result.IsSuccess.ShouldBeTrue();
         var value = result.Value;
@@ -169,7 +169,7 @@ public class FormatsTests
     public async Task SuggestionsRefuseAnUnknownDeviceAndAMissingPost()
     {
         var content = Substitute.For<IContentApi>();
-        var handler = new SuggestFormatsHandler(content, Substitute.For<IDisplaysApi>(), Substitute.For<IReadRepository<PostDesign>>());
+        var handler = new SuggestFormatsHandler(content, Substitute.For<IDisplaysApi>(), Substitute.For<IReadRepository<PostDesign>>(), Bench.Rights(Bench.AllowEverything(Substitute.For<IAccessScopes>()), content));
 
         (await handler.Handle(new SuggestFormatsQuery(7, "watch"), Ct)).Status.ShouldBe(ResultStatus.Invalid);
         (await handler.Handle(new SuggestFormatsQuery(8), Ct)).Status.ShouldBe(ResultStatus.NotFound);
@@ -207,7 +207,7 @@ public class FormatsTests
         content.GetPostAsync(7, Arg.Any<CancellationToken>()).Returns(Samples.Post());
         content.RenderPostAsync(7, "full-long-read", true, "ar", Arg.Any<CancellationToken>()).Returns("<html amp>long</html>");
 
-        var result = await new PreviewDesignHandler(Substitute.For<IReadRepository<PostDesign>>(), content, Bench.Workbench())
+        var result = await new PreviewDesignHandler(Substitute.For<IReadRepository<PostDesign>>(), content, Bench.Workbench(), Bench.Rights(Bench.AllowEverything(Substitute.For<IAccessScopes>()), content))
             .Handle(new PreviewDesignQuery(7, Amp: true, Culture: "ar", Views: Samples.Design() with { Format = "full-long-read" }), Ct);
 
         result.Value.Html.ShouldBe("<html amp>long</html>");

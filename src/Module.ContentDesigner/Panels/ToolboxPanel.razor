@@ -10,6 +10,10 @@
 *@
 
 <div class="cd-panel cd-toolbox">
+  @if (Session is { CanStructure: false })
+  {
+    <p class="cd-banner" role="status">@L["You may not add or remove blocks here (contentdesigner.structure)."]</p>
+  }
   @if (Session?.Workspace is not { } workspace || Session.Current is not { } design)
   {
     <p class="cd-empty">@L["No post is open."]</p>
@@ -107,7 +111,7 @@
 
   private void AddRegion(string kind, string? parent)
   {
-    if (Session is null) return;
+    if (Session is null || Session.StructureRefused()) return;
     var view = Session.View;
     Session.EditWith(v =>
     {
@@ -123,7 +127,7 @@
 
   private void Place(string part, string? region)
   {
-    if (Session is null || region is null) return;
+    if (Session is null || region is null || Session.StructureRefused()) return;
     var view = Session.View;
     Session.Edit(v => DesignEditor.PlaceAt(v, view, part, region, int.MaxValue), part);
   }

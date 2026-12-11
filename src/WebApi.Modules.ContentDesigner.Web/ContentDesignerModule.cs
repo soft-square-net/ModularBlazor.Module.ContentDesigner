@@ -36,7 +36,11 @@ public sealed class ContentDesignerModule : IRuntimeModule
             ["ContentDesigner:ServiceClientSecret"] = "",
             ["ContentDesigner:UnitlessEditorPermissions"] = "newsroom.moderate,content.accept,content.publish",
             // contentdesigner.studio.defaultCulture: the culture (and so the direction) a post opens in when it has none.
-            ["ContentDesigner:Studio:DefaultCulture"] = "ar"
+            ["ContentDesigner:Studio:DefaultCulture"] = "ar",
+            // contentdesigner.studio.implyNewPermissions: while true, arrange implies structure and views, read implies source and
+            // a tenant admin implies layouts.manage, so nobody loses a command (new studio layout plan, S1). Set false once the
+            // tenant has granted the new permissions to the roles it wants.
+            ["ContentDesigner:Studio:ImplyNewPermissions"] = "true"
         },
         Permissions = ContentDesignerPermissions.All,
         // Document and block templates in configuration packs; the publish check Content asks before publishing a post

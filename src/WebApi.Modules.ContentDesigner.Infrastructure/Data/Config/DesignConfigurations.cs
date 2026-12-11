@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.Designs;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate;
+using soft.square.net.WebApi.Modules.ContentDesigner.Core.SettingsAggregate;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.TemplateAggregate;
 
 namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Config;
@@ -140,5 +141,16 @@ public sealed class BlockTemplateConfiguration : IEntityTypeConfiguration<BlockT
         template.Property(t => t.MigratedTo).HasMaxLength(BlockTemplate.MigratedToMaxLength);
         template.Property(t => t.CreatedBy).HasMaxLength(DataSchemaConstants.UserIdLength);
         template.Property(t => t.Version).IsConcurrencyToken();
+    }
+}
+
+public sealed class StudioSettingsConfiguration : IEntityTypeConfiguration<StudioSettings>
+{
+    public void Configure(EntityTypeBuilder<StudioSettings> settings)
+    {
+        settings.ToTable("studio_settings");
+        settings.HasIndex(s => s.TenantId).IsUnique();
+        settings.Property(s => s.NewStudio).HasMaxLength(16);
+        settings.Property(s => s.UpdatedBy).HasMaxLength(DataSchemaConstants.UserIdLength);
     }
 }

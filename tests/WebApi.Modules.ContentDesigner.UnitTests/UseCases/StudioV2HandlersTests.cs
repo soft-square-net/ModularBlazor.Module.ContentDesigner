@@ -218,7 +218,7 @@ public class StudioV2HandlersTests
         var workbench = new DesignWorkbench(Bench.Fields(), blockTemplates, Microsoft.Extensions.Options.Options.Create(Bench.Options), renderer, Bench.Tenant(), Bench.Terms());
         Existing();
 
-        var preview = (await new PreviewDesignHandler(_designs, _content, workbench).Handle(new PreviewDesignQuery(7, Amp: true), Ct)).Value;
+        var preview = (await new PreviewDesignHandler(_designs, _content, workbench, Rights()).Handle(new PreviewDesignQuery(7, Amp: true), Ct)).Value;
 
         preview.AmpIssues.ShouldHaveSingleItem().Part.ShouldBe("body");
     }

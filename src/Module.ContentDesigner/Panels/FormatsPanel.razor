@@ -6,6 +6,12 @@
 *@
 
 <div class="cd-panel cd-formats" dir="@Dir">
+  @if (Session is { CanSource: false })
+  {
+    <p class="cd-empty" role="status">@L["You may not see the generated output (contentdesigner.source)."]</p>
+  }
+  else
+  {
   <div class="cd-formats-head">
     <span>@L["Ranked for {0}", DeviceLabel(_device)]</span>
     <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small"
@@ -79,6 +85,7 @@
       </div>
       <iframe title="@L["Preview"]" sandbox="" srcdoc="@_preview"></iframe>
     </div>
+  }
   }
 </div>
 
