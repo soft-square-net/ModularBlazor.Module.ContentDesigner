@@ -59,6 +59,13 @@
             }
           </li>
         }
+        @if (scope.Holder is { } holder)
+        {
+          <li>
+            <span class="cd-flip cd-tpl__sep" aria-hidden="true">@Icon("chevron-right")</span>
+            <button type="button" class="cd-tpl__crumb" @onclick="() => Session.Select(holder)">@StudioText.Title(Session, holder)</button>
+          </li>
+        }
         @if (scope.IsField)
         {
           <li>
@@ -81,6 +88,18 @@
       }
       <span class="cd-tpl__count cd-muted" role="status">@Count</span>
     </div>
+
+    @if (scope.Holder is { } inside)
+    {
+      <p class="cd-tpl__notice" role="note">
+        @L["Inside {0}: it is laid out with it, so it takes no template of its own. Its templates are shown to look at.", StudioText.Title(Session, inside)]
+        <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => Session.Select(inside)">@L["Select {0}", StudioText.Title(Session, inside)]</button>
+      </p>
+    }
+    else if (scope.InBody)
+    {
+      <p class="cd-tpl__notice" role="note">@L["It shows in the body, in reading order, so it takes no template of its own here. Give it a place in a region (Structure) to apply one; its templates are shown to look at."]</p>
+    }
 
     <input class="cd-input cd-tpl__search" type="search" aria-label="@L["Search templates"]" placeholder="@L["Search templates…"]"
            value="@_q" @oninput="OnSearch" />
@@ -106,9 +125,9 @@
         }
         @foreach (var tag in _list.Tags)
         {
-          var on = _filters.Tags.Contains(tag);
+          var on = _filters.TagsOf(scope).Contains(tag);
           <button type="button" class="cd-tag @(on ? "is-selected" : null)" aria-pressed="@(on ? "true" : "false")"
-                  @onclick="() => SetFiltersAsync(_filters.WithTag(tag))"><bdi>@tag</bdi></button>
+                  @onclick="() => SetFiltersAsync(_filters.WithTag(tag, scope))"><bdi>@tag</bdi></button>
         }
       </div>
     }
@@ -182,7 +201,7 @@
               <span class="cd-muted cd-tpl__description">@description</span>
             }
           </div>
-          @if (active)
+          @if (active && MayArrange && (scope.CanApply || !scope.IsField))
           {
             <div class="cd-tpl__actions">
               @if (scope.IsField)
@@ -211,16 +230,19 @@
     }
 
     <div class="cd-tpl__save">
-      @if (scope.IsField && Dialogs.IsAvailable(DisplayLibrary.SaveDraftDialog))
+      @* A reader (no right to arrange) sees no save at all, and the post's only with contentdesigner.templates (L4: both
+         showed, disabled or refused, to a writer with contentdesigner.read only). *@
+      @if (MayArrange && scope.CanApply && Dialogs.IsAvailable(DisplayLibrary.SaveDraftDialog))
       {
         <button type="button" class="mud-button-root mud-button-outlined mud-button-small" disabled="@Session.Locked"
                 title="@L["A new template of this field, from how it looks here (a draft in DynamicFields)"]"
                 @onclick="SaveLookAsync">@L["Save current look as template…"]</button>
       }
-      else if (!scope.IsField && Dialogs.IsAvailable(TemplateLibrary.SaveDialog))
+      else if (MayArrange && !scope.IsField && Dialogs.IsAvailable(TemplateLibrary.SaveDialog)
+               && TemplateLibrary.Holds(Services.GetService(typeof(IUserPermissions)) as IUserPermissions, TemplateLibrary.TemplatesPermission))
       {
         <button type="button" class="mud-button-root mud-button-outlined mud-button-small" disabled="@(Session.Locked || Session.Busy)"
-                @onclick="() => Session.SavePostTemplateAsync(Dialogs)">@L["Save this post's design as template"]</button>
+                @onclick="SavePostTemplateAsync">@L["Save this post's design as template"]</button>
       }
     </div>
   }
@@ -257,8 +279,28 @@
   private static string OptionId(LibraryCard card) => "cd-tpl-" + string.Concat(card.Id.Select(c => char.IsLetterOrDigit(c) ? c : '-'));
 
   private string Count => _list.Total is { } total
-    ? L["{0} templates", StudioDigits.Of(total)]
-    : _list.Loading ? L["Loading…"] : L["{0} templates", StudioDigits.Of(_list.Items.Count) + (_list.HasMore ? "+" : "")];
+    ? TemplateCount(total, more: false)
+    : _list.Loading ? L["Loading…"] : TemplateCount(_list.Items.Count, _list.HasMore);
+
+  /// <summary>
+  /// The counter. Arabic counts its nouns: لا قوالب، قالب واحد، قالبان، ٣–١٠ قوالب، ١١–٩٩ قالبًا، ١٠٠ قالب (L4: it
+  /// said «١ قالبًا» and «٣ قالبًا»).
+  /// </summary>
+  internal static string TemplateCount(int n, bool more)
+  {
+    var number = StudioDigits.Of(n) + (more ? "+" : "");
+    if (more) return L["{0} templates", number];
+    if (n == 0) return L["No templates"];
+    if (n == 1) return L["One template"];
+    if (!StudioDigits.Arabic) return L["{0} templates", number];
+    if (n == 2) return L["Two templates"];
+    return (n % 100) switch
+    {
+      >= 3 and <= 10 => L["{0} templates (3 to 10)", number],
+      >= 11 and <= 99 => L["{0} templates", number],
+      _ => L["{0} templates (hundreds)", number]
+    };
+  }
 
   protected override void OnInitialized()
   {
@@ -428,7 +470,7 @@
 
   private void Hover(LibraryCard card)
   {
-    if (Session is null || _scope is not { IsField: true, Part: { } part }) return;
+    if (Session is null || _scope is not { CanApply: true, Part: { } part }) return;
     if (_displays is not null && Session.Document is { } document && _scope.ContentId is { } contentId)
       _ = _displays.LoadAsync(document, new Dictionary<string, IReadOnlySet<string>> { [contentId] = new HashSet<string> { card.Key } });
     Session.SetGhost(part, card.Key);
@@ -489,8 +531,9 @@
 
   private async Task ApplyAsync(LibraryCard card, bool allViews)
   {
-    if (Session is null || _scope is not { } scope) return;
+    if (Session is null || _scope is not { } scope || !MayArrange) return;
     Session.ClearGhost();
+    if (scope.IsField && !scope.CanApply) return; // no placement of its own: no display of its own
     if (scope is { IsField: true, Part: { } part })
       Session.ApplyDisplay(part, card.Key, allViews);
     else if (int.TryParse(card.Id, out var templateId))
@@ -500,7 +543,23 @@
   private async Task SaveLookAsync()
   {
     if (Session is null || _scope is not { IsField: true, Part: { } part }) return;
-    if (await Session.SaveLookAsTemplateAsync(Dialogs, part) is not null) await ListAsync(more: false);
+    if (await Session.SaveLookAsTemplateAsync(Dialogs, part) is not null) await RelistAsync();
+  }
+
+  /// <summary>False for a reader: the studio is read only and nothing in the pane changes the design or saves.</summary>
+  private bool MayArrange => Session?.Rights is not { CanArrange: false };
+
+  private async Task SavePostTemplateAsync()
+  {
+    if (Session is null) return;
+    if (await Session.SavePostTemplateAsync(Dialogs)) await RelistAsync();
+  }
+
+  /// <summary>After a save the new template and its tags show at once (L4: the list kept its old cards until a reload).</summary>
+  private Task RelistAsync()
+  {
+    _tagsFor = null;
+    return ListAsync(more: false);
   }
 
   // ───────────── lazy previews ─────────────

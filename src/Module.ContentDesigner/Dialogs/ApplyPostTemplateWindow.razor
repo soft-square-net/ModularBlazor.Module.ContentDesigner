@@ -50,7 +50,7 @@
           }
           else
           {
-            <span>@L["{0} changes", view.Changes]</span>
+            <span>@ChangeCount(view.Changes)</span>
           }
         </li>
       }
@@ -132,10 +132,28 @@
     Dialog.Close(answer);
   }
 
+  /// <summary>
+  /// A view's change count. Arabic counts its nouns: تغيير واحد، تغييران، ٣–١٠ تغييرات، ١١–٩٩ تغييرًا، ١٠٠ تغيير (L4: it
+  /// said «2 تغييرات» in Western digits).
+  /// </summary>
+  internal static string ChangeCount(int n)
+  {
+    var number = StudioDigits.Of(n);
+    if (n == 1) return L["One change"];
+    if (!StudioDigits.Arabic) return L["{0} changes", number];
+    if (n == 2) return L["Two changes"];
+    return (n % 100) switch
+    {
+      >= 3 and <= 10 => L["{0} changes (3 to 10)", number],
+      >= 11 and <= 99 => L["{0} changes", number],
+      _ => L["{0} changes (hundreds)", number]
+    };
+  }
+
   private string Summary(ApplyTemplatePreview preview)
   {
     var changed = preview.Views.Count(v => v.Applied && v.Changed);
-    return changed == 0 ? L["The template changes nothing in this post's design."] : L["The template changes {0} of the views.", changed];
+    return changed == 0 ? L["The template changes nothing in this post's design."] : L["The template changes {0} of the views.", StudioDigits.Of(changed)];
   }
 
   public void Dispose()
