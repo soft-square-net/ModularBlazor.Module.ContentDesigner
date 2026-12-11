@@ -140,7 +140,11 @@ public sealed class StudioHandle : IStudioHandle, IStudioCommits, IDisposable
         DViews next;
         try
         {
-            next = ops.Aggregate(views, (current, op) => LayoutOps.Apply(current, studioView, op));
+            next = ops.Aggregate(views, (current, op) => LayoutOps.Apply(current, studioView, op, _session.HoldsBlockPermission));
+        }
+        catch (EditForbiddenException e)
+        {
+            return Refused(StudioLayoutRefusals.Forbidden, e.Message);
         }
         catch (EditException e)
         {
@@ -188,15 +192,21 @@ public static class LayoutOps
     };
 
     /// <summary>One operation on <paramref name="view"/> (a studio view: "Mobile"); a refused one throws <see cref="EditException"/>.</summary>
-    public static DViews Apply(DViews views, string view, StudioLayoutOp op)
+    /// <param name="holds">
+    /// Whether the caller holds a permission a block template asks for (null: all of them). A block of such a template cannot
+    /// be inserted, changed, moved, hidden or removed without it, nor a region that holds one: the refusal is
+    /// <see cref="EditForbiddenException"/>. The server checks every save again.
+    /// </param>
+    public static DViews Apply(DViews views, string view, StudioLayoutOp op, Func<string, bool>? holds = null)
     {
-        if (op.Kind == StudioLayoutOps.Insert) return Insert(views, view, op);
+        if (op.Kind == StudioLayoutOps.Insert) return Insert(views, view, op, holds);
         var target = op.Target is { Length: > 0 } t ? t : throw new EditException(L["“{0}” needs a part.", op.Kind]);
         var shown = DesignEditor.Resolve(views, view);
         // A content that shows through the body has no placement of its own: hiding it is the one thing it can take.
         var throughBody = op.Kind == StudioLayoutOps.Hide && DesignEditor.IsContent(target);
         if (!DesignEditor.Exists(shown, target) && !throughBody)
             throw new EditException(L["The {0} view has no '{1}'.", Views.Label(view), target]);
+        RequirePermissions(shown, target, op.Kind, holds);
         return op.Kind switch
         {
             StudioLayoutOps.Move => DesignEditor.MoveTo(views, view, target, Container(op.Parent), op.Index ?? int.MaxValue),
@@ -216,7 +226,7 @@ public static class LayoutOps
     /// as "region:main" or "main") at <see cref="StudioLayoutOp.Index"/> (null: the end). The template must be in the catalog and its data
     /// must fit it (<see cref="BlockCatalog.Check"/>); what is kept is the checked data, never the raw value.
     /// </summary>
-    private static DViews Insert(DViews views, string view, StudioLayoutOp op)
+    private static DViews Insert(DViews views, string view, StudioLayoutOp op, Func<string, bool>? holds)
     {
         if (Container(op.Parent) is not { Length: > 0 } region) throw new EditException(L["“insert” needs a region to put the part in."]);
         if (op.Index is < 0) throw new EditException(L["The position of an insert is 0 or more (or none: the end)."]);
@@ -225,7 +235,43 @@ public static class LayoutOps
             || !part.TryGetProperty("data", out var data))
             throw new EditException(L["A part to insert is { \"template\": ..., \"data\": ... }."]);
         if (BlockCatalog.Check(template.GetString(), data, out var reason) is not { } kept) throw new EditException(reason);
+        Require(BlockCatalog.RequiredPermission(template.GetString()), holds);
         return DesignEditor.InsertBlock(views, view, new DBlock(template.GetString()!, kept), region, op.Index ?? int.MaxValue).Views;
+    }
+
+    /// <summary>
+    /// A block whose template asks for a permission (or, for a removal, a region that holds one) is the caller's to touch only
+    /// with it. A region's other edits (moving it, hiding it) leave its blocks as they are.
+    /// </summary>
+    private static void RequirePermissions(DView shown, string target, string kind, Func<string, bool>? holds)
+    {
+        if (holds is null) return;
+        if (DesignEditor.IsRegion(target))
+        {
+            if (kind == StudioLayoutOps.Remove)
+                foreach (var part in Inside(shown, DesignEditor.RegionId(target)))
+                    Require(DesignEditor.FindPlacement(shown, part)?.Block is { } block ? BlockCatalog.RequiredPermission(block.Template) : null, holds);
+            return;
+        }
+        if (DesignEditor.FindPlacement(shown, target)?.Block is { } own) Require(BlockCatalog.RequiredPermission(own.Template), holds);
+    }
+
+    /// <summary>The parts in a region and in the regions inside it, at any depth.</summary>
+    private static IEnumerable<string> Inside(DView view, string regionId)
+    {
+        foreach (var child in DesignEditor.Children(view, regionId))
+        {
+            if (DesignEditor.IsRegion(child)) foreach (var part in Inside(view, DesignEditor.RegionId(child))) yield return part;
+            else yield return child;
+        }
+    }
+
+    private static void Require(string? permission, Func<string, bool>? holds)
+    {
+        if (permission is null || holds is null || holds(permission)) return;
+        throw new EditForbiddenException(permission == AdSlot.RequiredPermission
+            ? L["You need the right to place ads (ads.place) to add, change, move or remove an ad slot."]
+            : L["You need the right «{0}» to add, change, move or remove this block.", permission]);
     }
 
     /// <summary>A container as a part id ("region:main") or a region id ("main"); null is the top (regions only).</summary>

@@ -26,6 +26,12 @@ public sealed partial class StudioSession
     /// <summary>The caller may fork, link and re-sync views (<c>contentdesigner.views</c>).</summary>
     public bool CanViews => Rights?.CanViews != false;
 
+    /// <summary>
+    /// Whether the caller holds a permission that some block template asks for (<c>ads.place</c> for an ad slot) on this post.
+    /// True while the server has not said (an older one): it checks every save.
+    /// </summary>
+    public bool HoldsBlockPermission(string permission) => Rights?.BlockPermissions is not { } held || held.Contains(permission);
+
     /// <summary>The caller may see the generated output: HTML, JSON-LD, formats (<c>contentdesigner.source</c>).</summary>
     public bool CanSource => Rights?.CanSource != false;
 

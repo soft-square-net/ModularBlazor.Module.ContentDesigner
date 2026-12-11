@@ -32,6 +32,7 @@ public static class StudioText
     public static string BlockLabel(string template) => template switch
     {
         BlockCatalog.RelatedLinks => L["Related links"],
+        BlockCatalog.AdSlot => L["Ad slot"],
         _ => template
     };
 
