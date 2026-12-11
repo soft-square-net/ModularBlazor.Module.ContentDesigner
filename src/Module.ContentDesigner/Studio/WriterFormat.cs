@@ -35,6 +35,17 @@ public static class WriterFormat
         _ => L["List"].Value
     };
 
+    /// <summary>The name the canvas page's formatBar.apply knows the command by; null for the ones it does not apply (a link asks for an address).</summary>
+    public static string? InPlaceName(FormatCommand command) => command switch
+    {
+        FormatCommand.Bold => "bold",
+        FormatCommand.Italic => "italic",
+        FormatCommand.Heading2 => "h2",
+        FormatCommand.Heading3 => "h3",
+        FormatCommand.List => "list",
+        _ => null
+    };
+
     public static IReadOnlyList<FormatButton> Buttons(string richTextLevel, bool postLocked)
     {
         string? Why(bool basic) =>

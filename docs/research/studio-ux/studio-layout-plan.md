@@ -143,3 +143,24 @@ These are small; the recommended answer is first and is what I will use unless y
 - The template library follow-ups O1–O9 and the views follow-ups F5 and F6 (the AMP validator run and Readers live). They are small and can run next to any phase above.
 
 Related: [the report](README.md), [the template library plan](template-library-plan.md), and the independent views plan (`views-plan.md` on the branch `docs/studio-ux-research`).
+
+## Outcome
+
+Written after S8 (2026-12-11). The plan was built in eight phases; the numbers are the pull requests.
+
+| Phase | What | PR |
+|---|---|---|
+| S1 | Permissions, the «New Studio» switch, layout persistence | #111 |
+| S2 | Lucide icons through MudTail, `StudioIcons` removed | #110 |
+| S3 | The new shell: one dock, workspaces, grouped toolbar, Ctrl+K | #112 |
+| S4 | The Writer workspace (Focus canvas) | #113 |
+| S5 | The All views board, the Layout manager, tenant layout defaults | #114 |
+| S6 | Browser check report and four small fixes | #115 |
+| S7 | The defects the S6 check left open | #116 |
+| S8 | The gaps: the Writer format bar, the workspace pick, a real-app check (`s6-browser-check/s8-gaps.md`) | this change |
+
+The plan itself (this file) was PR #109.
+
+**What was left out.** The ads slots and the `ads.place` permission (a separate plan in the Ads module); removing the classic Studio (it stays, one click away, and a tenant can keep it as the default); the template library follow-ups O1 to O9 and the views follow-ups F5 and F6; removing a mark with the Writer's format bar (marks are only added there; the editor dialog removes them); the Link command in the format bar (it opens the editor).
+
+**Known gaps** (details and ranks in `s8-gaps.md`): at 390 px the mobile canvas frame overflows its pane; preferences are not saved while acting as another member, so layouts and the studio choice cannot be tried that way (and the Studio shows them as saved); the task rail counts an empty summary as done; Check and Add block show English schema labels in Arabic; the refused-add path of «Add block» is covered by unit tests only.

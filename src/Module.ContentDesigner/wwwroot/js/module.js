@@ -349,16 +349,41 @@ const shell = {
 //  it works right to left. .NET learns which content holds the selection (OnFormatSelection(contentId|null, valueKey|null)); the
 //  bar's buttons keep the selection (mousedown does not take the focus).
 const formatBar = {
-  attach(host, bar, dotnet) {
+  attach(hostRef, bar, dotnet) {
+    // The element reference the component passes is not set yet when its child first renders: the bar finds its own host.
+    const host = hostRef?.querySelector ? hostRef : bar.closest('.cd-designer');
+    if (!host) return { dispose() { }, apply: () => null };
     let last = null;
     let frame = 0;
+    // The canvas makes a block draggable and its text unselectable (MudCanvas). The Writer's words must be selectable, and a
+    // writer without the structure right cannot move blocks anyway: pressing on a content's text takes the drag off the block
+    // until the selection is gone again (S8: the bar never appeared because no word could be selected).
+    const unlocked = [];
+    let pressed = false;
+    const lock = () => { while (unlocked.length) { const u = unlocked.pop(); if (u.drag) u.el.draggable = true; u.el.style.userSelect = u.us; } };
+    const onDown = (e) => {
+      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      const t = e.target?.nodeType === 1 ? e.target : e.target?.parentElement;
+      if (!t || !t.closest('.cd-canvas') || !t.closest('[data-block-id^="content:"]') || t.closest('[data-cd-toolbar], [data-cd-formatbar], button, input, select, textarea, a')) return;
+      pressed = true;
+      for (let el = t; el && !el.classList.contains('cd-canvas'); el = el.parentElement) {
+        if (el.draggable || getComputedStyle(el).userSelect === 'none') {
+          unlocked.push({ el, drag: el.draggable, us: el.style.userSelect });
+          if (el.draggable) el.draggable = false;
+          el.style.userSelect = 'text';
+        }
+      }
+    };
+    const onUp = () => { pressed = false; if (document.getSelection()?.isCollapsed !== false) lock(); };
+    host.addEventListener('mousedown', onDown, true);
+    document.addEventListener('mouseup', onUp, true);
     const report = (id, key) => {
       const sig = `${id}|${key}`;
       if (sig === last) return;
       last = sig;
       dotnet.invokeMethodAsync('OnFormatSelection', id, key).catch(() => { });
     };
-    const hide = () => { bar.hidden = true; report(null, null); };
+    const hide = () => { bar.hidden = true; report(null, null); if (!pressed) lock(); };
     const update = () => {
       frame = 0;
       const sel = document.getSelection();
@@ -387,9 +412,106 @@ const formatBar = {
     };
     const onChange = () => { if (!frame) frame = requestAnimationFrame(update); };
     document.addEventListener('selectionchange', onChange);
-    return { dispose: () => { document.removeEventListener('selectionchange', onChange); if (frame) cancelAnimationFrame(frame); } };
+    return {
+      dispose: () => { document.removeEventListener('selectionchange', onChange); host.removeEventListener('mousedown', onDown, true); document.removeEventListener('mouseup', onUp, true); lock(); if (frame) cancelAnimationFrame(frame); },
+      // The saved value renders anew and the selection goes with it: the bar goes too (no selection change event says so).
+      apply: (command, html) => { const answer = applyFormat(command, html); if (answer !== null) hide(); return answer; },
+    };
   },
 };
+
+// applyFormat(command, html): applies bold, italic, h2, h3 or list to the words selected in the canvas, on the content's stored
+//  HTML (S8). The selection is tied to the HTML by its text: the characters (not counting white space) before it in the content
+//  block. When the block's text is not the stored value's text (other values, a template), or the command cannot be applied, the
+//  answer is null and the studio opens the rich text editor instead. The answer is the new HTML (the same when nothing changes).
+//  Content's sanitizer decides what is kept on save.
+function applyFormat(command, html) {
+  const sel = document.getSelection();
+  if (!sel || sel.isCollapsed || sel.rangeCount === 0) return null;
+  const range = sel.getRangeAt(0);
+  const origin = range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement;
+  const block = origin?.closest('[data-block-id^="content:"]');
+  if (!block) return null;
+  const nws = (text) => text.replace(/\s/g, '');
+  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+  const body = doc.body;
+  // The block's own words: the read-only HTML view the canvas keeps next to rich text (StudioHtmlCode) is not part of them.
+  const own = (node) => !node.parentElement?.closest('.cd-html__code, [data-cd-html-toggle]');
+  const textNodes = [];
+  for (const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT); walker.nextNode();) if (own(walker.currentNode)) textNodes.push(walker.currentNode);
+  if (nws(textNodes.map((n) => n.data).join('')) !== nws(body.textContent ?? '')) return null;
+  // Characters before the selection and in it, white space not counted, over the block's own words.
+  let start = 0;
+  let length = 0;
+  const startAt = range.startContainer;
+  const endAt = range.endContainer;
+  for (const node of textNodes) {
+    const text = node.data;
+    const before = node !== startAt && !!(node.compareDocumentPosition(startAt) & Node.DOCUMENT_POSITION_FOLLOWING); // node comes before the start
+    const after = node !== endAt && !!(node.compareDocumentPosition(endAt) & Node.DOCUMENT_POSITION_PRECEDING); // node comes after the end
+    if (before) start += nws(text).length;
+    else if (!after) {
+      const from = node === startAt ? range.startOffset : 0;
+      const to = node === endAt ? range.endOffset : text.length;
+      start += nws(text.slice(0, from)).length;
+      length += nws(text.slice(from, to)).length;
+    }
+  }
+  if (length === 0) return null;
+  // The range in the parsed copy.
+  const walker = doc.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+  let seen = 0;
+  const target = doc.createRange();
+  let from = false;
+  let to = false;
+  for (let node = walker.nextNode(); node && !to; node = walker.nextNode()) {
+    const text = node.data;
+    for (let i = 0; i <= text.length; i++) {
+      if (i < text.length && /\s/.test(text[i])) continue;
+      if (!from && seen === start && i < text.length) { target.setStart(node, i); from = true; }
+      if (from && seen === start + length) { target.setEnd(node, i); to = true; break; }
+      if (i < text.length) seen++;
+    }
+  }
+  if (!from || !to) return null;
+  const inside = (node, names) => { for (let n = node; n && n !== body; n = n.parentElement) if (names.includes(n.nodeName)) return true; return false; };
+  const topOf = (node) => { let n = node.nodeType === 1 ? node : node.parentElement; while (n && n.parentElement !== body) n = n.parentElement; return n; };
+  switch (command) {
+    case 'bold':
+    case 'italic': {
+      const names = command === 'bold' ? ['STRONG', 'B'] : ['EM', 'I'];
+      if (inside(target.commonAncestorContainer, names)) return html; // already so
+      const wrap = doc.createElement(command === 'bold' ? 'strong' : 'em');
+      wrap.appendChild(target.extractContents());
+      target.insertNode(wrap);
+      break;
+    }
+    case 'h2':
+    case 'h3': {
+      const top = topOf(target.startContainer);
+      if (!top || !['P', 'H2', 'H3', 'H4'].includes(top.nodeName) || top !== topOf(target.endContainer)) return null;
+      const name = command.toUpperCase();
+      if (top.nodeName === name) return html;
+      const heading = doc.createElement(command);
+      heading.innerHTML = top.innerHTML;
+      top.replaceWith(heading);
+      break;
+    }
+    case 'list': {
+      const top = topOf(target.startContainer);
+      if (!top || !['P', 'H2', 'H3', 'H4'].includes(top.nodeName) || top !== topOf(target.endContainer)) return null;
+      const list = doc.createElement('ul');
+      const item = doc.createElement('li');
+      item.innerHTML = top.innerHTML;
+      list.appendChild(item);
+      top.replaceWith(list);
+      break;
+    }
+    default:
+      return null;
+  }
+  return body.innerHTML;
+}
 
 export default function init() {
   globalThis.contentDesigner = Object.assign(globalThis.contentDesigner ?? {}, { fullscreen, focusValue, toolbar, mountPanel, cards, viewTabs, shell, formatBar });

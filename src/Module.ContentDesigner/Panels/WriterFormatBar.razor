@@ -64,8 +64,23 @@
 
   private async Task ApplyAsync(FormatCommand command)
   {
-    if (Session is null || _contentId is null || Buttons.FirstOrDefault(b => b.Command == command) is not { Enabled: true }) return;
-    await Session.OpenValueEditorAsync(Dialogs, _contentId, _key);
+    // The content the selection is in now: the selection (and so _contentId) may be gone by the time the browser has answered.
+    var id = _contentId;
+    var key = _key;
+    if (Session is null || id is null || Buttons.FirstOrDefault(b => b.Command == command) is not { Enabled: true }) return;
+    if (WriterFormat.InPlaceName(command) is { } name && _handle is not null && Session.RichTextValueOf(id) is { } value)
+    {
+      string? html = null;
+      try { html = await _handle.InvokeAsync<string?>("apply", name, value.Html); }
+      catch (Exception e) when (e is JSException or JSDisconnectedException or ObjectDisposedException) { }
+      if (html is not null)
+      {
+        if (html != value.Html) await Session.SetRichTextAsync(id, value.Key, html);
+        return;
+      }
+    }
+    // A link, or a selection the page cannot tie to the stored value: the content's rich text editor, as before.
+    await Session.OpenValueEditorAsync(Dialogs, id, key);
   }
 
   public async ValueTask DisposeAsync()
