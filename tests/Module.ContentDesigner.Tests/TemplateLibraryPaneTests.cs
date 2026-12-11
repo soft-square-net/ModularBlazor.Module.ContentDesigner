@@ -62,6 +62,9 @@ public sealed class TemplateLibraryPaneTests : BunitContext
 
     private async Task<IRenderedComponent<TemplateLibraryPanel>> PaneAsync()
     {
+        // Again here, in the test's own async flow: the constructor's setting does not always reach it, and the pane then
+        // rendered in another test's culture (CI: the «قوالبي» chip never appeared).
+        CultureInfo.CurrentUICulture = new CultureInfo("ar");
         (await _session.OpenAsync()).ShouldBeTrue(_session.Error);
         StudioSessions.Add(_session);
         return Render<TemplateLibraryPanel>(p => p.Add(w => w.Context,
