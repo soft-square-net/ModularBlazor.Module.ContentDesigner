@@ -38,7 +38,7 @@ The rest of the behaviour follows §7 of the report:
    - Every new string goes into `i18n/ar.json` and is written in Arabic first, then English.
    - Display titles already come as `{ar, en}` (`DisplayInfo.Title`). The pane shows `ar` first and falls back to `en`, then to the key.
    - Template descriptions and tags are also `{ar, en}`.
-   - Counts use the UI culture's number format (see open question 2).
+   - Numbers in the Arabic UI use Arabic-Indic digits (١٢٣), through one formatting helper (decision 2).
 5. **Previews are Arabic too.**
    - Cards and the ghost preview render with the post's culture, direction and the theme's Arabic font. So skeletons mirror automatically: text bars sit at the start, and images keep their side.
    - When a field is empty, the skeleton uses Arabic sample text, for example «عنوان الخبر هنا».
@@ -107,7 +107,7 @@ The plan follows the usual flow: one PR per repository per phase, CI green befor
 4. **Permissions.** No new permissions:
    - `contentdesigner.arrange` to apply;
    - `contentdesigner.templates` to save or delete post templates;
-   - display drafts follow the existing DynamicFields rules.
+   - `contentdesigner.arrange` also lets someone save a field's look as a display draft (decision 3). The Content Designer sends the draft to DynamicFields for the user, so DynamicFields must accept a draft created this way from a user who holds only `arrange`. This is checked and, if needed, added in L1. Publishing a draft display stays a DynamicFields right.
 
 ### L3: Studio pane (`Module.ContentDesigner`, client)
 
@@ -159,10 +159,8 @@ The plan follows the usual flow: one PR per repository per phase, CI green befor
 
 L1 and L2 can run at the same time, in separate sessions with separate worktrees.
 
-## Open questions for you
+## Decisions (2026-12-11)
 
-The recommended option is listed first each time.
-
-1. **Tenant default culture:** `ar` with RTL for every tenant unless set otherwise (*recommended*), or follow each post only.
-2. **Digits in the Studio UI:** Arabic-Indic digits (١٢٣) when the UI is Arabic (*recommended*, matching the Arabic UI), or Western digits (123) everywhere. Published pages keep the tenant's own setting either way.
-3. **Who may save field templates (display drafts) from the Studio:** designers only, with `contentdesigner.templates` (*recommended*), or anyone with `contentdesigner.arrange`.
+1. **Default culture:** every tenant defaults to `ar`, and so to RTL, unless the tenant changes `contentdesigner.studio.defaultCulture`. The Studio uses the tenant default when a post has no culture of its own.
+2. **Digits:** when the Studio's UI is Arabic, its own screens show Arabic-Indic digits (٠١٢٣٤٥٦٧٨٩). This covers counts, sizes, dates and the "١٢ قالبًا" counter. Published pages keep the tenant's own setting.
+3. **Saving field templates:** anyone with `contentdesigner.arrange` on the post may save a field's current look as a template, which is a display draft. This is open to more people than saving post templates, which still needs `contentdesigner.templates`.
