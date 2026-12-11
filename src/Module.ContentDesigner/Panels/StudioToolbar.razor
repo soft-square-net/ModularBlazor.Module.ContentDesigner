@@ -7,7 +7,7 @@
 *@
 @using soft.square.net.Module.ContentDesigner.Studio
 
-<div class="cd-studio__bar cd-tb @(Fit.Labels ? "cd-tb--labels" : "")" role="toolbar" aria-label="@L["Studio"]" data-cd-toolbar-root>
+<div class="cd-studio__bar cd-tb @(Fit.Labels ? "cd-tb--labels" : "") @(Fit.Narrow ? "cd-tb--narrow" : "")" role="toolbar" aria-label="@L["Studio"]" data-cd-toolbar-root>
   @foreach (var group in ToolbarFolding.Order)
   {
     if (Fit.Folded.Contains(group)) continue;

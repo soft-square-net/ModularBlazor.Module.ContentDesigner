@@ -48,7 +48,7 @@
 <PageHeader Title="@Title" />
 
 @* tabindex -1: a click on plain content focuses the studio, so its keys (Esc, Ctrl+Shift+F) reach it, not the body. *@
-<div class="cd-studio @(_focus ? "cd-studio--focus" : "")" tabindex="-1" @ref="_root" @onkeydown="OnKeyAsync">
+<div class="cd-studio @(_focus ? "cd-studio--focus" : "") @(_mobile ? "cd-studio--mobile" : "")" tabindex="-1" @ref="_root" @onkeydown="OnKeyAsync">
   @if (IsNew)
   {
     var commands = BuildCommands();

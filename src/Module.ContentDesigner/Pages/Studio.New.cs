@@ -33,6 +33,8 @@ public partial class Studio
     private bool _hostReady;
     private bool _paletteOpen;
     private int _toolbarWidth = 1440;
+    private bool _widthKnown;
+    private bool _mobile;
     private IJSObjectReference? _shell;
     private int _problemAt = -1;
 
@@ -67,7 +69,9 @@ public partial class Studio
         await RefreshNamedLayoutsAsync();
         await LucideIcons.EnsureAsync(MudTail, placed.Select(p => p.Pane.Icon).Concat(CommandIcons));
 
-        var key = workspace + "|" + System.Globalization.CultureInfo.CurrentUICulture.Name + "|" + string.Join('|', placed.Select(p => p.Pane.Id + "@" + p.Place));
+        if (!_widthKnown) await MeasureWidthAsync();
+        var mobile = _mobile = ToolbarFolding.IsMobile(_toolbarWidth);
+        var key = workspace + (mobile ? "|mobile|" : "|") + System.Globalization.CultureInfo.CurrentUICulture.Name + "|" + string.Join('|', placed.Select(p => p.Pane.Id + "@" + p.Place));
         _noPanels = placed.Count == 0;
         if (key == _mountedKey && _dock is not null)
         {
@@ -91,16 +95,43 @@ public partial class Studio
             document = p.Pane.Document,
             component = StudioPanels.RootComponent,
         }).ToList();
+        _self ??= DotNetObjectReference.Create(this);
+        if (mobile)
+        {
+            // A phone (W2): one pane at a time, built fresh each time; the user's desktop layout is neither read nor written.
+            var mobileKey = StorageKey(workspace) + "/mobile";
+            try { await JS.InvokeVoidAsync("localStorage.removeItem", mobileKey); }
+            catch (JSException) { }
+            _dock = await MudTail.CreateAsync("dock", _host, new
+            {
+                storageKey = mobileKey,
+                layout = JsonSerializer.Deserialize<JsonElement>(JsonSerializer.Serialize(StudioWorkspaces.MobileLayout(placed))),
+                definitions
+            }, _self);
+            await AttachShellAsync();
+            StateHasChanged();
+            return;
+        }
         var storageKey = StorageKey(workspace);
         // The user's layout on the server wins over the one this browser kept (the browser's copy is the offline fallback).
         _layouts ??= new StudioLayoutStore(Preferences);
         if (await _layouts.LoadAsync(workspace) is { } kept) await WriteStoredAsync(storageKey, kept);
         await DockLayouts.RetitleSavedAsync(JS, storageKey, placed.ToDictionary(p => p.Pane.Id, p => p.Pane.LocalTitle, StringComparer.Ordinal));
-        _self ??= DotNetObjectReference.Create(this);
         _dock = await MudTail.CreateAsync("dock", _host, new { storageKey, layout = InitialLayout(tenant, placed), definitions }, _self);
         await MergeLayoutAsync(StudioWorkspaces.MergeCatalog(placed));
         await AttachShellAsync();
         StateHasChanged();
+    }
+
+    /// <summary>The studio's width before the dock is made, so a phone never flashes the desktop dock.</summary>
+    private async Task MeasureWidthAsync()
+    {
+        try
+        {
+            _toolbarWidth = await JS.InvokeAsync<int>("contentDesigner.shell.measure", _root);
+            _widthKnown = true;
+        }
+        catch (JSException) { } // the helper is not loaded: the default width stands
     }
 
     private async Task WriteStoredAsync(string key, string layout)
@@ -171,7 +202,7 @@ public partial class Studio
     [JSInvokable]
     public Task OnMudEvent(string name, JsonElement payload)
     {
-        if (IsNew && name == "layout" && payload.ValueKind == JsonValueKind.String && payload.GetString() is { } layout)
+        if (IsNew && !_mobile && name == "layout" && payload.ValueKind == JsonValueKind.String && payload.GetString() is { } layout)
             _layouts?.Changed(layout, _workspace);
         return Task.CompletedTask;
     }
@@ -335,6 +366,9 @@ public partial class Studio
     {
         if (width == _toolbarWidth) return;
         _toolbarWidth = width;
+        _widthKnown = true;
+        // Crossing the phone width changes the dock (one pane at a time), not only the toolbar.
+        InvokeAsync(() => ToolbarFolding.IsMobile(width) != _mobile && _dock is not null ? MountNewDockAsync() : Task.CompletedTask);
         InvokeAsync(StateHasChanged);
     }
 

@@ -320,6 +320,7 @@ const viewTabs = {
 //    Ctrl+K (its search box) is prevented while the studio is open. Plain typing in a field is never taken.
 //  - The root's width goes to .NET (OnShellWidth), so the toolbar shows or hides its labels and folds its groups.
 const shell = {
+  measure(root) { return Math.round(root.getBoundingClientRect().width); },
   attach(root, dotnet) {
     const send = (name) => dotnet.invokeMethodAsync('OnShortcut', name).catch(() => { });
     const onKey = (e) => {

@@ -55,7 +55,7 @@ public partial class Studio
 
     private async Task<string?> CurrentLayoutAsync()
     {
-        if (_dock is null) return null;
+        if (_dock is null || _mobile) return null; // a phone's one-pane layout is never a layout to keep
         try { return await _dock.InvokeAsync<string>("serialize"); }
         catch (JSException) { return null; }
         catch (JSDisconnectedException) { return null; }

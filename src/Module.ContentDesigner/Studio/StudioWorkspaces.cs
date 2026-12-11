@@ -179,6 +179,23 @@ public static partial class StudioWorkspaces
         p.Place == PanePlace.Document, LocalId(p.Pane.Id) == WriterPanes.TaskRail))];
 
     /// <summary>
+    /// A phone's layout (S7 W2): one group holding every pane as a tab, the canvas (and the other documents) first and active,
+    /// the tabs along the bottom as the switcher. No splits, no strips: one pane at a time.
+    /// </summary>
+    public static object MobileLayout(IReadOnlyList<PlacedPane> panes)
+    {
+        var order = new[] { PanePlace.Document, PanePlace.Left, PanePlace.Right, PanePlace.Bottom, PanePlace.StripLeft, PanePlace.StripRight };
+        var tabs = panes.OrderBy(p => Array.IndexOf(order, p.Place)).Select(p => new { id = p.Pane.Id, key = p.Pane.Id, title = p.Pane.LocalTitle }).ToList();
+        return new
+        {
+            version = 1,
+            root = tabs.Count == 0 ? null : new { type = "group", weight = 1, activeId = tabs[0].id, tabsAtBottom = true, panels = tabs },
+            left = Array.Empty<object>(),
+            right = Array.Empty<object>(),
+        };
+    }
+
+    /// <summary>
     /// The workspace's first layout for MudDock: the start panes, the documents over the bottom panes, and the end panes in
     /// one row; the folded panes (○) on the side strips. One dock level.
     /// </summary>

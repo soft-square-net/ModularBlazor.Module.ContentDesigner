@@ -646,6 +646,12 @@ button.cd-tpl__crumb:hover { color: var(--mud-palette-primary); text-decoration:
 .cd-tb__group--view { flex: 1 1 0; min-width: 190px; }
 .cd-tb__group--view .cd-viewtabs { flex: 0 1 auto; }
 .cd-tb__group--view .cd-tb__opts { flex: none; }
+/* A phone (below 700 px): the toolbar may take two rows and the view tabs, the second row's own, scroll sideways (W2). */
+.cd-tb--narrow { flex-wrap: wrap; }
+.cd-tb--narrow .cd-tb__group--view { flex: 1 1 100%; order: 9; border-inline-start: 0; padding-inline-start: 0; }
+.cd-tb--narrow .cd-tb__group--more { order: 8; }
+/* The one-pane-at-a-time dock of a phone: the single group's tabs are the switcher, along the bottom. */
+.cd-studio--mobile .mud-dock { min-height: 360px; }
 .cd-tb__group--more { margin-inline-start: auto; }
 .cd-tb__group--window { margin-inline-start: auto; }
 .cd-tb__group + .cd-tb__group { padding-inline-start: 10px; border-inline-start: 1px solid var(--mud-palette-lines-default, rgba(128,128,128,.25)); }

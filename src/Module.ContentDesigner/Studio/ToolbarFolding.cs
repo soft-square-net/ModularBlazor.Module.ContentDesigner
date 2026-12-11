@@ -4,7 +4,7 @@ namespace soft.square.net.Module.ContentDesigner.Studio;
 public sealed record ToolbarGroup(string Id, int Buttons, int FixedWidth = 0, int Labeled = 0);
 
 /// <summary>What fits: the groups shown, the groups folded into the "⋯" menu, and whether the buttons carry labels.</summary>
-public sealed record ToolbarFit(IReadOnlyList<string> Visible, IReadOnlyList<string> Folded, bool Labels);
+public sealed record ToolbarFit(IReadOnlyList<string> Visible, IReadOnlyList<string> Folded, bool Labels, bool Narrow = false);
 
 /// <summary>
 /// The grouped toolbar's fitting (new studio layout plan, S3): labels at 1280 px and wider, icons with tooltips below; when
@@ -22,6 +22,11 @@ public static class ToolbarFolding
     public static readonly IReadOnlyList<string> FoldOrder = [Window, Check, Insert];
 
     public const int LabelsFrom = 1280;
+
+    /// <summary>Below this width the studio is a phone's: one pane at a time, and the toolbar may take more than one row.</summary>
+    public const int MobileBelow = 700;
+
+    public static bool IsMobile(int width) => width < MobileBelow;
     public const int IconWidth = 34;
     public const int LabeledWidth = 84;
     public const int OverflowWidth = 40;
@@ -43,6 +48,6 @@ public static class ToolbarFolding
                 folded.Add(group);
             }
         }
-        return new ToolbarFit([.. shown.Select(g => g.Id)], [.. folded.Select(g => g.Id)], labels);
+        return new ToolbarFit([.. shown.Select(g => g.Id)], [.. folded.Select(g => g.Id)], labels, IsMobile(width));
     }
 }
