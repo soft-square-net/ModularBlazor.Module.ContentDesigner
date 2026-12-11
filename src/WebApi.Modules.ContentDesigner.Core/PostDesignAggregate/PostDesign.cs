@@ -147,26 +147,42 @@ public sealed class PostDesign : AggregateRoot<int>, ITenantOwned
     /// </summary>
     public void ApplyTemplate(int templateId, string templateKind, DesignViews template, IReadOnlyCollection<ViewKind>? views, string by, DateTimeOffset now)
     {
-        if (PostKindKeys.Normalize(templateKind) != Kind) throw new DomainException(Texts.T("The template is for '{0}', the post is a '{1}'.", templateKind, Kind));
+        var draft = WithTemplate(Draft, Kind, templateKind, template, views);
         Baseline();
-        var draft = Draft;
-        foreach (var view in views is { Count: > 0 } ? views : ViewKinds.All)
-            draft = draft.With(view, template[view]);
-        Draft = draft.Checked();
+        Draft = draft;
         BasedOnTemplateId = templateId;
         Touch(by, now);
         Record(DesignRevisionKinds.Template, by, now, templateId: templateId);
     }
 
     /// <summary>
+    /// The draft a template would make (<see cref="ApplyTemplate"/>, and its dry run, which saves nothing): the
+    /// template's views (all, or the ones named) in place of the draft's, checked. The template must be for
+    /// <paramref name="kind"/>, the design's kind.
+    /// </summary>
+    public static DesignViews WithTemplate(DesignViews draft, string kind, string templateKind, DesignViews template, IReadOnlyCollection<ViewKind>? views)
+    {
+        if (PostKindKeys.Normalize(templateKind) != kind) throw new DomainException(Texts.T("The template is for '{0}', the post is a '{1}'.", templateKind, kind));
+        foreach (var view in TemplateViews(views))
+            draft = draft.With(view, template[view]);
+        return draft.Checked();
+    }
+
+    /// <summary>The views a template is applied to: the ones named, else all four.</summary>
+    public static IReadOnlyCollection<ViewKind> TemplateViews(IReadOnlyCollection<ViewKind>? views) => views is { Count: > 0 } ? views : ViewKinds.All;
+
+    /// <summary>The kind <see cref="Follow"/> would take: the post's, when it is a key, else <paramref name="current"/>.</summary>
+    public static string FollowedKind(string current, string? postKind)
+    {
+        var kind = PostKindKeys.Normalize(postKind);
+        return kind.Length is > 0 and <= KindMaxLength ? kind : current;
+    }
+
+    /// <summary>
     /// Takes the post's kind as Content gives it now. A design made before Content named the kind (<c>postKind</c>) may
     /// hold its document's root field instead. Not a change of its own: call it with the change that saves the design.
     /// </summary>
-    public void Follow(string postKind)
-    {
-        var kind = PostKindKeys.Normalize(postKind);
-        if (kind.Length is > 0 and <= KindMaxLength) Kind = kind;
-    }
+    public void Follow(string postKind) => Kind = FollowedKind(Kind, postKind);
 
     /// <summary>The kind version moved on in Content (the post was saved against a newer version).</summary>
     public void Rebase(int kindVersion, string by, DateTimeOffset now)

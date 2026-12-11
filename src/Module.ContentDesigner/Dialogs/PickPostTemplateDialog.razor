@@ -1,0 +1,157 @@
+@attribute [ClientDialog(TemplateLibrary.PickDialog, Title = TemplateLibrary.PickTitle, MaxWidth = "720px",
+  Provides = [TemplateLibrary.PostTemplatePicker], Permissions = [TemplateLibrary.ReadPermission])]
+@using soft.square.net.ModularBlazor.Abstractions.Lookups
+@inherits ContentDesignerPageBase
+@implements IDisposable
+@inject IServiceProvider Services
+
+@*
+  Dialog "Module.ContentDesigner/pick-post-template" (template library L2), provides "picker:post-template": any module
+  (NewsRoom's new post screen, …) picks a post template without knowing who provides it. Lists through the
+  contentdesigner.templates lookup only (search and tag filter on the server), 20 at a time. Needs contentdesigner.read.
+    parameters  PickerParameters { multiple?, selected?: [templateId], values?: [postKind] }   values[0] = the post kind
+                (a DynamicFields root field key, e.g. "post.news"); without it, every kind's templates are listed
+    result      PickerResult { ids: [templateId], items: [{ id, text, thumbnailUrl?, detail? }] }   text = the title in
+                the UI's language (Arabic first), thumbnailUrl = the preview image, detail = the description
+*@
+
+<div class="mud-dialog-content cd-tlib" dir="@TemplateLibrary.Dir" aria-busy="@(Busy ? "true" : "false")">
+  @if (!_allowed)
+  {
+    <p class="mn-error" role="alert">@L["You need the right to read designs (contentdesigner.read) to choose a post template."]</p>
+  }
+  else if (_model is not null)
+  {
+    <form class="cd-tlib__search" role="search" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+      <label class="cd-label" for="cd-tlib-q">@L["Search the templates"]</label>
+      <input id="cd-tlib-q" class="cd-input" type="search" dir="auto" @bind="_model.Query" placeholder="@L["Title, tag or description"]" />
+      <button type="submit" class="mud-button-root mud-button-outlined mud-button-small" disabled="@Busy">@L["Search"]</button>
+    </form>
+    @if (_model.Tags.Count > 0)
+    {
+      <div class="cd-tlib__chips" role="group" aria-label="@L["Tags"]">
+        <button type="button" class="cd-tag @(_model.Tag is null ? "is-selected" : null)" aria-pressed="@(_model.Tag is null ? "true" : "false")"
+                @onclick="() => TagAsync(null)">@L["All"]</button>
+        @foreach (var tag in _model.Tags)
+        {
+          var on = _model.Tag == tag;
+          <button type="button" class="cd-tag @(on ? "is-selected" : null)" aria-pressed="@(on ? "true" : "false")" dir="auto"
+                  @onclick="() => TagAsync(tag)">@tag</button>
+        }
+      </div>
+    }
+    @if (Error is { } error)
+    {
+      <p class="mn-error" role="alert">@error</p>
+    }
+    <p class="cd-muted" role="status">@Status()</p>
+    <ul class="cd-tlib__list" role="listbox" aria-label="@L["Post templates"]" aria-multiselectable="@(_model.Multiple ? "true" : "false")">
+      @foreach (var card in _model.Items)
+      {
+        var selected = _model.IsSelected(card.Id);
+        <li role="option" aria-selected="@(selected ? "true" : "false")" tabindex="0" class="cd-tlib__card @(selected ? "is-selected" : null)" @key="card.Id"
+            @onclick="() => _model.Toggle(card.Id)" @onkeydown="e => CardKey(e, card)">
+          @if (card.PreviewUrl is { } preview)
+          {
+            <img class="cd-tlib__preview" src="@preview" alt="" loading="lazy" />
+          }
+          else
+          {
+            <span class="cd-tlib__preview cd-tlib__preview--none" aria-hidden="true"></span>
+          }
+          <span class="cd-tlib__text">
+            <strong dir="auto">@card.Title</strong>
+            @if (card.IsDefault) { <span class="cd-tag cd-tag--ok">@L["Default"]</span> }
+            @if (card.Origin is { } origin) { <span class="cd-tag">@OriginName(origin)</span> }
+            @if (card.Description is { } description) { <span class="cd-list__note" dir="auto">@description</span> }
+            @if (card.Tags.Count > 0)
+            {
+              <span class="cd-tlib__tags">@foreach (var tag in card.Tags) { <span class="cd-tag" dir="auto">@tag</span> }</span>
+            }
+          </span>
+        </li>
+      }
+    </ul>
+    @if (_model.HasMore)
+    {
+      <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@Busy" @onclick="MoreAsync">@L["More templates"]</button>
+    }
+  }
+  <div class="cd-buttons cd-import__go">
+    <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small"
+            disabled="@(_model is not { Selected.Count: > 0 } || !_allowed)" @onclick="Choose">@L["Choose"]</button>
+    <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => Dialog.Cancel()">@L["Cancel"]</button>
+  </div>
+</div>
+
+@code {
+  [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
+
+  private PostTemplatePickerModel? _model;
+  private bool _allowed = true;
+  private readonly CancellationTokenSource _cts = new();
+
+  protected override async Task OnInitializedAsync()
+  {
+    _allowed = TemplateLibrary.Holds(Services.GetService(typeof(IUserPermissions)) as IUserPermissions, TemplateLibrary.ReadPermission);
+    if (!_allowed) return;
+    if (Services.GetService(typeof(ILookupService)) is not ILookupService lookups)
+    {
+      Error = L["Lookups are not available here, so no template can be listed."];
+      return;
+    }
+    _model = new PostTemplatePickerModel(lookups, Dialog.GetParameters<PickerParameters>());
+    await RunAsync(async () =>
+    {
+      await _model.SearchAsync(false, _cts.Token);
+      try { await _model.LoadTagsAsync(_cts.Token); } catch (Exception e) when (e is not OperationCanceledException) { } // chips are optional
+    }, toast: false);
+  }
+
+  private Task SearchAsync() => _model is null ? Task.CompletedTask : RunAsync(() => _model.SearchAsync(false, _cts.Token), toast: false);
+
+  private Task MoreAsync() => _model is null ? Task.CompletedTask : RunAsync(() => _model.SearchAsync(true, _cts.Token), toast: false);
+
+  private Task TagAsync(string? tag)
+  {
+    if (_model is null) return Task.CompletedTask;
+    _model.Tag = tag;
+    return SearchAsync();
+  }
+
+  /// <summary>Space or Enter picks the card; Enter on a single picker also chooses it.</summary>
+  private void CardKey(KeyboardEventArgs e, PostTemplateCard card)
+  {
+    if (_model is null || e.Key is not (" " or "Enter")) return;
+    if (!_model.IsSelected(card.Id) || _model.Multiple) _model.Toggle(card.Id);
+    if (e.Key == "Enter" && !_model.Multiple) Choose();
+  }
+
+  private void Choose()
+  {
+    if (_model is not { Selected.Count: > 0 }) return;
+    Dialog.Close(_model.Result());
+  }
+
+  private string Status()
+  {
+    if (_model is null) return "";
+    if (Busy) return L["Reading the templates…"];
+    return _model.Items.Count == 0
+      ? (_model.Kind is null ? L["No post templates yet."] : L["No templates for this kind of post yet."])
+      : L["{0} templates", _model.Items.Count];
+  }
+
+  private static string OriginName(string origin) => origin switch
+  {
+    "starter" => L["Starter"],
+    "mine" => L["Mine"],
+    _ => L["Organization"]
+  };
+
+  public void Dispose()
+  {
+    _cts.Cancel();
+    _cts.Dispose();
+  }
+}

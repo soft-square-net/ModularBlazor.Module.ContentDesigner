@@ -13,6 +13,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\WebApi.Modules.ContentDesigner.Infrastructure\WebApi.Modules.ContentDesigner.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\WebApi.Modules.ContentDesigner.UseCases\WebApi.Modules.ContentDesigner.UseCases.csproj" />
+    <!-- The lookups' row queries (Web/Lookups), run against the database. -->
+    <ProjectReference Include="..\..\src\WebApi.Modules.ContentDesigner.Web\WebApi.Modules.ContentDesigner.Web.csproj" />
   </ItemGroup>
 
 </Project>

@@ -74,6 +74,24 @@ public sealed class DocumentTemplateConfiguration : IEntityTypeConfiguration<Doc
         template.HasIndex(t => new { t.TenantId, t.Kind });
         template.Property(t => t.Name).HasMaxLength(DocumentTemplate.NameMaxLength);
         template.Property(t => t.Description).HasMaxLength(DocumentTemplate.DescriptionMaxLength);
+        // The library's texts are Arabic first: Unicode columns on every engine (nvarchar, nvarchar2, text, utf8mb4).
+        template.Property(t => t.NameAr).HasMaxLength(DocumentTemplate.NameMaxLength).IsUnicode();
+        template.Property(t => t.DescriptionAr).HasMaxLength(DocumentTemplate.DescriptionMaxLength).IsUnicode();
+        template.Property(t => t.TagList).HasMaxLength(DocumentTemplate.TagListMaxLength).IsUnicode();
+        template.Property(t => t.PreviewAssetId).HasMaxLength(DocumentTemplate.PreviewAssetIdMaxLength);
+        template.Ignore(t => t.Tags);
+        template.Ignore(t => t.Titles);
+        template.Ignore(t => t.Descriptions);
+        template.OwnsMany(t => t.TagRows, tags =>
+        {
+            tags.ToTable("document_template_tags");
+            tags.WithOwner().HasForeignKey("DocumentTemplateId");
+            tags.HasKey(t => t.Id);
+            tags.Property(t => t.Tag).HasMaxLength(DocumentTemplate.TagMaxLength).IsUnicode();
+            tags.HasIndex("DocumentTemplateId", nameof(DocumentTemplateTag.Tag)).IsUnique();
+            tags.HasIndex(t => t.Tag);
+        });
+        template.Navigation(t => t.TagRows).HasField("_tagRows").UsePropertyAccessMode(PropertyAccessMode.Field);
         template.Property(t => t.Kind).HasMaxLength(PostDesign.KindMaxLength);
         template.Property(t => t.Views).AsJson().HasColumnName("ViewsJson");
         template.Property(t => t.CreatedBy).HasMaxLength(DataSchemaConstants.UserIdLength);

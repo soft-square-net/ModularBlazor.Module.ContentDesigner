@@ -10,8 +10,44 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Templates;
 public sealed record DocumentTemplateDto(int Id, string Name, string? Description, string Kind, int KindVersion, DesignViews Views,
     bool IsDefault, int Version, string CreatedBy, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt)
 {
+    /// <summary>The names per language (<c>ar</c> first when there is one; <c>en</c> is <see cref="Name"/>).</summary>
+    public IReadOnlyDictionary<string, string>? Titles { get; init; }
+
+    /// <summary>The descriptions per language (<c>en</c> is <see cref="Description"/>).</summary>
+    public IReadOnlyDictionary<string, string>? Descriptions { get; init; }
+
+    /// <summary>The template library's tags (lower case).</summary>
+    public IReadOnlyList<string>? Tags { get; init; }
+
+    /// <summary>A curated preview image (a Storage file id), or null.</summary>
+    public string? PreviewAssetId { get; init; }
+
     public static DocumentTemplateDto From(DocumentTemplate t) =>
-        new(t.Id, t.Name, t.Description, t.Kind, t.KindVersion, t.Views, t.IsDefault, t.Version, t.CreatedBy, t.CreatedAt, t.UpdatedAt);
+        new(t.Id, t.Name, t.Description, t.Kind, t.KindVersion, t.Views, t.IsDefault, t.Version, t.CreatedBy, t.CreatedAt, t.UpdatedAt)
+        {
+            Titles = t.Titles,
+            Descriptions = t.Descriptions,
+            Tags = t.Tags,
+            PreviewAssetId = t.PreviewAssetId
+        };
+}
+
+/// <summary>
+/// What the template library shows of a template besides its name and description (L2): the Arabic name and
+/// description, the tags and a preview image (a Storage file id). On an edit, a null value keeps what the template has.
+/// </summary>
+public sealed record TemplateLibraryInfo(string? NameAr = null, string? DescriptionAr = null, IReadOnlyList<string>? Tags = null,
+    string? PreviewAssetId = null)
+{
+    public bool IsEmpty => NameAr is null && DescriptionAr is null && Tags is null && PreviewAssetId is null;
+
+    /// <summary>Sets it on the template; null values keep the template's own (an empty text or list clears it).</summary>
+    public void ApplyTo(DocumentTemplate template, DateTimeOffset now)
+    {
+        if (IsEmpty) return;
+        template.Describe(NameAr ?? template.NameAr, DescriptionAr ?? template.DescriptionAr, Tags ?? template.Tags,
+            PreviewAssetId ?? template.PreviewAssetId, now);
+    }
 }
 
 /// <summary>The tenant's document templates, by kind and name; optionally of one kind.</summary>
@@ -35,7 +71,8 @@ public sealed class GetDocumentTemplateHandler(IReadRepository<DocumentTemplate>
 }
 
 /// <summary>A new document template for a kind (a root field key and the version it is made on).</summary>
-public sealed record CreateDocumentTemplateCommand(string Name, string? Description, string Kind, int KindVersion, DesignViews Views, bool MakeDefault = false)
+public sealed record CreateDocumentTemplateCommand(string Name, string? Description, string Kind, int KindVersion, DesignViews Views, bool MakeDefault = false,
+    TemplateLibraryInfo? Library = null)
     : ICommand<Result<DocumentTemplateDto>>;
 
 public sealed class CreateDocumentTemplateHandler(IRepository<DocumentTemplate> templates, IAccessScopes access, TimeProvider clock)
@@ -48,12 +85,17 @@ public sealed class CreateDocumentTemplateHandler(IRepository<DocumentTemplate> 
         if (!whole.IsSuccess) return whole.As<DocumentTemplateDto>();
         var now = clock.GetUtcNow();
         var template = DocumentTemplate.Create(command.Name, command.Description, command.Kind, command.KindVersion, command.Views, me, now);
+        command.Library?.ApplyTo(template, now);
         return await TemplateResults.AddAsync(templates, template, command.MakeDefault, now, ct);
     }
 }
 
-/// <summary>Save a post's draft as a new document template for its kind.</summary>
-public sealed record SaveDesignAsTemplateCommand(int PostId, string Name, string? Description = null, bool MakeDefault = false)
+/// <summary>
+/// Save a post's draft as a new document template for its kind, with what the template library shows of it
+/// (<see cref="Library"/>: the Arabic name and description, tags, a preview image).
+/// </summary>
+public sealed record SaveDesignAsTemplateCommand(int PostId, string Name, string? Description = null, bool MakeDefault = false,
+    TemplateLibraryInfo? Library = null)
     : ICommand<Result<DocumentTemplateDto>>;
 
 public sealed class SaveDesignAsTemplateHandler(IReadRepository<PostDesign> designs, IRepository<DocumentTemplate> templates, IAccessScopes access, TimeProvider clock)
@@ -67,6 +109,7 @@ public sealed class SaveDesignAsTemplateHandler(IReadRepository<PostDesign> desi
         var now = clock.GetUtcNow();
         var template = DocumentTemplate.Create(command.Name, command.Description, design.Kind, design.KindVersion,
             WithoutContents(design.Draft), me, now);
+        command.Library?.ApplyTo(template, now);
         return await TemplateResults.AddAsync(templates, template, command.MakeDefault, now, ct);
     }
 
@@ -82,7 +125,8 @@ public sealed class SaveDesignAsTemplateHandler(IReadRepository<PostDesign> desi
     }
 }
 
-public sealed record EditDocumentTemplateCommand(int Id, int Version, string Name, string? Description, DesignViews Views) : ICommand<Result<DocumentTemplateDto>>;
+public sealed record EditDocumentTemplateCommand(int Id, int Version, string Name, string? Description, DesignViews Views,
+    TemplateLibraryInfo? Library = null) : ICommand<Result<DocumentTemplateDto>>;
 
 public sealed class EditDocumentTemplateHandler(IRepository<DocumentTemplate> templates, TimeProvider clock)
     : ICommandHandler<EditDocumentTemplateCommand, Result<DocumentTemplateDto>>
@@ -95,7 +139,9 @@ public sealed class EditDocumentTemplateHandler(IRepository<DocumentTemplate> te
             return Result<DocumentTemplateDto>.NotFound(TemplateResults.NoDocumentTemplate(command.Id));
         if (template.Version != command.Version)
             return Result<DocumentTemplateDto>.Conflict(DesignResults.Stale(Texts.T("Document template {0}", command.Id), template.Version, command.Version));
-        template.Edit(command.Name, command.Description, command.Views, clock.GetUtcNow());
+        var now = clock.GetUtcNow();
+        template.Edit(command.Name, command.Description, command.Views, now);
+        command.Library?.ApplyTo(template, now);
         await templates.UpdateAsync(template, ct);
         return DocumentTemplateDto.From(template);
     }

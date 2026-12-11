@@ -29,6 +29,12 @@ public sealed record PostDesignDto(
     string UpdatedBy,
     DateTimeOffset UpdatedAt)
 {
+    /// <summary>
+    /// Only in the answer of a template's dry run (<c>apply-template?dryRun=true</c>): what applying it would change.
+    /// The <see cref="Draft"/> is then the draft as it would be, and nothing was saved.
+    /// </summary>
+    public ApplyTemplatePreview? Preview { get; init; }
+
     public static PostDesignDto From(PostDesign d) =>
         new(d.Id, d.PostId, d.PublicId, d.Kind, d.KindVersion, d.BasedOnTemplateId, d.Draft, PublishedDesignDto.From(d.Published),
             d.Version, d.CreatedBy, d.CreatedAt, d.UpdatedBy, d.UpdatedAt);
