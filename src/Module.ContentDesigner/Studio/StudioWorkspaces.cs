@@ -201,8 +201,16 @@ public static partial class StudioWorkspaces
     /// </summary>
     public static object DefaultLayout(IReadOnlyList<PlacedPane> panes)
     {
-        object Group(IEnumerable<PlacedPane> items, double weight) =>
-            new { type = "group", weight, panels = items.Select(p => new { key = p.Pane.Id, title = p.Pane.LocalTitle }).ToList() };
+        // The Writer's task rail is the tab a group opens on (S7 W1), whatever its place in the catalog order.
+        object Group(IEnumerable<PlacedPane> items, double weight)
+        {
+            var ordered = items.OrderBy(p => LocalId(p.Pane.Id) == WriterPanes.TaskRail ? 0 : 1).ToList();
+            return new
+            {
+                type = "group", weight, activeId = ordered.Count > 0 ? ordered[0].Pane.Id : null,
+                panels = ordered.Select(p => new { id = p.Pane.Id, key = p.Pane.Id, title = p.Pane.LocalTitle }).ToList()
+            };
+        }
 
         List<PlacedPane> At(PanePlace place) => [.. panes.Where(p => p.Place == place)];
         var left = At(PanePlace.Left);
