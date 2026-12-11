@@ -5,7 +5,7 @@ namespace soft.square.net.Module.ContentDesigner.Tests;
 
 /// <summary>
 /// The view commands of the independent views plan (V1) in the studio: fork, link and re-sync are each one server call
-/// that saves unsaved edits first, and one undo step. No studio controls yet (V4): the session's methods only.
+/// that saves unsaved edits first, and one undo step. The session's methods; the studio's controls are in ViewsStudioTests (V4).
 /// </summary>
 public class StudioViewCommandsTests
 {

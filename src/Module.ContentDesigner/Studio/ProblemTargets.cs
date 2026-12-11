@@ -20,8 +20,10 @@ public static class ProblemTargets
         if (ContentOf(document, problem.NodeId) is { } content) return new(problem.View, "content:" + content.Id);
         if (views is null) return null;
         var segments = (problem.Path ?? "").Trim('/').Split('/');
-        var view = problem.View
-            ?? Views.All.FirstOrDefault(v => string.Equals(v, segments.ElementAtOrDefault(0), StringComparison.OrdinalIgnoreCase));
+        // The view the path names first: a problem of one view may be about a block of another (mobile-missing: the mobile
+        // view lacks a block the desktop view shows, and the path names it there).
+        var view = Views.All.FirstOrDefault(v => string.Equals(v, segments.ElementAtOrDefault(0), StringComparison.OrdinalIgnoreCase))
+            ?? problem.View;
         if (view is null || segments.Length < 3 || !int.TryParse(segments[2], out var index) || index < 0) return null;
         var design = DesignEditor.Resolve(views, view);
         return segments[1] switch

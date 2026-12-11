@@ -4,7 +4,7 @@
   The selection in the current view, as a property grid in the manner of Visual Studio's Properties window (PropertyGrid):
   a content's values first (Content), then Layout (region: a change applies to this view and the views Linked to it;
   order, span and hidden likewise), its Style tokens (this view: the placement's overrides), its Display (the DynamicFields
-  display it shows through in this view; displays replace block templates), the View (inherit another view or have a design of its own) and Actions (copy to another view; hide,
+  display it shows through in this view; displays replace block templates), the View (its mode: Linked to a base or its Own design; the «يطبَّق على» chips at the top name the views an edit reaches) and Actions (copy to another view; hide,
   remove). With nothing selected: the view itself. Only theme tokens: no classes, no CSS.
   Its Display category starts with «القالب» (template library L3): the template it shows through, which opens the
   Templates pane scoped to it, or DynamicFields' display picker (picker:display) when the pane is closed; and «احفظ
@@ -21,6 +21,7 @@
     var view = Session.View;
     var selected = Session.Selected;
     <PropertyGrid Title="@(selected is null ? L["{0} view", Views.Label(view)].Value : Title(selected))" Kind="@Kind(selected)">
+      <AppliesToChips Session="Session" />
       @if (selected is { } id && DesignEditor.Exists(design, id))
       {
         var isRegion = DesignEditor.IsRegion(id);
@@ -43,8 +44,7 @@
           }
           else
           {
-            <PropRow Name="@L["Region"]" For="cd-region"
-                     Description="@(Views.IsWeb(view) ? L["Mobile, Tablet and Desktop share one structure: moving it moves it in all three."].Value : null)">
+            <PropRow Name="@L["Region"]" For="cd-region" Description="@L["Moving it moves it in the views it applies to."]">
               <select id="cd-region" class="cd-pg__input" value="@placement!.RegionId" @onchange="e => Place(id, e.Value as string)">
                 @foreach (var r in design.AllRegions)
                 {
@@ -265,36 +265,31 @@
     _ => L["Part"]
   };
 
-  /// <summary>The view's own settings: inherit another view, or a design of its own (folded while something is selected).</summary>
+  /// <summary>
+  /// The view's mode (folded while something is selected): Linked to its base, or its own design and where it was copied
+  /// from. A Linked view can get its own copy here; linking and re-sync are in the view tab's menu (V4).
+  /// </summary>
   private RenderFragment ViewCategory(string view, bool folded) => __builder =>
   {
     <PropCategory Id="view" Title="@L["View"]" Note="@Views.Label(view)" StartFolded="folded">
-      @if (Session!.InheritsFrom is { } from)
+      @if (Session!.IsLinked(view) && Session.BaseOf(view) is { } from)
       {
-        <p class="cd-pg__notice">@L["Shows the {0} view's design.", Views.Label(from)]</p>
+        <p class="cd-pg__notice">@L["Linked to the {0} view: it shows that view's design, and edits there reach it.", Views.Label(from)]</p>
         <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small cd-pg__wide-button"
-                @onclick="() => Session.Edit(v => DesignEditor.Detach(v, view))">@L["Give it its own design"]</button>
+                disabled="@(Session.Locked || Session.Busy)" @onclick="() => Session.ForkViewAsync(view)">@L["Own copy"]</button>
+      }
+      else if (Session.BaseOf(view) is { } copied)
+      {
+        <p class="cd-pg__notice">@L["Its own design, copied from the {0} view.", Views.Label(copied)]
+          @if (Session.BaseChanged.Contains(view)) { <text> @L["Its base changed since: re-sync to take its changes."]</text> }</p>
       }
       else
       {
-        <PropRow Name="@L["Inherit from"]" For="cd-inherit" Description="@L["Show another view's design instead of one of its own."]">
-          <select id="cd-inherit" class="cd-pg__input" @onchange="e => Inherit(view, e.Value as string)">
-            <option value="">@L["(its own design)"]</option>
-            @foreach (var other in Session.OfferedViews.Where(v => v != view))
-            {
-              <option value="@other">@Views.Label(other)</option>
-            }
-          </select>
-        </PropRow>
+        <p class="cd-pg__notice">@L["Its own design; the other views start from it."]</p>
       }
+      <p class="cd-hint">@L["Link, copy from another view and re-sync are in the view tab's menu."]</p>
     </PropCategory>
   };
-
-  private void Inherit(string view, string? from)
-  {
-    if (string.IsNullOrEmpty(from)) return;
-    Session!.Edit(v => DesignEditor.Inherit(v, view, from));
-  }
 
   private void Place(string part, string? regionId)
   {

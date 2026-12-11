@@ -1,0 +1,35 @@
+@*
+  «يطبَّق على» (independent views, V4): the views an edit made now reaches, by the edit rule of views schema 2: the view it
+  is made in and every view Linked to it (StudioSession.ReachOf). An edit in a Linked view gives it its own copy first, so
+  the view it followed is not among them. A chip selects its view.
+*@
+
+@if (Session?.Views is not null)
+{
+  var reach = Session.ReachOf();
+  <div class="cd-applies" role="group" aria-label="@L["Applies to"]">
+    <span class="cd-applies__label">@L["Applies to"]</span>
+    <ul class="cd-chips">
+      @foreach (var view in Views.All.Where(reach.Contains).Where(v => Session.AmpOffered || v != Views.Amp))
+      {
+        var current = view == Session.View;
+        <li @key="view">
+          <button type="button" class="cd-chip @(current ? "is-selected" : "")" data-view="@view" aria-pressed="@(current ? "true" : "false")"
+                  title="@(current ? L["The view you are editing"].Value : L["Linked to the {0} view: show it", Views.Label(Session.View)].Value)"
+                  @onclick="() => Session.SelectView(view)">
+            <span aria-hidden="true">@((MarkupString)StudioIcons.Svg(current ? (Session.IsLinked(view) ? "link" : "git-fork") : "link", 12))</span>
+            <span class="cd-chip__label">@Views.Label(view)</span>
+          </button>
+        </li>
+      }
+    </ul>
+    @if (Session.IsLinked(Session.View) && Session.BaseOf(Session.View) is { } followed)
+    {
+      <p class="cd-applies__note">@L["An edit here gives the {0} view its own copy: the {1} view does not change.", Views.Label(Session.View), Views.Label(followed)]</p>
+    }
+  </div>
+}
+
+@code {
+  [Parameter, EditorRequired] public StudioSession? Session { get; set; }
+}

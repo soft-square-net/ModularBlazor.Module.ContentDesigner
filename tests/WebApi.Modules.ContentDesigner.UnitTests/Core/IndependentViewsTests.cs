@@ -149,6 +149,8 @@ public class IndependentViewsTests
         var problem = DesignRules.Check(views.Checked(), 2, RulesContext()).Where(p => p.Code == DesignRules.Codes.MobileMissing).ShouldHaveSingleItem();
         problem.Severity.ShouldBe(ProblemSeverity.Warning);
         problem.View.ShouldBe(ViewKind.Mobile);
+        // The path names the block where the desktop view shows it, for the studio's "go to".
+        problem.Path.ShouldBe($"/desktop/placements/{views.Resolve(ViewKind.Desktop).AllPlacements.ToList().FindIndex(p => p.Part == "prop:author")}");
         DesignRules.Check(Samples.Design().Checked(), 2, RulesContext()).ShouldNotContain(p => p.Code == DesignRules.Codes.MobileMissing);
     }
 

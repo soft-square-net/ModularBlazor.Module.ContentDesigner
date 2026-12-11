@@ -1,0 +1,225 @@
+@implements IDisposable
+@inject IModuleDialogs Dialogs
+@inject MudTailRuntime MudTail
+
+@*
+  The studio's view tabs (independent views, V4). Each tab names its view and its mode: Lucide "link" and «مرتبط بـ‹الأساس›»
+  for a view Linked to another, "git-fork" for one with its Own design; a dot marks an Own view whose base changed since it
+  was copied (the server compares the saved draft, StudioSession.RefreshBaseChangesAsync). The tabs mirror right to left
+  with the page.
+  Each tab has a menu (its chevron) with the view commands, each one server call and one undo step (StudioSession.Views):
+    «نسخ مستقل»       Fork: a Linked view gets its own copy of what it shows;
+    «انسخ من…»        an Own view takes a fresh copy of another view (its own layout is dropped: confirmed first);
+    «ربط بـ…»         Link: the view follows another one (an Own view's own layout is dropped: confirmed first);
+    «مزامنة مع الأساس» Re-sync: opens the window Module.ContentDesigner/resync-view (through IModuleDialogs).
+  The menu takes the focus when it opens (Tab reaches its commands); Esc closes the confirmation, then the menu.
+*@
+
+<span class="cd-viewtabs">
+  <span class="cd-views" role="tablist" aria-label="@L["Views"]">
+    @* The AMP view only while the tenant uses AMP (Module.Seo's setting; shown when Module.Seo can't say). *@
+    @foreach (var view in Session?.OfferedViews ?? Views.All)
+    {
+      var linked = Session?.IsLinked(view) == true;
+      var @base = Session?.BaseOf(view);
+      var stale = Session?.BaseChanged.Contains(view) == true;
+      var active = Session?.View == view;
+      <span class="cd-views__item @(active ? "is-active" : "")" @key="view">
+        <button type="button" role="tab" aria-selected="@(active ? "true" : "false")" data-view="@view"
+                class="cd-views__tab @(active ? "is-active" : "") @(linked ? "is-linked" : "is-own")" disabled="@(Session?.Views is null)"
+                title="@TabTitle(view, linked, @base, stale)" @onclick="() => Session!.SelectView(view)">
+          <span class="cd-views__icon" aria-hidden="true">@Icon(linked ? "link" : "git-fork")</span>
+          <span>@Views.Label(view)</span>
+          @if (linked && @base is not null)
+          {
+            <span class="cd-views__mode">@L["linked to {0}", Views.Label(@base)]</span>
+          }
+          @if (stale)
+          {
+            <span class="cd-views__dot" role="img" aria-label="@L["Its base changed"]"></span>
+          }
+        </button>
+        <button type="button" class="cd-views__more" aria-haspopup="menu" aria-expanded="@(_menu == view ? "true" : "false")"
+                aria-label="@L["{0} view commands", Views.Label(view)]" title="@L["{0} view commands", Views.Label(view)]"
+                disabled="@(Session?.Views is null)" @onclick="() => Toggle(view)">@Icon("chevron-down", 14)</button>
+      </span>
+    }
+  </span>
+
+  @if (_menu is { } menuView && Session?.Views is not null)
+  {
+    var off = Session.Locked || Session.Busy;
+    var linked = Session.IsLinked(menuView);
+    <div class="cd-views__menu" role="menu" tabindex="-1" aria-label="@L["{0} view commands", Views.Label(menuView)]" @ref="_menuRef" @onkeydown="Key">
+      @if (_confirm is { } confirm)
+      {
+        <div class="cd-views__confirm" role="alertdialog" aria-labelledby="cd-views-confirm-text">
+          <p id="cd-views-confirm-text">@ConfirmText(confirm)</p>
+          <span class="cd-buttons">
+            <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" data-command="confirm"
+                    disabled="@Session.Busy" @onclick="() => RunAsync(confirm)">@ConfirmButton(confirm)</button>
+            <button type="button" class="mud-button-root mud-button-text mud-button-small" data-command="cancel" @onclick="() => _confirm = null">@L["Cancel"]</button>
+          </span>
+        </div>
+      }
+      else
+      {
+        @if (linked)
+        {
+          <button type="button" role="menuitem" class="cd-views__command" data-command="fork" disabled="@off"
+                  @onclick="() => RunAsync(new Command(CommandKind.Fork, menuView, null))">@Icon("git-fork", 14) <span>@L["Own copy"]</span></button>
+        }
+        else
+        {
+          @foreach (var source in Session.ForkSources(menuView))
+          {
+            var command = new Command(CommandKind.Fork, menuView, source);
+            <button type="button" role="menuitem" class="cd-views__command" data-command="fork" data-target="@source" disabled="@off"
+                    @onclick="() => Ask(command)">@Icon("git-fork", 14) <span>@L["Copy from {0}", Views.Label(source)]</span></button>
+          }
+        }
+        @foreach (var target in Session.LinkTargets(menuView).Where(t => !linked || t != Session.BaseOf(menuView)))
+        {
+          var command = new Command(CommandKind.Link, menuView, target);
+          <button type="button" role="menuitem" class="cd-views__command" data-command="link" data-target="@target" disabled="@off"
+                  @onclick="() => Ask(command)">@Icon("link", 14) <span>@L["Link to {0}", Views.Label(target)]</span></button>
+        }
+        @if (!linked && Session.BaseOf(menuView) is not null)
+        {
+          <button type="button" role="menuitem" class="cd-views__command" data-command="resync" disabled="@off"
+                  @onclick="() => ResyncAsync(menuView)">
+            @Icon("refresh-ccw", 14) <span>@L["Re-sync with the base"]</span>
+            @if (Session.BaseChanged.Contains(menuView))
+            {
+              <span class="cd-views__dot" aria-hidden="true"></span>
+            }
+          </button>
+        }
+      }
+    </div>
+  }
+</span>
+
+@code {
+  [Parameter, EditorRequired] public StudioSession? Session { get; set; }
+
+  public enum CommandKind { Fork, Link }
+
+  /// <summary>A view command: fork <see cref="View"/> (from <see cref="Other"/>, null: the view it follows), or link it to <see cref="Other"/>.</summary>
+  public sealed record Command(CommandKind Kind, string View, string? Other);
+
+  private StudioSession? _attached;
+  private string? _menu;
+  private Command? _confirm;
+  private ElementReference _menuRef;
+  private bool _focusMenu;
+
+  private static MarkupString Icon(string name, int size = 16) => (MarkupString)StudioIcons.Svg(name, size);
+
+  protected override void OnParametersSet()
+  {
+    if (ReferenceEquals(_attached, Session)) return;
+    if (_attached is not null) _attached.Changed -= OnChanged;
+    _attached = Session;
+    _menu = null;
+    _confirm = null;
+    if (Session is not null)
+    {
+      Session.Changed += OnChanged;
+      _ = Session.RefreshBaseChangesAsync();
+    }
+  }
+
+  /// <summary>A new saved version of the design (opened, saved, a view command): the dots are read again.</summary>
+  private void OnChanged() => _ = InvokeAsync(async () =>
+  {
+    StateHasChanged();
+    if (Session is { } session) await session.RefreshBaseChangesAsync();
+  });
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!_focusMenu || _menu is null) return;
+    _focusMenu = false;
+    try { await _menuRef.FocusAsync(); } // Tab goes on to its commands, Esc closes it
+    catch (Exception e) when (e is InvalidOperationException or JSException) { }
+  }
+
+  private void Toggle(string view)
+  {
+    _confirm = null;
+    _menu = _menu == view ? null : view;
+    _focusMenu = _menu is not null;
+  }
+
+  private void Key(KeyboardEventArgs e)
+  {
+    if (e.Key != "Escape") return;
+    if (_confirm is not null) _confirm = null;
+    else _menu = null;
+  }
+
+  /// <summary>A command that drops the view's own layout asks first; the others run at once.</summary>
+  private Task Ask(Command command)
+  {
+    if (Session is { } session && !session.IsLinked(command.View))
+    {
+      _confirm = command;
+      _focusMenu = true;
+      return Task.CompletedTask;
+    }
+    return RunAsync(command);
+  }
+
+  private async Task RunAsync(Command command)
+  {
+    if (Session is not { } session) return;
+    _confirm = null;
+    _menu = null;
+    _ = command.Kind == CommandKind.Fork
+      ? await session.ForkViewAsync(command.View, command.Other)
+      : await session.LinkViewAsync(command.View, command.Other!);
+  }
+
+  private async Task ResyncAsync(string view)
+  {
+    if (Session is not { } session) return;
+    _menu = null;
+    if (!Dialogs.IsAvailable(ResyncView.Dialog))
+    {
+      await MudTail.ToastAsync(L["The re-sync window is not in your catalog."], "error");
+      return;
+    }
+    try
+    {
+      await Dialogs.ShowAsync(ResyncView.Dialog, new { postId = session.PostId, view = Views.Device(view) },
+        new DialogOptions { Title = ResyncView.Title(view), Window = new WindowOptions { Width = "820px", Height = "75vh" } });
+    }
+    catch (ModuleDialogException ex)
+    {
+      await MudTail.ToastAsync(ex.Message, "error");
+    }
+  }
+
+  private string TabTitle(string view, bool linked, string? @base, bool stale)
+  {
+    var mode = linked && @base is not null
+      ? L["{0}: linked to {1}; it shows that view's design, and edits there reach it.", Views.Label(view), Views.Label(@base)].Value
+      : @base is not null
+        ? L["{0}: its own design, copied from {1}.", Views.Label(view), Views.Label(@base)].Value
+        : L["{0}: its own design; the other views start from it.", Views.Label(view)].Value;
+    return stale ? mode + " " + L["Its base changed since: re-sync to take its changes."] : mode;
+  }
+
+  private string ConfirmText(Command command) => command.Kind == CommandKind.Link
+    ? L["The {0} view drops its own layout and follows the {1} view. Undo brings it back.", Views.Label(command.View), Views.Label(command.Other!)]
+    : L["The {0} view drops its own layout and takes a new copy of the {1} view. Undo brings it back.", Views.Label(command.View), Views.Label(command.Other!)];
+
+  private string ConfirmButton(Command command) => command.Kind == CommandKind.Link
+    ? L["Link to {0}", Views.Label(command.Other!)] : L["Copy from {0}", Views.Label(command.Other!)];
+
+  public void Dispose()
+  {
+    if (_attached is not null) _attached.Changed -= OnChanged;
+  }
+}
