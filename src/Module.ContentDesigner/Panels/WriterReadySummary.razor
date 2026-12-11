@@ -1,0 +1,39 @@
+@*
+  One line of the "Ready to send" state: "Ready to send", or how many lines block and how many are advisory. Shown in the
+  checklist pane and next to the publish command (the Writer's toolbar), over the same checks.
+*@
+
+@if (Session is { } session)
+{
+  var list = WriterUi.ChecklistOf(session);
+  var state = !list.Checked ? "unchecked" : list.Stale ? "stale" : list.Blocking > 0 ? "blocked" : "ready";
+  <span class="cd-writer-summary cd-writer-summary--@state" role="status" data-state="@state">
+    @switch (state)
+    {
+      case "unchecked":
+        @L["Not checked yet."]
+        break;
+      case "stale":
+        @L["Out of date: the design changed since this check. Check again."]
+        break;
+      case "blocked":
+        @L["{0} must be fixed before sending", StudioDigits.Of(list.Blocking)]
+        @if (list.Advisory > 0)
+        {
+          <span class="cd-muted">@L["and {0} worth a look", StudioDigits.Of(list.Advisory)]</span>
+        }
+        break;
+      default:
+        @L["Ready to send"]
+        @if (list.Advisory > 0)
+        {
+          <span class="cd-muted">@L["{0} worth a look", StudioDigits.Of(list.Advisory)]</span>
+        }
+        break;
+    }
+  </span>
+}
+
+@code {
+  [Parameter] public StudioSession? Session { get; set; }
+}

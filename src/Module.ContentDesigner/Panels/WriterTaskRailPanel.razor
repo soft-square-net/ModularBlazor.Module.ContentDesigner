@@ -1,0 +1,43 @@
+@inherits StudioPanelBase
+@*
+  The Writer's task rail (Studio layout plan, S4), on the start side: the steps of getting a post ready (headline and summary,
+  body, media, SEO basics, ready to send), each with its status, derived from the post and from the checks the studio already
+  runs (WriterTasks). A click jumps to the part on the canvas, or shows the pane of a step that has no single part.
+*@
+
+<nav class="cd-writer-rail" aria-label="@L["Tasks"]">
+  @if (Session?.Document is null)
+  {
+    <p class="cd-empty" role="status">@L["Opening the post…"]</p>
+  }
+  else
+  {
+    <ol class="cd-writer-rail__list">
+      @foreach (var task in WriterUi.TasksOf(Session))
+      {
+        var state = task.State.ToString().ToLowerInvariant();
+        <li>
+          <button type="button" class="cd-writer-rail__task is-@state" data-task="@task.Id" data-state="@state"
+                  aria-label="@WriterUi.Label(task.Id): @WriterUi.StateLabel(task.State)" @onclick="() => WriterUi.GoAsync(Session, task)">
+            <span class="cd-writer-rail__icon" aria-hidden="true">@Icon(WriterUi.StateIcon(task.State))</span>
+            <span class="cd-writer-rail__label">@WriterUi.Label(task.Id)</span>
+            <span class="cd-writer-rail__state">
+              @if (task.Errors + task.Warnings > 0)
+              {
+                @StudioDigits.Of(task.Errors + task.Warnings)
+              }
+              else
+              {
+                @WriterUi.StateLabel(task.State)
+              }
+            </span>
+          </button>
+        </li>
+      }
+    </ol>
+  }
+</nav>
+
+@code {
+  private static MarkupString Icon(string name) => (MarkupString)LucideIcons.Svg(name, 16);
+}
