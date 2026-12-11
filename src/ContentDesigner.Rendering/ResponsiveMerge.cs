@@ -154,8 +154,14 @@ public static class ResponsiveMerge
         var attributes = map.Attributes();
         attributes["data-mb-block"] = block.FieldKey;
 
-        var hiddenKeys = perView.SelectMany(p => p.BlockTemplate?.HiddenParts ?? []).Distinct(StringComparer.Ordinal).ToList();
+        // A view hides an inner part through its block template, or through a node override of the value the part shows.
+        var hiddenPerView = perView.Select(p => (p.BlockTemplate?.HiddenParts ?? [])
+            .Concat((p.Nodes ?? []).Where(n => n.Hidden && n.Property is not null).Select(n => n.Property!))
+            .ToHashSet(StringComparer.Ordinal)).ToArray();
+        var hiddenKeys = perView.SelectMany((p, v) => (p.BlockTemplate?.HiddenParts ?? []).Concat(hiddenPerView[v].Order(StringComparer.Ordinal)))
+            .Distinct(StringComparer.Ordinal).ToList();
         var parts = new Dictionary<string, IReadOnlyDictionary<string, object>>(StringComparer.Ordinal);
+        var maps = new Dictionary<string, TokenMap>(StringComparer.Ordinal);
         var everywhere = new HashSet<string>(StringComparer.Ordinal);
         foreach (var key in hiddenKeys)
         {
@@ -163,13 +169,22 @@ public static class ResponsiveMerge
             var all = true;
             for (var v = 0; v < perView.Length; v++)
             {
-                var hidden = perView[v].BlockTemplate?.HiddenParts?.Contains(key) == true;
+                var hidden = hiddenPerView[v].Contains(key);
                 all &= hidden;
                 partMap.Set("hidden", breakpoints[v], hidden ? "true" : "false");
             }
             if (all) everywhere.Add(key);
-            else parts[key] = partMap.Attributes();
+            else maps[key] = partMap;
         }
+        // A node override's tokens go on the element of the value it shows, in its view (the canvas toolbar's look).
+        for (var v = 0; v < perView.Length; v++)
+            foreach (var node in perView[v].Nodes ?? [])
+                if (node.Property is { } key && node.Tokens is { Count: > 0 } tokens && !everywhere.Contains(key))
+                {
+                    if (!maps.TryGetValue(key, out var partMap)) maps[key] = partMap = new TokenMap();
+                    partMap.SetAll(tokens, breakpoints[v]);
+                }
+        foreach (var (key, partMap) in maps) parts[key] = partMap.Attributes();
         var order = perView.Select(p => p.BlockTemplate?.PartOrder).FirstOrDefault(o => o is { Count: > 0 }) ?? [];
         // A content shows through one display on the page: the first view's that names one (inBody: the body's own, none).
         var display = inBody ? null : perView.Select(p => p.Display).FirstOrDefault(d => d is not null);

@@ -22,8 +22,15 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Events;
 /// <param name="Version">The design's version after the change; it only grows for one <see cref="DesignId"/>.</param>
 /// <param name="DesignId">The design: one deleted and made anew has another id, and its versions start again.</param>
 /// <param name="At">When it happened.</param>
+/// <param name="Outputs">
+/// Independent views (V2), added later and optional: the distinct web pages the published design has, as the render
+/// route's <c>X-Design-Outputs</c> header lists them: <c>["responsive"]</c> (one page for every device), or the web views
+/// whose page differs, base first (<c>["mobile", "desktop"]</c>; ask <c>/render/{publicId}?view=</c> for each). AMP is
+/// always its own page and never listed. Null when the change is <see cref="DesignPublicationChanges.Withdrawn"/>, and in
+/// events sent before it existed: a consumer then reads the header.
+/// </param>
 public sealed record DesignPublication(int PostId, string PublicId, string Change, IReadOnlyList<string> Cultures, int Version,
-    int DesignId, DateTimeOffset At);
+    int DesignId, DateTimeOffset At, IReadOnlyList<string>? Outputs = null);
 
 /// <summary>The values of <see cref="DesignPublication.Change"/>.</summary>
 public static class DesignPublicationChanges
@@ -45,8 +52,9 @@ public sealed class DesignEvents(IIntegrationEvents events)
 
     /// <param name="design">The design, already changed.</param>
     /// <param name="post">The post as Content showed it to the caller (null: it showed none).</param>
-    public void Published(PostDesign design, ContentPost? post, DateTimeOffset now) =>
-        Publish(design, post, DesignPublicationChanges.Published, design.Version, now);
+    /// <param name="outputs">The published design's distinct web pages (<see cref="DesignPublication.Outputs"/>).</param>
+    public void Published(PostDesign design, ContentPost? post, DateTimeOffset now, IReadOnlyList<string>? outputs = null) =>
+        Publish(design, post, DesignPublicationChanges.Published, design.Version, now, outputs);
 
     public void Withdrawn(PostDesign design, ContentPost? post, DateTimeOffset now) =>
         Publish(design, post, DesignPublicationChanges.Withdrawn, design.Version, now);
@@ -55,7 +63,7 @@ public sealed class DesignEvents(IIntegrationEvents events)
     public void Deleted(PostDesign design, ContentPost? post, DateTimeOffset now) =>
         Publish(design, post, DesignPublicationChanges.Withdrawn, design.Version + 1, now);
 
-    private void Publish(PostDesign design, ContentPost? post, string change, int version, DateTimeOffset now)
+    private void Publish(PostDesign design, ContentPost? post, string change, int version, DateTimeOffset now, IReadOnlyList<string>? outputs = null)
     {
         var cultures = (post?.Translations ?? []).Concat(post?.Slugs?.Keys ?? [])
             .Where(c => !string.IsNullOrWhiteSpace(c))
@@ -63,7 +71,7 @@ public sealed class DesignEvents(IIntegrationEvents events)
             .Order(StringComparer.Ordinal)
             .ToList();
         events.Publish(DesignPublished,
-            new DesignPublication(design.PostId, design.PublicId, change, cultures, version, design.Id, now),
+            new DesignPublication(design.PostId, design.PublicId, change, cultures, version, design.Id, now, outputs),
             subject: $"post:{design.PostId}", unitPath: post?.UnitPath);
     }
 }

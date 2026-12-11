@@ -63,6 +63,10 @@ public static class DesignRules
         public const string Token = "token";
         public const string KindDrift = "kind-drift";
         public const string BlockTemplate = "block-template";
+        /// <summary>
+        /// No longer reported (independent views V2): a web view whose tree differs from Mobile's is published as a page of
+        /// its own. Kept so clients that know the code keep compiling.
+        /// </summary>
         public const string Reparented = "reparented";
         public const string ReadingOrder = "reading-order";
         public const string HeadingLevel = "heading-level";
@@ -95,7 +99,6 @@ public static class DesignRules
             if (view == ViewKind.Amp) Amp(design, path, contents, context, problems, views.Amp.IsLinked ? views.SourceOf(ViewKind.Amp) : null);
             else if (own) Fallbacks(view, design, contents, context, problems);
         }
-        if (only is not { Count: > 0 } || only.Any(v => v != ViewKind.Amp)) Reparenting(views, problems);
         if (only is not { Count: > 0 } || only.Contains(ViewKind.Mobile) || only.Contains(ViewKind.Desktop)) MobileFirst(views, contents, problems);
         return problems;
     }
@@ -257,34 +260,6 @@ public static class DesignRules
                 problems.Add(new(view, ProblemSeverity.Warning, Codes.Fallback, "/" + view.Key(), Texts.T("'{0}' shows with the fallback renderer (its values as text).", content.FieldKey)));
     }
 
-    /// <summary>
-    /// The web views merge into one page, so they share one tree: the same regions in the same parents, and every part
-    /// in the same region. Only order, hidden, span and tokens differ per view.
-    /// </summary>
-    private static void Reparenting(DesignViews views, List<DesignProblem> problems)
-    {
-        var mobile = views.Resolve(ViewKind.Mobile);
-        var regions = mobile.AllRegions.ToDictionary(r => r.Id, r => r.ParentId, StringComparer.Ordinal);
-        var parts = mobile.AllPlacements.ToDictionary(p => p.Part, p => p.RegionId, StringComparer.Ordinal);
-        foreach (var view in new[] { ViewKind.Tablet, ViewKind.Desktop })
-        {
-            if (views[view].IsLinked && ReferenceEquals(views.Resolve(view), mobile)) continue;
-            var design = views.Resolve(view);
-            var other = design.AllRegions.ToDictionary(r => r.Id, r => r.ParentId, StringComparer.Ordinal);
-            if (other.Count != regions.Count || other.Any(r => !regions.TryGetValue(r.Key, out var parent) || parent != r.Value))
-                problems.Add(new(view, ProblemSeverity.Error, Codes.Reparented, "/" + view.Key() + "/regions",
-                    Texts.T("The {0} view has other regions than the mobile view; web views share one tree (hide, order or span instead).", ViewName(view))));
-            foreach (var placement in design.AllPlacements)
-                if (parts.TryGetValue(placement.Part, out var region) ? region != placement.RegionId : true)
-                    problems.Add(new(view, ProblemSeverity.Error, Codes.Reparented, "/" + view.Key() + "/placements",
-                        Texts.T(parts.ContainsKey(placement.Part)
-                            ? "'{0}' is in another region than in the mobile view; web views share one tree."
-                            : "'{0}' is not placed in the mobile view; web views share one tree.", placement.Part)));
-            foreach (var part in parts.Keys.Where(p => design.PlacementOf(PartRef.Parse(p)) is null))
-                problems.Add(new(view, ProblemSeverity.Error, Codes.Reparented, "/" + view.Key() + "/placements",
-                    Texts.T("'{0}' is placed in the mobile view but not in the {1} view; hide it there instead.", part, ViewName(view))));
-        }
-    }
     /// <summary>
     /// Search engines index the mobile page first: a warning for each part the desktop view shows that the mobile view does
     /// not (not placed, or hidden). A content the mobile view shows through its body counts as shown.

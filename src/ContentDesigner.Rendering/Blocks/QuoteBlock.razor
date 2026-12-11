@@ -1,9 +1,9 @@
 @namespace soft.square.net.ContentDesigner.Rendering.Blocks
 @inherits BlockComponent
 @* block.quote: the words, then who said them and where (in the block template's order). *@
-@if (Context.Text("text") is { } text)
+@if (Context.Shows("text") && Context.Text("text") is { } text)
 {
-    <figure @attributes="Context.Attributes">
+    <figure @attributes="@(Context.WithPart("text"))">
         <blockquote><p>@text</p></blockquote>
         <Caption Context="Context" Keys="@(["saidBy", "source"])" />
     </figure>

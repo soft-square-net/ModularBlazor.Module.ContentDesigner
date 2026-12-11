@@ -7,9 +7,9 @@
   rest, so the HTML and AMP pages show the formatting, not the tags. Text without block markup (older values, plain
   text) keeps the plain-text rules: a blank line starts a new paragraph, a line break is a <br>.
 *@
-@if (Context.Text("text") is { } text)
+@if (Context.Shows("text") && Context.Text("text") is { } text)
 {
-    <div @attributes="Context.Attributes">
+    <div @attributes="@(Context.WithPart("text"))">
         @if (HasBlocks(text))
         {
             @((MarkupString)Rich.Sanitize(text))

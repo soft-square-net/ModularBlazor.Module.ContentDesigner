@@ -140,6 +140,7 @@ public sealed class PublishDesignHandler(IRepository<PostDesign> designs, IConte
                 return Result<PostDesignDto>.Conflict([.. problems.Where(p => p.Severity == ProblemSeverity.Error)
                     .Select(p => $"{(p.View is { } v ? v.Key() + ": " : "")}{p.Message}")]);
 
+            var outputs = await workbench.OutputsAsync(design.Draft, ct);
             var now = clock.GetUtcNow();
             design.Follow(post.Kind);
             design.Rebase(post.KindVersion, me, now);
@@ -147,7 +148,7 @@ public sealed class PublishDesignHandler(IRepository<PostDesign> designs, IConte
                 post.Contents.ToDictionary(c => c.ContentId, c => c.Revision, StringComparer.Ordinal),
                 post.Contents.ToDictionary(c => c.ContentId, c => c.NodeId, StringComparer.Ordinal),
                 me, now);
-            events.Published(design, post, now); // in the outbox of the same save
+            events.Published(design, post, now, outputs); // in the outbox of the same save
             await designs.UpdateAsync(design, ct);
             return PostDesignDto.From(design);
         });

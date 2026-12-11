@@ -18,10 +18,6 @@
   "'{0}' has no AMP renderer; hide it in the AMP view.": "لا يوجد للحقل «{0}» مصيِّر في AMP، فأخفه في عرض AMP.",
   "'{0}' shows with the fallback renderer in AMP (its values as text).": "يظهر «{0}» في AMP بالمصيِّر البديل (قيمه كنص).",
   "'{0}' shows with the fallback renderer (its values as text).": "يظهر «{0}» بالمصيِّر البديل (قيمه كنص).",
-  "The {0} view has other regions than the mobile view; web views share one tree (hide, order or span instead).": "مناطق عرض {0} تختلف عن مناطق عرض الجوال، وعروض الويب تشترك في شجرة واحدة (استخدم الإخفاء أو الترتيب أو الامتداد بدلاً من ذلك).",
-  "'{0}' is placed in the mobile view but not in the {1} view; hide it there instead.": "«{0}» موضوع في عرض الجوال وليس في عرض {1}، فأخفه هناك بدلاً من ذلك.",
-  "'{0}' is in another region than in the mobile view; web views share one tree.": "«{0}» في منطقة غير منطقته في عرض الجوال، وعروض الويب تشترك في شجرة واحدة.",
-  "'{0}' is not placed in the mobile view; web views share one tree.": "«{0}» غير موضوع في عرض الجوال، وعروض الويب تشترك في شجرة واحدة.",
   "mobile": "الجوال",
   "tablet": "الجهاز اللوحي",
   "desktop": "سطح المكتب",
@@ -209,5 +205,10 @@
   "{0}: the region id '{1}' is used twice.": "{0}: معرّف المنطقة «{1}» مستخدم مرتين.",
   "A preview image is a file in Storage (its id).": "صورة المعاينة ملف في التخزين (معرّفه).",
   "A tag is a word or two of at most {0} characters, without | or a comma.": "الوسم كلمة أو كلمتان من {0} حرفًا على الأكثر، بلا | ولا فاصلة.",
-  "A template has at most {0} tags.": "للقالب {0} وسمًا على الأكثر."
+  "A template has at most {0} tags.": "للقالب {0} وسمًا على الأكثر.",
+  "The {0} page could not be rendered: {1}": "تعذّر إنشاء صفحة {0}: {1}",
+  "The responsive page could not be rendered: {0}": "تعذّر إنشاء الصفحة المتجاوبة: {0}",
+  "The {0} page has no JSON-LD in its head; every page of the post needs the same JSON-LD.": "صفحة {0} ليس في رأسها JSON-LD، وكل صفحات المنشور تحتاج إلى JSON-LD نفسه.",
+  "The responsive page has no JSON-LD in its head.": "الصفحة المتجاوبة ليس في رأسها JSON-LD.",
+  "The view '{0}' is not one of mobile, tablet or desktop.": "العرض «{0}» ليس الجوال ولا الجهاز اللوحي ولا سطح المكتب."
 }

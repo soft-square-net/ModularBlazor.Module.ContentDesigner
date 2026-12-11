@@ -47,11 +47,7 @@ public partial class TextsTests
         // texts a condition chooses between.
         var byVariable = ViewKinds.All.Select(v => v.Key())
             .Concat(["not placed", "hidden", "not placed (and the view has no body)"])
-            .Concat(["InProduction", "ReadyForDesk", "Published", "Approved", "NeedsModeration", "Scheduled", "Killed"])
-            .Concat([
-                "'{0}' is in another region than in the mobile view; web views share one tree.",
-                "'{0}' is not placed in the mobile view; web views share one tree."
-            ]);
+            .Concat(["InProduction", "ReadyForDesk", "Published", "Approved", "NeedsModeration", "Scheduled", "Killed"]);
         var keys = InTheSources().Concat(byVariable).Distinct().ToList();
 
         keys.Count.ShouldBeGreaterThan(50);

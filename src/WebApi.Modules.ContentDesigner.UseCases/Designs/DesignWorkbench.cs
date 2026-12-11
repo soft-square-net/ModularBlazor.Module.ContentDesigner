@@ -45,7 +45,8 @@ public sealed class DesignWorkbench(
     ITermsApi terms,
     IContentApi? posts = null,
     IBrandingApi? branding = null,
-    PublicAssetCheck? publicAssets = null)
+    PublicAssetCheck? publicAssets = null,
+    IDisplaysApi? displays = null)
 {
     /// <summary>The most posts one post list block shows, and how many when it does not say.</summary>
     public const int MaxListed = 20;
@@ -224,6 +225,11 @@ public sealed class DesignWorkbench(
                         Texts.T("The JSON-LD has no '{0}'; search results show the post without it. The SEO policy says whether a post needs one.", missing))
                     : new(null, ProblemSeverity.Error, Codes.JsonLd, "/" + missing, Texts.T("The JSON-LD has no '{0}'; search engines need it.", missing)));
 
+        // Every distinct web page the design publishes (independent views V2): each is rendered and carries the JSON-LD
+        // in its head. The responsive page is one; views with their own tree are one each, and a problem names its view.
+        if (only is not { Count: > 0 } || only.Any(v => v != ViewKind.Amp))
+            problems.AddRange(await OutputProblemsAsync(views, Document(post, postFields, culture, jsonLd?.JsonLd, postTerms), jsonLd is not null, only, ct));
+
         int? cssBytes = null;
         if (only is not { Count: > 0 } || only.Contains(ViewKind.Amp))
         {
@@ -232,6 +238,58 @@ public sealed class DesignWorkbench(
             problems.AddRange(AmpProblems(views, amp));
         }
         return (problems, jsonLd?.JsonLd, cssBytes);
+    }
+
+    /// <summary>The display a content shows through when its placement names none.</summary>
+    public const string DefaultDisplay = "default";
+
+    /// <summary>The code of a problem of one published web page (independent views V2).</summary>
+    public const string OutputCode = "output";
+
+    /// <summary>
+    /// The checks of each distinct web page (<see cref="DesignOutputs"/>) of the views asked: it renders, and with
+    /// <paramref name="expectJsonLd"/> (DynamicFields built the post's JSON-LD) its <c>&lt;head&gt;</c> carries it. A
+    /// problem of a view's own page names that view; one of the responsive page names none (every web view shows it).
+    /// </summary>
+    public async Task<IReadOnlyList<DesignProblem>> OutputProblemsAsync(DesignViews views, RenderDocument document, bool expectJsonLd,
+        IReadOnlyCollection<ViewKind>? only, CancellationToken ct)
+    {
+        var problems = new List<DesignProblem>();
+        if (views.Format is not null) return problems; // Content renders the format's page, and checks it
+        RenderDesign design;
+        try { design = await RenderDesignAsync(views, ct, document); }
+        catch (DomainException) { return problems; } // a link loop: the rules report it
+        var outputs = DesignOutputs.Of(design);
+        foreach (var output in outputs)
+        {
+            ViewKind? view = ViewKinds.TryParse(output, out var kind) ? kind : null;
+            if (only is { Count: > 0 } && (view is { } v
+                    ? !only.Any(o => o != ViewKind.Amp && DesignOutputs.OutputOf(design, o.Key()) == output)
+                    : !only.Any(o => o != ViewKind.Amp)))
+                continue;
+            var at = view is { } named ? "/" + named.Key() : "";
+            RenderedPage page;
+            try { page = await renderer.RenderViewAsync(document, design, output, Settings); }
+            catch (Exception e) when (e is InvalidOperationException or ArgumentException or JsonException)
+            {
+                problems.Add(new(view, ProblemSeverity.Error, OutputCode, at, view is { } failed
+                    ? Texts.T("The {0} page could not be rendered: {1}", Texts.T(failed.Key()), e.Message)
+                    : Texts.T("The responsive page could not be rendered: {0}", e.Message)));
+                continue;
+            }
+            if (expectJsonLd && !HeadHasJsonLd(page.Html))
+                problems.Add(new(view, ProblemSeverity.Error, Codes.JsonLd, at, view is { } missing
+                    ? Texts.T("The {0} page has no JSON-LD in its head; every page of the post needs the same JSON-LD.", Texts.T(missing.Key()))
+                    : Texts.T("The responsive page has no JSON-LD in its head.")));
+        }
+        return problems;
+    }
+
+    /// <summary>Whether a page's <c>&lt;head&gt;</c> holds a JSON-LD script.</summary>
+    public static bool HeadHasJsonLd(string html)
+    {
+        var end = html.IndexOf("</head>", StringComparison.OrdinalIgnoreCase);
+        return end > 0 && html.AsSpan(0, end).IndexOf("application/ld+json", StringComparison.OrdinalIgnoreCase) >= 0;
     }
 
     /// <summary>
@@ -263,7 +321,7 @@ public sealed class DesignWorkbench(
     /// </summary>
     public async Task<RenderedPage> RenderAmpCheckedAsync(DesignViews views, RenderDocument document, CancellationToken ct)
     {
-        var design = await RenderDesignAsync(views, ct);
+        var design = await RenderDesignAsync(views, ct, document);
         var page = await renderer.AmpAsync(document, design, await AmpSettingsAsync(ct));
 
         var hidden = HiddenRegions(design.Amp.Regions);
@@ -591,14 +649,26 @@ public sealed class DesignWorkbench(
     private static IReadOnlyDictionary<string, RenderValue>? Values(PostFields postFields) =>
         postFields.Kind?.Values.ToDictionary(v => v.Key, v => new RenderValue(v.Kind, v.Label, v.Multiple, v.Relation), StringComparer.Ordinal);
 
-    /// <summary>The design in the renderer's terms: each view resolved, block templates loaded.</summary>
-    public async Task<RenderDesign> RenderDesignAsync(DesignViews views, CancellationToken ct)
+    /// <summary>
+    /// The design in the renderer's terms: each view resolved, block templates loaded and, with the
+    /// <paramref name="document"/>, each node override told the value it shows (<see cref="NodeValuesAsync"/>), so the
+    /// published page carries the overrides the studio's canvas shows.
+    /// </summary>
+    public async Task<RenderDesign> RenderDesignAsync(DesignViews views, CancellationToken ct, RenderDocument? document = null)
     {
         var ids = ViewKinds.All.SelectMany(v => views.Resolve(v).AllPlacements).Select(p => p.BlockTemplateId).OfType<int>().Distinct().ToList();
         var templates = ids.Count == 0
             ? new Dictionary<int, RenderBlockTemplate>()
             : (await blockTemplates.ListAsync(new BlockTemplatesByIdsSpec(ids), ct))
                 .ToDictionary(t => t.Id, t => new RenderBlockTemplate(t.PartOrder, t.HiddenParts, t.Tokens));
+        var nodeValues = document is null ? null : await NodeValuesAsync(views, document, ct);
+
+        IReadOnlyList<RenderNodeOverride>? Nodes(Placement p)
+        {
+            if (p.AllNodes.Count == 0) return null;
+            var values = nodeValues?.GetValueOrDefault(p.Part);
+            return [.. p.AllNodes.Select(n => new RenderNodeOverride(n.Node, values?.GetValueOrDefault(n.Node), n.Tokens, n.Hidden))];
+        }
 
         RenderView View(ViewKind kind)
         {
@@ -607,19 +677,100 @@ public sealed class DesignWorkbench(
                 [.. view.AllRegions.Select(r => new RenderRegion(r.Id, r.Kind.ToString(), r.ParentId, r.Order, r.Hidden, r.Span, r.Tokens))],
                 [.. view.AllPlacements.Select(p => new RenderPlacement(p.Part, p.RegionId, p.Order, p.Hidden, p.Span, p.Tokens,
                     p.BlockTemplateId is { } id ? templates.GetValueOrDefault(id) : null, p.Display,
-                    p.Block is { } block ? new RenderBlockPart(block.Template, block.Data) : null))]);
+                    p.Block is { } block ? new RenderBlockPart(block.Template, block.Data) : null, Nodes(p)))]);
         }
         return new RenderDesign(View(ViewKind.Mobile), View(ViewKind.Tablet), View(ViewKind.Desktop), View(ViewKind.Amp));
     }
 
-    public async Task<RenderedPage> RenderAsync(DesignViews views, RenderDocument document, bool amp, CancellationToken ct)
+    /// <summary>
+    /// For each content placement with node overrides (by part), the value each overridden node shows (by node id): the
+    /// node's <c>property</c> in the display the placement names (its field's <c>default</c> when it names none), as
+    /// DynamicFields publishes it, else DynamicFields' starter display, else its starter layout. Node overrides are the
+    /// canvas toolbar's look of one node; the page's block renderers mark each value's element, so a node is found
+    /// through its value. A display DynamicFields does not give (down, or an anonymous caller it refuses) falls back the
+    /// same way. A part without overrides costs no call.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> NodeValuesAsync(DesignViews views, RenderDocument document,
+        CancellationToken ct)
     {
-        var design = await RenderDesignAsync(views, ct);
-        return amp ? await renderer.AmpAsync(document, design, await AmpSettingsAsync(ct)) : await renderer.CanonicalAsync(document, design, Settings);
+        var blocks = new Dictionary<string, RenderBlock>(StringComparer.Ordinal);
+        foreach (var block in document.Contents) { blocks.TryAdd(block.Id, block); blocks.TryAdd(block.NodeId, block); }
+        var wanted = new Dictionary<string, List<DisplayRef>>(StringComparer.Ordinal);
+        foreach (var view in ViewKinds.All.Select(views.SourceOf).Distinct())
+            foreach (var placement in views[view].AllPlacements.Where(p => p.AllNodes.Count > 0))
+                if (PartRef.Parse(placement.Part) is { Kind: PartKind.Content } part && blocks.TryGetValue(part.Key, out var block))
+                {
+                    if (!wanted.TryGetValue(placement.Part, out var refs)) wanted[placement.Part] = refs = [];
+                    var display = new DisplayRef(block.FieldKey, block.FieldVersion, placement.Display ?? DefaultDisplay);
+                    if (!refs.Contains(display)) refs.Add(display);
+                }
+        var result = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
+        if (wanted.Count == 0) return result;
+
+        var asked = wanted.Values.SelectMany(r => r).Distinct().ToList();
+        IReadOnlyDictionary<DisplayRef, soft.square.net.DynamicFields.Rendering.Model.ResolvedDisplay?> published;
+        try { published = displays is null ? new Dictionary<DisplayRef, soft.square.net.DynamicFields.Rendering.Model.ResolvedDisplay?>() : await displays.ResolveAsync(asked, ct); }
+        catch (ExternalApiException) { published = new Dictionary<DisplayRef, soft.square.net.DynamicFields.Rendering.Model.ResolvedDisplay?>(); }
+
+        var trees = new Dictionary<DisplayRef, Dictionary<string, string>>();
+        foreach (var display in asked)
+        {
+            soft.square.net.DynamicFields.Rendering.Model.RenderField? field = null;
+            var found = published.GetValueOrDefault(display);
+            if (found is null)
+            {
+                try { field = await fields.GetRenderFieldAsync(display.Field, display.Version, ct); }
+                catch (ExternalApiException) { }
+            }
+            var map = new Dictionary<string, string>(StringComparer.Ordinal);
+            void Walk(soft.square.net.DynamicFields.Rendering.Model.DisplayNode? node, int depth)
+            {
+                if (node is null || depth > 32) return;
+                if (node.Id is { Length: > 0 } id && node.Property is { Length: > 0 } property
+                    && node.Kind == soft.square.net.DynamicFields.Rendering.NodeKinds.Value)
+                    map.TryAdd(id, property);
+                foreach (var child in node.Nodes ?? []) Walk(child, depth + 1);
+            }
+            var resolved = found ?? (field is null ? null : soft.square.net.DynamicFields.Rendering.Starters.StarterDisplays.For(field, display.Key));
+            if (resolved is not null)
+            {
+                var t = resolved.Trees;
+                foreach (var tree in new[] { t.Default, t.Mobile, t.Tablet, t.Desktop, t.Amp }) Walk(tree, 0);
+            }
+            else if (field is not null) Walk(soft.square.net.DynamicFields.Rendering.Starters.StarterDisplays.Layout(field), 0);
+            trees[display] = map;
+        }
+        foreach (var (part, refs) in wanted)
+        {
+            var map = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var display in refs) foreach (var (node, property) in trees[display]) map.TryAdd(node, property);
+            result[part] = map;
+        }
+        return result;
     }
 
+    /// <summary>
+    /// The page a design shows: AMP, or the web page a view is served (<see cref="PageRenderer.RenderViewAsync"/>: the
+    /// responsive page while the web views share one tree, else the view's own; no view: the default).
+    /// </summary>
+    public async Task<RenderedPage> RenderAsync(DesignViews views, RenderDocument document, bool amp, CancellationToken ct, string? view = null)
+    {
+        var design = await RenderDesignAsync(views, ct, document);
+        return amp
+            ? await renderer.AmpAsync(document, design, await AmpSettingsAsync(ct))
+            : await renderer.RenderViewAsync(document, design, view, Settings);
+    }
+
+    /// <summary>
+    /// The distinct web pages the design publishes (<see cref="DesignOutputs.Of"/>): <c>[responsive]</c>, or the web
+    /// views whose page differs (<c>[mobile, desktop]</c>). A design shown through a format is one page.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> OutputsAsync(DesignViews views, CancellationToken ct) =>
+        views.Format is not null ? [DesignOutputs.Responsive] : DesignOutputs.Of(await RenderDesignAsync(views, ct));
+
     /// <summary>The draft as a page, with the post's working document and its JSON-LD.</summary>
-    public async Task<RenderedPage> RenderDraftAsync(DesignViews views, ContentPost post, bool amp, string? culture, CancellationToken ct)
+    public async Task<RenderedPage> RenderDraftAsync(DesignViews views, ContentPost post, bool amp, string? culture, CancellationToken ct,
+        string? view = null)
     {
         var postFields = await FieldsAsync(post.DocumentField, post.KindVersion, BlockFields(post.Document), ct);
         var postTerms = await TermsAsync(post.Document, postFields, culture, ct);
@@ -639,7 +790,7 @@ public sealed class DesignWorkbench(
             Embeds = embeds,
             EmbedProviders = embedProviders
         };
-        return amp ? await RenderAmpCheckedAsync(views, document, ct) : await RenderAsync(views, document, amp: false, ct);
+        return amp ? await RenderAmpCheckedAsync(views, document, ct) : await RenderAsync(views, document, amp: false, ct, view);
     }
 
     /// <summary>A design's content-to-node ids, the other way round.</summary>
@@ -651,7 +802,7 @@ public sealed class DesignWorkbench(
     /// configured): the page then renders without JSON-LD and types root values by their shape.
     /// </summary>
     public async Task<RenderedPage> RenderPublishedAsync(PublishedDesign design, PublishedPost post, bool amp, string culture, CancellationToken ct,
-        IReadOnlyDictionary<string, RenderPostList>? postLists = null)
+        IReadOnlyDictionary<string, RenderPostList>? postLists = null, string? view = null)
     {
         postLists ??= await PostListsAsync(post.Document, ByNode(design.NodeIds), post.PublicId, culture, amp, ct);
         // The page is in the language its values are in (Content's own render does the same): its lang, Content-Language
@@ -680,7 +831,7 @@ public sealed class DesignWorkbench(
             Document(post, design.NodeIds, postFields, language, jsonLd?.JsonLd, postTerms) with
             {
                 PostLists = postLists, Head = head, Posts = RenderPosts(referenced), Embeds = embeds.Embeds, EmbedProviders = embeds.Providers
-            }, amp, ct);
+            }, amp, ct, view);
     }
 
     /// <summary>

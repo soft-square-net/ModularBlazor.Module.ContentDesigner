@@ -127,11 +127,12 @@ public class DesignRulesTests
     }
 
     [Fact]
-    public void WebViewsNeverReparent()
+    public void AWebViewMayHaveATreeOfItsOwn()
     {
+        // Independent views V2: a web view with another tree is published as a page of its own, so it is no problem.
         var views = Samples.Design();
         var desktop = views.Desktop with { Placements = [.. views.Desktop.AllPlacements.Select(p => p.Part == "prop:author" ? p with { RegionId = "body" } : p)] };
-        Check(views with { Desktop = desktop }).ShouldContain(p => p.Code == DesignRules.Codes.Reparented && p.View == ViewKind.Desktop);
+        Check(views with { Desktop = desktop }).ShouldNotContain(p => p.Code == DesignRules.Codes.Reparented);
     }
 
     [Fact]
