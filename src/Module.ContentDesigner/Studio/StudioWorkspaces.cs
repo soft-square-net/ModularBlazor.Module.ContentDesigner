@@ -43,6 +43,9 @@ public static partial class StudioWorkspaces
     /// <summary>The preference key (module <c>contentdesigner</c>) that remembers the user's pick.</summary>
     public const string PreferenceKey = "studio.workspace";
 
+    /// <summary>The tab's memory of a pick made while acting as another member, kept per person: one person's pick is never another's.</summary>
+    public static string ActingKey(string baseKey, string? userId) => string.IsNullOrEmpty(userId) ? baseKey : $"{baseKey}/{userId}";
+
     /// <summary>Every workspace, the highest first.</summary>
     public static readonly IReadOnlyList<string> All = [Admin, Designer, Editor, Writer];
 

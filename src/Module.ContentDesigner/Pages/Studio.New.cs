@@ -181,11 +181,30 @@ public partial class Studio
     /// <summary>The tab's own memory of the workspace pick, used only while the preference write is refused (acting as another member).</summary>
     private const string ActingPickKey = "contentdesigner.studio.workspace.acting";
 
+    /// <summary>
+    /// The acting pick's storage key, per person (S8). The key used to be one for the tab, so a pick made while acting as one
+    /// member was read back as another's (or the admin's own) after the next Act-as or after ending it, and an older pick of
+    /// the account's own preference seemed to win over the last one.
+    /// </summary>
+    private async Task<string> ActingKeyAsync()
+    {
+        try
+        {
+            if (Authentication is { } auth && (await auth).User is { } user)
+            {
+                var id = user.FindFirst("sub")?.Value ?? user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? user.Identity?.Name;
+                if (!string.IsNullOrEmpty(id)) return StudioWorkspaces.ActingKey(ActingPickKey, id);
+            }
+        }
+        catch (Exception e) when (e is not OperationCanceledException) { }
+        return ActingPickKey;
+    }
+
     private async Task<string?> ReadWorkspaceAsync()
     {
         try
         {
-            if (await JS.InvokeAsync<string?>("sessionStorage.getItem", ActingPickKey) is { Length: > 0 } acting) return acting;
+            if (await JS.InvokeAsync<string?>("sessionStorage.getItem", await ActingKeyAsync()) is { Length: > 0 } acting) return acting;
         }
         catch (JSException) { }
         if (Preferences is not { } preferences) return null;
@@ -212,8 +231,9 @@ public partial class Studio
         }
         try
         {
-            if (kept) await JS.InvokeVoidAsync("sessionStorage.removeItem", ActingPickKey);
-            else await JS.InvokeVoidAsync("sessionStorage.setItem", ActingPickKey, workspace);
+            var actingKey = await ActingKeyAsync();
+            if (kept) await JS.InvokeVoidAsync("sessionStorage.removeItem", actingKey);
+            else await JS.InvokeVoidAsync("sessionStorage.setItem", actingKey, workspace);
         }
         catch (JSException) { } // the choice still holds for this visit
     }

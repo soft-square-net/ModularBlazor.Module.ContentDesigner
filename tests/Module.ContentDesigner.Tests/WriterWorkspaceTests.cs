@@ -256,6 +256,24 @@ public sealed class WriterWorkspaceTests : BunitContext
     }
 
     [Fact]
+    public void The_format_bar_applies_all_but_the_link_in_place()
+    {
+        WriterFormat.InPlaceName(FormatCommand.Bold).ShouldBe("bold");
+        WriterFormat.InPlaceName(FormatCommand.Italic).ShouldBe("italic");
+        WriterFormat.InPlaceName(FormatCommand.Heading2).ShouldBe("h2");
+        WriterFormat.InPlaceName(FormatCommand.Heading3).ShouldBe("h3");
+        WriterFormat.InPlaceName(FormatCommand.List).ShouldBe("list");
+        WriterFormat.InPlaceName(FormatCommand.Link).ShouldBeNull(); // asks for an address: the editor
+    }
+
+    [Fact]
+    public void An_acting_pick_is_kept_per_person()
+    {
+        StudioWorkspaces.ActingKey("k", "u1").ShouldNotBe(StudioWorkspaces.ActingKey("k", "u2"));
+        StudioWorkspaces.ActingKey("k", null).ShouldBe("k");
+    }
+
+    [Fact]
     public void The_format_bar_uses_lucide_icons_the_studio_knows()
     {
         foreach (var button in WriterFormat.Buttons("full", false))
