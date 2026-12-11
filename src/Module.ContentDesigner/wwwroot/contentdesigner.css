@@ -517,3 +517,22 @@ select.cd-pg__input option { background: var(--mud-palette-surface); color: var(
 .cd-studio__bar .cd-icon-button .cd-dirty { position: absolute; top: 2px; inset-inline-end: 3px; font-size: 8px; line-height: 1; }
 .cd-flip { display: inline-flex; }
 [dir="rtl"] .cd-flip { transform: scaleX(-1); }
+
+/* Template library dialogs (L2): pick, apply and save a post template. Arabic first: logical properties only. */
+.cd-tlib { display: grid; gap: 8px; }
+.cd-tlib__search { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cd-tlib__search .cd-input { flex: 1 1 16em; }
+.cd-tlib__chips, .cd-tlib__tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.cd-tlib__chips .cd-tag { cursor: pointer; background: none; font: inherit; font-size: .75rem; }
+.cd-tlib__chips .cd-tag.is-selected { border-color: var(--mud-palette-primary); color: var(--mud-palette-primary); font-weight: 600; }
+.cd-tlib__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-block-size: 50vh; overflow: auto; }
+.cd-tlib__card { display: flex; gap: 10px; align-items: flex-start; padding: 6px 8px; border: 1px solid var(--mud-palette-lines-default);
+  border-radius: 8px; cursor: pointer; }
+.cd-tlib__card:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 1px; }
+.cd-tlib__card.is-selected { border-color: var(--mud-palette-primary); box-shadow: inset 0 0 0 1px var(--mud-palette-primary); }
+.cd-tlib__preview { flex: 0 0 auto; inline-size: 96px; block-size: 64px; object-fit: cover; border-radius: 4px;
+  background: var(--mud-palette-background-gray); }
+.cd-tlib__text { display: grid; gap: 2px; min-inline-size: 0; }
+.cd-tlib__views { margin: 0; padding-inline-start: 1.25em; }
+.cd-tlib__views li.is-changed { font-weight: 600; }
+.cd-tlib__form { display: grid; gap: 4px; }

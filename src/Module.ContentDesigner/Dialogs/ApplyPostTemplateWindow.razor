@@ -1,0 +1,146 @@
+@attribute [ClientDialog(TemplateLibrary.ApplyDialog, Title = TemplateLibrary.ApplyTitle, Window = true, WindowWidth = "760px", WindowHeight = "70vh",
+  Permissions = [TemplateLibrary.ArrangePermission])]
+@inherits ContentDesignerPageBase
+@implements IDisposable
+@inject IServiceProvider Services
+
+@*
+  Dialog "Module.ContentDesigner/apply-post-template" (template library L2): a window built from the dry run of
+  POST /posts/{postId}/design/apply-template?dryRun=true. It lists the views the template changes and, per view, the
+  display each of the post's contents gets; Confirm applies it as one edit (one revision), Cancel changes nothing.
+  Needs contentdesigner.arrange on the post (the server checks it for the dry run and the apply).
+    parameters  { postId: number, templateId: number, version?: number, views?: ["mobile" | "tablet" | "desktop" | "amp"],
+                  applyOnConfirm?: bool = true }   without version, the design's current one; applyOnConfirm false: the
+                  window only confirms, and the caller (the Studio) applies through its own session (one undo step)
+    result      { applied: bool, templateId: number, version: number, views: [view] }   on Confirm: whether it applied,
+                the design's version after it (or the one confirmed), the views that change; canceled: nothing
+*@
+
+<div class="mud-dialog-content cd-tlib" dir="@TemplateLibrary.Dir" aria-busy="@(Busy ? "true" : "false")">
+  @if (!_allowed)
+  {
+    <p class="mn-error" role="alert">@L["You need the right to arrange this post (contentdesigner.arrange) to apply a template."]</p>
+  }
+  else if (_model?.Preview is not { } preview)
+  {
+    <p class="cd-empty" role="status">@(Error ?? L["Working out what the template changes…"])</p>
+  }
+  else
+  {
+    <p class="cd-hint">
+      @L["Template: {0}", TemplateLibrary.Pick(preview.TemplateTitles is { } titles ? new Dictionary<string, string>(titles) : null, preview.TemplateName) ?? ""]
+    </p>
+    <p role="status">@Summary(preview)</p>
+    <ul class="cd-tlib__views" aria-label="@L["Views"]">
+      @foreach (var view in preview.Views)
+      {
+        <li class="@(view.Changed && view.Applied ? "is-changed" : null)">
+          <strong>@HistoryText.View(view.View)</strong>:
+          @if (!view.Applied)
+          {
+            <span class="cd-muted">@L["not applied"]</span>
+          }
+          else if (!view.Changed)
+          {
+            <span class="cd-muted">@L["no change"]</span>
+          }
+          else if (view.InheritsFrom is { } from)
+          {
+            <span>@L["inherits {0}", HistoryText.View(from)]</span>
+          }
+          else
+          {
+            <span>@L["{0} changes", view.Changes]</span>
+          }
+        </li>
+      }
+    </ul>
+    @if (!preview.DisplaysKnown)
+    {
+      <p class="cd-muted" role="note">@L["The field templates could not all be read just now: some are named by their keys."]</p>
+    }
+    @if (preview.Fields.Count > 0)
+    {
+      <div class="cd-import__scroll" tabindex="0" role="region" aria-label="@L["The field template each content gets"]">
+        <table class="cd-import__table">
+          <caption>@L["The field template each content gets"]</caption>
+          <thead>
+            <tr>
+              <th scope="col">@L["View"]</th>
+              <th scope="col">@L["Field"]</th>
+              <th scope="col">@L["Now"]</th>
+              <th scope="col">@L["After"]</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach (var field in preview.Fields)
+            {
+              <tr class="@(field.Changed ? "is-warning" : null)">
+                <td>@HistoryText.View(field.View)</td>
+                <th scope="row"><bdi dir="ltr">@field.Field</bdi></th>
+                <td><bdi>@field.DisplayBefore</bdi></td>
+                <td>
+                  <bdi dir="auto">@(TemplateLibrary.Pick(field.Title is { } t ? new Dictionary<string, string>(t) : null, field.Display))</bdi>
+                  @if (!field.Placed) { <span class="cd-list__note">@L["in the body"]</span> }
+                  @if (field.Exists == false) { <span class="cd-tag cd-tag--warn">@L["missing"]</span> }
+                  else if (field.Published == false) { <span class="cd-tag cd-tag--warn">@L["draft"]</span> }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    @if (Error is { } error)
+    {
+      <p class="mn-error" role="alert">@error</p>
+    }
+  }
+  <div class="cd-buttons cd-import__go">
+    <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small"
+            disabled="@(Busy || _model?.CanConfirm != true || !_allowed)" @onclick="ConfirmAsync">@L["Apply the template"]</button>
+    <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => Dialog.Cancel()">@L["Cancel"]</button>
+  </div>
+</div>
+
+@code {
+  [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
+
+  private TemplateApplyModel? _model;
+  private bool _allowed = true;
+  private readonly CancellationTokenSource _cts = new();
+
+  protected override async Task OnInitializedAsync()
+  {
+    _allowed = TemplateLibrary.Holds(Services.GetService(typeof(IUserPermissions)) as IUserPermissions, TemplateLibrary.ArrangePermission);
+    if (!_allowed) return;
+    if (Dialog.GetParameters<ApplyParameters>() is not { PostId: > 0, TemplateId: > 0 } parameters)
+    {
+      Error = L["Open the window with a post (postId) and a template (templateId)."];
+      return;
+    }
+    _model = new TemplateApplyModel(() => Api, parameters);
+    await RunAsync(() => _model.LoadAsync(_cts.Token), toast: false);
+  }
+
+  private async Task ConfirmAsync()
+  {
+    if (_model is null) return;
+    ApplyAnswer? answer = null;
+    if (!await RunAsync(async () => answer = await _model.ConfirmAsync(_cts.Token), toast: false) || answer is null) return;
+    if (answer.Applied) await MudTail.ToastAsync(L["The template is applied to the draft."], "success");
+    Dialog.Close(answer);
+  }
+
+  private string Summary(ApplyTemplatePreview preview)
+  {
+    var changed = preview.Views.Count(v => v.Applied && v.Changed);
+    return changed == 0 ? L["The template changes nothing in this post's design."] : L["The template changes {0} of the views.", changed];
+  }
+
+  public void Dispose()
+  {
+    _cts.Cancel();
+    _cts.Dispose();
+  }
+}
