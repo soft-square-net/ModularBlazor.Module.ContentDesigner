@@ -185,7 +185,10 @@
     // The display being edited shows as edited, even while it is still the field's starter.
     var editing = !amp && session.EditingDisplay is { } edit && edit.Part == part ? edit : null;
     string display;
+    // The Templates pane's ghost preview: the hovered template's display, drawn dashed, never in the design (no undo).
+    var ghost = !amp && editing is null && session.Ghost is { } look && look.Part == part && displays.Has(node.Block, look.Display) ? look.Display : null;
     if (editing is not null) display = editing.Key;
+    else if (ghost is not null) display = ghost;
     else if (displays.Choose(node.Block, amp, node.Display, _templated) is { Rendering: BlockRendering.Display, Display: { } chosen }) display = chosen;
     else return RichHtml(node, amp) ?? EmbedCard(node, amp);
     var device = BlockDisplayChoice.DeviceOf(session.View);
@@ -203,6 +206,7 @@
       builder.AddComponentParameter(6, nameof(DisplayBlock.Drafts), displays.Drafts);
       builder.AddComponentParameter(7, nameof(DisplayBlock.Placement), placement);
       builder.AddComponentParameter(8, nameof(DisplayBlock.Edited), edited);
+      if (ghost is not null) builder.AddComponentParameter(9, nameof(DisplayBlock.Ghost), L["Preview · not applied"].Value);
       builder.SetKey(node.Block.Id);
       builder.CloseComponent();
     };

@@ -49,6 +49,74 @@ public static class DockLayouts
     }
 
     /// <summary>
+    /// The saved layout with a panel it lacks added (the merge rule of the studio research, §4: a new pane appears in a
+    /// layout saved before it, without a new layout key): first in the group that holds <paramref name="besideKey"/>, else
+    /// in the first group. Null when there is nothing to write: the layout has the panel (in a group or on an auto-hide
+    /// strip: the user put it there), has no group, or is not a layout.
+    /// </summary>
+    public static string? AddMissing(string? saved, string key, string title, string? besideKey)
+    {
+        if (string.IsNullOrWhiteSpace(saved)) return null;
+        try
+        {
+            if (JsonNode.Parse(saved) is not JsonObject layout || Panels(layout).Any(p => KeyOf(p) == key)) return null;
+            var groups = Groups(layout).ToList();
+            var group = groups.FirstOrDefault(g => g["panels"] is JsonArray panels && panels.Any(p => KeyOf(p) == besideKey)) ?? groups.FirstOrDefault();
+            if (group?["panels"] is not JsonArray list) return null;
+            list.Insert(0, new JsonObject { ["key"] = key, ["title"] = title });
+            return layout.ToJsonString();
+        }
+        catch (JsonException) { return null; }
+    }
+
+    private static string? KeyOf(JsonNode? panel) =>
+        panel is JsonObject at && at["key"] is JsonValue value && value.TryGetValue<string>(out var key) ? key : null;
+
+    /// <summary>Every panel of a layout: in its groups and on its auto-hide strips.</summary>
+    private static IEnumerable<JsonNode?> Panels(JsonNode? node)
+    {
+        if (node is JsonArray list)
+        {
+            foreach (var item in list)
+                foreach (var panel in Panels(item)) yield return panel;
+        }
+        else if (node is JsonObject at)
+        {
+            if (at["key"] is JsonValue) yield return at;
+            foreach (var (property, child) in at)
+                if (property != "state")
+                    foreach (var panel in Panels(child)) yield return panel;
+        }
+    }
+
+    private static IEnumerable<JsonObject> Groups(JsonNode? node)
+    {
+        if (node is JsonArray list)
+        {
+            foreach (var item in list)
+                foreach (var group in Groups(item)) yield return group;
+        }
+        else if (node is JsonObject at)
+        {
+            if (at["type"] is JsonValue type && type.TryGetValue<string>(out var kind) && kind == "group" && at["panels"] is JsonArray) yield return at;
+            foreach (var (property, child) in at)
+                if (property is not "state" and not "panels")
+                    foreach (var group in Groups(child)) yield return group;
+        }
+    }
+
+    /// <summary><see cref="AddMissing"/> on the layout the browser keeps under <paramref name="storageKey"/> (best effort).</summary>
+    public static async Task AddMissingSavedAsync(IJSRuntime js, string storageKey, string key, string title, string? besideKey)
+    {
+        try
+        {
+            if (AddMissing(await js.InvokeAsync<string?>("localStorage.getItem", storageKey), key, title, besideKey) is { } layout)
+                await js.InvokeVoidAsync("localStorage.setItem", storageKey, layout);
+        }
+        catch (JSException) { }
+    }
+
+    /// <summary>
     /// Retitles the layout the browser keeps under <paramref name="storageKey"/>. Best effort: a browser that gives no
     /// storage leaves the titles as they were saved.
     /// </summary>

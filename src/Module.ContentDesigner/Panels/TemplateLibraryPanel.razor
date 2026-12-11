@@ -1,0 +1,553 @@
+@inherits ThumbPanelBase
+@using soft.square.net.ModularBlazor.Abstractions.Lookups
+@using soft.square.net.ModularBlazor.Abstractions.Localization
+@using soft.square.net.ModularBlazor.Abstractions.Preferences
+@using soft.square.net.DynamicFields.Rendering.Catalog
+@inject ILookupService Lookups
+@inject IModuleDialogs Dialogs
+@inject IJSRuntime JS
+@inject IServiceProvider Services
+@*
+  The Templates pane «القوالب» (template library L3), a dock panel on the dock's start side (the right in Arabic). Its
+  scope follows the selection (StudioSession.Target): a content → its field's templates (DynamicFields displays, from the
+  dynamicfields.displays lookup), a region or nothing → the post's templates (contentdesigner.templates). The breadcrumb
+  (المنشور › region › field) moves up. Lists come from ILookupService only, 20 at a time; the chips are LookupFilters and
+  the search is the lookup's folded Arabic search, the matches highlighted with ArabicFold. The chips are remembered per
+  user (IUserPreferences, contentdesigner / studio.templates.filters).
+
+  Cards draw their preview when they come into view, at most 4 per render (LazyPreviews). Hovering or focusing a field
+  template shows it on the canvas as a dashed ghost («معاينة · لم تُطبَّق»): not an edit, gone on leave, on Esc and on
+  apply. «طبّق على هذا الحقل» applies it in this view, «كل العروض» in every view, each one undo step. A post template
+  opens Module.ContentDesigner/apply-post-template (built from the dry run). «احفظ الشكل الحالي قالبًا…» opens
+  DynamicFields' save-display-draft dialog, shown only when the user's catalog has it and its permission; «احفظ تصميم
+  المنشور قالبًا» opens save-post-template.
+
+  Keyboard: the cards are a listbox; ↑/↓ (and ←/→, mirrored right to left) move, Home/End jump, Enter applies to this
+  view, Shift+Enter to every view, Esc clears the ghost.
+*@
+<div class="cd-tpl" dir="@UiDir">
+  @if (Session is null || _scope is null)
+  {
+    <p class="cd-empty" role="status">@L["Opening the post…"]</p>
+  }
+  else
+  {
+    var scope = _scope;
+    <nav class="cd-tpl__crumbs" aria-label="@L["Template scope"]">
+      <ol>
+        <li>
+          @if (scope.IsField || scope.RegionId is not null)
+          {
+            <button type="button" class="cd-tpl__crumb" @onclick="() => Session.Select(null)">@L["The post"]</button>
+          }
+          else
+          {
+            <span class="cd-tpl__crumb" aria-current="location">@L["The post"]</span>
+          }
+        </li>
+        @if (scope.RegionId is { } region)
+        {
+          <li>
+            <span class="cd-flip cd-tpl__sep" aria-hidden="true">@Icon("chevron-right")</span>
+            @if (scope.IsField)
+            {
+              <button type="button" class="cd-tpl__crumb" @onclick="() => Session.Select(DesignEditor.RegionPrefix + region)">@StudioText.Title(Session, DesignEditor.RegionPrefix + region)</button>
+            }
+            else
+            {
+              <span class="cd-tpl__crumb" aria-current="location">@StudioText.Title(Session, DesignEditor.RegionPrefix + region)</span>
+            }
+          </li>
+        }
+        @if (scope.IsField)
+        {
+          <li>
+            <span class="cd-flip cd-tpl__sep" aria-hidden="true">@Icon("chevron-right")</span>
+            <span class="cd-tpl__crumb" aria-current="location">@StudioText.Content(Session, scope.ContentId!)</span>
+          </li>
+        }
+      </ol>
+    </nav>
+
+    <div class="cd-tpl__head">
+      <strong class="cd-tpl__title">@(scope.IsField ? StudioText.Field(scope.Field!) : L["Post templates"].Value)</strong>
+      @if (scope.IsField)
+      {
+        <span class="cd-tag" title="@L["The field"]"><bdi>@scope.Field</bdi></span>
+      }
+      else
+      {
+        <span class="cd-tag" title="@L["Kind"]"><bdi>@scope.PostKind</bdi></span>
+      }
+      <span class="cd-tpl__count cd-muted" role="status">@Count</span>
+    </div>
+
+    <input class="cd-input cd-tpl__search" type="search" aria-label="@L["Search templates"]" placeholder="@L["Search templates…"]"
+           value="@_q" @oninput="OnSearch" />
+
+    <div class="cd-tpl__chips" role="group" aria-label="@L["Filters"]">
+      @foreach (var origin in LibraryFilters.Origins.Chips.Where(o => scope.IsField || o != LibraryFilters.Origins.Used))
+      {
+        var on = _filters.Origin == origin;
+        <button type="button" class="cd-tag @(on ? "is-selected" : null)" aria-pressed="@(on ? "true" : "false")"
+                @onclick="() => SetFiltersAsync(_filters with { Origin = origin })">@OriginLabel(origin)</button>
+      }
+    </div>
+    @if (scope.IsField || _list.Tags.Count > 0)
+    {
+      <div class="cd-tpl__chips" role="group" aria-label="@L["More filters"]">
+        @if (scope.IsField)
+        {
+          <button type="button" class="cd-tag @(_filters.ForView ? "is-selected" : null)" aria-pressed="@(_filters.ForView ? "true" : "false")"
+                  title="@L["Templates with a layout of their own for this view"]"
+                  @onclick="() => SetFiltersAsync(_filters with { ForView = !_filters.ForView })">@L["Fits {0}", Views.Label(Session.View)]</button>
+          <button type="button" class="cd-tag @(_filters.AmpReady ? "is-selected" : null)" aria-pressed="@(_filters.AmpReady ? "true" : "false")"
+                  @onclick="() => SetFiltersAsync(_filters with { AmpReady = !_filters.AmpReady })">@L["Ready for AMP"]</button>
+        }
+        @foreach (var tag in _list.Tags)
+        {
+          var on = _filters.Tags.Contains(tag);
+          <button type="button" class="cd-tag @(on ? "is-selected" : null)" aria-pressed="@(on ? "true" : "false")"
+                  @onclick="() => SetFiltersAsync(_filters.WithTag(tag))"><bdi>@tag</bdi></button>
+        }
+      </div>
+    }
+
+    @if (_list.Error is { } error)
+    {
+      <p class="cd-error" role="alert">@L["The templates could not be listed: {0}", error]</p>
+    }
+    else if (_list.Items.Count == 0 && !_list.Loading)
+    {
+      <p class="cd-empty" role="status">
+        @L["No templates match."]
+        @if (!_filters.IsEmpty || !string.IsNullOrWhiteSpace(_q))
+        {
+          <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="ClearFiltersAsync">@L["Clear the filters"]</button>
+        }
+      </p>
+    }
+
+    <ul class="cd-tpl__list" role="listbox" tabindex="0" @ref="_listbox"
+        aria-label="@(scope.IsField ? L["Templates of {0}", StudioText.Field(scope.Field!)] : L["Post templates"])"
+        aria-activedescendant="@(Active is { } current ? OptionId(current) : null)"
+        @onkeydown="OnKeyAsync" @onfocus="OnListFocus" @onblur="LeaveCard">
+      @for (var i = 0; i < _list.Items.Count; i++)
+      {
+        var index = i;
+        var card = _list.Items[i];
+        var active = index == _active;
+        var used = scope.IsField && Session.DisplayOf(scope.Part!) == card.Key;
+        <li id="@OptionId(card)" role="option" aria-selected="@(active ? "true" : "false")" aria-label="@AriaLabel(card)" data-card-id="@card.Id"
+            class="cd-tpl__card @(active ? "is-active" : null) @(used ? "is-used" : null) @(card.Published ? null : "is-draft")" @key="card.Id"
+            @onmouseenter="() => Hover(card)" @onmouseleave="LeaveCard" @onclick="() => SetActive(index)">
+          @if (used)
+          {
+            <span class="cd-tpl__badge">✓ @L["In use"] · @Views.Label(Session.View)</span>
+          }
+          @if (_lazy.Drawn(card.Id) && _displays is not null)
+          {
+            <TemplateCardPreview Session="Session" Scope="scope" Card="card" Displays="_displays" Settings="ThumbSettings" />
+          }
+          else
+          {
+            <div class="cd-tpl__preview cd-tpl__preview--waiting" aria-hidden="true"></div>
+          }
+          <div class="cd-tpl__meta">
+            <span class="cd-tpl__name">@Highlighted(card.Title)</span>
+            <span class="cd-tpl__tags">
+              @if (card.Origin is { Length: > 0 } origin)
+              {
+                <span class="cd-tag">@OriginLabel(origin)</span>
+              }
+              @if (!card.Published)
+              {
+                <span class="cd-tag">@L["draft"]</span>
+              }
+              @if (card.AmpReady)
+              {
+                <span class="cd-tag cd-tag--ok">AMP</span>
+              }
+              @if (card.IsDefault)
+              {
+                <span class="cd-tag">@L["default"]</span>
+              }
+              @foreach (var tag in card.Tags)
+              {
+                <span class="cd-tag"><bdi>@Highlighted(tag)</bdi></span>
+              }
+            </span>
+            @if (card.Description is { Length: > 0 } description)
+            {
+              <span class="cd-muted cd-tpl__description">@description</span>
+            }
+          </div>
+          @if (active)
+          {
+            <div class="cd-tpl__actions">
+              @if (scope.IsField)
+              {
+                <button type="button" tabindex="-1" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" disabled="@Session.Locked"
+                        title="@L["In the {0} view (Enter)", Views.Label(Session.View)]" @onclick:stopPropagation="true"
+                        @onclick="() => ApplyAsync(card, allViews: false)">@L["Apply to this field"]</button>
+                <button type="button" tabindex="-1" class="mud-button-root mud-button-outlined mud-button-small" disabled="@Session.Locked"
+                        title="@L["In every view that places it (Shift+Enter)"]" @onclick:stopPropagation="true"
+                        @onclick="() => ApplyAsync(card, allViews: true)">@L["All views"]</button>
+              }
+              else
+              {
+                <button type="button" tabindex="-1" class="mud-button-root mud-button-filled mud-button-primary mud-button-small"
+                        disabled="@(Session.Locked || !Dialogs.IsAvailable(TemplateLibrary.ApplyDialog))" @onclick:stopPropagation="true"
+                        @onclick="() => ApplyAsync(card, allViews: true)">@L["Apply…"]</button>
+              }
+            </div>
+          }
+        </li>
+      }
+    </ul>
+    @if (_list.HasMore)
+    {
+      <button type="button" class="mud-button-root mud-button-text mud-button-small cd-tpl__more" disabled="@_list.Loading" @onclick="MoreAsync">@L["More templates"]</button>
+    }
+
+    <div class="cd-tpl__save">
+      @if (scope.IsField && Dialogs.IsAvailable(DisplayLibrary.SaveDraftDialog))
+      {
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-small" disabled="@Session.Locked"
+                title="@L["A new template of this field, from how it looks here (a draft in DynamicFields)"]"
+                @onclick="SaveLookAsync">@L["Save current look as template…"]</button>
+      }
+      else if (!scope.IsField && Dialogs.IsAvailable(TemplateLibrary.SaveDialog))
+      {
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-small" disabled="@(Session.Locked || Session.Busy)"
+                @onclick="() => Session.SavePostTemplateAsync(Dialogs)">@L["Save this post's design as template"]</button>
+      }
+    </div>
+  }
+</div>
+
+@code {
+  private readonly LazyPreviews _lazy = new();
+  private LibraryList _list = default!;
+  private LibraryScope? _scope;
+  private LibraryFilters _filters = new();
+  private string _q = "";
+  private int _active = -1;
+  private string? _listedFor;
+  private string? _tagsFor;
+  private CancellationTokenSource? _search;
+  private StudioDisplays? _displays;
+  private StudioSession? _attached;
+  private ElementReference _listbox;
+  private IJSObjectReference? _observer;
+  private DotNetObjectReference<TemplateLibraryPanel>? _self;
+  private bool _observerMissing;
+  private bool _filtersLoaded;
+
+  private IUserPreferences? Preferences => Services.GetService(typeof(IUserPreferences)) as IUserPreferences;
+
+  private static string UiDir => TemplateLibrary.Dir;
+
+  private static MarkupString Icon(string name) => new(StudioIcons.Svg(name, 14));
+
+  private LibraryCard? Active => _active >= 0 && _active < _list.Items.Count ? _list.Items[_active] : null;
+
+  private static string OptionId(LibraryCard card) => "cd-tpl-" + string.Concat(card.Id.Select(c => char.IsLetterOrDigit(c) ? c : '-'));
+
+  private string Count => _list.Total is { } total
+    ? L["{0} templates", StudioDigits.Of(total)]
+    : _list.Loading ? L["Loading…"] : L["{0} templates", StudioDigits.Of(_list.Items.Count) + (_list.HasMore ? "+" : "")];
+
+  protected override void OnInitialized()
+  {
+    base.OnInitialized();
+    _list = new LibraryList(Lookups);
+  }
+
+  protected override void OnSessionAttached()
+  {
+    if (_attached is not null) _attached.TemplatesPaneOpen = false;
+    _attached = Session;
+    if (Session is null) return;
+    Session.TemplatesPaneOpen = true;
+    _displays = Session.Displays ??= new StudioDisplays(new HttpRenderCatalogSource(HttpClients.CreateClient(HttpClientNames.WebApi)));
+    _displays.Changed -= OnDisplaysChanged;
+    _displays.Changed += OnDisplaysChanged;
+    _ = StartAsync();
+  }
+
+  private async Task StartAsync()
+  {
+    if (!_filtersLoaded)
+    {
+      _filters = await LibraryFilters.LoadAsync(Preferences);
+      _filtersLoaded = true;
+    }
+    await InvokeAsync(Follow);
+  }
+
+  protected override void OnSessionChanged() => Follow();
+
+  private void OnDisplaysChanged() => _ = InvokeAsync(StateHasChanged);
+
+  /// <summary>The scope follows the selection; a new scope (or view, for "fits this view") lists again.</summary>
+  private void Follow()
+  {
+    if (Session is null || !_filtersLoaded) return;
+    var scope = LibraryScope.Of(Session);
+    var listedFor = scope is null ? null : scope.Key + "|" + Session.View;
+    if (scope is not null && _scope is not null && scope.Key == _scope.Key) _scope = scope; // the breadcrumb follows the region
+    if (listedFor == _listedFor) return;
+    var scopeChanged = _scope?.Key != scope?.Key;
+    _scope = scope;
+    _listedFor = listedFor;
+    if (scopeChanged)
+    {
+      if (Session.Ghost is not null) Session.ClearGhost();
+      _active = -1;
+    }
+    if (scope is not null) _ = ListAsync(more: false);
+  }
+
+  /// <summary>The display keys of this field the post already uses (the "used" chip), as lookup keys.</summary>
+  private IReadOnlyCollection<string> UsedKeys()
+  {
+    if (Session?.Views is not { } views || _scope is not { IsField: true, Field: { } field } || Session.Workspace is not { } workspace) return [];
+    var contents = workspace.Contents.Where(c => c.FieldKey == field).Select(c => "content:" + c.ContentId).ToHashSet(StringComparer.Ordinal);
+    return [.. Views.All.SelectMany(v => DesignEditor.Resolve(views, v).AllPlacements)
+      .Where(p => contents.Contains(p.Part))
+      .Select(p => DisplayLibrary.Id(field, p.Display ?? BlockDisplayChoice.DefaultDisplay)).Distinct(StringComparer.Ordinal)];
+  }
+
+  private async Task ListAsync(bool more)
+  {
+    if (Session is null || _scope is not { } scope) return;
+    _search?.Cancel();
+    var cts = _search = new CancellationTokenSource();
+    if (!more)
+    {
+      _lazy.Reset();
+      _active = -1;
+    }
+    var view = Session.View;
+    var tagsKey = LibraryList.TagsLookupOf(scope);
+    var tags = _tagsFor == tagsKey ? Task.CompletedTask : _list.LoadTagsAsync(scope, cts.Token);
+    _tagsFor = tagsKey;
+    StateHasChanged();
+    try
+    {
+      await _list.SearchAsync(scope, _q, _filters, view, more, cts.Token, UsedKeys());
+      await tags;
+    }
+    catch (OperationCanceledException) { return; }
+    if (cts.IsCancellationRequested) return;
+    // The field templates' displays, so the cards and the ghost can show them (the canvas shares the catalog).
+    if (scope is { IsField: true, ContentId: { } contentId } && _displays is not null && Session.Document is { } document)
+    {
+      var keys = _list.Items.Select(c => c.Key).ToHashSet(StringComparer.Ordinal);
+      _ = _displays.LoadAsync(document, new Dictionary<string, IReadOnlySet<string>> { [contentId] = keys });
+    }
+    StateHasChanged();
+  }
+
+  private Task MoreAsync() => ListAsync(more: true);
+
+  private async Task OnSearch(ChangeEventArgs e)
+  {
+    _q = e.Value as string ?? "";
+    var cts = _search;
+    await Task.Delay(250); // typing: list once it pauses
+    if (!ReferenceEquals(cts, _search)) return;
+    await ListAsync(more: false);
+  }
+
+  private async Task SetFiltersAsync(LibraryFilters filters)
+  {
+    _filters = filters;
+    await ListAsync(more: false);
+    await _filters.SaveAsync(Preferences);
+  }
+
+  private async Task ClearFiltersAsync()
+  {
+    _q = "";
+    await SetFiltersAsync(new LibraryFilters());
+  }
+
+  // ───────────── labels ─────────────
+
+  private static string OriginLabel(string origin) => origin switch
+  {
+    LibraryFilters.Origins.All => L["All"],
+    LibraryFilters.Origins.Used => L["Used"],
+    LibraryFilters.Origins.Tenant => L["Organization"],
+    LibraryFilters.Origins.Starter => L["Starter"],
+    LibraryFilters.Origins.Mine => L["Mine"],
+    _ => origin
+  };
+
+  /// <summary>The views a card has a layout for, by their studio names.</summary>
+  private static string ViewNames(LibraryCard card)
+  {
+    if (card.Views.Count == 0 || card.Views.Contains("default"))
+      return card.AmpReady ? L["every view and AMP"] : L["every web view"];
+    var names = Views.All.Where(v => v != Views.Amp && card.Views.Contains(DisplayPromotion.DeviceOf(v))).Select(Views.Label).ToList();
+    if (card.AmpReady) names.Add("AMP");
+    return string.Join("، ", names);
+  }
+
+  /// <summary>The card's name for assistive technology: its title, origin and views.</summary>
+  private string AriaLabel(LibraryCard card) =>
+    string.Join("، ", new[] { card.Title, card.Origin is { Length: > 0 } o ? OriginLabel(o) : null, _scope?.IsField == true ? ViewNames(card) : null }
+      .Where(t => !string.IsNullOrEmpty(t)));
+
+  /// <summary>A text with the search's matches marked (the same Arabic folding the server searches with).</summary>
+  private RenderFragment Highlighted(string text) => __builder =>
+  {
+    var matches = string.IsNullOrWhiteSpace(_q) ? [] : ArabicFold.Matches(text, _q);
+    var at = 0;
+    foreach (var match in matches)
+    {
+      if (match.Start > at) { @text[at..match.Start] }
+      <mark class="cd-tpl__match">@text.Substring(match.Start, match.Length)</mark>
+      at = match.End;
+    }
+    if (at < text.Length) { @text[at..] }
+  };
+
+  // ───────────── the ghost ─────────────
+
+  private void Hover(LibraryCard card)
+  {
+    if (Session is null || _scope is not { IsField: true, Part: { } part }) return;
+    if (_displays is not null && Session.Document is { } document && _scope.ContentId is { } contentId)
+      _ = _displays.LoadAsync(document, new Dictionary<string, IReadOnlySet<string>> { [contentId] = new HashSet<string> { card.Key } });
+    Session.SetGhost(part, card.Key);
+  }
+
+  private void LeaveCard() => Session?.ClearGhost();
+
+  private void OnListFocus()
+  {
+    if (_active < 0 && _list.Items.Count > 0) _active = 0;
+    if (Active is { } card) Hover(card);
+  }
+
+  private void SetActive(int index)
+  {
+    if (index < 0 || index >= _list.Items.Count) return;
+    _active = index;
+    Hover(_list.Items[index]);
+  }
+
+  // ───────────── keys ─────────────
+
+  private async Task OnKeyAsync(KeyboardEventArgs e)
+  {
+    var rtl = TemplateLibrary.Rtl;
+    var count = _list.Items.Count;
+    switch (e.Key)
+    {
+      case "ArrowDown":
+        SetActive(Math.Min(count - 1, _active + 1));
+        break;
+      case "ArrowUp":
+        SetActive(Math.Max(0, _active - 1));
+        break;
+      // Mirrored right to left: ← goes forward in Arabic, back in English.
+      case "ArrowLeft":
+        SetActive(rtl ? Math.Min(count - 1, _active + 1) : Math.Max(0, _active - 1));
+        break;
+      case "ArrowRight":
+        SetActive(rtl ? Math.Max(0, _active - 1) : Math.Min(count - 1, _active + 1));
+        break;
+      case "Home":
+        SetActive(0);
+        break;
+      case "End":
+        SetActive(count - 1);
+        break;
+      case "Enter":
+        if (Active is { } card) await ApplyAsync(card, allViews: e.ShiftKey);
+        break;
+      case "Escape":
+        Session?.ClearGhost();
+        break;
+    }
+  }
+
+  // ───────────── apply and save ─────────────
+
+  private async Task ApplyAsync(LibraryCard card, bool allViews)
+  {
+    if (Session is null || _scope is not { } scope) return;
+    Session.ClearGhost();
+    if (scope is { IsField: true, Part: { } part })
+      Session.ApplyDisplay(part, card.Key, allViews);
+    else if (int.TryParse(card.Id, out var templateId))
+      await Session.ApplyPostTemplateAsync(Dialogs, templateId);
+  }
+
+  private async Task SaveLookAsync()
+  {
+    if (Session is null || _scope is not { IsField: true, Part: { } part }) return;
+    if (await Session.SaveLookAsTemplateAsync(Dialogs, part) is not null) await ListAsync(more: false);
+  }
+
+  // ───────────── lazy previews ─────────────
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (_scope is not null && _list.Items.Count > 0) await ObserveAsync();
+    if (_lazy.Release()) StateHasChanged(); // the next 4 previews draw on the next render
+  }
+
+  /// <summary>
+  /// Watches which cards are in view (wwwroot/js/module.js, which also keeps the active card in view and stops the
+  /// list's keys from scrolling the page); without the helper every card counts as in view.
+  /// </summary>
+  private async Task ObserveAsync()
+  {
+    if (!_observerMissing)
+    {
+      try
+      {
+        _self ??= DotNetObjectReference.Create(this);
+        _observer ??= await JS.InvokeAsync<IJSObjectReference?>("contentDesigner.cards.observe", _listbox, _self);
+        if (_observer is not null)
+        {
+          await _observer.InvokeVoidAsync("refresh");
+          return;
+        }
+      }
+      catch (JSException) { }
+      catch (JSDisconnectedException) { return; }
+      catch (InvalidOperationException) { return; } // prerendering
+      _observerMissing = true;
+    }
+    foreach (var card in _list.Items) _lazy.Seen(card.Id);
+  }
+
+  /// <summary>Cards that came into view (their ids).</summary>
+  [JSInvokable]
+  public Task OnCardsVisible(string[] ids) => InvokeAsync(() =>
+  {
+    var waiting = false;
+    foreach (var id in ids) waiting |= _lazy.Seen(id);
+    if (waiting) StateHasChanged();
+  });
+
+  public override void Dispose()
+  {
+    if (_attached is not null)
+    {
+      _attached.TemplatesPaneOpen = false;
+      if (_attached.Ghost is not null) _attached.ClearGhost();
+    }
+    if (_displays is not null) _displays.Changed -= OnDisplaysChanged;
+    _search?.Cancel();
+    _ = MudTailInterop.DisposeHandleAsync(_observer);
+    _self?.Dispose();
+    base.Dispose();
+  }
+}

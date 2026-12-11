@@ -346,6 +346,7 @@
       : null;
     session.Changed += OnSessionChanged;
     session.ProblemsWanted += OnProblemsWanted;
+    session.TemplatesWanted += OnTemplatesWanted;
     session.PageSaved += OnPageSaved;
     StudioSessions.Add(session);
     // Other modules' panels act on the open post through its studio handle (C1): one Undo step, refused when the user may not arrange it.
@@ -358,8 +359,8 @@
 
     // The AMP view follows the tenant's AMP setting in Module.Seo (asked as the post opens; offered when it can't say).
     var amp = session.ReadAmpAsync(TenantAmp(await TenantAsync()));
-    // The post opens in the user's language (and so its direction), not the server's English default.
-    session.StartIn(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
+    // The post opens in its own language, else the tenant's default (contentdesigner.studio.defaultCulture, Arabic and
+    // right to left unless the tenant changed it), which the server applies: the studio no longer asks for the UI's.
     var opened = await session.OpenAsync();
     await amp;
     if (_disposed || !ReferenceEquals(_session, session)) return; // nothing to watch for a page that is gone
@@ -535,6 +536,16 @@
   private void OnPanelsChanged() => InvokeAsync(MountDockAsync);
 
   /// <summary>A part with problems was selected: the Problems panel comes forward (opened if it was closed).</summary>
+  /// <summary>The Properties «القالب» row asked for the Templates pane: brought forward in the dock.</summary>
+  private void OnTemplatesWanted() => InvokeAsync(async () =>
+  {
+    var templates = Panels.For(StudioKeys.Studio, [StudioKeys.Post]).FirstOrDefault(p => p.Id.EndsWith(":templates", StringComparison.Ordinal));
+    if (_dock is null || templates is null) return;
+    try { await _dock.InvokeVoidAsync("show", templates.Id); }
+    catch (JSException) { }
+    catch (JSDisconnectedException) { }
+  });
+
   private void OnProblemsWanted() => InvokeAsync(async () =>
   {
     // The studio's own Problems panel: its contribution id is "{module id}:problems".
@@ -572,6 +583,10 @@
       document = p.Document,
       component = StudioPanels.RootComponent,
     }).ToList();
+    // A layout saved before the Templates pane gets it, next to Contents (no new layout key: the user's arrangement stays).
+    if (panels.FirstOrDefault(p => p.Id.EndsWith(":templates", StringComparison.Ordinal)) is { } templates)
+      await DockLayouts.AddMissingSavedAsync(JS, LayoutKey, templates.Id, templates.LocalTitle,
+        panels.FirstOrDefault(p => p.Id.EndsWith(":contents", StringComparison.Ordinal))?.Id);
     // A saved layout keeps its tabs' titles, in the language it was saved in: give them today's before the dock reads it.
     await DockLayouts.RetitleSavedAsync(JS, LayoutKey, panels.ToDictionary(p => p.Id, p => p.LocalTitle, StringComparer.Ordinal));
     _dock = await MudTail.CreateAsync("dock", _host, new { storageKey = LayoutKey, layout = DefaultLayout(panels), definitions });
@@ -643,6 +658,7 @@
     {
       _session.Changed -= OnSessionChanged;
       _session.ProblemsWanted -= OnProblemsWanted;
+      _session.TemplatesWanted -= OnTemplatesWanted;
       _session.PageSaved -= OnPageSaved;
       StudioSessions.Remove(_session);
       _handle?.Dispose();

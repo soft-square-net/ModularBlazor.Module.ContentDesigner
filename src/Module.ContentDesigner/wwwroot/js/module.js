@@ -248,14 +248,51 @@ async function mountPanel(element, contribution, contextKey) {
   };
 }
 
+// contentDesigner.cards.observe(list, dotnet): the Templates pane's lazy previews. Tells the pane (OnCardsVisible) which
+// cards ([data-card-id]) came into view, keeps the active option in view, and keeps the listbox's own keys (arrows,
+// Home, End, Enter) from scrolling the page. refresh() picks up cards added since; dispose() stops it.
+function observeCards(list, dotnet) {
+  const seen = new WeakSet();
+  const observer = new IntersectionObserver((entries) => {
+    const ids = entries.filter((e) => e.isIntersecting).map((e) => e.target.dataset.cardId).filter(Boolean);
+    ids.forEach((id) => { const card = list.querySelector(`[data-card-id="${escape(id)}"]`); if (card) observer.unobserve(card); });
+    if (ids.length) dotnet.invokeMethodAsync('OnCardsVisible', ids).catch(() => { /* the pane is gone */ });
+  }, { root: list, rootMargin: '200px 0px' });
+  const keys = (event) => {
+    if (['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter'].includes(event.key)) event.preventDefault();
+  };
+  list.addEventListener('keydown', keys);
+  let active = null;
+  const refresh = () => {
+    list.querySelectorAll('[data-card-id]').forEach((card) => {
+      if (!seen.has(card)) { seen.add(card); observer.observe(card); }
+    });
+    // Only when the active card changed (the keys moved it): a render must not pull back a list the user scrolled.
+    const current = list.getAttribute('aria-activedescendant');
+    if (current && current !== active) document.getElementById(current)?.scrollIntoView({ block: 'nearest' });
+    active = current;
+  };
+  refresh();
+  return {
+    refresh,
+    dispose() {
+      observer.disconnect();
+      list.removeEventListener('keydown', keys);
+    },
+  };
+}
+
+const cards = { observe: observeCards };
+
 export default function init() {
-  globalThis.contentDesigner = Object.assign(globalThis.contentDesigner ?? {}, { fullscreen, focusValue, toolbar, mountPanel });
+  globalThis.contentDesigner = Object.assign(globalThis.contentDesigner ?? {}, { fullscreen, focusValue, toolbar, mountPanel, cards });
   return {
     dispose() {
       if (globalThis.contentDesigner?.fullscreen === fullscreen) delete globalThis.contentDesigner.fullscreen;
       if (globalThis.contentDesigner?.focusValue === focusValue) delete globalThis.contentDesigner.focusValue;
       if (globalThis.contentDesigner?.toolbar === toolbar) delete globalThis.contentDesigner.toolbar;
       if (globalThis.contentDesigner?.mountPanel === mountPanel) delete globalThis.contentDesigner.mountPanel;
+      if (globalThis.contentDesigner?.cards === cards) delete globalThis.contentDesigner.cards;
     },
   };
 }
