@@ -637,7 +637,7 @@ button.cd-tpl__crumb:hover { color: var(--mud-palette-primary); text-decoration:
   background: var(--mud-palette-primary); color: var(--mud-palette-primary-text); }
 
 /* ───────────── the new studio's toolbar, Ctrl+K and menus (new studio layout plan, S3) ───────────── */
-.cd-tb { position: relative; flex-wrap: nowrap; overflow: visible; gap: 4px 12px; }
+.cd-tb { position: relative; flex-wrap: wrap; overflow: visible; gap: 4px 12px; }
 .cd-tb__group { display: flex; align-items: center; gap: 2px; flex: none; min-width: 0; position: relative; }
 .cd-tb__group--navigate { gap: 6px; }
 .cd-tb__group--more { margin-inline-start: auto; }
