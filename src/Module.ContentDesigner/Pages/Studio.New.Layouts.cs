@@ -109,5 +109,10 @@ public partial class Studio
         StateHasChanged();
     }
 
-    private Task OpenLayoutManagerAsync() => ShowPaneAsync("layouts");
+    /// <summary>The Layout manager pane is only in the Admin workspace (S7 D8): from another one the user, if allowed, goes to Admin first.</summary>
+    private async Task OpenLayoutManagerAsync()
+    {
+        if (PaneOf("layouts") is null && _grants.ManageLayouts && _workspace != StudioWorkspaces.Admin) await SetWorkspaceAsync(StudioWorkspaces.Admin);
+        await ShowPaneAsync("layouts");
+    }
 }
