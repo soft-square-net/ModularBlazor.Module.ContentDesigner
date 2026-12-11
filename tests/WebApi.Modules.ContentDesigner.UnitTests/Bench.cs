@@ -29,7 +29,8 @@ public static class Bench
      "author":{"@type":"Person","name":"Mona"}}
     """;
 
-    public static ContentDesignerOptions Options { get; } = new() { SiteBaseUrl = "https://news.example" };
+    /// <summary>The samples are English: a draft without a culture renders in English here (the module's default is Arabic).</summary>
+    public static ContentDesignerOptions Options { get; } = new() { SiteBaseUrl = "https://news.example", Studio = new StudioOptions { DefaultCulture = "en" } };
 
     /// <summary>DynamicFields answering with the sample fields (<paramref name="kind"/>: the post's kind, <see cref="Samples.Kind"/> by default).</summary>
     public static IFieldsApi Fields(string? jsonLd = JsonLd, IReadOnlyList<ContentIssue>? issues = null, FieldVersionInfo? kind = null)

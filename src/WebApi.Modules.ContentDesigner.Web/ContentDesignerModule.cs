@@ -34,7 +34,9 @@ public sealed class ContentDesignerModule : IRuntimeModule
             ["ContentDesigner:ServiceAuthority"] = "",
             ["ContentDesigner:ServiceClientId"] = "",
             ["ContentDesigner:ServiceClientSecret"] = "",
-            ["ContentDesigner:UnitlessEditorPermissions"] = "newsroom.moderate,content.accept,content.publish"
+            ["ContentDesigner:UnitlessEditorPermissions"] = "newsroom.moderate,content.accept,content.publish",
+            // contentdesigner.studio.defaultCulture: the culture (and so the direction) a post opens in when it has none.
+            ["ContentDesigner:Studio:DefaultCulture"] = "ar"
         },
         Permissions = ContentDesignerPermissions.All,
         // Document and block templates in configuration packs; the publish check Content asks before publishing a post

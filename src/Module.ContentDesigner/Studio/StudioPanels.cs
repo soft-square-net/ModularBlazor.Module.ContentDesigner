@@ -11,6 +11,11 @@ using soft.square.net.Module.ContentDesigner.Studio;
     Document = true, Icon = "layout-template", Order = 10)]
 [assembly: DockPanel("output", "Output", typeof(OutputPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },
     Document = true, Icon = "code", Order = 20)]
+// The Templates pane «القوالب» (template library L3): on the dock's start side, first in its group. The dock mirrors in
+// right-to-left, so "left" is the start: the pane sits on the right in Arabic. A saved layout without it gets it added
+// (DockLayouts.AddMissing), without a new layout key.
+[assembly: DockPanel("templates", "Templates", typeof(TemplateLibraryPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },
+    Area = "left", Icon = "library", Order = 0)]
 [assembly: DockPanel("contents", "Contents", typeof(ContentsPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },
     Area = "left", Icon = "layers", Order = 10)]
 [assembly: DockPanel("structure", "Structure", typeof(StructurePanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },

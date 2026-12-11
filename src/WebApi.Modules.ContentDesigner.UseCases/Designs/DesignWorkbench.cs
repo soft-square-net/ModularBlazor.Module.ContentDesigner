@@ -547,10 +547,13 @@ public sealed class DesignWorkbench(
         return SiteBaseUrl.Length > 0 ? PublicAddresses.Absolute(SiteBaseUrl, url) : url;
     }
 
-    /// <summary>The renderer's document of a working post (the draft preview and the checks).</summary>
+    /// <summary>
+    /// The renderer's document of a working post (the studio, the draft preview and the checks), in the culture asked for,
+    /// else the tenant's studio default (<see cref="StudioOptions.DefaultCulture"/>, Arabic and right to left by default).
+    /// </summary>
     public RenderDocument Document(ContentPost post, PostFields postFields, string? culture, string? jsonLd, PostTerms? postTerms = null)
     {
-        var language = culture ?? "en";
+        var language = string.IsNullOrWhiteSpace(culture) ? options.Value.Studio.Culture : culture;
         var byNode = post.Contents.GroupBy(c => c.NodeId).ToDictionary(g => g.Key, g => g.First().ContentId, StringComparer.Ordinal);
         var addresses = AddressesOf(post, culture);
         return new RenderDocument(post.Kind, language, PageTitle(post.Document, post.Title), PostDocuments.Root(post.Document).Clone(),
@@ -622,7 +625,7 @@ public sealed class DesignWorkbench(
         var postTerms = await TermsAsync(post.Document, postFields, culture, ct);
         // A working copy is never indexed and has no other languages yet.
         var referenced = await ReferencesAsync(post.Document, postFields, culture ?? "en", ct);
-        var head = await HeadAsync(post.Document, postFields, postTerms, culture ?? "en", AddressesOf(post, culture), null, null, indexable: false, amp, ct,
+        var head = await HeadAsync(post.Document, postFields, postTerms, culture ?? options.Value.Studio.Culture, AddressesOf(post, culture), null, null, indexable: false, amp, ct,
             referenced);
         var jsonLd = head is not null ? null : await JsonLdAsync(PostDocuments.ToFieldsTree(post.Document), JsonLdUrl(AddressesOf(post, culture)), culture,
             Assets(post.Document, postFields), postTerms.Names, referenced, ct);

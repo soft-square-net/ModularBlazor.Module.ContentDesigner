@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using soft.square.net.ContentDesigner.Rendering.Amp;
+using soft.square.net.WebApi.Modules.ContentDesigner.UseCases;
 
 namespace soft.square.net.WebApi.Modules.ContentDesigner.UnitTests.Rendering;
 
@@ -11,6 +12,24 @@ public class PageRenderingTests
 
     private static Task<soft.square.net.ContentDesigner.Rendering.RenderedPage> Amp(DesignViews? views = null) =>
         Bench.Workbench().RenderDraftAsync(views ?? Samples.Design(), Samples.Post(), amp: true, null, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public async Task ADraftWithoutACultureOpensInTheTenantsDefaultArabicRightToLeft()
+    {
+        // contentdesigner.studio.defaultCulture: "ar" unless the tenant changes it (template library plan, decision 1).
+        var arabic = await Bench.Workbench(options: new ContentDesignerOptions { SiteBaseUrl = "https://news.example" })
+            .RenderDraftAsync(Samples.Design(), Samples.Post(), amp: false, null, TestContext.Current.CancellationToken);
+        arabic.Html.ShouldStartWith("<!doctype html><html lang=\"ar\" dir=\"rtl\">");
+
+        var french = await Bench.Workbench(options: new ContentDesignerOptions { SiteBaseUrl = "https://news.example", Studio = new StudioOptions { DefaultCulture = "fr" } })
+            .RenderDraftAsync(Samples.Design(), Samples.Post(), amp: false, null, TestContext.Current.CancellationToken);
+        french.Html.ShouldStartWith("<!doctype html><html lang=\"fr\" dir=\"ltr\">");
+
+        // The culture asked for comes first.
+        var english = await Bench.Workbench(options: new ContentDesignerOptions { SiteBaseUrl = "https://news.example" })
+            .RenderDraftAsync(Samples.Design(), Samples.Post(), amp: false, "en", TestContext.Current.CancellationToken);
+        english.Html.ShouldStartWith("<!doctype html><html lang=\"en\" dir=\"ltr\">");
+    }
 
     [Fact]
     public async Task TheCanonicalPageIsAWholeDocument()

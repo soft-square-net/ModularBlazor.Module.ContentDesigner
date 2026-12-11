@@ -536,3 +536,56 @@ select.cd-pg__input option { background: var(--mud-palette-surface); color: var(
 .cd-tlib__views { margin: 0; padding-inline-start: 1.25em; }
 .cd-tlib__views li.is-changed { font-weight: 600; }
 .cd-tlib__form { display: grid; gap: 4px; }
+
+/* ───────────── The Templates pane «القوالب» (template library L3): logical properties only, mirrored right to left ───────────── */
+.cd-tpl { display: flex; flex-direction: column; gap: 8px; block-size: 100%; padding: 8px; box-sizing: border-box; min-inline-size: 0; }
+.cd-tpl__crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; list-style: none; margin: 0; padding: 0; font-size: .75rem; }
+.cd-tpl__crumbs li { display: inline-flex; align-items: center; gap: 2px; }
+.cd-tpl__crumb { background: none; border: 0; padding: 0; font: inherit; color: var(--mud-palette-text-secondary); cursor: pointer; }
+.cd-tpl__crumb[aria-current] { color: var(--mud-palette-text-primary); cursor: default; }
+button.cd-tpl__crumb:hover { color: var(--mud-palette-primary); text-decoration: underline; }
+.cd-tpl__sep { display: inline-flex; color: var(--mud-palette-text-disabled); }
+.cd-tpl__head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cd-tpl__title { font-size: 1rem; }
+.cd-tpl__count { margin-inline-start: auto; font-size: .75rem; }
+.cd-tpl__search { inline-size: 100%; }
+.cd-tpl__chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.cd-tpl__chips .cd-tag { cursor: pointer; background: none; font: inherit; font-size: .75rem; }
+.cd-tpl__chips .cd-tag.is-selected { border-color: var(--mud-palette-primary); background: var(--mud-palette-primary); color: var(--mud-palette-primary-text); }
+.cd-tpl__list { list-style: none; margin: 0; padding: 2px; display: grid; gap: 10px; overflow: auto; flex: 1 1 auto; min-block-size: 0; }
+.cd-tpl__list:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 2px; }
+.cd-tpl__card { position: relative; display: grid; gap: 6px; padding: 8px; border: 1px solid var(--mud-palette-lines-default);
+  border-radius: 8px; background: var(--mud-palette-surface); cursor: pointer; }
+.cd-tpl__card:hover { border-color: var(--mud-palette-primary-lighten, var(--mud-palette-primary)); }
+.cd-tpl__card.is-active { border-color: var(--mud-palette-primary); box-shadow: inset 0 0 0 1px var(--mud-palette-primary); }
+.cd-tpl__card.is-draft { border-style: dashed; }
+.cd-tpl__badge { position: absolute; inset-block-start: 6px; inset-inline-start: 6px; z-index: 1; padding: 1px 8px; border-radius: 999px;
+  font-size: .7rem; background: var(--mud-palette-surface); border: 1px solid var(--mud-palette-primary); color: var(--mud-palette-primary); }
+.cd-tpl__preview { block-size: 150px; overflow: hidden; border-radius: 6px; background: var(--mud-palette-background-gray, var(--mud-palette-background));
+  display: flex; align-items: center; justify-content: center; }
+.cd-tpl__preview--waiting { background: linear-gradient(90deg, var(--mud-palette-background-gray, #f2f2f2), var(--mud-palette-lines-default), var(--mud-palette-background-gray, #f2f2f2)); }
+.cd-tpl__image { inline-size: 100%; block-size: 100%; object-fit: cover; }
+/* The preview is drawn at twice the card's width and scaled down, like the Contents tiles (BlockThumb). */
+.cd-tpl__stage { inline-size: 200%; transform: scale(.5); transform-origin: top center; align-self: flex-start; pointer-events: none; }
+.cd-tpl__stage--skeleton { inline-size: 100%; transform: none; padding: 8px; box-sizing: border-box; }
+.cd-tpl__placeholder { font-size: .75rem; color: var(--mud-palette-text-secondary); }
+.cd-tpl__bars { display: grid; gap: 6px; inline-size: 100%; padding: 10px; box-sizing: border-box; }
+.cd-tpl__bars span { display: block; block-size: 8px; border-radius: 4px; background: var(--mud-palette-lines-default); inline-size: 80%; }
+.cd-tpl__bars span:nth-child(2) { inline-size: 60%; }
+.cd-tpl__bars span.is-box { block-size: 48px; inline-size: 100%; }
+.cd-tpl__meta { display: grid; gap: 4px; min-inline-size: 0; }
+.cd-tpl__name { font-weight: 600; }
+.cd-tpl__tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.cd-tpl__tags .cd-tag { font-size: .7rem; }
+.cd-tpl__description { font-size: .75rem; }
+.cd-tpl__match { background: var(--mud-palette-warning-lighten, #ffe9a8); color: inherit; border-radius: 2px; padding-inline: 1px; }
+.cd-tpl__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.cd-tpl__more { align-self: center; }
+.cd-tpl__save { display: flex; flex-wrap: wrap; gap: 6px; padding-block-start: 6px; border-block-start: 1px solid var(--mud-palette-lines-default); }
+.cd-tpl__save:empty { display: none; }
+
+/* The ghost preview on the canvas: the hovered template, dashed, with «معاينة · لم تُطبَّق»; not in the design. */
+.cd-canvas [data-cd-ghost] { position: relative; outline: 2px dashed var(--mud-palette-primary) !important; outline-offset: 4px; }
+.cd-canvas [data-cd-ghost]::before { content: attr(data-cd-ghost); position: absolute; inset-block-start: -1.6em; inset-inline-end: 0; z-index: 2;
+  padding: 1px 8px; border-radius: 4px; font-size: .7rem; line-height: 1.4; white-space: nowrap; pointer-events: none;
+  background: var(--mud-palette-primary); color: var(--mud-palette-primary-text); }

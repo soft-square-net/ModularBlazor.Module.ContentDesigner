@@ -83,4 +83,23 @@ public sealed class ContentDesignerOptions
     public string ServiceAuthority { get; set; } = "";
     public string ServiceClientId { get; set; } = "";
     public string ServiceClientSecret { get; set; } = "";
+
+    /// <summary>The designer studio's settings (<c>ContentDesigner:Studio:*</c>, the tenant setting <c>contentdesigner.studio.*</c>).</summary>
+    public StudioOptions Studio { get; set; } = new();
+}
+
+/// <summary>The designer studio's settings.</summary>
+public sealed class StudioOptions
+{
+    public const string DefaultCultureFallback = "ar";
+
+    /// <summary>
+    /// The culture a post opens in when the request names none (<c>contentdesigner.studio.defaultCulture</c>): Arabic,
+    /// and so right to left, unless the tenant changes it (template library plan, decision 1). The order is the post's
+    /// own (the culture asked for), then this, then <see cref="DefaultCultureFallback"/>.
+    /// </summary>
+    public string DefaultCulture { get; set; } = DefaultCultureFallback;
+
+    /// <summary>The default culture, trimmed; <see cref="DefaultCultureFallback"/> when it is empty.</summary>
+    public string Culture => string.IsNullOrWhiteSpace(DefaultCulture) ? DefaultCultureFallback : DefaultCulture.Trim();
 }

@@ -73,7 +73,8 @@ public class KeywordNamesTests
         {
             SiteBaseUrl = "https://news.example",
             KeywordUrlTemplate = "/tag/{slug}",
-            TermUrlTemplate = "https://{tenant}.news.example/{scheme}/{slug}"
+            TermUrlTemplate = "https://{tenant}.news.example/{scheme}/{slug}",
+            Studio = new StudioOptions { DefaultCulture = "en" } // the samples are English
         };
 
         var html = await Canonical(Lookups(), options);

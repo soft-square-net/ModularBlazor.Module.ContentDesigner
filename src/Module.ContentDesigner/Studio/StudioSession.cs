@@ -652,8 +652,16 @@ public sealed partial class StudioSession
     }
 
     /// <summary>Takes a document template's views: all of them, or only the current view's.</summary>
-    public async Task<bool> ApplyTemplateAsync(int templateId, bool currentViewOnly)
+    public Task<bool> ApplyTemplateAsync(int templateId, bool currentViewOnly) =>
+        ApplyTemplateViewsAsync(templateId, currentViewOnly ? [Studio.Views.Kind(View)] : OfferedKinds);
+
+    /// <summary>
+    /// Takes a document template's views (null: every view offered), saving first. The design before it goes on the undo
+    /// stack, so the whole apply is one undo step.
+    /// </summary>
+    public async Task<bool> ApplyTemplateViewsAsync(int templateId, IReadOnlyList<ViewKind?>? views)
     {
+        Ghost = null;
         if (!await SavedFirstAsync()) return false;
         return await RunAsync(async api =>
         {
@@ -661,7 +669,7 @@ public sealed partial class StudioSession
             {
                 Version = Design!.Version,
                 TemplateId = templateId,
-                Views = currentViewOnly ? [Studio.Views.Kind(View)] : OfferedKinds
+                Views = views is null ? null : [.. views]
             });
             TakeDesign(design, clearHistory: false);
             await _toast(L["Template applied."], "success");

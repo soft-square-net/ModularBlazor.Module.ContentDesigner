@@ -47,6 +47,12 @@ else
   /// <summary>The display as edited in the edit display mode (shown instead of the loaded one), or null.</summary>
   [Parameter] public ResolvedDisplay? Edited { get; set; }
 
+  /// <summary>
+  /// The Templates pane's ghost preview (L3): the label the dashed frame shows («معاينة · لم تُطبَّق»), or null. The
+  /// display shown is then the hovered template's, not the design's.
+  /// </summary>
+  [Parameter] public string? Ghost { get; set; }
+
   [Inject] private IServiceProvider Services { get; set; } = default!;
 
   private IReadOnlyList<IRichTextProcessor> _richText = [];
@@ -69,6 +75,7 @@ else
     var placement = Placement;
     var edited = Edited;
     _attributes = NamingItsText(Node.Attributes);
+    if (Ghost is { } ghost) _attributes = new Dictionary<string, object>(_attributes, StringComparer.Ordinal) { ["data-cd-ghost"] = ghost };
     var block = Node.Block;
     var schemaType = Catalog.Field(block.FieldKey, block.FieldVersion)?.SchemaType ?? NewsBoxes.SchemaTypeOf(block.FieldKey);
     _box = null;

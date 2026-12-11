@@ -1,10 +1,14 @@
 @inherits StudioPanelBase
+@inject IModuleDialogs Dialogs
 @*
   The selection in the current view, as a property grid in the manner of Visual Studio's Properties window (PropertyGrid):
   a content's values first (Content), then Layout (region: a structural change applies to every web view; order, span
   and hidden in this view only), its Style tokens (this view: the placement's overrides), its Display (the DynamicFields
   display it shows through in this view; displays replace block templates), the View (inherit another view or have a design of its own) and Actions (copy to another view; hide,
   remove). With nothing selected: the view itself. Only theme tokens: no classes, no CSS.
+  Its Display category starts with «القالب» (template library L3): the template it shows through, which opens the
+  Templates pane scoped to it, or DynamicFields' display picker (picker:display) when the pane is closed; and «احفظ
+  الشكل الحالي قالبًا…» when DynamicFields' save dialog is available to the user.
 *@
 
 <div class="cd-panel cd-properties">
@@ -88,6 +92,20 @@
           var shown = placement!.Display;
           var options = Options.For(field);
           <PropCategory Id="display" Title="@L["Display"]" Note="@Views.Label(view)">
+            <PropRow Name="@L["Template"]" For="cd-template"
+                     Description="@L["The template (display) it shows through in this view: opens the Templates pane, or the template picker when the pane is closed."].Value">
+              <button id="cd-template" type="button" class="mud-button-root mud-button-outlined mud-button-small cd-pg__wide-button"
+                      disabled="@(Session.Locked && !Session.TemplatesPaneOpen)" @onclick="() => OpenTemplatesAsync(id)">
+                <span aria-hidden="true">@((MarkupString)StudioIcons.Svg("library", 14))</span>
+                <bdi>@(options.FirstOrDefault(o => o.Key == (shown ?? BlockDisplayChoice.DefaultDisplay))?.Title ?? shown ?? L["(the field's default)"].Value)</bdi>…
+              </button>
+            </PropRow>
+            @if (Dialogs.IsAvailable(DisplayLibrary.SaveDraftDialog))
+            {
+              <button type="button" class="mud-button-root mud-button-outlined mud-button-small cd-pg__wide-button" disabled="@Session.Locked"
+                      title="@L["A new template of this field, from how it looks here (a draft in DynamicFields)"]"
+                      @onclick="() => Session.SaveLookAsTemplateAsync(Dialogs, id)">@L["Save current look as template…"]</button>
+            }
             <PropRow Name="@L["Display"]" For="cd-display"
                      Description="@L["The display of {0} it shows through in this view. The field's default display when none is chosen; the studio shows the drafts.", StudioText.Field(field)].Value">
               <select id="cd-display" class="cd-pg__input" value="@(shown ?? "")" disabled="@Session.Locked"
@@ -227,6 +245,14 @@
   }
 
   private static string? Empty(string? value) => string.IsNullOrEmpty(value) ? null : value;
+
+  /// <summary>«القالب»: the Templates pane scoped to the content, or DynamicFields' display picker when the pane is closed.</summary>
+  private async Task OpenTemplatesAsync(string id)
+  {
+    if (Session is null) return;
+    if (Session.TemplatesPaneOpen || !Dialogs.IsAvailable(DisplayLibrary.PickDialog)) Session.ShowTemplates(id);
+    else await Session.PickDisplayAsync(Dialogs, id);
+  }
 
   private string Title(string id) => StudioText.Title(Session!, id);
 

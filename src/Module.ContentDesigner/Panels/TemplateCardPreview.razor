@@ -1,0 +1,113 @@
+@using soft.square.net.DynamicFields.Rendering
+@using soft.square.net.DynamicFields.Rendering.Model
+@using CdBlockNode = soft.square.net.ContentDesigner.Rendering.BlockNode
+@*
+  The picture of one Templates pane card (template library L3), drawn in the post's culture and direction:
+  - a curated preview image when the template has one;
+  - a field template: the selected content shown through that display (RenderMapping.Preview with the display key,
+    the canvas's DisplayBlock), or, when the content has no values yet, the display's skeleton (DynamicFields'
+    DisplaySkeleton, Arabic sample text by default);
+  - a post template: the post laid out in the template's design, each content drawn as its display's skeleton (a page
+    skeleton); a template the session does not hold shows plain bars.
+  Inert and hidden from assistive technology: the card around it carries the name.
+*@
+<div class="cd-tpl__preview" aria-hidden="true" inert dir="@Dir" lang="@Culture">
+  @if (Card.PreviewUrl is { Length: > 0 } image)
+  {
+    <img class="cd-tpl__image" src="@image" alt="" loading="lazy" />
+  }
+  else if (Scope.IsField)
+  {
+    @FieldPreview
+  }
+  else
+  {
+    @PostPreview
+  }
+</div>
+
+@code {
+  [Parameter, EditorRequired] public StudioSession Session { get; set; } = default!;
+  [Parameter, EditorRequired] public LibraryScope Scope { get; set; } = default!;
+  [Parameter, EditorRequired] public LibraryCard Card { get; set; } = default!;
+  [Parameter, EditorRequired] public StudioDisplays Displays { get; set; } = default!;
+  [Parameter] public RenderSettings Settings { get; set; } = new();
+
+  private string Culture => Session.Culture ?? Session.Document?.Culture ?? "ar";
+  private string Dir => Session.Direction ?? Session.Document?.Direction ?? "rtl";
+  private Device Device => BlockDisplayChoice.DeviceOf(Session.View);
+
+  private RenderFragment FieldPreview => __builder =>
+  {
+    var document = Session.Document;
+    var block = document is not null && Scope.ContentId is { } id ? StudioThumbs.Block(document, id) : null;
+    var shown = block is null ? null : Displays.Shown(block, Card.Key);
+    if (block is null || shown is null)
+    {
+      <span class="cd-tpl__placeholder">@L["Loading…"]</span>
+    }
+    else if (IsEmpty(block.Content))
+    {
+      <div class="cd-tpl__stage cd-tpl__stage--skeleton"><DisplaySkeleton Trees="shown.Trees" Device="Device" Culture="@Culture" Dir="@Dir" /></div>
+    }
+    else
+    {
+      <div class="cd-tpl__stage">
+        <DesignBody Page="RenderMapping.Preview(document!, block, display: Card.Key)" Settings="Settings" Override="ShowField" />
+      </div>
+    }
+  };
+
+  /// <summary>The card's content through the card's display (the catalog the canvas shares).</summary>
+  private RenderFragment? ShowField(CdBlockNode node, bool amp) => builder =>
+  {
+    builder.OpenComponent<DisplayBlock>(0);
+    builder.AddComponentParameter(1, nameof(DisplayBlock.Node), node);
+    builder.AddComponentParameter(2, nameof(DisplayBlock.Catalog), Displays.Catalog);
+    builder.AddComponentParameter(3, nameof(DisplayBlock.Device), Device);
+    builder.AddComponentParameter(4, nameof(DisplayBlock.Culture), Culture);
+    builder.AddComponentParameter(5, nameof(DisplayBlock.Display), Card.Key);
+    builder.AddComponentParameter(6, nameof(DisplayBlock.Drafts), Displays.Drafts);
+    builder.CloseComponent();
+  };
+
+  private RenderFragment PostPreview => __builder =>
+  {
+    var template = int.TryParse(Card.Key, out var id) ? Session.Templates.FirstOrDefault(t => t.Id == id) : null;
+    if (template is null || Session.Document is not { } document)
+    {
+      <div class="cd-tpl__bars"><span></span><span></span><span class="is-box"></span><span></span></div>
+    }
+    else
+    {
+      var page = RenderMapping.Page(document, RenderMapping.Design(StudioJson.From(template.Views), Session.BlockTemplates), Session.View);
+      <div class="cd-tpl__stage cd-tpl__stage--skeleton">
+        <DesignBody Page="page" Settings="Settings" Override="ShowSkeleton" />
+      </div>
+    }
+  };
+
+  /// <summary>A content of the page skeleton: its display's skeleton, or a bar while the display is not loaded.</summary>
+  private RenderFragment? ShowSkeleton(CdBlockNode node, bool amp) => __builder =>
+  {
+    if (Displays.Shown(node.Block, node.Display ?? BlockDisplayChoice.DefaultDisplay) is { } shown)
+    {
+      <DisplaySkeleton Trees="shown.Trees" Device="Device" Culture="@Culture" Dir="@Dir" />
+    }
+    else
+    {
+      <div class="cd-tpl__bars"><span></span></div>
+    }
+  };
+
+  /// <summary>Whether a content has no values to show yet (an empty field: the skeleton is drawn instead).</summary>
+  internal static bool IsEmpty(System.Text.Json.JsonElement content) =>
+    content.ValueKind switch
+    {
+      System.Text.Json.JsonValueKind.Object => content.EnumerateObject().All(p => IsEmpty(p.Value)),
+      System.Text.Json.JsonValueKind.Array => content.GetArrayLength() == 0 || content.EnumerateArray().All(IsEmpty),
+      System.Text.Json.JsonValueKind.String => string.IsNullOrWhiteSpace(content.GetString()),
+      System.Text.Json.JsonValueKind.Null or System.Text.Json.JsonValueKind.Undefined => true,
+      _ => false
+    };
+}
