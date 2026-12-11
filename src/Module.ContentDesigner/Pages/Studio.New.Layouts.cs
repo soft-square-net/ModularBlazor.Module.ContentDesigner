@@ -58,7 +58,7 @@ public partial class Studio
         if (_dock is null || _mobile) return null; // a phone's one-pane layout is never a layout to keep
         try { return await _dock.InvokeAsync<string>("serialize"); }
         catch (JSException) { return null; }
-        catch (JSDisconnectedException) { return null; }
+        catch (Exception e) when (e is JSDisconnectedException or ObjectDisposedException) { return null; }
     }
 
     /// <summary>The tenant's defaults changed (the Layout manager): read them again; the dock is mounted again when the panes offered changed.</summary>

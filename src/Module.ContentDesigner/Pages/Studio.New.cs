@@ -164,7 +164,7 @@ public partial class Studio
                 await _dock.InvokeVoidAsync("load", merged);
         }
         catch (JSException) { }
-        catch (JSDisconnectedException) { }
+        catch (Exception e) when (e is JSDisconnectedException or ObjectDisposedException) { }
     }
 
     private async Task<string?> ReadWorkspaceAsync()
@@ -227,7 +227,7 @@ public partial class Studio
         if (_dock is null || pane is null) return;
         try { await _dock.InvokeVoidAsync("show", pane.Id); }
         catch (JSException) { }
-        catch (JSDisconnectedException) { }
+        catch (Exception e) when (e is JSDisconnectedException or ObjectDisposedException) { }
     }
 
     // ───────────── toolbar, commands, Ctrl+K ─────────────
