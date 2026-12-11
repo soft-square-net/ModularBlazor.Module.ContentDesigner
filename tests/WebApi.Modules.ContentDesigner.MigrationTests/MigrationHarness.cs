@@ -21,6 +21,7 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.MigrationTests;
 /// <item>every migration applies to an empty database, in order;</item>
 /// <item>the data step of <c>PostKindsAsFieldKeys</c> works both ways: down to the enum names, up to the field keys, in
 /// the designs and the document templates, leaving a kind that never was an enum name alone;</item>
+/// <item>the template library's columns (<c>TemplateLibrary</c>) keep Arabic text and tags, with their tag rows;</item>
 /// <item>every migration's Down runs (down to an empty schema), and every Up again.</item>
 /// </list>
 /// Without Docker the database tests are skipped.
@@ -105,6 +106,29 @@ public abstract class MigrationHarness
             (await Kinds(context, "document_templates")).ShouldBe(kinds, ignoreOrder: true);
             (await context.PostDesigns.AsNoTracking().SingleAsync(Ct)).Kind.ShouldBe("post.photo-story");
             (await context.DocumentTemplates.AsNoTracking().CountAsync(Ct)).ShouldBe(kinds.Length);
+        }
+
+        // 4b. The template library's columns (TemplateLibrary): Arabic text and tags round-trip on every engine, the tag
+        //     rows follow the template, and the lookups' queries run on the engine's SQL.
+        const string arabicName = "قراءة طويلة مُشَكَّلة";
+        const string arabicDescription = "صفحة هادئة للقراءة، بلا إعلانات.";
+        await using (var context = Context(connection))
+        {
+            var template = await context.DocumentTemplates.FirstAsync(t => t.Kind == "post.news", Ct);
+            template.Describe(arabicName, arabicDescription, ["تحقيق", "long-read"], Guid.NewGuid().ToString(), Now);
+            await context.SaveChangesAsync(Ct);
+        }
+        await using (var context = Context(connection))
+        {
+            var template = await context.DocumentTemplates.AsNoTracking().SingleAsync(t => t.Kind == "post.news", Ct);
+            template.NameAr.ShouldBe(arabicName);
+            template.DescriptionAr.ShouldBe(arabicDescription);
+            template.Tags.ShouldBe(["تحقيق", "long-read"]);
+            template.TagRows.Select(r => r.Tag).ShouldBe(["تحقيق", "long-read"], ignoreOrder: true);
+            (await context.DocumentTemplates.AsNoTracking().CountAsync(t => t.TagList.Contains("|تحقيق|"), Ct)).ShouldBe(1);
+            var tags = await context.DocumentTemplates.AsNoTracking().SelectMany(t => t.TagRows).GroupBy(r => r.Tag)
+                .Select(g => new { Tag = g.Key, Count = g.Count() }).OrderBy(g => g.Tag).ToListAsync(Ct);
+            tags.Select(t => t.Tag).ShouldBe(["long-read", "تحقيق"], ignoreOrder: true);
         }
 
         // 5. Every Down, then every Up again.

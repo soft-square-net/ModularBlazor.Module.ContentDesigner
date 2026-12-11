@@ -6,6 +6,8 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <!-- The host provides Carter to the module at run time; the route table test maps the module's routes itself. -->
+    <PackageReference Include="Carter" Version="10.0.0" />
   </ItemGroup>
 
   <ItemGroup>

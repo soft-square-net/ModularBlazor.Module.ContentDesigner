@@ -269,7 +269,7 @@
         "tags": [
           "Designs"
         ],
-        "summary": "Take a document template's views (all, or the ones named) into the draft.",
+        "summary": "Take a document template's views (all, or the ones named) into the draft. dryRun=true saves nothing: it answers the design as it would be, with a preview of the views that change and the display each content gets.",
         "operationId": "ContentDesigner_ApplyTemplate",
         "parameters": [
           {
@@ -280,6 +280,14 @@
               "pattern": "^-?(?:0|[1-9]\\d*)$",
               "type": "integer",
               "format": "int32"
+            }
+          },
+          {
+            "name": "dryRun",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
             }
           }
         ],
@@ -2155,6 +2163,47 @@
           }
         }
       },
+      "ApplyTemplatePreview": {
+        "required": [
+          "templateId",
+          "templateName",
+          "templateTitles",
+          "views",
+          "fields",
+          "displaysKnown"
+        ],
+        "type": "object",
+        "properties": {
+          "templateId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "templateName": {
+            "type": "string"
+          },
+          "templateTitles": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "views": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TemplateViewChange"
+            }
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TemplateFieldDisplay"
+            }
+          },
+          "displaysKnown": {
+            "type": "boolean"
+          }
+        }
+      },
       "ArrangeRequest": {
         "required": [
           "version",
@@ -3285,6 +3334,39 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "titles": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "descriptions": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "previewAssetId": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -3312,6 +3394,33 @@
           },
           "views": {
             "$ref": "#/components/schemas/DesignViews"
+          },
+          "nameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descriptionAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "previewAssetId": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -3824,6 +3933,33 @@
           "makeDefault": {
             "type": "boolean",
             "default": false
+          },
+          "nameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descriptionAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "previewAssetId": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -4196,6 +4332,16 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "preview": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ApplyTemplatePreview"
+              }
+            ]
           }
         }
       },
@@ -4994,6 +5140,33 @@
           "makeDefault": {
             "type": "boolean",
             "default": false
+          },
+          "nameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descriptionAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "previewAssetId": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -5039,6 +5212,103 @@
           },
           "views": {
             "$ref": "#/components/schemas/DesignViews"
+          }
+        }
+      },
+      "TemplateFieldDisplay": {
+        "required": [
+          "view",
+          "part",
+          "field",
+          "display",
+          "displayBefore",
+          "placed",
+          "changed"
+        ],
+        "type": "object",
+        "properties": {
+          "view": {
+            "type": "string"
+          },
+          "part": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "display": {
+            "type": "string"
+          },
+          "displayBefore": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "placed": {
+            "type": "boolean"
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "published": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "exists": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "TemplateViewChange": {
+        "required": [
+          "view",
+          "applied",
+          "changed",
+          "changes",
+          "inheritsFrom",
+          "inheritsFromBefore"
+        ],
+        "type": "object",
+        "properties": {
+          "view": {
+            "type": "string"
+          },
+          "applied": {
+            "type": "boolean"
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "changes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inheritsFrom": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "inheritsFromBefore": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

@@ -167,7 +167,7 @@ public sealed class TemplateLookupRow
     }
 
     /// <summary>The asset address template (<c>/api/storage/items/{id}/content</c>) split around its <c>{id}</c>.</summary>
-    internal static (string Before, string After) PreviewAddress(string? template)
+    public static (string Before, string After) PreviewAddress(string? template)
     {
         template = string.IsNullOrWhiteSpace(template) ? new ContentDesignerOptions().AssetUrlTemplate : template;
         var at = template.IndexOf("{id}", StringComparison.Ordinal);
