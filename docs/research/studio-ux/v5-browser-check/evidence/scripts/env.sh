@@ -1,0 +1,1 @@
+export E2E_IDENTITY_URL=http://localhost:6490/ E2E_API_URL=http://localhost:6480/ E2E_CLIENT_URL=http://localhost:6470/ E2E_SITE_URL=http://acme.localhost:6485 E2E_WORKSPACE='D:/ASP/Claude/ModularBlazor/_wt/v5ws'

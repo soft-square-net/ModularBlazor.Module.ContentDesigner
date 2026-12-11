@@ -1,0 +1,13 @@
+HTTP/1.1 200 OK
+Content-Length: 7715
+Content-Type: text/html; charset=utf-8
+Date: Fri, 11 Dec 2026 07:31:09 GMT
+Server: Kestrel
+Cache-Control: public, max-age=0, must-revalidate
+Content-Language: en
+ETag: "F3A13BE251B6CDD5261B5CD52D486B4B"
+Vary: Sec-CH-UA-Mobile, User-Agent
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+Accept-CH: Sec-CH-UA-Mobile
+

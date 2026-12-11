@@ -1,0 +1,240 @@
+{
+ "id": 1,
+ "postId": 1,
+ "publicId": "2dccf0a58a114bdf82846bdc46f192d5",
+ "kind": "e2e.smoke-story",
+ "kindVersion": 1,
+ "basedOnTemplateId": null,
+ "draft": {
+  "mobile": {
+   "regions": [
+    {
+     "id": "main",
+     "kind": "Section",
+     "parentId": null,
+     "order": 0,
+     "hidden": false,
+     "span": null,
+     "tokens": {
+      "layout": "standard"
+     }
+    }
+   ],
+   "placements": [
+    {
+     "part": "prop:headline",
+     "regionId": "main",
+     "order": 0,
+     "hidden": false,
+     "span": null,
+     "tokens": {},
+     "blockTemplateId": null,
+     "display": null,
+     "nodes": null,
+     "block": null
+    },
+    {
+     "part": "prop:image",
+     "regionId": "main",
+     "order": 1,
+     "hidden": false,
+     "span": null,
+     "tokens": {},
+     "blockTemplateId": null,
+     "display": null,
+     "nodes": null,
+     "block": null
+    },
+    {
+     "part": "prop:description",
+     "regionId": "main",
+     "order": 2,
+     "hidden": false,
+     "span": null,
+     "tokens": {},
+     "blockTemplateId": null,
+     "display": null,
+     "nodes": null,
+     "block": null
+    },
+    {
+     "part": "prop:author",
+     "regionId": "main",
+     "order": 3,
+     "hidden": false,
+     "span": null,
+     "tokens": {},
+     "blockTemplateId": null,
+     "display": null,
+     "nodes": null,
+     "block": null
+    },
+    {
+     "part": "prop:datePublished",
+     "regionId": "main",
+     "order": 4,
+     "hidden": false,
+     "span": null,
+     "tokens": {},
+     "blockTemplateId": null,
+     "display": null,
+     "nodes": null,
+     "block": null
+    },
+    {
+     "part": "body",
+     "regionId": "main",
+     "order": 5,
+     "hidden": false,
+     "span": null,
+     "tokens": {},
+     "blockTemplateId": null,
+     "display": null,
+     "nodes": null,
+     "block": null
+    }
+   ],
+   "inheritsFrom": null
+  },
+  "tablet": {
+   "regions": null,
+   "placements": null,
+   "inheritsFrom": "Mobile"
+  },
+  "desktop": {
+   "regions": null,
+   "placements": null,
+   "inheritsFrom": "Mobile"
+  },
+  "amp": {
+   "regions": null,
+   "placements": null,
+   "inheritsFrom": "Mobile"
+  },
+  "format": null
+ },
+ "published": {
+  "designVersion": 1,
+  "views": {
+   "mobile": {
+    "regions": [
+     {
+      "id": "main",
+      "kind": "Section",
+      "parentId": null,
+      "order": 0,
+      "hidden": false,
+      "span": null,
+      "tokens": {
+       "layout": "standard"
+      }
+     }
+    ],
+    "placements": [
+     {
+      "part": "prop:headline",
+      "regionId": "main",
+      "order": 0,
+      "hidden": false,
+      "span": null,
+      "tokens": {},
+      "blockTemplateId": null,
+      "display": null,
+      "nodes": null,
+      "block": null
+     },
+     {
+      "part": "prop:image",
+      "regionId": "main",
+      "order": 1,
+      "hidden": false,
+      "span": null,
+      "tokens": {},
+      "blockTemplateId": null,
+      "display": null,
+      "nodes": null,
+      "block": null
+     },
+     {
+      "part": "prop:description",
+      "regionId": "main",
+      "order": 2,
+      "hidden": false,
+      "span": null,
+      "tokens": {},
+      "blockTemplateId": null,
+      "display": null,
+      "nodes": null,
+      "block": null
+     },
+     {
+      "part": "prop:author",
+      "regionId": "main",
+      "order": 3,
+      "hidden": false,
+      "span": null,
+      "tokens": {},
+      "blockTemplateId": null,
+      "display": null,
+      "nodes": null,
+      "block": null
+     },
+     {
+      "part": "prop:datePublished",
+      "regionId": "main",
+      "order": 4,
+      "hidden": false,
+      "span": null,
+      "tokens": {},
+      "blockTemplateId": null,
+      "display": null,
+      "nodes": null,
+      "block": null
+     },
+     {
+      "part": "body",
+      "regionId": "main",
+      "order": 5,
+      "hidden": false,
+      "span": null,
+      "tokens": {},
+      "blockTemplateId": null,
+      "display": null,
+      "nodes": null,
+      "block": null
+     }
+    ],
+    "inheritsFrom": null
+   },
+   "tablet": {
+    "regions": null,
+    "placements": null,
+    "inheritsFrom": "Mobile"
+   },
+   "desktop": {
+    "regions": null,
+    "placements": null,
+    "inheritsFrom": "Mobile"
+   },
+   "amp": {
+    "regions": null,
+    "placements": null,
+    "inheritsFrom": "Mobile"
+   },
+   "format": null
+  },
+  "kindVersion": 1,
+  "pins": {
+   "31b94ea6-6dc7-45d0-bb0b-99378c521b43": 1,
+   "448cefe0-98be-42b9-8cb8-4e9ba5a9090a": 1
+  },
+  "publishedBy": "f72f532a-7d3e-4d75-a9d3-4fab977578f5",
+  "publishedAt": "2026-12-11T07:22:19.7341865+00:00"
+ },
+ "version": 2,
+ "createdBy": "f72f532a-7d3e-4d75-a9d3-4fab977578f5",
+ "createdAt": "2026-12-11T07:22:19.153793+00:00",
+ "updatedBy": "f72f532a-7d3e-4d75-a9d3-4fab977578f5",
+ "updatedAt": "2026-12-11T07:22:19.734186+00:00",
+ "preview": null
+}
