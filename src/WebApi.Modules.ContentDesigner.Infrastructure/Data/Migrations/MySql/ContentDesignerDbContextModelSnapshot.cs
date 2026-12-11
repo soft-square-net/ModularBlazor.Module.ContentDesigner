@@ -228,6 +228,38 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Mig
                     b.ToTable("contentdesigner_post_design_revisions", (string)null);
                 });
 
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.ContentDesigner.Core.SettingsAggregate.StudioSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("NewStudio")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique();
+
+                    b.ToTable("contentdesigner_studio_settings", (string)null);
+                });
+
             modelBuilder.Entity("soft.square.net.WebApi.Modules.ContentDesigner.Core.TemplateAggregate.BlockTemplate", b =>
                 {
                     b.Property<int>("Id")

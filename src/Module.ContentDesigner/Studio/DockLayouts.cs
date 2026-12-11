@@ -69,6 +69,58 @@ public static class DockLayouts
         catch (JsonException) { return null; }
     }
 
+    /// <summary>
+    /// The saved layout brought in step with the panes on offer now (the merge on load of the new studio: no layout key to
+    /// bump). A pane the catalog has and the layout lacks is added to a group of its declared <c>Area</c> (a document to the
+    /// group of documents), next to the panes it follows in catalog order, or first; a pane the layout has and the catalog no
+    /// longer offers is dropped. <see cref="LayoutMerge.Json"/> is null when nothing changes (or the text is not a layout).
+    /// Panes the user moved, closed or put on a strip stay where they are.
+    /// </summary>
+    public static LayoutMerge Merge(string? saved, IReadOnlyList<LayoutPane> catalog)
+    {
+        if (string.IsNullOrWhiteSpace(saved)) return new(null, [], []);
+        try
+        {
+            if (JsonNode.Parse(saved) is not JsonObject layout) return new(null, [], []);
+            var offered = catalog.ToDictionary(p => p.Key, StringComparer.Ordinal);
+            var dropped = new List<string>();
+            foreach (var group in Groups(layout).ToList())
+            {
+                if (group["panels"] is not JsonArray panels) continue;
+                foreach (var panel in panels.ToList())
+                    if (KeyOf(panel) is { } key && !offered.ContainsKey(key))
+                    {
+                        panels.Remove(panel);
+                        dropped.Add(key);
+                    }
+            }
+
+            var present = Panels(layout).Select(KeyOf).OfType<string>().ToHashSet(StringComparer.Ordinal);
+            var added = new List<string>();
+            foreach (var pane in catalog.Where(p => !present.Contains(p.Key)))
+            {
+                var groups = Groups(layout["root"]).Where(g => g["panels"] is JsonArray).ToList();
+                if (groups.Count == 0) groups = [.. Groups(layout).Where(g => g["panels"] is JsonArray)];
+                if (groups.Count == 0) break;
+                bool Same(JsonNode? other) => KeyOf(other) is { } k && offered.TryGetValue(k, out var o) && (pane.Document ? o.Document : !o.Document && o.Area == pane.Area);
+                var group = groups.FirstOrDefault(g => ((JsonArray)g["panels"]!).Any(Same))
+                    ?? (pane.Document ? null : groups.FirstOrDefault(g => !((JsonArray)g["panels"]!).Any(p => KeyOf(p) is { } k && offered.TryGetValue(k, out var o) && o.Document)))
+                    ?? groups[0];
+                var list = (JsonArray)group["panels"]!;
+                // After the last pane that comes before it in the catalog; first when none does.
+                var index = catalog.ToList().FindIndex(p => p.Key == pane.Key);
+                var at = 0;
+                for (var i = 0; i < list.Count; i++)
+                    if (KeyOf(list[i]) is { } k && catalog.ToList().FindIndex(p => p.Key == k) is var position and >= 0 && position < index) at = i + 1;
+                list.Insert(at, new JsonObject { ["key"] = pane.Key, ["title"] = pane.Title });
+                present.Add(pane.Key);
+                added.Add(pane.Key);
+            }
+            return added.Count == 0 && dropped.Count == 0 ? new(null, [], []) : new(layout.ToJsonString(), added, dropped);
+        }
+        catch (JsonException) { return new(null, [], []); }
+    }
+
     private static string? KeyOf(JsonNode? panel) =>
         panel is JsonObject at && at["key"] is JsonValue value && value.TryGetValue<string>(out var key) ? key : null;
 
@@ -130,3 +182,9 @@ public static class DockLayouts
         catch (JSException) { }
     }
 }
+
+/// <summary>A pane the studio offers: its dock id, title, declared area (<c>left</c>, <c>right</c>, <c>bottom</c>) and whether it is a document tab.</summary>
+public sealed record LayoutPane(string Key, string Title, string? Area, bool Document);
+
+/// <summary>The result of <see cref="DockLayouts.Merge"/>: the merged layout (null when unchanged), and the panes added and dropped.</summary>
+public sealed record LayoutMerge(string? Json, IReadOnlyList<string> Added, IReadOnlyList<string> Dropped);

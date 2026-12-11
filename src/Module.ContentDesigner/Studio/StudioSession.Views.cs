@@ -63,7 +63,7 @@ public sealed partial class StudioSession
     /// </summary>
     public async Task<bool> ForkViewAsync(string view, string? from = null)
     {
-        if (Locked || !await SavedFirstAsync()) return false;
+        if (Locked || !CanViews || !await SavedFirstAsync()) return false;
         return await RunAsync(async api =>
         {
             var design = await api.ForkViewAsync(PostId, Studio.Views.Device(view), new ForkRequest
@@ -80,7 +80,7 @@ public sealed partial class StudioSession
     /// <summary>Link («ربط»): <paramref name="view"/> drops its own copy and follows <paramref name="base"/>; the views Linked to it follow along.</summary>
     public async Task<bool> LinkViewAsync(string view, string @base)
     {
-        if (Locked || !await SavedFirstAsync()) return false;
+        if (Locked || !CanViews || !await SavedFirstAsync()) return false;
         return await RunAsync(async api =>
         {
             var design = await api.LinkViewAsync(PostId, Studio.Views.Device(view), new LinkRequest { Version = Design!.Version, Base = Studio.Views.Kind(@base) });
@@ -108,7 +108,7 @@ public sealed partial class StudioSession
     /// </summary>
     public async Task<bool> ResyncViewAsync(string view, IReadOnlyList<string>? changes)
     {
-        if (Locked || !await SavedFirstAsync()) return false;
+        if (Locked || !CanViews || !await SavedFirstAsync()) return false;
         return await RunAsync(async api =>
         {
             var design = await api.ResyncViewAsync(PostId, Studio.Views.Device(view), new ResyncRequest

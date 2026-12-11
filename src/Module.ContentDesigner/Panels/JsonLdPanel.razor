@@ -5,6 +5,12 @@
 *@
 
 <div class="cd-panel cd-jsonld">
+  @if (Session is { CanSource: false })
+  {
+    <p class="cd-empty" role="status">@L["You may not see the generated output (contentdesigner.source)."]</p>
+  }
+  else
+  {
   @if (Session?.Report?.JsonLd is { } jsonLd)
   {
     @if (Session.ReportStale)
@@ -20,6 +26,7 @@
     <p class="cd-empty">@(Session?.Report is null ? L["Run Check to build the JSON-LD."] : L["DynamicFields built no JSON-LD for this post."])</p>
     <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small"
             disabled="@(Session?.Views is null || Session.Checking)" @onclick="CheckAsync">@L["Check"]</button>
+  }
   }
 </div>
 

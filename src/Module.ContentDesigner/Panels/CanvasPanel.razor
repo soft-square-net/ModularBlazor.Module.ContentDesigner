@@ -388,6 +388,7 @@
         Session.Edit(v => DesignEditor.Move(v, view, id, by.GetInt32()), id);
         break;
       case "delete" when id is not null && id != DropPlanner.Page:
+        if (Session.StructureRefused()) break;
         Session.Edit(v => DesignEditor.Delete(v, view, id));
         if (Session.Current is { } current && !DesignEditor.Exists(current, id)) Session.Select(null);
         break;

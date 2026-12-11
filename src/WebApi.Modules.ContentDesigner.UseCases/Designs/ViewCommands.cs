@@ -19,7 +19,7 @@ public sealed class ForkViewHandler(IRepository<PostDesign> designs, IAccessScop
 {
     public ValueTask<Result<PostDesignDto>> Handle(ForkViewCommand command, CancellationToken ct) =>
         DesignEdits.EditAsync(designs, access, rights, ContentDesignerPermissions.Arrange, command.PostId, command.Version,
-            (design, me) => design.ForkView(command.View, command.From, me, clock.GetUtcNow()), ct);
+            (design, me) => design.ForkView(command.View, command.From, me, clock.GetUtcNow()), ct, also: ContentDesignerPermissions.Views);
 }
 
 /// <summary>
@@ -33,7 +33,7 @@ public sealed class LinkViewHandler(IRepository<PostDesign> designs, IAccessScop
 {
     public ValueTask<Result<PostDesignDto>> Handle(LinkViewCommand command, CancellationToken ct) =>
         DesignEdits.EditAsync(designs, access, rights, ContentDesignerPermissions.Arrange, command.PostId, command.Version,
-            (design, me) => design.LinkView(command.View, command.Base, me, clock.GetUtcNow()), ct);
+            (design, me) => design.LinkView(command.View, command.Base, me, clock.GetUtcNow()), ct, also: ContentDesignerPermissions.Views);
 }
 
 /// <summary>
@@ -71,7 +71,7 @@ public sealed class ResyncViewHandler(IRepository<PostDesign> designs, IReadRepo
         var current = await designs.FirstOrDefaultAsync(new DesignByPostSpec(command.PostId), ct);
         var ancestor = current is null ? null : await ViewAncestors.FindAsync(revisions, current, command.View, ct);
         return await DesignEdits.EditAsync(designs, access, rights, ContentDesignerPermissions.Arrange, command.PostId, command.Version,
-            (design, me) => design.ResyncView(command.View, ancestor, command.Changes, me, clock.GetUtcNow()), ct);
+            (design, me) => design.ResyncView(command.View, ancestor, command.Changes, me, clock.GetUtcNow()), ct, also: ContentDesignerPermissions.Views);
     }
 }
 

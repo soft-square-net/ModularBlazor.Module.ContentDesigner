@@ -401,6 +401,7 @@ public sealed partial class StudioSession
     public async Task<bool> DropAsync(CanvasDrop drop)
     {
         if (Views is null || Locked) return false;
+        if (drop.Key is not null && StructureRefused()) return false; // an item from the palette adds a region or block
         DropPlan plan;
         // Dropped next to a block inside another: next to the content that holds it.
         if (drop.TargetId is { } over && Palette.Parse(drop.Key)?.Kind != PaletteKind.Template && NestedBlocks.IsNested(Document, over))

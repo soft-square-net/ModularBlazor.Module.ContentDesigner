@@ -146,7 +146,7 @@ public sealed class Preview : IEndpoint
 
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
         app.MapPost("/posts/{postId:int}/design/preview", HandleAsync)
-            .RequirePermission(ContentDesignerPermissions.Read)
+            .RequirePermission(ContentDesignerPermissions.Source, ContentDesignerPermissions.Read)
             .WithName("ContentDesigner_PreviewDesign")
             .WithSummary("The draft (or the unsaved views sent) rendered as the responsive page or the AMP page.");
 

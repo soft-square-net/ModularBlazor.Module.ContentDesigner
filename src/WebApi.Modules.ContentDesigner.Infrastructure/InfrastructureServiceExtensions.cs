@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data;
 using soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Http;
@@ -21,7 +23,12 @@ public static class InfrastructureServiceExtensions
     /// </summary>
     public static IServiceCollection AddInfrastructureServices(this IServiceCollection services)
     {
+        // A new tenant gets the new studio «on» (existing ones have it off): detected before the migrations run, written after.
+        services.AddSingleton<FreshTenants>();
+        services.AddSingleton<ITenantInitializer, DetectFreshTenant>();
         services.AddTenantDbContext<ContentDesignerDbContext>();
+        services.AddSingleton<ITenantInitializer, SeedStudioDefaults>();
+        services.TryAddSingleton(TimeProvider.System);
         services.AddIntegrationEvents<ContentDesignerDbContext>(o => o.Source = "contentdesigner"); // the outbox
 
         services.AddHttpContextAccessor();

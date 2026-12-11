@@ -102,4 +102,12 @@ public sealed class StudioOptions
 
     /// <summary>The default culture, trimmed; <see cref="DefaultCultureFallback"/> when it is empty.</summary>
     public string Culture => string.IsNullOrWhiteSpace(DefaultCulture) ? DefaultCultureFallback : DefaultCulture.Trim();
+
+    /// <summary>
+    /// True (the default): a caller who holds <c>contentdesigner.arrange</c> also holds <c>structure</c> and <c>views</c>, one
+    /// who holds <c>read</c> also holds <c>source</c>, and a tenant admin also holds <c>layouts.manage</c>, so nobody loses
+    /// a command when the new permissions arrive (<see cref="ContentDesignerPermissions.ImpliedBy"/>). A tenant that has
+    /// granted the new permissions to the roles it wants sets it to false.
+    /// </summary>
+    public bool ImplyNewPermissions { get; set; } = true;
 }

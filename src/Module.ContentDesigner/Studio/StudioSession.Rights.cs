@@ -17,6 +17,29 @@ public sealed partial class StudioSession
 
     public PostRightsDto? Rights { get; private set; }
 
+    // The new studio permissions (new studio layout plan, S1), on this post. Null from the server (an older one) leaves the
+    // command on: the server checks every one of them again.
+
+    /// <summary>The caller may add and remove regions and blocks (<c>contentdesigner.structure</c>); moving what is there is arranging.</summary>
+    public bool CanStructure => Rights?.CanStructure != false;
+
+    /// <summary>The caller may fork, link and re-sync views (<c>contentdesigner.views</c>).</summary>
+    public bool CanViews => Rights?.CanViews != false;
+
+    /// <summary>The caller may see the generated output: HTML, JSON-LD, formats (<c>contentdesigner.source</c>).</summary>
+    public bool CanSource => Rights?.CanSource != false;
+
+    /// <summary>
+    /// Asked before a change that adds or removes a region or block: true (and a toast) when the caller lacks
+    /// <c>contentdesigner.structure</c>, so the change is not made.
+    /// </summary>
+    public bool StructureRefused()
+    {
+        if (CanStructure) return false;
+        _ = _toast(L["You may not add or remove blocks here (contentdesigner.structure)."], "warning");
+        return true;
+    }
+
     /// <summary>True while the design may not be changed (or, after a revoke, until the server says it may).</summary>
     public bool Locked => _suspended || Rights is { CanArrange: false };
 

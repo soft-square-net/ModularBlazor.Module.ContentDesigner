@@ -344,6 +344,7 @@
   private void Remove(string id)
   {
     var view = Session!.View;
+    if (Session.StructureRefused()) return;
     if (Session.Edit(v => DesignEditor.IsRegion(id) ? DesignEditor.RemoveRegion(v, view, DesignEditor.RegionId(id)) : DesignEditor.Unplace(v, view, id)))
       Session.Select(null);
   }

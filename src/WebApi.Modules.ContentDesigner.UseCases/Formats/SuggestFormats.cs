@@ -24,12 +24,13 @@ public sealed record FormatSuggestions(int PostId, string Kind, string Device, P
 /// <summary>GET /posts/{postId}/formats?device=: the post's formats, ranked by <see cref="FormatScorer"/>.</summary>
 public sealed record SuggestFormatsQuery(int PostId, string? Device = null) : IQuery<Result<FormatSuggestions>>;
 
-public sealed class SuggestFormatsHandler(IContentApi content, IDisplaysApi displays, IReadRepository<PostDesign> designs)
+public sealed class SuggestFormatsHandler(IContentApi content, IDisplaysApi displays, IReadRepository<PostDesign> designs, DesignRights rights)
     : IQueryHandler<SuggestFormatsQuery, Result<FormatSuggestions>>
 {
     public async ValueTask<Result<FormatSuggestions>> Handle(SuggestFormatsQuery query, CancellationToken ct) =>
         await DesignResults.Calling<FormatSuggestions>(async () =>
         {
+            if (await rights.RequireHeldAsync(ContentDesignerPermissions.Source, null, ct) is { IsSuccess: false } refused) return refused.As<FormatSuggestions>();
             var device = FormatDevice.Mobile;
             if (!string.IsNullOrWhiteSpace(query.Device) && !Enum.TryParse(query.Device.Trim(), ignoreCase: true, out device))
                 return Result<FormatSuggestions>.Invalid(new ValidationError(nameof(query.Device), Texts.T("The device is mobile, tablet or desktop.")));

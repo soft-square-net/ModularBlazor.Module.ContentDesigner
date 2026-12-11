@@ -11,7 +11,7 @@ public sealed class Suggest : IEndpoint
 {
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
         app.MapGet("/posts/{postId:int}/formats", HandleAsync)
-            .RequirePermission(ContentDesignerPermissions.Read)
+            .RequirePermission(ContentDesignerPermissions.Source, ContentDesignerPermissions.Read)
             .WithName("ContentDesigner_SuggestFormats")
             .WithSummary("The formats a post can be shown in, ranked for a device, with the reasons.");
 
