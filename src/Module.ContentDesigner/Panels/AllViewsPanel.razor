@@ -82,7 +82,7 @@
                 }
               </select>
               <button type="button" class="mud-button-root mud-button-outlined mud-button-small" data-command="link" disabled="@off" title="@Reason(off)"
-                      @onclick="() => Ask(new Command(Kind.Link, view, TargetOf(view, targets)))">@L["Link"]</button>
+                      @onclick="() => Ask(new Command(Kind.Link, view, TargetOf(view, targets)))">@L["Link view"]</button>
               @if (!badge.Linked)
               {
                 <button type="button" class="mud-button-root mud-button-outlined mud-button-small" data-command="copy" disabled="@off" title="@Reason(off)"

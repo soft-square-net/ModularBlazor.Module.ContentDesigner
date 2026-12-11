@@ -9,11 +9,24 @@ namespace soft.square.net.Module.ContentDesigner.Studio;
 /// </summary>
 public static class SearchFold
 {
+    private static bool _normalizationUnavailable;
+
+    // Compatibility forms (fullwidth, presentation forms) fold through Unicode normalization where the runtime has it. The
+    // browser's WebAssembly runtime (invariant globalization) throws PlatformNotSupportedException, which crashed the palette
+    // on the first typed letter: there the text is used as typed, and the folding below still covers diacritics, alef/yaa/taa
+    // marbuta and the digits.
+    private static string Compatibility(string text)
+    {
+        if (_normalizationUnavailable) return text;
+        try { return text.Normalize(NormalizationForm.FormKC); }
+        catch (PlatformNotSupportedException) { _normalizationUnavailable = true; return text; }
+    }
+
     public static string Fold(string? text)
     {
         if (string.IsNullOrEmpty(text)) return "";
         var builder = new StringBuilder(text.Length);
-        foreach (var raw in text.Normalize(NormalizationForm.FormKC))
+        foreach (var raw in Compatibility(text))
         {
             var c = raw;
             if (c is (>= '\u064B' and <= '\u065F') or '\u0670' or '\u0640') continue; // diacritics, tatweel

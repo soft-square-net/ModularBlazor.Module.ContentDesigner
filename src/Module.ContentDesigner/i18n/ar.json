@@ -1056,7 +1056,7 @@
   "Base": "الأساس",
   "{0} shown, {1} hidden": "{0} ظاهر، {1} مخفي",
   "Link or copy {0} from": "اربط عرض {0} أو انسخه من",
-  "Link": "اربط",
+  "Link view": "اربطه",
   "Copy from": "انسخ من",
   "Confirm": "تأكيد",
   "Structure by view": "البنية حسب العرض",
