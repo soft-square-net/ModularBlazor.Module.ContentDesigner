@@ -59,8 +59,20 @@ public static class BlockRights
         foreach (var (view, placements) in views)
             foreach (var placement in placements)
                 if (placement.Block is { } block && BlockCatalog.RequiredPermission(block.Template) is { } permission)
-                    result[$"{view}|{placement.Part}"] = (permission, JsonSerializer.Serialize(placement));
+                    result[$"{view}|{placement.Part}"] = (permission, Canonical(placement, block));
         return result;
+    }
+
+    /// <summary>
+    /// What a placement of a gated block is, as text that does not depend on how it was written down: where it is, whether it
+    /// shows, its span and tokens, and its template and data (the data compacted). A design that was saved (checked and migrated)
+    /// and the same one sent by the studio compare equal.
+    /// </summary>
+    private static string Canonical(Placement placement, BlockPart block)
+    {
+        var tokens = string.Join(',', (placement.Tokens ?? new Dictionary<string, string>()).OrderBy(t => t.Key, StringComparer.Ordinal).Select(t => $"{t.Key}={t.Value}"));
+        var data = System.Text.Json.Nodes.JsonNode.Parse(block.Data.GetRawText())?.ToJsonString() ?? "null";
+        return string.Join('|', placement.RegionId, placement.Order, placement.Hidden, placement.Span ?? "", tokens, block.Template, data);
     }
 
     /// <summary>The placements of every view of a design, as <see cref="RefuseAsync"/> reads them.</summary>
