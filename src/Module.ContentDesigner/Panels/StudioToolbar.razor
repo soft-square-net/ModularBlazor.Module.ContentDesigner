@@ -1,0 +1,192 @@
+@*
+  The new studio's grouped toolbar (new studio layout plan, S3), drawn from the page's command list: Navigate, Edit, Insert,
+  View, Check, Publish, Window (README §6). Labels show at 1280 px and wider and are icons with tooltips below; when the groups
+  do not fit, they fold into the "⋯" menu from the end (ToolbarFolding: Window first, then Check). The tooltip pattern is
+  "Name (shortcut): why it is off". The "Layout: …" menu lists the workspaces the user's grants offer, and Reset layout.
+  A command the user may not have is not in the list: hidden, not disabled. The classic studio keeps its own bar.
+*@
+@using soft.square.net.Module.ContentDesigner.Studio
+
+<div class="cd-studio__bar cd-tb @(Fit.Labels ? "cd-tb--labels" : "")" role="toolbar" aria-label="@L["Studio"]" data-cd-toolbar-root>
+  @foreach (var group in ToolbarFolding.Order)
+  {
+    if (Fit.Folded.Contains(group)) continue;
+    <div class="cd-tb__group cd-tb__group--@group" role="group" aria-label="@GroupLabel(group)" data-group="@group">
+      @if (group == ToolbarFolding.Navigate)
+      {
+        @TitleContent
+      }
+      @if (group == ToolbarFolding.View)
+      {
+        <ViewTabs Session="Session" />
+        @ViewOptions()
+      }
+      @foreach (var command in In(group)) { @Button(command) }
+      @if (group == ToolbarFolding.Window) { @LayoutMenu() }
+    </div>
+  }
+  @if (Fit.Folded.Count > 0)
+  {
+    <div class="cd-tb__group cd-tb__group--more">
+      <button type="button" class="mud-button-root mud-button-text mud-button-small cd-icon-button" data-command="more" aria-haspopup="menu"
+              aria-expanded="@(_menu == "more" ? "true" : "false")" aria-label="@L["More commands"]" title="@L["More commands"]"
+              @onclick='() => Toggle("more")'>@Icon("ellipsis")</button>
+      @if (_menu == "more")
+      {
+        <div class="cd-pop" role="menu" aria-label="@L["More commands"]">
+          @foreach (var group in Fit.Folded)
+          {
+            <div class="cd-pop__head">@GroupLabel(group)</div>
+            @foreach (var command in In(group))
+            {
+              <button type="button" role="menuitem" class="cd-pop__item" disabled="@(!command.Enabled)" title="@command.Tip" @onclick="() => Run(command)">
+                @Icon(command.Icon)<span>@command.Label</span>
+                @if (command.Shortcut is { } key) { <kbd>@key</kbd> }
+              </button>
+            }
+            @if (group == ToolbarFolding.Window) { @LayoutItems() }
+          }
+        </div>
+      }
+    </div>
+  }
+</div>
+@if (_menu is not null)
+{
+  <div class="cd-pop-backdrop" @onclick="Close" @onkeydown="OnMenuKey"></div>
+}
+
+@code {
+  [Parameter, EditorRequired] public StudioSession? Session { get; set; }
+  [Parameter, EditorRequired] public IReadOnlyList<StudioCommand> Commands { get; set; } = [];
+  [Parameter, EditorRequired] public ToolbarFit Fit { get; set; } = new([], [], false);
+  [Parameter] public RenderFragment? TitleContent { get; set; }
+  [Parameter] public string Workspace { get; set; } = StudioWorkspaces.Editor;
+  [Parameter] public IReadOnlyList<string> Workspaces { get; set; } = [];
+  [Parameter] public EventCallback<string> OnWorkspace { get; set; }
+  [Parameter] public EventCallback OnResetLayout { get; set; }
+  [Parameter] public EventCallback OnSwitchClassic { get; set; }
+
+  private string? _menu;
+
+  private IEnumerable<StudioCommand> In(string group) => Commands.Where(c => c.Group == group && c.OnToolbar);
+
+  public static string GroupLabel(string group) => group switch
+  {
+    ToolbarFolding.Navigate => L["Navigate"],
+    ToolbarFolding.Edit => L["Edit"],
+    ToolbarFolding.Insert => L["Insert"],
+    ToolbarFolding.View => L["View"],
+    ToolbarFolding.Check => L["Check"],
+    ToolbarFolding.Publish => L["Publish"],
+    ToolbarFolding.Window => L["Window"],
+    _ => group
+  };
+
+  public static string WorkspaceName(string workspace) => workspace switch
+  {
+    StudioWorkspaces.Writer => L["Writer"],
+    StudioWorkspaces.Editor => L["Editor"],
+    StudioWorkspaces.Designer => L["Designer"],
+    StudioWorkspaces.Admin => L["Admin"],
+    _ => workspace
+  };
+
+  private static MarkupString Icon(string name) => (MarkupString)LucideIcons.Svg(name, 18);
+
+  private void Toggle(string menu) => _menu = _menu == menu ? null : menu;
+
+  private void Close() => _menu = null;
+
+  private void OnMenuKey(KeyboardEventArgs e)
+  {
+    if (e.Key == "Escape") Close();
+  }
+
+  private async Task Run(StudioCommand command)
+  {
+    Close();
+    if (command.Enabled) await command.Run();
+  }
+
+  private RenderFragment Button(StudioCommand command) => @<button type="button" data-command="@command.Id"
+      class="mud-button-root mud-button-small cd-icon-button cd-tb__btn @(Fit.Labels && command.Labeled ? "cd-tb__btn--labeled" : "") @(command.Primary ? "mud-button-filled mud-button-primary" : command.Pressed ? "mud-button-filled mud-button-primary" : "mud-button-text")"
+      aria-label="@command.Label" title="@command.Tip" aria-pressed="@(command.Pressed ? "true" : null)"
+      disabled="@(!command.Enabled)" @onclick="() => Run(command)">
+      @Icon(command.Icon)
+      @if (Fit.Labels && command.Labeled) { <span class="cd-tb__label">@command.Label</span> }
+      @if (command.Dot) { <span class="cd-dirty" aria-hidden="true">●</span> }
+    </button>;
+
+  /// <summary>View options: the hidden-parts switch, the direction and the culture of the canvas (they are the view's, not the post's).</summary>
+  private RenderFragment ViewOptions() => @<span class="cd-tb__opts">
+      <button type="button" class="mud-button-root mud-button-text mud-button-small cd-icon-button" data-command="view-options" aria-haspopup="true"
+              aria-expanded="@(_menu == "view" ? "true" : "false")" aria-label="@L["View options"]" title="@L["View options"]"
+              @onclick='() => Toggle("view")'>@Icon("settings-2")@if (Fit.Labels) { <span class="cd-tb__label">@L["View options"]</span> }</button>
+      @if (_menu == "view")
+      {
+        <div class="cd-pop cd-pop--form" role="dialog" aria-label="@L["View options"]">
+          <label class="cd-check"><input type="checkbox" checked="@(Session?.ShowHidden ?? true)" disabled="@(Session is null)"
+                                         @onchange="e => Session!.SetShowHidden(e.Value is true)" /> @L["Hidden"]</label>
+          <label class="cd-pop__field"><span>@L["Direction"]</span>
+            <select class="cd-select" disabled="@(Session is null)" value="@(Session?.Direction ?? "")"
+                    @onchange="e => Session!.SetDirection(e.Value as string is { Length: > 0 } d ? d : null)">
+              <option value="">@L["Post's direction"]</option>
+              <option value="ltr">LTR</option>
+              <option value="rtl">RTL</option>
+            </select></label>
+          <label class="cd-pop__field"><span>@L["Culture"]</span>
+            <input class="cd-input cd-input--short" placeholder="@L["culture"]" value="@Session?.Culture" disabled="@(Session is null)"
+                   @onchange="e => Session!.SetCultureAsync(e.Value as string)" /></label>
+        </div>
+      }
+    </span>;
+
+  /// <summary>The "Layout: …" menu: the workspaces on offer, Reset layout and the way back to the classic studio.</summary>
+  private RenderFragment LayoutMenu() => @<span class="cd-tb__opts">
+      <button type="button" class="mud-button-root mud-button-text mud-button-small cd-tb__btn cd-tb__layout" data-command="layout" aria-haspopup="menu"
+              aria-expanded="@(_menu == "layout" ? "true" : "false")" aria-label="@L["Layout: {0}", WorkspaceName(Workspace)]"
+              title="@L["Layout: {0}", WorkspaceName(Workspace)]" @onclick='() => Toggle("layout")'>
+        @Icon("layout-dashboard")<span class="cd-tb__label cd-tb__label--layout">@L["Layout: {0}", WorkspaceName(Workspace)]</span></button>
+      @if (_menu == "layout")
+      {
+        <div class="cd-pop" role="menu" aria-label="@L["Layout"]">@LayoutItems()</div>
+      }
+    </span>;
+
+  private RenderFragment LayoutItems() => @<text>
+      <div class="cd-pop__head">@L["Workspace"]</div>
+      @foreach (var workspace in Workspaces)
+      {
+        var shortcut = "Alt+" + (StudioWorkspaces.All.Count - StudioWorkspaces.All.ToList().IndexOf(workspace));
+        <button type="button" role="menuitemradio" aria-checked="@(workspace == Workspace ? "true" : "false")" data-workspace="@workspace"
+                class="cd-pop__item @(workspace == Workspace ? "is-on" : "")" @onclick="() => PickWorkspace(workspace)">
+          <span>@WorkspaceName(workspace)</span><kbd>@shortcut</kbd>
+        </button>
+      }
+      <hr class="cd-pop__sep" />
+      <button type="button" role="menuitem" class="cd-pop__item" data-command="reset-layout" @onclick="ResetAsync">
+        @Icon("rotate-ccw")<span>@L["Reset layout"]</span><kbd>Alt+0</kbd></button>
+      <button type="button" role="menuitem" class="cd-pop__item" data-command="switch-classic" @onclick="SwitchAsync"
+              title="@L["Open this post in the classic Studio. You can come back from its toolbar."]">
+        <span>@L["Switch to the classic Studio"]</span></button>
+    </text>;
+
+  private async Task PickWorkspace(string workspace)
+  {
+    Close();
+    await OnWorkspace.InvokeAsync(workspace);
+  }
+
+  private async Task ResetAsync()
+  {
+    Close();
+    await OnResetLayout.InvokeAsync();
+  }
+
+  private async Task SwitchAsync()
+  {
+    Close();
+    await OnSwitchClassic.InvokeAsync();
+  }
+}

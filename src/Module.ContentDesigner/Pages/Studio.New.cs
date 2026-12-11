@@ -1,0 +1,367 @@
+using Microsoft.AspNetCore.Components;
+using System.Text.Json;
+using Microsoft.JSInterop;
+using soft.square.net.ModularBlazor.Abstractions.Preferences;
+using soft.square.net.ModularBlazor.Abstractions.Shell;
+using soft.square.net.Share.All;
+using soft.square.net.Module.ContentDesigner.Panels;
+using soft.square.net.Module.ContentDesigner.Studio;
+using static soft.square.net.Module.ContentDesigner.ModuleTexts;
+
+namespace soft.square.net.Module.ContentDesigner.Pages;
+
+/// <summary>
+/// The new studio's shell (new studio layout plan, S3): everything the page does only on /contentdesigner/studio-new/{postId}.
+/// One dock level: Canvas and Outputs are document tabs and Properties, Blocks and Structure are panes beside every other
+/// pane (the nested Designer dock is the classic route's). The workspace (StudioWorkspaces) is picked from the user's
+/// grants once the post's rights are known; its panes are the ones the user may use (a pane they may not is not offered, and
+/// the merge on load does not bring it back); its layout is kept per user under <c>studio.layout/{workspace}</c>. The
+/// toolbar, Ctrl+K and the shortcuts are built from one command list (<see cref="BuildCommands"/>). Later phases add panes
+/// in <see cref="StudioWorkspaces"/> (S4: the Writer's layout; S5: the All views document and the Layout manager pane) and
+/// commands here, without touching the classic code in Studio.razor.
+/// </summary>
+public partial class Studio
+{
+    /// <summary>The browser's copy of a workspace's layout (the offline fallback of the saved one).</summary>
+    private static string StorageKey(string workspace) => $"contentdesigner.studio.layout/{workspace}";
+
+    private string _workspace = StudioWorkspaces.Editor;
+    private string? _workspaceChoice;
+    private StudioGrants _grants = new(false, true, true, true, false);
+    private IReadOnlyList<PlacedPane> _placed = [];
+    private string? _mountedKey;
+    private bool _hostReady;
+    private bool _paletteOpen;
+    private int _toolbarWidth = 1440;
+    private IJSObjectReference? _shell;
+    private int _problemAt = -1;
+
+    private ToolbarFit _fit = new([.. ToolbarFolding.Order], [], true);
+
+    // ───────────── mounting ─────────────
+
+    /// <summary>
+    /// Mounts the new studio's dock once the page is rendered and the post's rights are known (the workspace follows from
+    /// them); again when the workspace, the rights, the language or the panes on offer change.
+    /// </summary>
+    private async Task MountNewDockAsync()
+    {
+        if (!_hostReady || _session is not { RightsKnown: true } session) return;
+        var grants = StudioGrants.Of(session.Rights);
+        var all = Panels.For(StudioKeys.Studio, [StudioKeys.Post]).Concat(Panels.For(StudioKeys.Designer, [StudioKeys.Post]))
+            .DistinctBy(p => p.Id).ToList();
+        _grants = grants;
+        var remembered = _workspaceChoice ?? await ReadWorkspaceAsync();
+        var workspace = _workspace = StudioWorkspaces.Pick(grants, remembered);
+        var placed = _placed = StudioWorkspaces.Catalog(workspace, all, grants);
+        await LucideIcons.EnsureAsync(MudTail, placed.Select(p => p.Pane.Icon).Concat(CommandIcons));
+
+        var key = workspace + "|" + System.Globalization.CultureInfo.CurrentUICulture.Name + "|" + string.Join('|', placed.Select(p => p.Pane.Id + "@" + p.Place));
+        _noPanels = placed.Count == 0;
+        if (key == _mountedKey && _dock is not null)
+        {
+            StateHasChanged();
+            return;
+        }
+        _mountedKey = key;
+        await MudTailInterop.DisposeHandleAsync(_dock);
+        _dock = null;
+        if (placed.Count == 0)
+        {
+            StateHasChanged();
+            return;
+        }
+
+        var definitions = placed.Select(p => new
+        {
+            key = p.Pane.Id,
+            title = p.Pane.LocalTitle,
+            icon = LucideIcons.Svg(p.Pane.Icon),
+            document = p.Pane.Document,
+            component = StudioPanels.RootComponent,
+        }).ToList();
+        var storageKey = StorageKey(workspace);
+        // The user's layout on the server wins over the one this browser kept (the browser's copy is the offline fallback).
+        _layouts ??= new StudioLayoutStore(Preferences);
+        if (await _layouts.LoadAsync(workspace) is { } kept) await WriteStoredAsync(storageKey, kept);
+        await DockLayouts.RetitleSavedAsync(JS, storageKey, placed.ToDictionary(p => p.Pane.Id, p => p.Pane.LocalTitle, StringComparer.Ordinal));
+        _self ??= DotNetObjectReference.Create(this);
+        _dock = await MudTail.CreateAsync("dock", _host, new { storageKey, layout = StudioWorkspaces.DefaultLayout(placed), definitions }, _self);
+        await MergeLayoutAsync(StudioWorkspaces.MergeCatalog(placed));
+        await AttachShellAsync();
+        StateHasChanged();
+    }
+
+    private async Task WriteStoredAsync(string key, string layout)
+    {
+        try { await JS.InvokeVoidAsync("localStorage.setItem", key, layout); }
+        catch (JSException) { } // no storage: the dock starts from the default
+    }
+
+    /// <summary>The merge on load: panes on offer the saved layout lacks are added to their area, saved panes no longer offered (or not allowed) are dropped.</summary>
+    private async Task MergeLayoutAsync(IReadOnlyList<LayoutPane> catalog)
+    {
+        if (_dock is null) return;
+        try
+        {
+            if (DockLayouts.Merge(await _dock.InvokeAsync<string>("serialize"), catalog).Json is { } merged)
+                await _dock.InvokeVoidAsync("load", merged);
+        }
+        catch (JSException) { }
+        catch (JSDisconnectedException) { }
+    }
+
+    private async Task<string?> ReadWorkspaceAsync()
+    {
+        if (Preferences is not { } preferences) return null;
+        try { return await preferences.GetAsync<string>(StudioChoice.Module, StudioWorkspaces.PreferenceKey); }
+        catch (Exception e) when (e is not OperationCanceledException) { return null; }
+    }
+
+    private async Task WriteWorkspaceAsync(string workspace)
+    {
+        if (Preferences is not { } preferences) return;
+        try { await preferences.SetAsync(StudioChoice.Module, StudioWorkspaces.PreferenceKey, workspace); }
+        catch (Exception e) when (e is not OperationCanceledException) { } // the choice still holds for this visit
+    }
+
+    /// <summary>The post's rights changed (a shift ended, a grant came): a different set of panes may be offered.</summary>
+    private void RemountOnRightsChange()
+    {
+        if (!IsNew || _hostReady is false || _session is not { RightsKnown: true } session) return;
+        if (StudioGrants.Of(session.Rights) != _grants) _ = InvokeAsync(MountNewDockAsync);
+    }
+
+    // ───────────── workspaces and layout ─────────────
+
+    private async Task SetWorkspaceAsync(string workspace)
+    {
+        if (!StudioWorkspaces.Offered(_grants).Contains(workspace) || workspace == _workspace) return;
+        if (_layouts is not null) await _layouts.FlushAsync(); // the layout of the one we leave is kept first
+        _workspaceChoice = workspace;
+        await WriteWorkspaceAsync(workspace);
+        await MountNewDockAsync();
+    }
+
+    /// <summary>Back to the workspace's built-in layout (saving it as a tenant default is the Layout manager's, S5).</summary>
+    private async Task ResetNewLayoutAsync()
+    {
+        var workspace = _workspace;
+        try { await JS.InvokeVoidAsync("localStorage.removeItem", StorageKey(workspace)); }
+        catch (JSException) { }
+        if (_layouts is not null) await _layouts.ResetAsync(workspace);
+        await DesignerPanel.RequestResetAsync();
+        _mountedKey = null;
+        await MountNewDockAsync();
+    }
+
+    /// <summary>The dock's events: its layout changed, so it is kept for the user, a second later, under the workspace it belongs to.</summary>
+    [JSInvokable]
+    public Task OnMudEvent(string name, JsonElement payload)
+    {
+        if (IsNew && name == "layout" && payload.ValueKind == JsonValueKind.String && payload.GetString() is { } layout)
+            _layouts?.Changed(layout, _workspace);
+        return Task.CompletedTask;
+    }
+
+    private async Task ShowPaneAsync(string idOrLocal)
+    {
+        var pane = _placed.Select(p => p.Pane).FirstOrDefault(p => p.Id == idOrLocal || StudioWorkspaces.LocalId(p.Id) == idOrLocal);
+        if (_dock is null || pane is null) return;
+        try { await _dock.InvokeVoidAsync("show", pane.Id); }
+        catch (JSException) { }
+        catch (JSDisconnectedException) { }
+    }
+
+    // ───────────── toolbar, commands, Ctrl+K ─────────────
+
+    private static readonly string[] CommandIcons =
+    [
+        "arrow-left", "undo-2", "redo-2", "rotate-ccw", "library", "circle-check", "file-code-2", "braces", "history", "save", "send",
+        "refresh-cw", "eye-off", "workflow", "layout-dashboard", "focus", "maximize", "minimize", "search", "settings-2", "ellipsis",
+        "square-dashed"
+    ];
+
+    private PlacedPane? PaneOf(string local) => _placed.FirstOrDefault(p => StudioWorkspaces.LocalId(p.Pane.Id) == local);
+
+    /// <summary>
+    /// The toolbar's commands, by group. The same list is what Ctrl+K searches. A pane the user is not offered has no
+    /// command (hidden, not disabled).
+    /// </summary>
+    private IReadOnlyList<StudioCommand> BuildCommands()
+    {
+        var s = _session;
+        var locked = s?.Locked == true;
+        string? Locked() => locked ? L["You may not change this post now."] : null;
+        var list = new List<StudioCommand>
+        {
+            new("designs", ToolbarFolding.Navigate, "arrow-left", L["Designs"], () => { Navigation.NavigateTo("contentdesigner"); return Task.CompletedTask; }),
+            new("undo", ToolbarFolding.Edit, "undo-2", L["Undo"], () => { s!.Undo(); return Task.CompletedTask; }, "Ctrl+Z",
+                Locked() ?? (s?.CanUndo == true ? null : L["Nothing to undo"])),
+            new("redo", ToolbarFolding.Edit, "redo-2", L["Redo"], () => { s!.Redo(); return Task.CompletedTask; }, "Ctrl+Y",
+                Locked() ?? (s?.CanRedo == true ? null : L["Nothing to redo"])),
+            new("revert", ToolbarFolding.Edit, "rotate-ccw", L["Revert"], () => { s!.Revert(); return Task.CompletedTask; }, null,
+                Locked() ?? (s?.Dirty == true ? null : L["No changes since the last save"]), L["Back to the saved design"]),
+            new("library", ToolbarFolding.Insert, "library", L["Insert from the library"], () => { s!.ShowLibrary(true); return Task.CompletedTask; }, null,
+                Locked() ?? (s?.Views is null ? L["Opening the post…"] : null), L["Templates"], Labeled: true),
+            new("hidden", ToolbarFolding.View, "eye", L["Hidden"], () => { s!.SetShowHidden(s.ShowHidden == false); return Task.CompletedTask; }, null,
+                s is null ? L["Opening the post…"] : null, null, s?.ShowHidden ?? true, OnToolbar: false),
+            new("check", ToolbarFolding.Check, "circle-check", L["Check"], () => s!.CheckAsync(), null,
+                s?.Views is null ? L["Opening the post…"] : s.Checking ? L["Checking…"] : null, L["Problems"], Labeled: true),
+        };
+        foreach (var (local, group, label) in new[] { ("output", ToolbarFolding.Check, L["Output"].Value), ("jsonld", ToolbarFolding.Check, L["JSON-LD"].Value), ("history", ToolbarFolding.Publish, L["History"].Value) })
+            if (PaneOf(local) is { } placed)
+                list.Add(new(placed.Pane.Id, group, placed.Pane.Icon, label, () => ShowPaneAsync(placed.Pane.Id)));
+        list.Add(new("save", ToolbarFolding.Publish, "save", L["Save"], () => s!.SaveAsync(), "Ctrl+S",
+            s?.Dirty == true ? (s.Busy ? L["Saving…"] : null) : L["Nothing to save"], null, false, s?.Dirty == true, true, true));
+        if (s?.Design?.Published is null)
+            list.Add(new("publish", ToolbarFolding.Publish, "send", L["Publish"], () => s!.PublishAsync(), null,
+                s?.Design is null || s.Busy || !s.CanPublishNow ? (PublishHint ?? RightHint ?? L["Opening the post…"]) : null, Labeled: true));
+        else
+        {
+            list.Add(new("publish", ToolbarFolding.Publish, "refresh-cw", L["Publish again"], () => s.PublishAsync(), null,
+                s.Busy || !s.CanPublishNow ? (PublishHint ?? RightHint) : null, Labeled: true));
+            list.Add(new("unpublish", ToolbarFolding.Publish, "eye-off", L["Unpublish"], () => s.UnpublishAsync(), null, s.Busy || !s.CanPublish ? RightHint : null));
+        }
+        if (_viewer is not null)
+            list.Add(new("workflow-run", ToolbarFolding.Publish, "workflow", L["Workflow"], ShowWorkflowAsync, null, null, L["Where the post's workflow run is now (read only)"]));
+        list.Add(new("focus", ToolbarFolding.Window, "focus", _focus ? L["Exit focus"] : L["Fill the window"], () => SetFocusAsync(!_focus),
+            "Ctrl+Shift+F", null, null, _focus));
+        list.Add(new("fullscreen", ToolbarFolding.Window, _fullscreen ? "minimize" : "maximize", _fullscreen ? L["Exit full screen"] : L["Full screen"],
+            ToggleFullscreenAsync, "F11", null, null, _fullscreen));
+        list.Add(new("search", ToolbarFolding.Window, "search", L["Commands"], () => { OpenPalette(); return Task.CompletedTask; }, "Ctrl+K"));
+        return list;
+    }
+
+    /// <summary>Everything Ctrl+K lists: the toolbar's commands, the workspaces on offer, Reset layout and the panes on offer.</summary>
+    private IReadOnlyList<SearchItem> BuildSearchItems(IReadOnlyList<StudioCommand> commands)
+    {
+        var items = commands.Where(c => c.Id != "search").Select(c => c.ToSearchItem(StudioToolbar.GroupLabel(c.Group))).ToList();
+        foreach (var workspace in StudioWorkspaces.Offered(_grants).Reverse())
+        {
+            var digit = StudioWorkspaces.All.Count - StudioWorkspaces.All.ToList().IndexOf(workspace);
+            items.Add(new("workspace:" + workspace, L["Workspace: {0}", StudioToolbar.WorkspaceName(workspace)], L["Workspace"], "layout-dashboard", "Alt+" + digit,
+                workspace, workspace == _workspace ? L["This is the workspace now."] : null));
+        }
+        items.Add(new("reset-layout", L["Reset layout"], L["Workspace"], "rotate-ccw", "Alt+0", L["The panes back where they started"]));
+        items.Add(new("next-problem", L["Next problem"], StudioToolbar.GroupLabel(ToolbarFolding.Check), "circle-alert", "F8", L["Problems"],
+            _session?.Problems.Count > 0 ? null : L["No problems."]));
+        foreach (var placed in _placed.Where(p => !items.Any(i => i.Id == p.Pane.Id)))
+            items.Add(new("pane:" + placed.Pane.Id, placed.Pane.LocalTitle, L["Panes"], placed.Pane.Icon));
+        return items;
+    }
+
+    private async Task RunSearchItemAsync(SearchItem item, IReadOnlyList<StudioCommand> commands)
+    {
+        _paletteOpen = false;
+        StateHasChanged();
+        if (item.Id.StartsWith("workspace:", StringComparison.Ordinal)) await SetWorkspaceAsync(item.Id["workspace:".Length..]);
+        else if (item.Id == "reset-layout") await ResetNewLayoutAsync();
+        else if (item.Id == "next-problem") await NextProblemAsync();
+        else if (item.Id.StartsWith("pane:", StringComparison.Ordinal)) await ShowPaneAsync(item.Id["pane:".Length..]);
+        else if (commands.FirstOrDefault(c => c.Id == item.Id) is { Enabled: true } command) await command.Run();
+        await FocusRootAsync();
+    }
+
+    private async Task FocusRootAsync()
+    {
+        try { await _root.FocusAsync(preventScroll: true); }
+        catch (JSException) { }
+    }
+
+    private void OpenPalette()
+    {
+        _paletteOpen = true;
+        StateHasChanged();
+    }
+
+    private async Task ClosePaletteAsync()
+    {
+        _paletteOpen = false;
+        await FocusRootAsync();
+    }
+
+    /// <summary>F8: selects the part of the next problem (the Problems pane follows the selection), then the next one, round and round.</summary>
+    private async Task NextProblemAsync()
+    {
+        if (_session is not { } session) return;
+        var problems = session.Problems;
+        if (problems.Count == 0)
+        {
+            await MudTail.ToastAsync(L["No problems."], "info");
+            return;
+        }
+        for (var step = 1; step <= problems.Count; step++)
+        {
+            var at = (_problemAt + step) % problems.Count;
+            if (ProblemTargets.Of(problems[at], session.Views, session.Document) is not { } target) continue;
+            _problemAt = at;
+            if (target.View is { } view) session.SelectView(view);
+            session.Select(target.Id);
+            await ShowPaneAsync("problems");
+            return;
+        }
+        await ShowPaneAsync("problems"); // none points at a part: the list itself is the answer
+    }
+
+    // ───────────── keys and width (js/module.js: contentDesigner.shell) ─────────────
+
+    private async Task AttachShellAsync()
+    {
+        if (_shell is not null) return;
+        try
+        {
+            _self ??= DotNetObjectReference.Create(this);
+            _shell = await JS.InvokeAsync<IJSObjectReference>("contentDesigner.shell.attach", _root, _self);
+        }
+        catch (JSException) { } // the helper is not loaded: the buttons still work
+    }
+
+    /// <summary>The studio's width changed (ResizeObserver): the toolbar labels and folds again.</summary>
+    [JSInvokable]
+    public void OnShellWidth(int width)
+    {
+        if (width == _toolbarWidth) return;
+        _toolbarWidth = width;
+        InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>A shortcut of the new studio: Ctrl+K, Alt+1…4 (workspaces), Alt+0 (reset layout), F8 (next problem).</summary>
+    [JSInvokable]
+    public Task OnShortcut(string name)
+    {
+        if (!IsNew) return Task.CompletedTask;
+        return InvokeAsync(async () =>
+        {
+            if (name == "palette") OpenPalette();
+            else if (name == "reset") await ResetNewLayoutAsync();
+            else if (name == "next-problem") await NextProblemAsync();
+            else if (name.StartsWith("workspace:", StringComparison.Ordinal) && int.TryParse(name["workspace:".Length..], out var digit)
+                && StudioWorkspaces.ByShortcut(digit, _grants) is { } workspace) await SetWorkspaceAsync(workspace);
+        });
+    }
+
+    private ToolbarFit FitFor(IReadOnlyList<StudioCommand> commands)
+    {
+        int Count(string group) => commands.Count(c => c.Group == group && c.OnToolbar);
+        int Labeled(string group) => commands.Count(c => c.Group == group && c.OnToolbar && c.Labeled);
+        // The Navigate group carries the title and tags, View the view tabs and the options button, Window the Layout menu.
+        var groups = new List<ToolbarGroup>
+        {
+            new(ToolbarFolding.Navigate, Count(ToolbarFolding.Navigate), 180),
+            new(ToolbarFolding.Edit, Count(ToolbarFolding.Edit)),
+            new(ToolbarFolding.Insert, Count(ToolbarFolding.Insert), 0, Labeled(ToolbarFolding.Insert)),
+            new(ToolbarFolding.View, Count(ToolbarFolding.View) + 1, 280),
+            new(ToolbarFolding.Check, Count(ToolbarFolding.Check), 0, Labeled(ToolbarFolding.Check)),
+            new(ToolbarFolding.Publish, Count(ToolbarFolding.Publish), 0, Labeled(ToolbarFolding.Publish)),
+            new(ToolbarFolding.Window, Count(ToolbarFolding.Window) + 1, 0, 1), // the Layout menu names the workspace
+        };
+        return ToolbarFolding.Fit(groups.Where(g => g.Buttons > 0).ToList(), _toolbarWidth);
+    }
+
+    private async Task DisposeShellAsync()
+    {
+        await MudTailInterop.DisposeHandleAsync(_shell);
+        _shell = null;
+    }
+}

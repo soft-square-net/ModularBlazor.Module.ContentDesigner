@@ -8,7 +8,7 @@ namespace soft.square.net.Module.ContentDesigner.Studio;
 /// The new studio's dock layout, kept per user in <see cref="IUserPreferences"/> (module <c>contentdesigner</c>, key
 /// <c>studio.layout/{workspace}</c>), after each change, debounced to about a second. The browser's storage is the offline
 /// fallback and is the dock's own (its <c>storageKey</c>): a value that does not fit, or a server that does not answer,
-/// leaves the layout there. <c>default</c> is the only workspace until the new shell has four (S3).
+/// leaves the layout there. The workspace is <c>writer</c>, <c>editor</c>, <c>designer</c> or <c>admin</c> (StudioWorkspaces); <c>default</c> is what S1 used.
 /// </summary>
 public sealed class StudioLayoutStore(IUserPreferences? preferences, TimeProvider? clock = null) : IAsyncDisposable
 {
@@ -89,8 +89,8 @@ public sealed class StudioLayoutStore(IUserPreferences? preferences, TimeProvide
         catch (Exception e) when (e is UserPreferenceException or ArgumentException) { }
     }
 
-    /// <summary>Leaving the page: what is waiting is kept at once.</summary>
-    public async ValueTask DisposeAsync()
+    /// <summary>What is waiting is kept at once (leaving the page, or a workspace).</summary>
+    public async Task FlushAsync()
     {
         _pending?.Cancel();
         if (_latest is { } latest)
@@ -99,4 +99,7 @@ public sealed class StudioLayoutStore(IUserPreferences? preferences, TimeProvide
             await SaveAsync(latest.Layout, latest.Workspace, CancellationToken.None);
         }
     }
+
+    /// <summary>Leaving the page: what is waiting is kept at once.</summary>
+    public async ValueTask DisposeAsync() => await FlushAsync();
 }

@@ -1,0 +1,82 @@
+@using soft.square.net.Module.ContentDesigner.Studio
+@*
+  Ctrl+K: the command search of the new studio. It lists every toolbar command and every pane the user is offered; typing
+  filters them with Arabic folding (diacritics, tatweel, alef/yaa/taa-marbuta forms and Arabic-Indic digits are ignored,
+  CommandSearch). The list is a listbox: ↑ ↓ move, Enter runs, Esc closes; a command that cannot run now is shown dimmed
+  with the reason and is not run. Labels are in the user's language.
+*@
+
+<div class="cd-palette-backdrop" @onclick="OnClose"></div>
+<div class="cd-palette" role="dialog" aria-modal="true" aria-label="@L["Commands"]" @onkeydown="OnKey">
+  <input @ref="_input" class="cd-palette__input" type="text" role="combobox" aria-expanded="true" aria-controls="cd-palette-list" autocomplete="off"
+         aria-activedescendant="@(_active >= 0 && _active < _results.Count ? "cd-palette-" + _active : null)"
+         placeholder="@L["Type a command or a pane…"]" value="@_query" @oninput="OnInput" />
+  <ul id="cd-palette-list" class="cd-palette__list" role="listbox" aria-label="@L["Commands"]">
+    @for (var i = 0; i < _results.Count; i++)
+    {
+      var index = i;
+      var item = _results[i];
+      <li id="cd-palette-@i" role="option" aria-selected="@(i == _active ? "true" : "false")" aria-disabled="@(item.Enabled ? null : "true")"
+          class="cd-palette__item @(i == _active ? "is-active" : "") @(item.Enabled ? "" : "is-off")" title="@item.Why"
+          @onmouseenter="() => _active = index" @onclick="() => RunAsync(item)">
+        @((MarkupString)LucideIcons.Svg(item.Icon ?? LucideIcons.Default, 16))
+        <span class="cd-palette__label">@item.Label</span>
+        <span class="cd-palette__group">@item.Group</span>
+        @if (item.Shortcut is { } key) { <kbd>@key</kbd> }
+      </li>
+    }
+    @if (_results.Count == 0)
+    {
+      <li class="cd-palette__none" role="presentation">@L["Nothing matches."]</li>
+    }
+  </ul>
+</div>
+
+@code {
+  [Parameter, EditorRequired] public IReadOnlyList<SearchItem> Items { get; set; } = [];
+  [Parameter] public EventCallback<SearchItem> OnRun { get; set; }
+  [Parameter] public EventCallback OnClose { get; set; }
+
+  private ElementReference _input;
+  private string _query = "";
+  private int _active;
+  private IReadOnlyList<SearchItem> _results = [];
+
+  protected override void OnInitialized() => Filter();
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    try { await _input.FocusAsync(); }
+    catch (JSException) { }
+  }
+
+  private void OnInput(ChangeEventArgs e)
+  {
+    _query = e.Value as string ?? "";
+    Filter();
+  }
+
+  private void Filter()
+  {
+    _results = CommandSearch.Match(Items, _query);
+    _active = _results.Count > 0 ? 0 : -1;
+  }
+
+  private async Task OnKey(KeyboardEventArgs e)
+  {
+    switch (e.Key)
+    {
+      case "ArrowDown": _active = CommandSearch.Move(_active, 1, _results.Count); break;
+      case "ArrowUp": _active = CommandSearch.Move(_active, -1, _results.Count); break;
+      case "Enter" when _active >= 0 && _active < _results.Count: await RunAsync(_results[_active]); break;
+      case "Escape": await OnClose.InvokeAsync(); break;
+    }
+  }
+
+  private async Task RunAsync(SearchItem item)
+  {
+    if (!item.Enabled) return;
+    await OnRun.InvokeAsync(item);
+  }
+}

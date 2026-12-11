@@ -635,3 +635,43 @@ button.cd-tpl__crumb:hover { color: var(--mud-palette-primary); text-decoration:
 .cd-canvas [data-cd-ghost]::before { content: attr(data-cd-ghost); position: absolute; inset-block-start: -1.6em; inset-inline-end: 0; z-index: 2;
   padding: 1px 8px; border-radius: 4px; font-size: .7rem; line-height: 1.4; white-space: nowrap; pointer-events: none;
   background: var(--mud-palette-primary); color: var(--mud-palette-primary-text); }
+
+/* ───────────── the new studio's toolbar, Ctrl+K and menus (new studio layout plan, S3) ───────────── */
+.cd-tb { position: relative; flex-wrap: nowrap; overflow: visible; gap: 4px 12px; }
+.cd-tb__group { display: flex; align-items: center; gap: 2px; flex: none; min-width: 0; position: relative; }
+.cd-tb__group--navigate { gap: 6px; }
+.cd-tb__group--more { margin-inline-start: auto; }
+.cd-tb__group--window { margin-inline-start: auto; }
+.cd-tb__group + .cd-tb__group { padding-inline-start: 10px; border-inline-start: 1px solid var(--mud-palette-lines-default, rgba(128,128,128,.25)); }
+.cd-tb__btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; }
+.cd-tb--labels .cd-tb__btn--labeled { width: auto; padding: 0 10px; }
+.cd-tb__label { font-size: .85rem; white-space: nowrap; }
+.cd-tb__layout { width: auto; padding: 0 10px; }
+.cd-tb__layout .cd-tb__label--layout { display: none; }
+.cd-tb--labels .cd-tb__layout .cd-tb__label--layout { display: inline; }
+.cd-tb__opts { position: relative; display: inline-flex; }
+.cd-pop { position: absolute; inset-block-start: calc(100% + 4px); inset-inline-end: 0; z-index: 1300; min-width: 220px; padding: 4px; display: flex; flex-direction: column;
+  background: var(--mud-palette-surface, #fff); color: var(--mud-palette-text-primary, inherit); border: 1px solid var(--mud-palette-lines-default, rgba(128,128,128,.3));
+  border-radius: 8px; box-shadow: var(--mud-elevation-8, 0 6px 24px rgba(0,0,0,.2)); }
+.cd-pop--form { gap: 8px; padding: 10px; }
+.cd-pop__field { display: flex; flex-direction: column; gap: 2px; font-size: .8rem; }
+.cd-pop__head { padding: 6px 8px 2px; font-size: .72rem; opacity: .7; text-transform: uppercase; letter-spacing: .04em; }
+.cd-pop__sep { width: 100%; border: 0; border-top: 1px solid var(--mud-palette-lines-default, rgba(128,128,128,.3)); margin: 4px 0; }
+.cd-pop__item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; border-radius: 4px; }
+.cd-pop__item:hover:not(:disabled), .cd-pop__item:focus-visible { background: var(--mud-palette-action-default-hover, rgba(128,128,128,.15)); }
+.cd-pop__item:disabled { opacity: .5; cursor: default; }
+.cd-pop__item.is-on { font-weight: 600; }
+.cd-pop__item.is-on::before { content: "●"; font-size: .6rem; }
+.cd-pop__item kbd, .cd-palette kbd { margin-inline-start: auto; font: inherit; font-size: .72rem; opacity: .7; padding: 1px 5px; border: 1px solid currentColor; border-radius: 4px; }
+.cd-pop-backdrop { position: fixed; inset: 0; z-index: 1299; }
+.cd-palette-backdrop { position: fixed; inset: 0; z-index: 1400; background: rgba(0,0,0,.35); }
+.cd-palette { position: fixed; z-index: 1401; inset-block-start: 12vh; inset-inline: 0; margin-inline: auto; width: min(640px, calc(100vw - 32px)); display: flex; flex-direction: column;
+  background: var(--mud-palette-surface, #fff); color: var(--mud-palette-text-primary, inherit); border-radius: 12px; box-shadow: var(--mud-elevation-24, 0 16px 48px rgba(0,0,0,.35)); overflow: hidden; }
+.cd-palette__input { border: 0; border-bottom: 1px solid var(--mud-palette-lines-default, rgba(128,128,128,.3)); padding: 14px 16px; font: inherit; font-size: 1rem; background: transparent; color: inherit; outline: none; }
+.cd-palette__list { list-style: none; margin: 0; padding: 4px; max-height: 50vh; overflow: auto; }
+.cd-palette__item { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 6px; cursor: pointer; }
+.cd-palette__item.is-active { background: var(--mud-palette-action-default-hover, rgba(128,128,128,.18)); outline: 2px solid var(--mud-palette-primary, #594ae2); outline-offset: -2px; }
+.cd-palette__item.is-off { opacity: .5; cursor: default; }
+.cd-palette__label { flex: 1; min-width: 0; }
+.cd-palette__group { font-size: .75rem; opacity: .65; }
+.cd-palette__none { padding: 12px; opacity: .7; }

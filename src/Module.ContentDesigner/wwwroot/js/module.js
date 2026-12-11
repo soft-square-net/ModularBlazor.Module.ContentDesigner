@@ -314,8 +314,36 @@ const viewTabs = {
   },
 };
 
+// contentDesigner.shell: the new studio's keys and width. attach(root, dotnet) answers a handle whose dispose() stops it.
+//  - Ctrl+K (Cmd+K) opens the command search, Alt+1…4 pick the workspace, Alt+0 resets the layout, F8 is the next problem. The
+//    keys are matched by their physical key (e.code), so they work on an Arabic keyboard too, and the browser's own use of
+//    Ctrl+K (its search box) is prevented while the studio is open. Plain typing in a field is never taken.
+//  - The root's width goes to .NET (OnShellWidth), so the toolbar shows or hides its labels and folds its groups.
+const shell = {
+  attach(root, dotnet) {
+    const send = (name) => dotnet.invokeMethodAsync('OnShortcut', name).catch(() => { });
+    const onKey = (e) => {
+      if (e.defaultPrevented) return;
+      const code = e.code;
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && code === 'KeyK') { e.preventDefault(); send('palette'); return; }
+      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+        const digit = /^(?:Digit|Numpad)([0-4])$/.exec(code)?.[1];
+        if (digit === '0') { e.preventDefault(); send('reset'); return; }
+        if (digit) { e.preventDefault(); send(`workspace:${digit}`); return; }
+      }
+      if (code === 'F8' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); send('next-problem'); }
+    };
+    document.addEventListener('keydown', onKey);
+    const width = () => dotnet.invokeMethodAsync('OnShellWidth', Math.round(root.getBoundingClientRect().width)).catch(() => { });
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(width) : null;
+    observer?.observe(root);
+    width();
+    return { dispose: () => { document.removeEventListener('keydown', onKey); observer?.disconnect(); } };
+  },
+};
+
 export default function init() {
-  globalThis.contentDesigner = Object.assign(globalThis.contentDesigner ?? {}, { fullscreen, focusValue, toolbar, mountPanel, cards, viewTabs });
+  globalThis.contentDesigner = Object.assign(globalThis.contentDesigner ?? {}, { fullscreen, focusValue, toolbar, mountPanel, cards, viewTabs, shell });
   return {
     dispose() {
       if (globalThis.contentDesigner?.fullscreen === fullscreen) delete globalThis.contentDesigner.fullscreen;
@@ -324,6 +352,7 @@ export default function init() {
       if (globalThis.contentDesigner?.mountPanel === mountPanel) delete globalThis.contentDesigner.mountPanel;
       if (globalThis.contentDesigner?.cards === cards) delete globalThis.contentDesigner.cards;
       if (globalThis.contentDesigner?.viewTabs === viewTabs) delete globalThis.contentDesigner.viewTabs;
+      if (globalThis.contentDesigner?.shell === shell) delete globalThis.contentDesigner.shell;
     },
   };
 }
