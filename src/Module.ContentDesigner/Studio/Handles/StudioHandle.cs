@@ -319,9 +319,7 @@ public static class LayoutOps
     private static void Require(string? permission, Func<string, bool>? holds)
     {
         if (permission is null || holds is null || holds(permission)) return;
-        throw new EditForbiddenException(permission == AdSlot.RequiredPermission
-            ? L["You need the right to place ads (ads.place) to add, change, move or remove an ad slot."]
-            : L["You need the right «{0}» to add, change, move or remove this block.", permission]);
+        throw new EditForbiddenException(BlockGuard.Reason(permission));
     }
 
     /// <summary>A container as a part id ("region:main") or a region id ("main"); null is the top (regions only).</summary>

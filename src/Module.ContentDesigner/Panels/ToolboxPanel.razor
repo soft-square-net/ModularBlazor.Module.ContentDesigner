@@ -1,10 +1,15 @@
 @inherits ThumbPanelBase
+@inject IServiceProvider Services
+@using soft.square.net.ModularBlazor.Abstractions.Shell
 @*
   The Toolbox: what can go on the canvas in the current view. Every item is a MudCanvas palette item (drag it onto the
   canvas: before, after or inside a block), and its button does the same without a pointer: into the selected region, or
   the region of the selected block, at its end.
   - Regions: a new Section, Row or Column.
   - Parts: the body and the post's values and contents this view does not place.
+  - Blocks other modules contribute (the Ads module's «مساحة إعلان»): each is an entry that adds a block of the catalog's template, with
+    its starter data, to the same place; disabled, with the reason, when the user lacks the template's permission, the view is Linked,
+    or no region is selected. The module's own editor then fills in the data (Properties).
   - Block templates of this view for the block fields the post uses (drop one on a block of its field), as big tiles
     whose picture is the template applied to the selected block of its field, else the post's first one.
 *@
@@ -39,6 +44,35 @@
         }
       </ul>
     </section>
+
+    var contributed = BlockContributions.Offered(Services.GetService(typeof(IStudioBlocks)) as IStudioBlocks);
+    @if (contributed.Count > 0)
+    {
+      <section class="cd-section" data-cd="module-blocks">
+        <h3 class="cd-section__title">@L["Blocks from modules"]</h3>
+        <ul class="cd-palette-list">
+          @foreach (var entry in contributed)
+          {
+            var why = BlockContributions.WhyNotAdd(Session!, entry.TemplateId, target);
+            var title = BlockContributions.TitleOf(entry);
+            <li class="cd-palette @(why is null ? "" : "is-disabled")" role="button" tabindex="0" aria-disabled="@(why is not null)" @key="entry.Id"
+                data-block-entry="@entry.TemplateId" title="@(why ?? L["Drag onto the canvas, or click to add to the end of {0}.", target ?? ""].Value)"
+                @attributes="@(why is null ? Palette.Attributes(Palette.Block(entry.TemplateId)) : new Dictionary<string, object>())"
+                @onclick="() => AddBlock(entry.TemplateId, target)" @onkeydown="e => Key(e, () => AddBlock(entry.TemplateId, target))">
+              @if (entry.Icon is { Length: > 0 } icon)
+              {
+                <span class="cd-palette__icon" aria-hidden="true">@((MarkupString)LucideIcons.Svg(icon, 14))</span>
+              }
+              @title
+              @if (why is not null)
+              {
+                <span class="cd-palette__why" data-cd="why">@why</span>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
 
     var parts = UnplacedParts(workspace, design).ToList();
     <section class="cd-section">
@@ -117,6 +151,24 @@
     {
       var (result, id) = DesignEditor.AddRegionAt(v, view, kind, parent, int.MaxValue);
       return (result, DesignEditor.RegionPrefix + id);
+    });
+  }
+
+  /// <summary>Adds a block of a module's template at the end of the target region, with the template's starter data (one Undo step; refused with the reason without the right).</summary>
+  private void AddBlock(string template, string? region)
+  {
+    if (Session is null) return;
+    if (BlockContributions.WhyNotAdd(Session, template, region) is { } why)
+    {
+      Session.Announce(why);
+      return;
+    }
+    var view = Session.View;
+    var starter = BlockCatalog.Starter(template)!.Value;
+    Session.EditWith(v =>
+    {
+      var (result, part) = DesignEditor.InsertBlock(v, view, new DBlock(template, starter), region!, int.MaxValue);
+      return (result, part);
     });
   }
 

@@ -10,7 +10,8 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Designs;
 /// removing a block of such a template, or removing a region that holds one, needs the permission on the post's scopes, on top
 /// of the right to arrange. The check compares the saved design with the one sent, so every path that replaces a view's
 /// placements (the studio's save, arranging a view) is covered the same way. Applying a template, restoring a revision and
-/// forking, linking or re-syncing a view are not edits of one block and need only their usual rights.
+/// forking, linking or re-syncing a view are not edits of one block and need only their usual rights. Importing a design file
+/// into a post is: the import asks the same question of the file's design (DesignImporter).
 /// </summary>
 public static class BlockRights
 {

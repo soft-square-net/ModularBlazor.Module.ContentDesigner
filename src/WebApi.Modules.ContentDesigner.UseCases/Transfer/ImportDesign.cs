@@ -134,6 +134,16 @@ public sealed class DesignImporter(
             if (plan.Dto.Stamp != command.Stamp)
                 return Result<DesignImportDto>.Conflict(Texts.T("Something changed since the preview; preview the import again."));
 
+            // A file that adds, changes or drops a block whose template asks for a permission (ads.place) needs it, as saving the
+            // same design does (BlockRights): importing must not be the way round the right (ads slots plan, A2-4).
+            if (plan.Post is { } target)
+            {
+                var current = await designs.FirstOrDefaultAsync(new DesignByPostSpec(target.Id), ct);
+                var refusal = await BlockRights.RefuseAsync(rights, target, current is null ? [] : BlockRights.Of(current.Draft),
+                    BlockRights.Of(plan.Views(plan.ExistingBlockTemplates)), ct);
+                if (refusal is { } refused) return Result<DesignImportDto>.Forbidden([.. refused.Errors]);
+            }
+
             // DynamicFields first: it saves all its displays or none. If this module's save then fails, the displays it
             // created are removed again (a replaced draft stays a draft: readers never saw it).
             IReadOnlyList<DisplayImportAnswer> done = [];

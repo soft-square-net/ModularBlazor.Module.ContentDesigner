@@ -78,6 +78,20 @@ public static class DropPlanner
                 var at = DesignEditor.Children(design, items.RegionId).ToList().IndexOf(DesignEditor.Body);
                 return Edit(v => DesignEditor.SetBlockTemplate(DesignEditor.PlaceAt(v, view, part, items.RegionId, at), view, part, info.Id), part);
             }
+            case PaletteKind.Block:
+            {
+                // A module's block (the toolbox entry): the catalog's template with its starter data, which the module's own editor then edits.
+                var blockTemplate = item.Value;
+                var starter = soft.square.net.ContentDesigner.Rendering.Model.BlockCatalog.Starter(blockTemplate)
+                    ?? throw new EditException(L["This block cannot be added from the toolbox."]);
+                var (parent, index) = Where(design, drop, null);
+                var region = Region(parent);
+                return new DropPlan(v =>
+                {
+                    var (result, part) = DesignEditor.InsertBlock(v, view, new DBlock(blockTemplate, starter), region, index);
+                    return (result, part);
+                });
+            }
             case PaletteKind.Library:
             {
                 var (parent, index) = Where(design, drop, null);

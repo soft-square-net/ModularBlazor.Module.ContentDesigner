@@ -305,6 +305,12 @@ public sealed partial class StudioSession
             return false;
         }
         if (ReferenceEquals(next, Views)) return false;
+        // The block rights the server checks on save (ads.place): refused here, whichever pane made the edit.
+        if (Rights?.BlockPermissions is not null && BlockGuard.Refusal(Views, next, HoldsBlockPermission) is { } refusal)
+        {
+            _ = _toast(refusal, "warning");
+            return false;
+        }
         if (PlacesNested(Views, next))
         {
             // Delete, drop, a template or a display on it would give it a place of its own, which nothing renders.

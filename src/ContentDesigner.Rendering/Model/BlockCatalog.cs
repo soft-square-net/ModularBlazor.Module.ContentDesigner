@@ -34,6 +34,14 @@ public static class BlockCatalog
     /// <summary>The permission an edit of a block of this template needs (null: none, or a template the catalog does not know).</summary>
     public static string? RequiredPermission(string? template) => BlockRegistry.Find(template)?.RequiredPermission;
 
+    /// <summary>The data a new block of the template starts with (checked, as an insert would), or null when the template has none or is unknown.</summary>
+    public static JsonElement? Starter(string? template)
+    {
+        if (Find(template) is not { Starter: { Length: > 0 } text }) return null;
+        using var document = JsonDocument.Parse(text);
+        return Check(template, document.RootElement.Clone(), out _);
+    }
+
     /// <summary>Adds a template to the catalog (a client module's block), or replaces the one with its id.</summary>
     public static void Register(BlockPartTemplate template) => BlockRegistry.Register(template);
 

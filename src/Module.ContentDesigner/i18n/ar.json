@@ -1129,5 +1129,8 @@
   "Every block of this post is on the page already. A new kind of block is the designer's to add.": "كل كتل هذا المنشور موجودة في الصفحة. إضافة نوع جديد من الكتل من شأن المصمم.",
   "The {0} view has no block '{1}'.": "عرض {0} لا يحوي الكتلة '{1}'.",
   "“{0}” needs a block part.": "العملية «{0}» تحتاج إلى جزء كتلة.",
-  "The data of a block is a JSON object.": "بيانات الكتلة كائن JSON."
+  "The data of a block is a JSON object.": "بيانات الكتلة كائن JSON.",
+  "Blocks from modules": "كتل من الوحدات",
+  "This view follows the {0} view. Copy it first to add a block here.": "هذا العرض يتبع عرض {0}. انسخه أولًا لإضافة كتلة هنا.",
+  "This block cannot be added from the toolbox.": "لا يمكن إضافة هذه الكتلة من صندوق الأدوات."
 }

@@ -10,7 +10,8 @@ namespace soft.square.net.ContentDesigner.Rendering.Model;
 /// no <see cref="AmpComponent"/> is left out of AMP pages. <see cref="RequiredPermission"/> is a permission name only
 /// (<c>ads.place</c> for <c>ad-slot</c>): the content designer never references the module that owns it, it asks the platform
 /// whether the caller holds it. <see cref="Category"/> groups templates (<c>ads</c>): a render asked for no ads leaves
-/// the whole category out.</para>
+/// the whole category out. <see cref="Starter"/> is the data a new block of the template starts with (JSON text), for a toolbox
+/// that adds one before anything is chosen; a template without one is added by its own editor or panel.</para>
 /// </summary>
 /// <param name="Component">Takes <c>Node</c> (<see cref="TemplateNode"/>) and <c>Culture</c> (string) parameters.</param>
 public sealed record BlockPartTemplate(
@@ -19,7 +20,8 @@ public sealed record BlockPartTemplate(
     Type Component,
     Type? AmpComponent,
     string? RequiredPermission = null,
-    string? Category = null);
+    string? Category = null,
+    string? Starter = null);
 
 /// <summary>The categories the catalog's templates use.</summary>
 public static class BlockCategories
@@ -42,7 +44,8 @@ internal static class BlockRegistry
     static BlockRegistry()
     {
         Register(new BlockPartTemplate(BlockCatalog.RelatedLinks, BlockCatalog.CheckLinksData, typeof(RelatedLinksView), typeof(RelatedLinksView)));
-        Register(new BlockPartTemplate(BlockCatalog.AdSlot, AdSlot.Check, typeof(AdSlotView), null, AdSlot.RequiredPermission, BlockCategories.Ads));
+        Register(new BlockPartTemplate(BlockCatalog.AdSlot, AdSlot.Check, typeof(AdSlotView), null, AdSlot.RequiredPermission, BlockCategories.Ads,
+            """{ "slot": "top-banner", "kind": "top-banner" }"""));
     }
 
     public static IReadOnlyList<BlockPartTemplate> Templates { get { lock (Gate) return [.. All]; } }
