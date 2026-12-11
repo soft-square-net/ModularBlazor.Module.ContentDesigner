@@ -53,6 +53,24 @@ public class StudioLayoutTests
     }
 
     [Fact]
+    public void A_pane_that_must_be_seen_becomes_the_active_tab_of_its_group_when_the_merge_adds_it()
+    {
+        // The Writer's task rail, added to a layout saved before it (the group opened on Contents).
+        var rail = new LayoutPane("cd:taskrail", "المهام", "left", false, Reveal: true);
+        var saved = Layout(["cd:contents"], ["cd:designer"]);
+
+        var merged = DockLayouts.Merge(saved, [rail, Contents, Designer]);
+
+        var group = JsonDocument.Parse(merged.Json!).RootElement.GetProperty("root").GetProperty("children").EnumerateArray().First();
+        group.GetProperty("activeId").GetString().ShouldBe("cd:taskrail");
+        KeysOf(merged.Json!, "g0").ShouldBe(["cd:taskrail", "cd:contents"]);
+
+        // A pane that need not be seen leaves the active tab alone.
+        var plain = DockLayouts.Merge(saved, [Templates, Contents, Designer]);
+        JsonDocument.Parse(plain.Json!).RootElement.GetProperty("root").GetProperty("children").EnumerateArray().First().TryGetProperty("activeId", out _).ShouldBeFalse();
+    }
+
+    [Fact]
     public void A_new_pane_follows_the_panes_before_it_in_the_catalog_and_a_bottom_pane_joins_the_bottom()
     {
         var saved = Layout(["cd:contents"], ["cd:designer", "cd:problems"]);

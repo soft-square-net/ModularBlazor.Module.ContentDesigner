@@ -176,7 +176,7 @@ public static partial class StudioWorkspaces
     public static IReadOnlyList<LayoutPane> MergeCatalog(IEnumerable<PlacedPane> panes) => [.. panes.Select(p => new LayoutPane(
         p.Pane.Id, p.Pane.LocalTitle,
         p.Place is PanePlace.Left or PanePlace.StripLeft ? "left" : p.Place == PanePlace.Bottom ? "bottom" : "right",
-        p.Place == PanePlace.Document))];
+        p.Place == PanePlace.Document, LocalId(p.Pane.Id) == WriterPanes.TaskRail))];
 
     /// <summary>
     /// The workspace's first layout for MudDock: the start panes, the documents over the bottom panes, and the end panes in

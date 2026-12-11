@@ -112,7 +112,13 @@ public static class DockLayouts
                 var at = 0;
                 for (var i = 0; i < list.Count; i++)
                     if (KeyOf(list[i]) is { } k && catalog.ToList().FindIndex(p => p.Key == k) is var position and >= 0 && position < index) at = i + 1;
-                list.Insert(at, new JsonObject { ["key"] = pane.Key, ["title"] = pane.Title });
+                if (pane.Reveal)
+                {
+                    // A pane that must be seen on arrival (the Writer's task rail) is the group's active tab.
+                    list.Insert(at, new JsonObject { ["id"] = pane.Key, ["key"] = pane.Key, ["title"] = pane.Title });
+                    group["activeId"] = pane.Key;
+                }
+                else list.Insert(at, new JsonObject { ["key"] = pane.Key, ["title"] = pane.Title });
                 present.Add(pane.Key);
                 added.Add(pane.Key);
             }
@@ -183,8 +189,9 @@ public static class DockLayouts
     }
 }
 
-/// <summary>A pane the studio offers: its dock id, title, declared area (<c>left</c>, <c>right</c>, <c>bottom</c>) and whether it is a document tab.</summary>
-public sealed record LayoutPane(string Key, string Title, string? Area, bool Document);
+/// <summary>A pane the studio offers: its dock id, title, declared area (<c>left</c>, <c>right</c>, <c>bottom</c>) and whether it is a document tab.
+/// <paramref name="Reveal"/>: when the merge adds it, it becomes the active tab of its group.</summary>
+public sealed record LayoutPane(string Key, string Title, string? Area, bool Document, bool Reveal = false);
 
 /// <summary>The result of <see cref="DockLayouts.Merge"/>: the merged layout (null when unchanged), and the panes added and dropped.</summary>
 public sealed record LayoutMerge(string? Json, IReadOnlyList<string> Added, IReadOnlyList<string> Dropped);
