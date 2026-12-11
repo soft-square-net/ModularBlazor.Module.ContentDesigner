@@ -184,6 +184,29 @@ public sealed class StudioDisplays(IRenderCatalogSource source)
             }
             _fieldsDone.UnionWith(fresh);
         }
+        // A content inside another (a paragraph in the body) is not in Contents: load the displays asked for it by id
+        // (its placement's, the Templates pane's cards and ghost). Without this its cards stayed "Loading…" (L4).
+        foreach (var (id, more) in named ?? new Dictionary<string, IReadOnlySet<string>>())
+        {
+            if (document.Contents.Any(b => b.Id == id) || StudioThumbs.Block(document, id) is not { } nested) continue;
+            foreach (var key in more)
+            {
+                if (!_asked.Add((nested.FieldKey, nested.FieldVersion, key))) continue;
+                try
+                {
+                    await LoadOneAsync(nested, key, ct);
+                    found |= Has(nested, key);
+                }
+                catch (Exception e) when (e is HttpRequestException or JsonException or NotSupportedException)
+                {
+                    // No display then, as above.
+                }
+                finally
+                {
+                    loaded = true;
+                }
+            }
+        }
         if (loaded) Changed?.Invoke();
         return found;
     }

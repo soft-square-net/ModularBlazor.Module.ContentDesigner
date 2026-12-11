@@ -206,7 +206,8 @@
       builder.AddComponentParameter(6, nameof(DisplayBlock.Drafts), displays.Drafts);
       builder.AddComponentParameter(7, nameof(DisplayBlock.Placement), placement);
       builder.AddComponentParameter(8, nameof(DisplayBlock.Edited), edited);
-      if (ghost is not null) builder.AddComponentParameter(9, nameof(DisplayBlock.Ghost), L["Preview · not applied"].Value);
+      // Always passed: a parameter left out keeps its last value, and the dashed frame stayed after leave and apply (L4).
+      builder.AddComponentParameter(9, nameof(DisplayBlock.Ghost), ghost is null ? null : L["Preview · not applied"].Value);
       builder.SetKey(node.Block.Id);
       builder.CloseComponent();
     };

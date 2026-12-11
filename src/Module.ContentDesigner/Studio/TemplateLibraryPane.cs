@@ -19,9 +19,23 @@ public enum LibraryScopeKind
 /// selection sits in (the breadcrumb's middle step: المنشور › region › field).
 /// </summary>
 public sealed record LibraryScope(LibraryScopeKind Kind, string PostKind, string? Part = null, string? ContentId = null, string? Field = null,
-    string? RegionId = null)
+    string? RegionId = null, string? Holder = null, bool InBody = false)
 {
     public bool IsField => Kind == LibraryScopeKind.Field;
+
+    /// <summary>
+    /// A content inside another (a paragraph in the body): it is laid out with its holder (<see cref="Holder"/>, the top
+    /// content), so it takes no display of its own. The pane lists its field's templates to look at, but offers no apply,
+    /// ghost or save (L4: «طبّق» did nothing there).
+    /// </summary>
+    public bool IsNested => Holder is not null;
+
+    /// <summary>
+    /// Whether a field template can apply here: the content has a placement of its own in the view. One inside another
+    /// (<see cref="IsNested"/>) or shown through the <c>body</c> part (<see cref="InBody"/>: in reading order, no display
+    /// of its own) has none; the pane then lists its templates to look at only, with no apply, ghost or save.
+    /// </summary>
+    public bool CanApply => IsField && !IsNested && !InBody;
 
     /// <summary>The scope of the session's selection; null while the post is not open.</summary>
     public static LibraryScope? Of(StudioSession session)
@@ -32,7 +46,12 @@ public sealed record LibraryScope(LibraryScopeKind Kind, string PostKind, string
             : DesignEditor.IsRegion(selected) ? selected[DesignEditor.RegionPrefix.Length..]
             : DesignEditor.FindPlacement(current, selected)?.RegionId;
         if (session.Target is { Part: { } part } && DesignEditor.IsContent(part) && session.FieldOf(part["content:".Length..]) is { } field)
-            return new LibraryScope(LibraryScopeKind.Field, post.Kind, part, part["content:".Length..], field, region);
+        {
+            var nested = NestedBlocks.IsNested(session.Document, part);
+            var placed = session.Current is { } view && DesignEditor.FindPlacement(view, part) is not null;
+            return new LibraryScope(LibraryScopeKind.Field, post.Kind, part, part["content:".Length..], field, region,
+                nested ? NestedBlocks.TopPart(session.Document, part) : null, InBody: !nested && !placed);
+        }
         return new LibraryScope(LibraryScopeKind.Post, post.Kind, RegionId: region);
     }
 
@@ -59,9 +78,19 @@ public sealed record LibraryFilters
     /// <summary>Only displays ready for AMP.</summary>
     public bool AmpReady { get; init; }
 
+    /// <summary>The field templates' tag chips (DynamicFields' display tags).</summary>
     public IReadOnlyList<string> Tags { get; init; } = [];
 
-    public bool IsEmpty => Origin == Origins.All && !ForView && !AmpReady && Tags.Count == 0;
+    /// <summary>
+    /// The post templates' tag chips (the Content Designer's template tags): a vocabulary of their own, so a field tag
+    /// never filters the post templates, where its chip is not shown (L4: the post scope listed nothing, with no chip on).
+    /// </summary>
+    public IReadOnlyList<string> PostTags { get; init; } = [];
+
+    public bool IsEmpty => Origin == Origins.All && !ForView && !AmpReady && Tags.Count == 0 && PostTags.Count == 0;
+
+    /// <summary>The tag chips that apply to the scope.</summary>
+    public IReadOnlyList<string> TagsOf(LibraryScope scope) => scope.IsField ? Tags : PostTags;
 
     public static class Origins
     {
@@ -83,12 +112,17 @@ public sealed record LibraryFilters
         if (Origin is Origins.Tenant or Origins.Starter or Origins.Mine) filters.Add(new LookupFilter("Origin", "eq", Origin));
         if (scope.IsField && ForView && view != Views.Amp) filters.Add(new LookupFilter("Views", "contains", $"|{DisplayPromotion.DeviceOf(view)}|"));
         if (scope.IsField && (AmpReady || (ForView && view == Views.Amp))) filters.Add(new LookupFilter("AmpReady", "eq", "true"));
-        filters.AddRange(Tags.Select(TemplateLibrary.TagFilter));
+        filters.AddRange(TagsOf(scope).Select(TemplateLibrary.TagFilter));
         return filters;
     }
 
-    public LibraryFilters WithTag(string tag) =>
-        this with { Tags = Tags.Contains(tag, StringComparer.Ordinal) ? [.. Tags.Where(t => t != tag)] : [.. Tags, tag] };
+    /// <summary>The filters with the scope's tag chip turned on, or off when it was on.</summary>
+    public LibraryFilters WithTag(string tag, LibraryScope scope)
+    {
+        var tags = TagsOf(scope);
+        IReadOnlyList<string> toggled = tags.Contains(tag, StringComparer.Ordinal) ? [.. tags.Where(t => t != tag)] : [.. tags, tag];
+        return scope.IsField ? this with { Tags = toggled } : this with { PostTags = toggled };
+    }
 
     public static async Task<LibraryFilters> LoadAsync(IUserPreferences? preferences, CancellationToken ct = default)
     {

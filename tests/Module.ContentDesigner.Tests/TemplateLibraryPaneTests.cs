@@ -12,6 +12,7 @@ using soft.square.net.ModularBlazor.Abstractions.Lookups;
 using soft.square.net.ModularBlazor.Abstractions.MudTail;
 using soft.square.net.ModularBlazor.Abstractions.Preferences;
 using soft.square.net.ModularBlazor.Abstractions.Shell;
+using soft.square.net.Module.ContentDesigner.Dialogs;
 using soft.square.net.Module.ContentDesigner.Panels;
 using soft.square.net.WebApi.Modules.ContentDesigner.Client;
 
@@ -94,7 +95,7 @@ public sealed class TemplateLibraryPaneTests : BunitContext
         query.Take.ShouldBe(20);
         pane.Markup.ShouldContain("قوالب المنشورات");
         pane.Find(".cd-tpl__crumbs [aria-current]").TextContent.ShouldBe("المنشور");
-        pane.Find(".cd-tpl__count").TextContent.ShouldBe("٢ قالبًا"); // Arabic-Indic digits in the Arabic UI
+        pane.Find(".cd-tpl__count").TextContent.ShouldBe("قالبان"); // Arabic dual
 
         await pane.InvokeAsync(() => _session.Select(Part));
 
@@ -153,8 +154,90 @@ public sealed class TemplateLibraryPaneTests : BunitContext
         // In the AMP view "fits this view" means ready for AMP.
         filters.ToLookupFilters(field, Views.Amp).ShouldContain(new LookupFilter("AmpReady", "eq", "true"));
         // Post templates have no views or AMP filter, and no field.
-        filters.ToLookupFilters(post, Views.Desktop).ShouldBe([new LookupFilter("Origin", "eq", "starter"), new LookupFilter("Tags", "contains", "|photo|")]);
+        // Nor the field templates' tags: post templates have tag chips of their own.
+        filters.ToLookupFilters(post, Views.Desktop).ShouldBe([new LookupFilter("Origin", "eq", "starter")]);
+        (filters with { PostTags = ["تحقيق"] }).ToLookupFilters(post, Views.Desktop)
+            .ShouldBe([new LookupFilter("Origin", "eq", "starter"), new LookupFilter("Tags", "contains", "|تحقيق|")]);
         new LibraryFilters().ToLookupFilters(post, Views.Mobile).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_content_inside_another_lists_its_templates_to_look_at_with_no_apply_ghost_or_save()
+    {
+        var pane = await PaneAsync();
+        await pane.InvokeAsync(() => _session.Select("content:inner"));
+        pane.WaitForAssertion(() => pane.FindAll("[role=option]").Count.ShouldBe(3));
+        var undo = _session.CanUndo;
+
+        pane.Find(".cd-tpl__notice[role=note] button").ShouldNotBeNull(); // «داخل …» with «حدّد …»
+        pane.FindAll(".cd-tpl__crumbs button").Select(b => b.TextContent).Count().ShouldBe(2); // المنشور › the holder
+        pane.FindAll("[role=option]")[0].MouseEnter();
+        _session.Ghost.ShouldBeNull();
+        pane.FindAll("[role=option]")[0].Click();
+        pane.FindAll(".cd-tpl__actions").ShouldBeEmpty();
+        pane.Find("[role=listbox]").KeyDown(new KeyboardEventArgs { Key = "Enter" });
+        _session.CanUndo.ShouldBe(undo);
+        pane.FindAll(".cd-tpl__save button").ShouldBeEmpty();
+
+        // «حدّد …» moves to the holder, whose templates apply.
+        pane.Find(".cd-tpl__notice button").Click();
+        _session.Selected.ShouldBe(Part);
+    }
+
+    [Fact]
+    public async Task A_content_with_no_place_of_its_own_in_the_view_takes_no_template_there()
+    {
+        var pane = await FieldPaneAsync();
+        // The AMP view does not place the image: there it shows in the body, in reading order.
+        await pane.InvokeAsync(() => _session.SelectView(Views.Amp));
+        pane.WaitForAssertion(() => pane.Find(".cd-tpl__notice[role=note]").ShouldNotBeNull());
+
+        pane.FindAll("[role=option]")[0].Click();
+        pane.FindAll(".cd-tpl__actions").ShouldBeEmpty();
+        _session.Ghost.ShouldBeNull();
+        pane.FindAll(".cd-tpl__save button").ShouldBeEmpty();
+
+        // Back in a view that places it, the template applies again.
+        await pane.InvokeAsync(() => _session.SelectView(Views.Mobile));
+        pane.WaitForAssertion(() => pane.FindAll(".cd-tpl__notice").ShouldBeEmpty());
+        pane.FindAll("[role=option]")[0].Click();
+        pane.FindAll(".cd-tpl__actions button").Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public void The_counter_counts_in_arabic_with_arabic_indic_digits()
+    {
+        TemplateLibraryPanel.TemplateCount(0, more: false).ShouldBe("لا قوالب");
+        TemplateLibraryPanel.TemplateCount(1, more: false).ShouldBe("قالب واحد");
+        TemplateLibraryPanel.TemplateCount(2, more: false).ShouldBe("قالبان");
+        TemplateLibraryPanel.TemplateCount(3, more: false).ShouldBe("٣ قوالب");
+        TemplateLibraryPanel.TemplateCount(12, more: false).ShouldBe("١٢ قالبًا");
+        TemplateLibraryPanel.TemplateCount(100, more: false).ShouldBe("١٠٠ قالب");
+        TemplateLibraryPanel.TemplateCount(20, more: true).ShouldBe("٢٠+ قالبًا");
+    }
+
+    [Fact]
+    public void The_dry_run_counts_a_views_changes_in_arabic()
+    {
+        ApplyPostTemplateWindow.ChangeCount(1).ShouldBe("تغيير واحد");
+        ApplyPostTemplateWindow.ChangeCount(2).ShouldBe("تغييران");
+        ApplyPostTemplateWindow.ChangeCount(4).ShouldBe("٤ تغييرات");
+        ApplyPostTemplateWindow.ChangeCount(15).ShouldBe("١٥ تغييرًا");
+        ApplyPostTemplateWindow.ChangeCount(200).ShouldBe("٢٠٠ تغيير");
+    }
+
+    [Fact]
+    public void A_tag_chip_toggles_in_its_own_scope_only()
+    {
+        var field = new LibraryScope(LibraryScopeKind.Field, "post.news", Part, "img", "block.image");
+        var post = new LibraryScope(LibraryScopeKind.Post, "post.news");
+
+        var filters = new LibraryFilters().WithTag("photo", field).WithTag("تحقيق", post);
+
+        filters.Tags.ShouldBe(["photo"]);
+        filters.PostTags.ShouldBe(["تحقيق"]);
+        filters.WithTag("photo", field).Tags.ShouldBeEmpty();
+        filters.WithTag("photo", field).PostTags.ShouldBe(["تحقيق"]);
     }
 
     [Fact]
@@ -289,6 +372,53 @@ public sealed class TemplateLibraryPaneTests : BunitContext
         pane.Render();
 
         pane.Find(".cd-tpl__save button").TextContent.ShouldBe("احفظ الشكل الحالي قالبًا…");
+    }
+
+    [Fact]
+    public async Task A_reader_sees_no_apply_or_save_in_the_pane()
+    {
+        // L4: a writer with contentdesigner.read only saw "Save this post's design as template" (disabled).
+        _api.CanArrange = false;
+        _dialogs.Available.Add(TemplateLibrary.SaveDialog);
+        _dialogs.Available.Add(DisplayLibrary.SaveDraftDialog);
+        var pane = await PaneAsync();
+        pane.WaitForAssertion(() => pane.FindAll("[role=option]").ShouldNotBeEmpty());
+        pane.FindAll("[role=option]")[0].Click();
+
+        pane.FindAll(".cd-tpl__save button").ShouldBeEmpty();
+        pane.FindAll(".cd-tpl__actions").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task The_post_save_needs_the_right_to_manage_templates()
+    {
+        var permissions = new Permissions();
+        Services.AddSingleton<IUserPermissions>(permissions);
+        _dialogs.Available.Add(TemplateLibrary.SaveDialog);
+        var pane = await PaneAsync();
+        pane.Find(".cd-tpl__save button").ShouldNotBeNull();
+
+        permissions.Held.Remove(TemplateLibrary.TemplatesPermission);
+        pane.Render();
+
+        pane.FindAll(".cd-tpl__save button").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Saving_the_post_as_template_lists_the_templates_and_their_tags_again()
+    {
+        _dialogs.Available.Add(TemplateLibrary.SaveDialog);
+        _dialogs.Answer = DialogResult.Ok(new { id = 9 });
+        var pane = await PaneAsync();
+        int Asked(string key) => _lookups.Searches.Count(s => s.Key == key);
+        var lists = Asked(TemplateLibrary.TemplatesLookup);
+        var tags = _lookups.Searches.Count(s => s.Key != TemplateLibrary.TemplatesLookup);
+
+        pane.Find(".cd-tpl__save button").Click();
+
+        // L4: the list kept its old cards and tags until a reload.
+        pane.WaitForAssertion(() => Asked(TemplateLibrary.TemplatesLookup).ShouldBe(lists + 1));
+        _lookups.Searches.Count(s => s.Key != TemplateLibrary.TemplatesLookup).ShouldBeGreaterThan(tags);
     }
 
     [Fact]
@@ -482,21 +612,45 @@ public sealed class TemplateLibraryPaneTests : BunitContext
 #pragma warning restore CS0067
     }
 
+    private sealed class Permissions : IUserPermissions
+    {
+        public HashSet<string> Held { get; } = [TemplateLibrary.ReadPermission, TemplateLibrary.ArrangePermission, TemplateLibrary.TemplatesPermission];
+        public bool IsLoaded => true;
+        public bool Has(string permission) => Held.Contains(permission);
+        public bool HasAny(IEnumerable<string> permissions) => permissions.Any(Held.Contains);
+#pragma warning disable CS0067
+        public event Action? Changed;
+#pragma warning restore CS0067
+    }
+
     /// <summary>The gateway: Content Designer's API for the opened post (rights to arrange it); nothing else answers.</summary>
     private sealed class Api : HttpMessageHandler, IHttpClientFactory
     {
         public List<string> Asked { get; } = [];
+        public bool CanArrange { get; set; } = true;
 
         public HttpClient CreateClient(string name) => new(this, disposeHandler: false) { BaseAddress = new Uri("http://gateway.localhost/") };
 
-        private static object Workspace() => new
+        private object Workspace() => new
         {
             post = new { id = PostId, publicId = "pub-41", title = "الخبر", kind = "post.news", kindVersion = 1, version = 1 },
-            contents = new[] { new { contentId = "img", nodeId = "n-2", fieldKey = "block.image", fieldVersion = 1, stage = "draft" } },
+            contents = new[]
+            {
+                new { contentId = "img", nodeId = "n-2", fieldKey = "block.image", fieldVersion = 1, stage = "draft" },
+                new { contentId = "inner", nodeId = "n-3", fieldKey = "block.image", fieldVersion = 1, stage = "draft" }
+            },
             document = new
             {
                 kind = "post.news", title = "الخبر", culture = "ar", direction = "rtl", root = new { headline = "الخبر" },
-                contents = new[] { new { id = "img", nodeId = "n-2", fieldKey = "block.image", fieldVersion = 1, content = new { caption = "هيئة الميناء" }, style = new { } } }
+                // "inner" is a content inside "img" (as a paragraph sits in the body): it is laid out with it.
+                contents = new[]
+                {
+                    new
+                    {
+                        id = "img", nodeId = "n-2", fieldKey = "block.image", fieldVersion = 1, content = new { caption = "هيئة الميناء" }, style = new { },
+                        children = new[] { new { id = "inner", nodeId = "n-3", fieldKey = "block.image", fieldVersion = 1, content = new { caption = "داخلية" }, style = new { } } }
+                    }
+                }
             },
             kindValues = Array.Empty<object>(),
             fieldStyles = new Dictionary<string, object>(),
@@ -510,7 +664,7 @@ public sealed class TemplateLibraryPaneTests : BunitContext
                     new DView([new DRegion("main", "Section")], [new DPlacement(Part, "main", 0)]),
                     new DView([new DRegion("main", "Section")], [])))
             },
-            rights = new { postId = PostId, canArrange = true, canPublish = true }
+            rights = new { postId = PostId, canArrange = CanArrange, canPublish = CanArrange }
         };
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -518,7 +672,7 @@ public sealed class TemplateLibraryPaneTests : BunitContext
             var path = request.RequestUri!.AbsolutePath;
             lock (Asked) Asked.Add(path);
             object answer = path.EndsWith("/workspace", StringComparison.Ordinal) ? Workspace()
-                : path.EndsWith("/rights", StringComparison.Ordinal) ? new { postId = PostId, canArrange = true, canPublish = true }
+                : path.EndsWith("/rights", StringComparison.Ordinal) ? new { postId = PostId, canArrange = CanArrange, canPublish = CanArrange }
                 : path.EndsWith("/events", StringComparison.Ordinal) ? new { events = Array.Empty<object>(), last = 0, more = false }
                 : Array.Empty<object>();
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)

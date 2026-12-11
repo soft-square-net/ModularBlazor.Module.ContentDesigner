@@ -236,6 +236,23 @@ public class BlockDisplayTests
     private static RenderBlock Body(params RenderBlock[] children) => new("body", "n-body", "block.body", 1, Empty, Empty, children);
 
     [Fact]
+    public async Task The_displays_asked_for_a_content_inside_the_body_are_loaded()
+    {
+        // L4: a paragraph in the body is not one of the document's top contents. The Templates pane's cards and ghost
+        // ask for its displays by its id; they stayed "Loading…" because only the top contents were walked.
+        var source = new FakeSource { Others = ["block.paragraph/lead"] };
+        var displays = new StudioDisplays(source);
+        var paragraph = Block("p", "block.paragraph");
+
+        (await displays.LoadAsync(Document(Body(paragraph)), new Dictionary<string, IReadOnlySet<string>> { ["p"] = new HashSet<string> { "lead" } }))
+            .ShouldBeTrue();
+
+        source.Asked.ShouldContain(r => r.Field == "block.paragraph" && r.Display == "lead");
+        displays.Shown(paragraph, "lead").ShouldNotBeNull();
+        displays.Choose(paragraph, false, "lead", new HashSet<string>()).ShouldBe(new BlockChoice(BlockRendering.Display, "lead"));
+    }
+
+    [Fact]
     public async Task A_body_on_its_starter_display_has_the_canvas_render_again_once_its_children_s_fields_are_loaded()
     {
         // No tenant display for any field: the body shows through its starter display, so no block "got a display".
