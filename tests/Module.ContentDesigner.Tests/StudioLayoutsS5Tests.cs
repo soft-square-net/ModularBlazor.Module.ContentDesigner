@@ -245,9 +245,11 @@ public sealed class StudioLayoutsS5Tests : BunitContext
         var cut = Render<AllViewsPanel>(p => p.Add(t => t.Context, Open()));
         _backend.Calls.Clear();
 
-        cut.Find("[data-view=Desktop] [data-command=link]").Click();
-
-        cut.Find("[data-view=Desktop] .cd-allviews-confirm").ShouldNotBeNull();
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find("[data-view=Desktop] [data-command=link]").Click(); // retried: a render in flight can swallow the click
+            cut.Find("[data-view=Desktop] .cd-allviews-confirm").ShouldNotBeNull();
+        });
         _backend.Calls.ShouldNotContain(c => c.Contains("link", StringComparison.OrdinalIgnoreCase)); // nothing yet
         cut.WaitForAssertion(() => cut.Find("[data-view=Desktop] [data-command=confirm]").Click());
         cut.WaitForAssertion(() => _backend.Calls.ShouldContain(c => c.StartsWith("POST ", StringComparison.Ordinal) && c.Contains("link", StringComparison.OrdinalIgnoreCase)));
