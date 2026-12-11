@@ -179,13 +179,13 @@ public static partial class StudioWorkspaces
         p.Place == PanePlace.Document, LocalId(p.Pane.Id) == WriterPanes.TaskRail))];
 
     /// <summary>
-    /// A phone's layout (S7 W2): one group holding every pane as a tab, the canvas (and the other documents) first and active,
+    /// A phone's layout (S7 W2): one group holding every pane as a tab, the canvas first and active, then the other documents and the panes by area,
     /// the tabs along the bottom as the switcher. No splits, no strips: one pane at a time.
     /// </summary>
     public static object MobileLayout(IReadOnlyList<PlacedPane> panes)
     {
         var order = new[] { PanePlace.Document, PanePlace.Left, PanePlace.Right, PanePlace.Bottom, PanePlace.StripLeft, PanePlace.StripRight };
-        var tabs = panes.OrderBy(p => Array.IndexOf(order, p.Place)).Select(p => new { id = p.Pane.Id, key = p.Pane.Id, title = p.Pane.LocalTitle }).ToList();
+        var tabs = panes.OrderBy(p => LocalId(p.Pane.Id) == "canvas" ? 0 : 1).ThenBy(p => Array.IndexOf(order, p.Place)).Select(p => new { id = p.Pane.Id, key = p.Pane.Id, title = p.Pane.LocalTitle }).ToList();
         return new
         {
             version = 1,
