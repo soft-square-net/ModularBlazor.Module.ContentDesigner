@@ -196,6 +196,32 @@ public class StudioShellTests
         layout.RootElement.GetProperty("left").GetArrayLength().ShouldBe(1); // the folded Templates
     }
 
+    [Fact]
+    public void The_admin_default_layout_gives_ad_slots_its_own_group_under_properties()
+    {
+        var panes = new[] { Pane("canvas", true), Pane("properties"), Pane("history"), Pane("ai"), Pane("adslots"), Pane("layouts") };
+        var placed = StudioWorkspaces.Catalog(StudioWorkspaces.Admin, panes, Admin);
+
+        placed.Single(p => StudioWorkspaces.LocalId(p.Pane.Id) == "adslots").Place.ShouldBe(PanePlace.RightLower);
+        using var layout = JsonDocument.Parse(JsonSerializer.Serialize(StudioWorkspaces.DefaultLayout(placed)));
+        var row = layout.RootElement.GetProperty("root").GetProperty("children");
+        var end = row.EnumerateArray().Last();
+        end.GetProperty("type").GetString().ShouldBe("split");
+        end.GetProperty("direction").GetString().ShouldBe("column");
+        var groups = end.GetProperty("children").EnumerateArray().Select(g => g.GetProperty("panels").EnumerateArray().Select(t => t.GetProperty("id").GetString()).ToArray()).ToArray();
+        groups[0].ShouldContain("cd:properties");
+        groups[0].ShouldNotContain("cd:adslots");
+        groups[1].ShouldContain("cd:adslots");
+    }
+
+    [Fact]
+    public void The_designer_keeps_ad_slots_beside_properties_in_one_group()
+    {
+        var placed = StudioWorkspaces.Catalog(StudioWorkspaces.Designer, [Pane("canvas", true), Pane("properties"), Pane("adslots")], Arranger);
+
+        placed.Single(p => StudioWorkspaces.LocalId(p.Pane.Id) == "adslots").Place.ShouldBe(PanePlace.Right);
+    }
+
     // ───────────── Ctrl+K ─────────────
 
     [Theory]

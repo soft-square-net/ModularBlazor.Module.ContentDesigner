@@ -73,7 +73,7 @@
               <option value="">@L["(auto)"]</option>
               @foreach (var s in Tokens.Spans)
               {
-                <option value="@s">@(s == "full" ? L["full width"] : L["{0} of 12", s])</option>
+                <option value="@s">@(s == "full" ? L["full width"] : L["{0} of {1}", StudioDigits.Of(s), StudioDigits.Of(12)])</option>
               }
             </select>
           </PropRow>

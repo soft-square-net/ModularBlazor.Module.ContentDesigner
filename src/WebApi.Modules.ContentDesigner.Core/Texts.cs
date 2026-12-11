@@ -20,6 +20,18 @@ public static class Texts
 
     public static string T(string text, params object?[] args) => string.Format(CultureInfo.CurrentCulture, T(text), args);
 
+    /// <summary>A number for a text a studio user reads: Arabic-Indic digits (٠١٢٣٤٥٦٧٨٩) while the request's UI language is Arabic.</summary>
+    public static string N(int number)
+    {
+        var text = number.ToString(CultureInfo.InvariantCulture);
+        return CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar"
+            ? string.Create(text.Length, text, static (span, source) =>
+            {
+                for (var i = 0; i < source.Length; i++) span[i] = source[i] is >= '0' and <= '9' ? (char)('٠' + (source[i] - '0')) : source[i];
+            })
+            : text;
+    }
+
     private static IReadOnlyDictionary<string, string> Load()
     {
         using var stream = typeof(Texts).Assembly.GetManifestResourceStream("i18n/ar.json")

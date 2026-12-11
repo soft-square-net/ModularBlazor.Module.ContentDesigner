@@ -46,12 +46,12 @@ internal static class AdRules
 
         if (ads.Count > context.MaxAdSlotsPerView)
             problems.Add(new(view, ProblemSeverity.Warning, DesignRules.Codes.AdTooMany, path,
-                Texts.T("The {0} view has {1} ad slots; more than {2} make the page heavy, and the ad server drops the extra ones.", name, ads.Count, context.MaxAdSlotsPerView)));
+                Texts.T("The {0} view has {1} ad slots; more than {2} make the page heavy, and the ad server drops the extra ones.", name, Texts.N(ads.Count), Texts.N(context.MaxAdSlotsPerView))));
 
         var anchors = ads.Where(a => a.Kind == MobileAnchor).ToList();
         if (anchors.Count > 1)
             problems.Add(new(view, ProblemSeverity.Error, DesignRules.Codes.AdAnchorMany, $"{path}/placements/{anchors[1].Index}",
-                Texts.T("The {0} view has {1} sticky mobile anchors: a page has one.", name, anchors.Count)));
+                Texts.T("The {0} view has {1} sticky mobile anchors: a page has one.", name, Texts.N(anchors.Count))));
 
         if (view == ViewKind.Mobile)
         {
@@ -76,7 +76,7 @@ internal static class AdRules
                         Texts.T("The in-article slot in the {0} view does not say which paragraph it follows.", name)));
                 else if (context.BodyParagraphs is { } paragraphs && ad.After > paragraphs)
                     problems.Add(new(view, ProblemSeverity.Warning, DesignRules.Codes.AdInBodyAfter, at,
-                        Texts.T("The in-article slot in the {0} view follows paragraph {1}, but the body has {2}.", name, ad.After, paragraphs)));
+                        Texts.T("The in-article slot in the {0} view follows paragraph {1}, but the body has {2}.", name, Texts.N(ad.After.Value), Texts.N(paragraphs))));
             }
         }
     }
@@ -87,6 +87,6 @@ internal static class AdRules
         var count = Ads(design).Count;
         if (count > 0)
             problems.Add(new(ViewKind.Amp, ProblemSeverity.Warning, DesignRules.Codes.AdInAmp, path,
-                Texts.T("The AMP view holds {0} ad slots: they are left out of the AMP page.", count)));
+                Texts.T("The AMP view holds {0} ad slots: they are left out of the AMP page.", Texts.N(count))));
     }
 }

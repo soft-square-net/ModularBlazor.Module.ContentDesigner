@@ -166,6 +166,31 @@ public class AdSlotStudioTests
     }
 
     [Fact]
+    public void An_own_desktop_view_draws_its_own_ad_slot_and_the_other_views_do_not()
+    {
+        var document = new soft.square.net.ContentDesigner.Rendering.Model.RenderDocument("post.news", "ar", "Front", JsonSerializer.SerializeToElement(new { }), [], "rtl", CanonicalUrl: "https://news.example/front");
+        var mobile = new DView([new DRegion("main", "Section")], [new DPlacement("prop:headline", "main", 0)]);
+        // Desktop forked: its own part (an ad slot) that Mobile does not have, so the tree differs.
+        var desktop = new DView([new DRegion("main", "Section")],
+            [new DPlacement("prop:headline", "main", 0), new DPlacement("block:ad-slot-1", "main", 1, Block: new DBlock("ad-slot", AdData()))]);
+        var design = RenderMapping.Design(new DViews(mobile, DView.Inherit(Views.Mobile), desktop, DView.Inherit(Views.Mobile)));
+
+        Find(RenderMapping.Page(document, design, Views.Desktop).Children).ShouldNotBeNull().Attributes["data-block-id"].ShouldBe("block:ad-slot-1");
+        Find(RenderMapping.Page(document, design, Views.Mobile).Children).ShouldBeNull();
+    }
+
+    [Fact]
+    public void Views_that_share_one_tree_still_draw_the_one_responsive_page()
+    {
+        var document = new soft.square.net.ContentDesigner.Rendering.Model.RenderDocument("post.news", "ar", "Front", JsonSerializer.SerializeToElement(new { }), [], "rtl", CanonicalUrl: "https://news.example/front");
+        var design = RenderMapping.Design(Sample(withAd: true));
+
+        // Tablet and Desktop are Linked: the ad is on every web view's page.
+        foreach (var view in new[] { Views.Mobile, Views.Tablet, Views.Desktop })
+            Find(RenderMapping.Page(document, design, view).Children).ShouldNotBeNull();
+    }
+
+    [Fact]
     public void The_ad_slot_label_is_in_arabic()
     {
         using var _ = new Culture("ar");

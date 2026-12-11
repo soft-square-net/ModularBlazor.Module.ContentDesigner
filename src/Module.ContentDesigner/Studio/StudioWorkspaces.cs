@@ -19,7 +19,12 @@ public sealed record StudioGrants(bool Arrange, bool Structure, bool Views, bool
 }
 
 /// <summary>Where a pane sits in a workspace's default layout.</summary>
-public enum PanePlace { Left, Right, Bottom, Document, StripLeft, StripRight }
+public enum PanePlace
+{
+    Left, Right, Bottom, Document, StripLeft, StripRight,
+    /// <summary>The end side's second group, under <see cref="Right"/>: a pane the user wants in view next to Properties (Admin's Ad slots).</summary>
+    RightLower
+}
 
 /// <summary>One pane the new studio offers in a workspace: the contribution, and where the workspace puts it.</summary>
 public sealed record PlacedPane(ShellContribution Pane, PanePlace Place);
@@ -93,7 +98,7 @@ public static partial class StudioWorkspaces
 
     // ───────────── the Workbench ─────────────
 
-    private sealed record Spec(string[] Left, string[] Documents, string[] Bottom, string[] Right, string[] StripLeft, string[] StripRight);
+    private sealed record Spec(string[] Left, string[] Documents, string[] Bottom, string[] Right, string[] StripLeft, string[] StripRight, string[]? RightLower = null);
 
     // Plan table ("Workspaces and the pane × role table"): ● opens, ○ is folded into a side strip, — is not offered.
     // The SEO pane is found by Module.Seo's pane id (SeoPanels.IsSeo) and called "seo" here; the AI pane's local id is "ai".
@@ -121,9 +126,12 @@ public static partial class StudioWorkspaces
         Left: ["contents", "structure", "toolbox", "templates"],
         Documents: ["canvas", "output", "allviews"],
         Bottom: ["problems", "workflow", "activity", "jsonld", "formats"],
-        Right: ["properties", AdSlotsPane, "history", "ai", SeoPane, "layouts"],
+        // Six tabs in one narrow group spilled into its overflow menu and hid Ad slots next to Properties (A2-7 D2): the end side is two
+        // groups, Properties with its companions over the Ad slots and the Layout manager, so Ad slots and Properties are both in view.
+        Right: ["properties", "history", "ai", SeoPane],
         StripLeft: [],
-        StripRight: []);
+        StripRight: [],
+        RightLower: [AdSlotsPane, "layouts"]);
 
 
     private static Spec SpecOf(string workspace) => workspace switch
@@ -162,6 +170,7 @@ public static partial class StudioWorkspaces
         if (spec.Documents.Contains(local)) return PanePlace.Document;
         if (spec.Left.Contains(local)) return PanePlace.Left;
         if (spec.Right.Contains(local)) return PanePlace.Right;
+        if (spec.RightLower?.Contains(local) == true) return PanePlace.RightLower;
         if (spec.Bottom.Contains(local)) return PanePlace.Bottom;
         if (spec.StripLeft.Contains(local)) return PanePlace.StripLeft;
         if (spec.StripRight.Contains(local)) return PanePlace.StripRight;
@@ -181,7 +190,7 @@ public static partial class StudioWorkspaces
     /// </summary>
     public static IReadOnlyList<LayoutPane> MergeCatalog(IEnumerable<PlacedPane> panes) => [.. panes.Select(p => new LayoutPane(
         p.Pane.Id, p.Pane.LocalTitle,
-        p.Place is PanePlace.Left or PanePlace.StripLeft ? "left" : p.Place == PanePlace.Bottom ? "bottom" : "right",
+        p.Place is PanePlace.Left or PanePlace.StripLeft ? "left" : p.Place == PanePlace.Bottom ? "bottom" : "right", // RightLower is the end side too
         p.Place == PanePlace.Document, LocalId(p.Pane.Id) is WriterPanes.TaskRail or WriterPanes.Checklist))];
 
     /// <summary>
@@ -190,7 +199,7 @@ public static partial class StudioWorkspaces
     /// </summary>
     public static object MobileLayout(IReadOnlyList<PlacedPane> panes)
     {
-        var order = new[] { PanePlace.Document, PanePlace.Left, PanePlace.Right, PanePlace.Bottom, PanePlace.StripLeft, PanePlace.StripRight };
+        var order = new[] { PanePlace.Document, PanePlace.Left, PanePlace.Right, PanePlace.RightLower, PanePlace.Bottom, PanePlace.StripLeft, PanePlace.StripRight };
         var tabs = panes.OrderBy(p => LocalId(p.Pane.Id) == "canvas" ? 0 : 1).ThenBy(p => Array.IndexOf(order, p.Place)).Select(p => new { id = p.Pane.Id, key = p.Pane.Id, title = p.Pane.LocalTitle }).ToList();
         return new
         {
@@ -221,6 +230,7 @@ public static partial class StudioWorkspaces
         List<PlacedPane> At(PanePlace place) => [.. panes.Where(p => p.Place == place)];
         var left = At(PanePlace.Left);
         var right = At(PanePlace.Right);
+        var rightLower = At(PanePlace.RightLower);
         var bottom = At(PanePlace.Bottom);
         var documents = At(PanePlace.Document);
         var stripLeft = At(PanePlace.StripLeft);
@@ -233,7 +243,9 @@ public static partial class StudioWorkspaces
         var row = new List<object>();
         if (left.Count > 0) row.Add(Group(left, 1));
         if (centre.Count > 0) row.Add(new { type = "split", direction = "column", weight = 3.2, children = centre });
-        if (right.Count > 0) row.Add(Group(right, 1.2));
+        if (right.Count > 0 && rightLower.Count > 0)
+            row.Add(new { type = "split", direction = "column", weight = 1.2, children = new object[] { Group(right, 3), Group(rightLower, 2) } });
+        else if (right.Count > 0 || rightLower.Count > 0) row.Add(Group([.. right, .. rightLower], 1.2));
 
         return new
         {
