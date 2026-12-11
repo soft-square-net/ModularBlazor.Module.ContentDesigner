@@ -637,9 +637,15 @@ button.cd-tpl__crumb:hover { color: var(--mud-palette-primary); text-decoration:
   background: var(--mud-palette-primary); color: var(--mud-palette-primary-text); }
 
 /* ───────────── the new studio's toolbar, Ctrl+K and menus (new studio layout plan, S3) ───────────── */
-.cd-tb { position: relative; flex-wrap: wrap; overflow: visible; gap: 4px 12px; }
+/* One row: the groups keep their size, except Navigate (the title) and View (its tab strip scrolls sideways, F2/S7 F1) which give way,
+   so nothing clips; what still does not fit is folded into the "⋯" menu by ToolbarFolding (its estimate of View is the strip's minimum). */
+.cd-tb { position: relative; flex-wrap: nowrap; overflow: visible; gap: 4px 12px; }
 .cd-tb__group { display: flex; align-items: center; gap: 2px; flex: none; min-width: 0; position: relative; }
-.cd-tb__group--navigate { gap: 6px; }
+.cd-tb__group--navigate { gap: 6px; flex: 0 1 auto; }
+.cd-tb__group--navigate .cd-studio__title { min-width: 0; flex: 0 1 auto; }
+.cd-tb__group--view { flex: 1 1 0; min-width: 190px; }
+.cd-tb__group--view .cd-viewtabs { flex: 0 1 auto; }
+.cd-tb__group--view .cd-tb__opts { flex: none; }
 .cd-tb__group--more { margin-inline-start: auto; }
 .cd-tb__group--window { margin-inline-start: auto; }
 .cd-tb__group + .cd-tb__group { padding-inline-start: 10px; border-inline-start: 1px solid var(--mud-palette-lines-default, rgba(128,128,128,.25)); }

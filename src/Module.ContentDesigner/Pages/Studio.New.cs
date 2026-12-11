@@ -357,13 +357,13 @@ public partial class Studio
     {
         int Count(string group) => commands.Count(c => c.Group == group && c.OnToolbar);
         int Labeled(string group) => commands.Count(c => c.Group == group && c.OnToolbar && c.Labeled);
-        // The Navigate group carries the title and tags, View the view tabs and the options button, Window the Layout menu.
+        // The Navigate group carries the title and tags, View the view tabs (they scroll, so the estimate is their minimum) and the options button, Window the Layout menu.
         var groups = new List<ToolbarGroup>
         {
             new(ToolbarFolding.Navigate, Count(ToolbarFolding.Navigate), 180),
             new(ToolbarFolding.Edit, Count(ToolbarFolding.Edit)),
             new(ToolbarFolding.Insert, Count(ToolbarFolding.Insert), 0, Labeled(ToolbarFolding.Insert)),
-            new(ToolbarFolding.View, Count(ToolbarFolding.View) + 1, 280),
+            new(ToolbarFolding.View, Count(ToolbarFolding.View) + 1, 190), // the tab strip's minimum: it scrolls
             new(ToolbarFolding.Check, Count(ToolbarFolding.Check), 0, Labeled(ToolbarFolding.Check)),
             new(ToolbarFolding.Publish, Count(ToolbarFolding.Publish), 0, Labeled(ToolbarFolding.Publish)),
             new(ToolbarFolding.Window, Count(ToolbarFolding.Window) + 1, 0, 1), // the Layout menu names the workspace
