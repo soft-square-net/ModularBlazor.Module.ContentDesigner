@@ -387,9 +387,89 @@ const formatBar = {
     };
     const onChange = () => { if (!frame) frame = requestAnimationFrame(update); };
     document.addEventListener('selectionchange', onChange);
-    return { dispose: () => { document.removeEventListener('selectionchange', onChange); if (frame) cancelAnimationFrame(frame); } };
+    return {
+      dispose: () => { document.removeEventListener('selectionchange', onChange); if (frame) cancelAnimationFrame(frame); },
+      apply: (command, html) => applyFormat(command, html),
+    };
   },
 };
+
+// applyFormat(command, html): applies bold, italic, h2, h3 or list to the words selected in the canvas, on the content's stored
+//  HTML (S8). The selection is tied to the HTML by its text: the characters (not counting white space) before it in the content
+//  block. When the block's text is not the stored value's text (other values, a template), or the command cannot be applied, the
+//  answer is null and the studio opens the rich text editor instead. The answer is the new HTML (the same when nothing changes).
+//  Content's sanitizer decides what is kept on save.
+function applyFormat(command, html) {
+  const sel = document.getSelection();
+  if (!sel || sel.isCollapsed || sel.rangeCount === 0) return null;
+  const range = sel.getRangeAt(0);
+  const origin = range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement;
+  const block = origin?.closest('[data-block-id^="content:"]');
+  if (!block) return null;
+  const nws = (text) => text.replace(/\s/g, '');
+  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+  const body = doc.body;
+  if (nws(block.textContent ?? '') !== nws(body.textContent ?? '')) return null;
+  const before = document.createRange();
+  before.selectNodeContents(block);
+  before.setEnd(range.startContainer, range.startOffset);
+  const start = nws(before.toString()).length;
+  const length = nws(range.toString()).length;
+  if (length === 0) return null;
+  // The range in the parsed copy.
+  const walker = doc.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+  let seen = 0;
+  const target = doc.createRange();
+  let from = false;
+  let to = false;
+  for (let node = walker.nextNode(); node && !to; node = walker.nextNode()) {
+    const text = node.data;
+    for (let i = 0; i <= text.length; i++) {
+      if (i < text.length && /\s/.test(text[i])) continue;
+      if (!from && seen === start && i < text.length) { target.setStart(node, i); from = true; }
+      if (from && seen === start + length) { target.setEnd(node, i); to = true; break; }
+      if (i < text.length) seen++;
+    }
+  }
+  if (!from || !to) return null;
+  const inside = (node, names) => { for (let n = node; n && n !== body; n = n.parentElement) if (names.includes(n.nodeName)) return true; return false; };
+  const topOf = (node) => { let n = node.nodeType === 1 ? node : node.parentElement; while (n && n.parentElement !== body) n = n.parentElement; return n; };
+  switch (command) {
+    case 'bold':
+    case 'italic': {
+      const names = command === 'bold' ? ['STRONG', 'B'] : ['EM', 'I'];
+      if (inside(target.commonAncestorContainer, names)) return html; // already so
+      const wrap = doc.createElement(command === 'bold' ? 'strong' : 'em');
+      wrap.appendChild(target.extractContents());
+      target.insertNode(wrap);
+      break;
+    }
+    case 'h2':
+    case 'h3': {
+      const top = topOf(target.startContainer);
+      if (!top || !['P', 'H2', 'H3', 'H4'].includes(top.nodeName) || top !== topOf(target.endContainer)) return null;
+      const name = command.toUpperCase();
+      if (top.nodeName === name) return html;
+      const heading = doc.createElement(command);
+      heading.innerHTML = top.innerHTML;
+      top.replaceWith(heading);
+      break;
+    }
+    case 'list': {
+      const top = topOf(target.startContainer);
+      if (!top || !['P', 'H2', 'H3', 'H4'].includes(top.nodeName) || top !== topOf(target.endContainer)) return null;
+      const list = doc.createElement('ul');
+      const item = doc.createElement('li');
+      item.innerHTML = top.innerHTML;
+      list.appendChild(item);
+      top.replaceWith(list);
+      break;
+    }
+    default:
+      return null;
+  }
+  return body.innerHTML;
+}
 
 export default function init() {
   globalThis.contentDesigner = Object.assign(globalThis.contentDesigner ?? {}, { fullscreen, focusValue, toolbar, mountPanel, cards, viewTabs, shell, formatBar });
