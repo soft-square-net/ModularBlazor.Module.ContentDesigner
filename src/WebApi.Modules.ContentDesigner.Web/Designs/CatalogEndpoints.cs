@@ -69,3 +69,44 @@ public sealed class SetStudioSettings : IEndpoint
     private static async Task<Results<Ok<StudioSettingsDto>, ProblemHttpResult>> HandleAsync(SettingsRequest request, ISender sender, CancellationToken ct) =>
         (await sender.Send(new SetStudioSettingsCommand(request.NewStudio), ct)).ToOkResult();
 }
+
+/// <summary>GET /studio-layouts: the tenant's default layouts, one per workspace that has one (new studio layout plan, S5).</summary>
+public sealed class ListStudioLayoutDefaults : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
+        app.MapGet("/studio-layouts", HandleAsync)
+            .RequirePermission(ContentDesignerPermissions.Read)
+            .WithName("ContentDesigner_ListStudioLayoutDefaults")
+            .WithSummary("The tenant's default studio layout for each workspace (writer, editor, designer, admin) that has one: the layout to start from and the panes the tenant does not offer. A user's own saved layout wins over it.");
+
+    private static async Task<Results<Ok<IReadOnlyList<StudioLayoutDefaultDto>>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct) =>
+        (await sender.Send(new ListStudioLayoutDefaultsQuery(), ct)).ToOkResult();
+}
+
+/// <summary>PUT /studio-layouts/{workspace}: set a workspace's default (needs contentdesigner.layouts.manage).</summary>
+public sealed class SetStudioLayoutDefault : IEndpoint
+{
+    public sealed record LayoutDefaultRequest(string? Layout, IReadOnlyList<string>? Hidden);
+
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
+        app.MapPut("/studio-layouts/{workspace}", HandleAsync)
+            .RequirePermission(ContentDesignerPermissions.LayoutsManage, PlatformPermissions.GrantsManage)
+            .WithName("ContentDesigner_SetStudioLayoutDefault")
+            .WithSummary("Set the tenant's default layout for a workspace: a dock layout (JSON text, optional) and the panes not offered. At most 16 KiB. Needs contentdesigner.layouts.manage.");
+
+    private static async Task<Results<Ok<StudioLayoutDefaultDto>, ProblemHttpResult>> HandleAsync(string workspace, LayoutDefaultRequest request, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new SetStudioLayoutDefaultCommand(workspace, request.Layout, request.Hidden), ct)).ToOkResult();
+}
+
+/// <summary>DELETE /studio-layouts/{workspace}: back to the built-in layout (needs contentdesigner.layouts.manage).</summary>
+public sealed class RestoreStudioLayoutDefault : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
+        app.MapDelete("/studio-layouts/{workspace}", HandleAsync)
+            .RequirePermission(ContentDesignerPermissions.LayoutsManage, PlatformPermissions.GrantsManage)
+            .WithName("ContentDesigner_RestoreStudioLayoutDefault")
+            .WithSummary("Remove the tenant's default for a workspace, so the studio starts from the built-in layout. Needs contentdesigner.layouts.manage.");
+
+    private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(string workspace, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new RestoreStudioLayoutDefaultCommand(workspace), ct)).ToNoContentResult();
+}

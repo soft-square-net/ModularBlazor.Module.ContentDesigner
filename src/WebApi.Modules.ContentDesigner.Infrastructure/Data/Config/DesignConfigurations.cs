@@ -154,3 +154,15 @@ public sealed class StudioSettingsConfiguration : IEntityTypeConfiguration<Studi
         settings.Property(s => s.UpdatedBy).HasMaxLength(DataSchemaConstants.UserIdLength);
     }
 }
+
+public sealed class StudioLayoutDefaultConfiguration : IEntityTypeConfiguration<StudioLayoutDefault>
+{
+    public void Configure(EntityTypeBuilder<StudioLayoutDefault> defaults)
+    {
+        defaults.ToTable("studio_layout_defaults");
+        defaults.HasIndex(d => new { d.TenantId, d.Workspace }).IsUnique();
+        defaults.Property(d => d.Workspace).HasMaxLength(16);
+        defaults.Property(d => d.Hidden).HasMaxLength(2000);
+        defaults.Property(d => d.UpdatedBy).HasMaxLength(DataSchemaConstants.UserIdLength);
+    }
+}

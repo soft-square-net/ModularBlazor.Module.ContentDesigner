@@ -38,6 +38,11 @@ public partial class Studio
 
     private ToolbarFit _fit = new([.. ToolbarFolding.Order], [], true);
 
+    // S5: the tenant's defaults, the user's named layouts and what the Layout manager pane reaches (Studio.New.Layouts.cs).
+    private IReadOnlyList<TenantLayout>? _tenantDefaults;
+    private IReadOnlyList<string> _namedLayouts = [];
+    private StudioLayoutHost? _layoutHost;
+
     // ───────────── mounting ─────────────
 
     /// <summary>
@@ -49,11 +54,16 @@ public partial class Studio
         if (!_hostReady || _session is not { RightsKnown: true } session) return;
         var grants = StudioGrants.Of(session.Rights);
         var all = Panels.For(StudioKeys.Studio, [StudioKeys.Post]).Concat(Panels.For(StudioKeys.Designer, [StudioKeys.Post]))
+            .Concat(Panels.For(StudioKeys.StudioNew, [StudioKeys.Post]))
             .DistinctBy(p => p.Id).ToList();
         _grants = grants;
         var remembered = _workspaceChoice ?? await ReadWorkspaceAsync();
         var workspace = _workspace = StudioWorkspaces.Pick(grants, remembered);
-        var placed = _placed = StudioWorkspaces.Catalog(workspace, all, grants);
+        await LoadTenantDefaultsAsync();
+        var tenant = TenantDefaultOf(workspace);
+        var placed = _placed = LayoutPrecedence.Offered(StudioWorkspaces.Catalog(workspace, all, grants), tenant);
+        PublishLayoutHost(workspace, grants, all);
+        await RefreshNamedLayoutsAsync();
         await LucideIcons.EnsureAsync(MudTail, placed.Select(p => p.Pane.Icon).Concat(CommandIcons));
 
         var key = workspace + "|" + System.Globalization.CultureInfo.CurrentUICulture.Name + "|" + string.Join('|', placed.Select(p => p.Pane.Id + "@" + p.Place));
@@ -86,7 +96,7 @@ public partial class Studio
         if (await _layouts.LoadAsync(workspace) is { } kept) await WriteStoredAsync(storageKey, kept);
         await DockLayouts.RetitleSavedAsync(JS, storageKey, placed.ToDictionary(p => p.Pane.Id, p => p.Pane.LocalTitle, StringComparer.Ordinal));
         _self ??= DotNetObjectReference.Create(this);
-        _dock = await MudTail.CreateAsync("dock", _host, new { storageKey, layout = StudioWorkspaces.DefaultLayout(placed), definitions }, _self);
+        _dock = await MudTail.CreateAsync("dock", _host, new { storageKey, layout = InitialLayout(tenant, placed), definitions }, _self);
         await MergeLayoutAsync(StudioWorkspaces.MergeCatalog(placed));
         await AttachShellAsync();
         StateHasChanged();
@@ -151,6 +161,7 @@ public partial class Studio
         catch (JSException) { }
         if (_layouts is not null) await _layouts.ResetAsync(workspace);
         await DesignerPanel.RequestResetAsync();
+        _tenantDefaults = null; // the tenant's default as it is now, else the built-in layout
         _mountedKey = null;
         await MountNewDockAsync();
     }
@@ -179,7 +190,7 @@ public partial class Studio
     [
         "arrow-left", "undo-2", "redo-2", "rotate-ccw", "library", "circle-check", "file-code-2", "braces", "history", "save", "send",
         "refresh-cw", "eye-off", "workflow", "layout-dashboard", "focus", "maximize", "minimize", "search", "settings-2", "ellipsis",
-        "square-dashed"
+        "square-dashed", "trash-2"
     ];
 
     private PlacedPane? PaneOf(string local) => _placed.FirstOrDefault(p => StudioWorkspaces.LocalId(p.Pane.Id) == local);

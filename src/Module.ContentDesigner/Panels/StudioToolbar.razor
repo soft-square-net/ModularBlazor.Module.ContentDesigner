@@ -67,6 +67,17 @@
   [Parameter] public EventCallback OnResetLayout { get; set; }
   [Parameter] public EventCallback OnSwitchClassic { get; set; }
 
+  // S5: the user's named layouts for the workspace, and the Layout manager (only for layouts.manage).
+  [Parameter] public IReadOnlyList<string> NamedLayouts { get; set; } = [];
+  [Parameter] public bool CanManageLayouts { get; set; }
+  [Parameter] public EventCallback<string> OnSaveLayoutAs { get; set; }
+  [Parameter] public EventCallback<string> OnApplyLayout { get; set; }
+  [Parameter] public EventCallback<string> OnDeleteLayout { get; set; }
+  [Parameter] public EventCallback OnOpenLayoutManager { get; set; }
+
+  private bool _naming;
+  private string _layoutName = "";
+
   private string? _menu;
 
   private IEnumerable<StudioCommand> In(string group) => Commands.Where(c => c.Group == group && c.OnToolbar);
@@ -96,7 +107,11 @@
 
   private void Toggle(string menu) => _menu = _menu == menu ? null : menu;
 
-  private void Close() => _menu = null;
+  private void Close()
+  {
+    _menu = null;
+    _naming = false;
+  }
 
   private void OnMenuKey(KeyboardEventArgs e)
   {
@@ -167,6 +182,39 @@
       <hr class="cd-pop__sep" />
       <button type="button" role="menuitem" class="cd-pop__item" data-command="reset-layout" @onclick="ResetAsync">
         @Icon("rotate-ccw")<span>@L["Reset layout"]</span><kbd>Alt+0</kbd></button>
+      <hr class="cd-pop__sep" />
+      @if (NamedLayouts.Count > 0)
+      {
+        <div class="cd-pop__head">@L["Saved layouts"]</div>
+        @foreach (var name in NamedLayouts)
+        {
+          <span class="cd-pop__row" data-layout-name="@name">
+            <button type="button" role="menuitem" class="cd-pop__item" data-command="apply-layout" @onclick="() => ApplyAsync(name)"><span>@name</span></button>
+            <button type="button" class="cd-pop__item cd-pop__item--icon" data-command="delete-layout" aria-label="@L["Delete the layout «{0}»", name]"
+                    title="@L["Delete the layout «{0}»", name]" @onclick="() => DeleteAsync(name)">@Icon("trash-2")</button>
+          </span>
+        }
+      }
+      @if (_naming)
+      {
+        <form class="cd-pop__form" @onsubmit="SaveAsync" @onsubmit:preventDefault="true">
+          <input class="cd-input" data-command="layout-name" maxlength="@NamedLayoutsMax" placeholder="@L["Layout name"]" aria-label="@L["Layout name"]"
+                 @bind="_layoutName" @bind:event="oninput" />
+          <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" data-command="save-layout-as-confirm"
+                  disabled="@(soft.square.net.Module.ContentDesigner.Studio.NamedLayouts.Clean(_layoutName) is null)">@L["Save"]</button>
+        </form>
+      }
+      else
+      {
+        <button type="button" role="menuitem" class="cd-pop__item" data-command="save-layout-as" @onclick="() => _naming = true">
+          @Icon("save")<span>@L["Save layout as…"]</span></button>
+      }
+      @if (CanManageLayouts)
+      {
+        <button type="button" role="menuitem" class="cd-pop__item" data-command="open-layout-manager" @onclick="OpenManagerAsync">
+          @Icon("layout-dashboard")<span>@L["Open Layout manager"]</span></button>
+      }
+      <hr class="cd-pop__sep" />
       <button type="button" role="menuitem" class="cd-pop__item" data-command="switch-classic" @onclick="SwitchAsync"
               title="@L["Open this post in the classic Studio. You can come back from its toolbar."]">
         <span>@L["Switch to the classic Studio"]</span></button>
@@ -182,6 +230,35 @@
   {
     Close();
     await OnResetLayout.InvokeAsync();
+  }
+
+  private const int NamedLayoutsMax = soft.square.net.Module.ContentDesigner.Studio.NamedLayouts.MaxNameLength;
+
+  private async Task SaveAsync()
+  {
+    var name = _layoutName;
+    _naming = false;
+    _layoutName = "";
+    Close();
+    await OnSaveLayoutAs.InvokeAsync(name);
+  }
+
+  private async Task ApplyAsync(string name)
+  {
+    Close();
+    await OnApplyLayout.InvokeAsync(name);
+  }
+
+  private async Task DeleteAsync(string name)
+  {
+    Close();
+    await OnDeleteLayout.InvokeAsync(name);
+  }
+
+  private async Task OpenManagerAsync()
+  {
+    Close();
+    await OnOpenLayoutManager.InvokeAsync();
   }
 
   private async Task SwitchAsync()

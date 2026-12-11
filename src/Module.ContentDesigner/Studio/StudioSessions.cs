@@ -15,6 +15,12 @@ public static class StudioKeys
     /// </summary>
     public const string Designer = "contentdesigner.designer";
 
+    /// <summary>
+    /// The studio key of the panes only the new studio offers (S5: All views, Layout manager). They are not on the classic
+    /// route's key, so its dock does not change.
+    /// </summary>
+    public const string StudioNew = "contentdesigner.new";
+
     /// <summary>The page context key the studio sets to the open post's id (Content owns the entity, so its key).</summary>
     public const string Post = "content.post";
 }

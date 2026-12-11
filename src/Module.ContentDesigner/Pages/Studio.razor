@@ -54,7 +54,9 @@
     var commands = BuildCommands();
     _fit = FitFor(commands);
     <StudioToolbar Session="_session" Commands="commands" Fit="_fit" Workspace="_workspace" Workspaces="StudioWorkspaces.Offered(_grants)"
-                   OnWorkspace="SetWorkspaceAsync" OnResetLayout="ResetNewLayoutAsync" OnSwitchClassic="SwitchToClassicAsync">
+                   OnWorkspace="SetWorkspaceAsync" OnResetLayout="ResetNewLayoutAsync" OnSwitchClassic="SwitchToClassicAsync"
+                   NamedLayouts="_namedLayouts" CanManageLayouts="_grants.ManageLayouts" OnSaveLayoutAs="SaveLayoutAsAsync" OnApplyLayout="ApplyNamedLayoutAsync"
+                   OnDeleteLayout="DeleteNamedLayoutAsync" OnOpenLayoutManager="OpenLayoutManagerAsync">
       <TitleContent>
         <a class="mud-button-root mud-button-text mud-button-small cd-icon-button" href="contentdesigner"
            aria-label="@L["Designs"]" title="@L["Designs"]"><span class="cd-flip">@Icon("arrow-left")</span></a>
@@ -775,6 +777,7 @@
     var closed = CloseAsync(); // its session is gone before it returns
     if (StudioSessions.MayClearContext(PageContext.Get(StudioKeys.Post))) PageContext.Clear(StudioKeys.Post);
     await closed;
+    ReleaseLayoutHost();
     await MudTailInterop.DisposeHandleAsync(_dock);
     _dock = null;
     await DisposeShellAsync();

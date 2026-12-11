@@ -1,0 +1,169 @@
+@inherits StudioPanelBase
+@inject IHttpClientFactory HttpClients
+
+@*
+  The Layout manager (new studio layout plan, S5): the tenant's default layout for each workspace (Writer, Editor, Designer,
+  Admin). Only a user with contentdesigner.layouts.manage is offered it (the pane's Permissions, and the workspace's
+  catalog: StudioWorkspaces.Allows). For each workspace it lists the panes the workspace offers with a switch (a pane switched
+  off is not offered to the tenant's users there), «احفظ التخطيط الحالي افتراضيًا للمستأجر في {workspace}» (the dock as it is now;
+  only for the workspace the studio shows now), and «استعد الافتراضي المدمج» (removes the tenant's default). A user's own saved
+  layout wins over the tenant's, the tenant's over the built-in one. The canvas and this pane cannot be switched off.
+  Writes are GET/PUT/DELETE /studio-layouts (the server checks the permission too).
+*@
+
+<div class="cd-layoutmgr" dir="@TemplateLibrary.Dir">
+  @if (Host is null || _defaults is null)
+  {
+    <p class="cd-empty" role="status">@L["Opening the post…"]</p>
+  }
+  else
+  {
+    <p class="cd-hint">@L["The tenant's default layout for each workspace. A user's own saved layout wins over it; it wins over the built-in layout."]</p>
+    @if (_message is not null) { <p class="cd-layoutmgr__message" role="status">@_message</p> }
+    @foreach (var workspace in StudioWorkspaces.All)
+    {
+      var tenant = _defaults.GetValueOrDefault(workspace);
+      var hidden = HiddenOf(workspace);
+      var panes = Host.CatalogFor(workspace);
+      var current = Host.Workspace == workspace;
+      <section class="cd-layoutmgr-ws" data-workspace="@workspace" aria-label="@StudioToolbar.WorkspaceName(workspace)">
+        <header class="cd-layoutmgr-ws__head">
+          <h3>@StudioToolbar.WorkspaceName(workspace)</h3>
+          @if (tenant is not null)
+          {
+            <span class="cd-layoutmgr-badge cd-layoutmgr-badge--tenant" data-badge="tenant">@L["Tenant default"]</span>
+            @if (tenant.UpdatedAt != default) { <span class="cd-muted">@L["{0}, {1}", tenant.UpdatedBy, tenant.UpdatedAt.LocalDateTime.ToString("g")]</span> }
+            @if (tenant.Layout is not null) { <span class="cd-layoutmgr-badge" data-badge="has-layout">@L["with a saved layout"]</span> }
+          }
+          else
+          {
+            <span class="cd-layoutmgr-badge" data-badge="built-in">@L["Built-in"]</span>
+          }
+        </header>
+        <ul class="cd-layoutmgr-panes" aria-label="@L["Panes offered"]">
+          @foreach (var placed in panes)
+          {
+            var local = StudioWorkspaces.LocalId(placed.Pane.Id);
+            var locked = !LayoutPrecedence.CanHide(local);
+            <li>
+              <label class="cd-check">
+                <input type="checkbox" data-pane="@local" checked="@(!hidden.Contains(local))" disabled="@(locked || _busy)"
+                       @onchange="e => TogglePane(workspace, local, e.Value is true)" />
+                <span>@placed.Pane.LocalTitle</span>
+                <span class="cd-muted">@PlaceName(placed.Place)</span>
+              </label>
+            </li>
+          }
+        </ul>
+        <div class="cd-buttons">
+          <button type="button" class="mud-button-root mud-button-outlined mud-button-small" data-command="save-panes" disabled="@(_busy || !Changed(workspace, tenant))"
+                  @onclick="() => SavePanesAsync(workspace)">@L["Save the panes offered"]</button>
+          <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" data-command="save-layout"
+                  disabled="@(_busy || !current)" title="@(current ? null : L["Switch to this workspace first: the layout saved is the one on screen."].Value)"
+                  @onclick="() => SaveCurrentAsync(workspace)">@L["Save current layout as the tenant default for {0}", StudioToolbar.WorkspaceName(workspace)]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-small" data-command="restore" disabled="@(_busy || tenant is null)"
+                  @onclick="() => RestoreAsync(workspace)">@L["Restore the built-in default"]</button>
+        </div>
+      </section>
+    }
+  }
+</div>
+
+@code {
+  private Dictionary<string, TenantLayout>? _defaults;
+  private readonly Dictionary<string, HashSet<string>> _hidden = [];
+  private bool _busy;
+  private string? _message;
+  private TenantLayouts? _store;
+  private int? _postId;
+
+  private StudioLayoutHost? Host => Session is { } session ? StudioLayoutHosts.Find(session.PostId) : null;
+
+  private TenantLayouts Store => _store ??= new TenantLayouts(() => new ContentDesignerClient(HttpClients.CreateClient(HttpClientNames.WebApi)));
+
+  protected override async Task OnParametersSetAsync()
+  {
+    if (Session is not { } session || _postId == session.PostId && _defaults is not null) return;
+    _postId = session.PostId;
+    await ReadAsync();
+  }
+
+  private async Task ReadAsync()
+  {
+    _defaults = (await Store.ListAsync()).ToDictionary(d => d.Workspace, StringComparer.Ordinal);
+    _hidden.Clear();
+  }
+
+  private HashSet<string> HiddenOf(string workspace)
+  {
+    if (!_hidden.TryGetValue(workspace, out var set))
+      _hidden[workspace] = set = [.. _defaults?.GetValueOrDefault(workspace)?.Hidden ?? []];
+    return set;
+  }
+
+  private bool Changed(string workspace, TenantLayout? tenant) =>
+    !HiddenOf(workspace).SetEquals(tenant?.Hidden ?? []);
+
+  private void TogglePane(string workspace, string local, bool offered)
+  {
+    var set = HiddenOf(workspace);
+    if (offered) set.Remove(local);
+    else if (LayoutPrecedence.CanHide(local)) set.Add(local);
+  }
+
+  private static string PlaceName(PanePlace place) => place switch
+  {
+    PanePlace.Document => L["document"],
+    PanePlace.Left or PanePlace.StripLeft => L["start side"],
+    PanePlace.Right or PanePlace.StripRight => L["end side"],
+    _ => L["bottom"]
+  };
+
+  private async Task SavePanesAsync(string workspace)
+  {
+    var keep = _defaults?.GetValueOrDefault(workspace)?.Layout;
+    await WriteAsync(workspace, keep, L["The panes offered in {0} are saved.", StudioToolbar.WorkspaceName(workspace)]);
+  }
+
+  private async Task SaveCurrentAsync(string workspace)
+  {
+    if (Host is not { } host || host.Workspace != workspace) return;
+    var layout = await host.CurrentLayout();
+    if (layout is null) return;
+    if (!TenantLayouts.Fits(layout, HiddenOf(workspace)))
+    {
+      _message = L["This layout is larger than 16 KiB and cannot be kept."];
+      return;
+    }
+    await WriteAsync(workspace, layout, L["The current layout is the tenant's default for {0}.", StudioToolbar.WorkspaceName(workspace)]);
+  }
+
+  private async Task WriteAsync(string workspace, string? layout, string done)
+  {
+    _busy = true;
+    try
+    {
+      var saved = await Store.SetAsync(workspace, layout, [.. HiddenOf(workspace).Order(StringComparer.Ordinal)]);
+      if (saved is null) { _message = L["It was not saved: you may not manage layouts, or the layout is too large."]; return; }
+      _defaults![workspace] = saved;
+      _hidden.Remove(workspace);
+      _message = done;
+      if (Host is { } host) await host.Reload();
+    }
+    finally { _busy = false; }
+  }
+
+  private async Task RestoreAsync(string workspace)
+  {
+    _busy = true;
+    try
+    {
+      if (!await Store.RestoreAsync(workspace)) { _message = L["It was not restored."]; return; }
+      _defaults!.Remove(workspace);
+      _hidden.Remove(workspace);
+      _message = L["{0} starts from the built-in layout again.", StudioToolbar.WorkspaceName(workspace)];
+      if (Host is { } host) await host.Reload();
+    }
+    finally { _busy = false; }
+  }
+}

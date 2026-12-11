@@ -86,6 +86,8 @@ public static class StudioWorkspaces
     {
         "toolbox" => grants.Structure,
         "output" or "jsonld" or "formats" => grants.Source,
+        "allviews" => grants.Views,
+        "layouts" => grants.ManageLayouts,
         _ => true
     };
 
@@ -106,7 +108,7 @@ public static class StudioWorkspaces
 
     private static readonly Spec DesignerSpec = new(
         Left: ["structure", "toolbox", "templates"],
-        Documents: ["canvas", "output"],
+        Documents: ["canvas", "output", "allviews"],
         Bottom: ["problems", "jsonld", "formats"],
         Right: ["properties", "history"],
         StripLeft: ["contents"],
@@ -114,9 +116,9 @@ public static class StudioWorkspaces
 
     private static readonly Spec AdminSpec = new(
         Left: ["contents", "structure", "toolbox", "templates"],
-        Documents: ["canvas", "output"],
+        Documents: ["canvas", "output", "allviews"],
         Bottom: ["problems", "workflow", "activity", "jsonld", "formats"],
-        Right: ["properties", "history", "ai", SeoPane],
+        Right: ["properties", "history", "ai", SeoPane, "layouts"],
         StripLeft: [],
         StripRight: []);
 
@@ -146,7 +148,7 @@ public static class StudioWorkspaces
     private static readonly HashSet<string> Known = new(StringComparer.Ordinal)
     {
         "canvas", "output", "designer", "contents", "structure", "templates", "explorer", "toolbox", "properties", "problems",
-        "activity", "workflow", "history", "jsonld", "formats", "ai", "seo"
+        "activity", "workflow", "history", "jsonld", "formats", "ai", "seo", "allviews", "layouts"
     };
 
     private static bool IsKnown(string local) => Known.Contains(local);

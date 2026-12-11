@@ -28,6 +28,7 @@ public sealed class ContentDesignerDbContext(DbContextOptions<ContentDesignerDbC
     public DbSet<DocumentTemplate> DocumentTemplates => Set<DocumentTemplate>();
     public DbSet<BlockTemplate> BlockTemplates => Set<BlockTemplate>();
     public DbSet<StudioSettings> StudioSettings => Set<StudioSettings>();
+    public DbSet<StudioLayoutDefault> StudioLayoutDefaults => Set<StudioLayoutDefault>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

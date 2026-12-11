@@ -51,6 +51,9 @@ public sealed class ContentDesignerRoutes : ICarterModule
         Designs.Rights.Map(designs);
         Designs.GetStudioSettings.Map(designs);
         Designs.SetStudioSettings.Map(designs);
+        Designs.ListStudioLayoutDefaults.Map(designs);
+        Designs.SetStudioLayoutDefault.Map(designs);
+        Designs.RestoreStudioLayoutDefault.Map(designs);
         Designs.MigratePageColors.Map(designs);
         Formats.Suggest.Map(designs);
 

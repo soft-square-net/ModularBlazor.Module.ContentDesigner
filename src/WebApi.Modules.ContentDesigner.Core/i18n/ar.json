@@ -217,5 +217,11 @@
   "Change the structure": "تغيير البنية",
   "Manage the views": "إدارة العروض",
   "See the generated output": "الاطلاع على المخرجات المولَّدة",
-  "Manage the studio layouts": "إدارة تخطيطات الاستوديو"
+  "Manage the studio layouts": "إدارة تخطيطات الاستوديو",
+  "The workspace is writer, editor, designer or admin.": "مساحة العمل هي كاتب أو محرر أو مصمم أو مدير.",
+  "The layout is not a dock layout (a JSON object).": "هذا ليس تخطيط لوحات (كائن JSON).",
+  "A layout default is at most 16 KiB.": "الافتراضي للتخطيط لا يزيد عن 16 كيلوبايت.",
+  "A pane id is letters, digits, '-', '_', '.' or ':'.": "معرّف اللوحة حروف وأرقام و'-' و'_' و'.' و':'.",
+  "The canvas and the Layout manager cannot be hidden.": "لا يمكن إخفاء اللوحة ولا مدير التخطيطات.",
+  "Too many hidden panes.": "عدد اللوحات المخفية كبير جدًا."
 }
