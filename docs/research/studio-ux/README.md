@@ -512,3 +512,7 @@ The recommended option is listed first each time.
    - **A live render of the field's own value, with a generated skeleton when it is empty**, plus an optional curated image per display. *Recommended.*
    - Curated images only.
    - Skeletons only.
+
+## Browser checks
+
+- [S6: browser check of the Studio layout work (S1–S5)](s6-browser-check/README.md): four defects fixed (duplicate i18n key, Ctrl+K crash in WASM, toolbar clipping, workspace literal); open follow-ups ranked inside.
