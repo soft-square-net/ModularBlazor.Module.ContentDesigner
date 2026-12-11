@@ -62,6 +62,9 @@ public sealed class TemplateLibraryPaneTests : BunitContext
 
     private async Task<IRenderedComponent<TemplateLibraryPanel>> PaneAsync()
     {
+        // Again here, in the test's own async flow: the constructor's setting does not always reach it, and the pane then
+        // rendered in another test's culture (CI: the «قوالبي» chip never appeared).
+        CultureInfo.CurrentUICulture = new CultureInfo("ar");
         (await _session.OpenAsync()).ShouldBeTrue(_session.Error);
         StudioSessions.Add(_session);
         return Render<TemplateLibraryPanel>(p => p.Add(w => w.Context,
@@ -114,20 +117,24 @@ public sealed class TemplateLibraryPaneTests : BunitContext
 
     // ───────────── filters ─────────────
 
+    /// <summary>
+    /// Finds the chip and clicks it in one retried step: the chips render again as lists and tags load, so a chip found
+    /// by one render may be gone by the next (this flaked in CI with "Sequence contains no matching element").
+    /// </summary>
+    private static void ClickChip(IRenderedComponent<TemplateLibraryPanel> pane, string text) =>
+        pane.WaitForAssertion(() => pane.FindAll(".cd-tpl__chips button").Single(b => b.TextContent == text).Click());
+
     [Fact]
     public async Task The_chips_are_sent_as_lookup_filters_and_remembered()
     {
         var pane = await FieldPaneAsync();
 
-        pane.WaitForAssertion(() => pane.FindAll(".cd-tpl__chips button").Select(b => b.TextContent).ShouldContain("قوالبي"));
-        pane.FindAll(".cd-tpl__chips button").Single(b => b.TextContent == "قوالبي").Click();
+        ClickChip(pane, "قوالبي");
         pane.WaitForAssertion(() => _lookups.Searches.Last().Query.Filters!.ShouldContain(new LookupFilter("Origin", "eq", "mine")));
-        pane.WaitForAssertion(() => pane.FindAll(".cd-tpl__chips button").Select(b => b.TextContent).ShouldContain("جاهز لـ AMP"));
-        pane.FindAll(".cd-tpl__chips button").Single(b => b.TextContent == "جاهز لـ AMP").Click();
+        ClickChip(pane, "جاهز لـ AMP");
         pane.WaitForAssertion(() => _lookups.Searches.Last().Query.Filters!.ShouldContain(new LookupFilter("AmpReady", "eq", "true")));
-        // Tag chips arrive from an async lookup: wait for them before clicking.
-        pane.WaitForAssertion(() => pane.FindAll(".cd-tpl__chips button").ShouldContain(b => b.TextContent == "مقال-طويل"));
-        pane.FindAll(".cd-tpl__chips button").Single(b => b.TextContent == "مقال-طويل").Click();
+        // Tag chips arrive from an async lookup.
+        ClickChip(pane, "مقال-طويل");
 
         pane.WaitForAssertion(() => _lookups.Searches.Last().Query.Filters.ShouldBe([
             new LookupFilter("Field", "eq", "block.image"), new LookupFilter("Origin", "eq", "mine"),
@@ -382,8 +389,8 @@ public sealed class TemplateLibraryPaneTests : BunitContext
         _dialogs.Available.Add(TemplateLibrary.SaveDialog);
         _dialogs.Available.Add(DisplayLibrary.SaveDraftDialog);
         var pane = await PaneAsync();
-        pane.WaitForAssertion(() => pane.FindAll("[role=option]").ShouldNotBeEmpty());
-        pane.FindAll("[role=option]")[0].Click();
+        // Found and clicked in one retried step: the list renders again as the tags load.
+        pane.WaitForAssertion(() => pane.FindAll("[role=option]")[0].Click());
 
         pane.FindAll(".cd-tpl__save button").ShouldBeEmpty();
         pane.FindAll(".cd-tpl__actions").ShouldBeEmpty();
