@@ -59,7 +59,7 @@
       @* The AMP view only while the tenant uses AMP (Module.Seo's setting; shown when Module.Seo can't say). *@
       @foreach (var view in _session?.OfferedViews ?? Views.All)
       {
-        var inherits = _session?.Views?[view].InheritsFrom;
+        var inherits = _session?.Views?[view].LinkedTo;
         <button type="button" role="tab" aria-selected="@(_session?.View == view)"
                 class="cd-views__tab @(_session?.View == view ? "is-active" : "")" disabled="@(_session?.Views is null)"
                 title="@(inherits is null ? Views.Label(view) : L["{0} inherits from {1}", Views.Label(view), Views.Label(inherits)].Value)"

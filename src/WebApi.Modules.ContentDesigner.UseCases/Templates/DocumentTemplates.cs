@@ -119,7 +119,7 @@ public sealed class SaveDesignAsTemplateHandler(IReadRepository<PostDesign> desi
     /// </summary>
     internal static DesignViews WithoutContents(DesignViews views)
     {
-        static ViewDesign Strip(ViewDesign view) => view.InheritsFrom is not null ? view
+        static ViewDesign Strip(ViewDesign view) => view.IsLinked ? view
             : view with { Placements = [.. view.AllPlacements.Where(p => PartRef.Parse(p.Part).Kind != PartKind.Content)] };
         return new DesignViews(Strip(views.Mobile), Strip(views.Tablet), Strip(views.Desktop), Strip(views.Amp));
     }

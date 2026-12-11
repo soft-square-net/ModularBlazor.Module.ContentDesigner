@@ -91,14 +91,41 @@ public sealed record NodeOverride(string Node, IReadOnlyDictionary<string, strin
 }
 
 /// <summary>
-/// One view's arrangement of a post: regions and the placements of its parts. A view that
-/// <see cref="InheritsFrom"/> another has no regions or placements of its own and shows the other one's.
+/// One view's arrangement of a post: regions and the placements of its parts. Its <see cref="Mode"/> says where they
+/// come from (views schema 2, <see cref="ViewsMigration"/>):
+/// <list type="bullet">
+/// <item><see cref="ViewMode.Linked"/>: the view follows <see cref="Base"/> live and has no regions or placements of its own.</item>
+/// <item><see cref="ViewMode.Own"/>: the view keeps its own copy. <see cref="Base"/> is the view it was copied from (null
+/// for the view everything starts from, Mobile) and <see cref="BaseVersion"/> that base's version then
+/// (<see cref="ViewsMigration.VersionOf"/>), so a re-sync can tell what changed in the base since.</item>
+/// </list>
+/// <see cref="InheritsFrom"/> is the schema-1 name of a Linked view's base. It is still read (a view without a
+/// <see cref="Mode"/> is migrated from it) and written alongside <see cref="Mode"/> and <see cref="Base"/> for one release
+/// (decision 3 of the views plan, 2026-12-11), then removed.
 /// </summary>
 public sealed record ViewDesign(
     IReadOnlyList<Region>? Regions = null,
     IReadOnlyList<Placement>? Placements = null,
-    ViewKind? InheritsFrom = null)
+    ViewKind? InheritsFrom = null,
+    ViewMode? Mode = null,
+    ViewKind? Base = null,
+    string? BaseVersion = null)
 {
+    /// <summary>The longest <see cref="BaseVersion"/> a view keeps.</summary>
+    public const int MaxBaseVersionLength = 64;
+
+    /// <summary>
+    /// Whether the view follows another one: <see cref="ViewMode.Linked"/>, or, for a view not migrated yet (no
+    /// <see cref="Mode"/>), one that <see cref="InheritsFrom"/> another.
+    /// </summary>
+    [JsonIgnore] public bool IsLinked => Mode == ViewMode.Linked || (Mode is null && InheritsFrom is not null);
+
+    /// <summary>The view a Linked view follows (null for an Own view).</summary>
+    [JsonIgnore] public ViewKind? LinkedTo => !IsLinked ? null : Mode == ViewMode.Linked ? Base ?? InheritsFrom : InheritsFrom;
+
+    /// <summary>A view that follows <paramref name="base"/> live.</summary>
+    public static ViewDesign Linked(ViewKind @base) => new(InheritsFrom: @base, Mode: ViewMode.Linked, Base: @base);
+
     public const int MaxRegions = 200;
     public const int MaxPlacements = 1000;
     public const int MaxDepth = 4;
@@ -144,7 +171,8 @@ public sealed record ViewDesign(
     private const string HeadlineKey = "headline";
     private const string ImageProperty = "image";
 
-    public static ViewDesign Inherit(ViewKind from) => new(InheritsFrom: from);
+    /// <summary>The schema-1 name of <see cref="Linked"/>.</summary>
+    public static ViewDesign Inherit(ViewKind from) => Linked(from);
 
     /// <summary>
     /// The structural rules (a broken one throws <see cref="DomainException"/>, so a design is always well formed):
@@ -154,12 +182,15 @@ public sealed record ViewDesign(
     /// </summary>
     public ViewDesign Checked(string where)
     {
-        if (InheritsFrom is not null)
+        if (LinkedTo is { } linked)
         {
             if (AllRegions.Count > 0 || AllPlacements.Count > 0)
-                throw new DomainException(Texts.T("{0} inherits from {1}, so it has no regions or placements of its own.", where, InheritsFrom.Value.Key()));
-            return this;
+                throw new DomainException(Texts.T("{0} is linked to the {1} view, so it has no regions or placements of its own.", where, linked.Key()));
+            return Mode is null ? this : Linked(linked);
         }
+        if (Mode == ViewMode.Linked) throw new DomainException(Texts.T("{0} is linked but names no view to follow.", where));
+        if (BaseVersion is { } version && (version.Length > MaxBaseVersionLength || !version.All(char.IsAsciiHexDigitLower)))
+            throw new DomainException(Texts.T("{0}: the base version is a hash of at most {1} lowercase hex digits.", where, MaxBaseVersionLength));
         if (AllRegions.Count > MaxRegions) throw new DomainException(Texts.T("{0} has more than {1} regions.", where, MaxRegions));
         if (AllPlacements.Count > MaxPlacements) throw new DomainException(Texts.T("{0} has more than {1} placements.", where, MaxPlacements));
 
@@ -215,7 +246,8 @@ public sealed record ViewDesign(
                 Nodes = CheckedNodes(placement, part, where)
             });
         }
-        return new ViewDesign(checkedRegions, checkedPlacements);
+        return new ViewDesign(checkedRegions, checkedPlacements, Mode: Mode, Base: Mode == ViewMode.Own ? Base : null,
+            BaseVersion: Mode == ViewMode.Own ? BaseVersion : null);
     }
 
     private static IReadOnlyList<NodeOverride>? CheckedNodes(Placement placement, PartRef part, string where)

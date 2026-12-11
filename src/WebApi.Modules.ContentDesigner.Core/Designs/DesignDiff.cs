@@ -41,7 +41,11 @@ public static class DesignTargets
 /// <summary>The settings a <see cref="DesignChangeOps.Changed"/> names (<see cref="DesignChange.Property"/>).</summary>
 public static class DesignProperties
 {
+    /// <summary>The view a view is Linked to (null: its own design).</summary>
     public const string Inherits = "inherits";
+
+    /// <summary>The base an Own view was copied from (null: none), and its version (<see cref="DesignChange.Before"/> and <see cref="DesignChange.After"/> are the views' keys).</summary>
+    public const string Base = "base";
     public const string Kind = "kind";
     public const string Span = "span";
     public const string Tokens = "tokens";
@@ -74,10 +78,11 @@ public sealed record DesignChange(
     string? Node = null);
 
 /// <summary>
-/// The changes of one view (its key: mobile, tablet, desktop, amp). A view that inherits another in both designs
-/// (<see cref="InheritsFrom"/>, that view's key) has no changes of its own: it shows the other view's.
+/// The changes of one view (its key: mobile, tablet, desktop, amp). A view Linked to the same view in both designs
+/// (<see cref="InheritsFrom"/>, that view's key) has no changes of its own: it shows the other view's. <see cref="Mode"/>
+/// (<c>linked</c> or <c>own</c>) and <see cref="Base"/> (a view's key) are the view's after the change.
 /// </summary>
-public sealed record ViewDiff(string View, string? InheritsFrom, IReadOnlyList<DesignChange> Changes)
+public sealed record ViewDiff(string View, string? InheritsFrom, IReadOnlyList<DesignChange> Changes, string? Mode = null, string? Base = null)
 {
     public bool Changed => Changes.Count > 0;
 }
@@ -103,12 +108,17 @@ public static class DesignDiffer
     public static ViewDiff Compare(ViewKind view, DesignViews before, DesignViews after)
     {
         var changes = new List<DesignChange>();
-        var (from, to) = (before[view].InheritsFrom, after[view].InheritsFrom);
+        var now = after[view];
+        var mode = (now.IsLinked ? ViewMode.Linked : ViewMode.Own).ToString().ToLowerInvariant();
+        var (from, to) = (before[view].LinkedTo, now.LinkedTo);
         if (from != to)
             changes.Add(new DesignChange(DesignChangeOps.Changed, DesignTargets.View, view.Key(), DesignProperties.Inherits, from?.Key(), to?.Key()));
-        else if (from is not null) return new ViewDiff(view.Key(), from.Value.Key(), []);
+        else if (from is not null) return new ViewDiff(view.Key(), from.Value.Key(), [], mode, from.Value.Key());
+        var (baseBefore, baseAfter) = (before[view].IsLinked ? null : before[view].Base, now.IsLinked ? null : now.Base);
+        if (from is null && to is null && baseBefore != baseAfter)
+            changes.Add(new DesignChange(DesignChangeOps.Changed, DesignTargets.View, view.Key(), DesignProperties.Base, baseBefore?.Key(), baseAfter?.Key()));
         changes.AddRange(Compare(Resolved(before, view), Resolved(after, view)));
-        return new ViewDiff(view.Key(), null, changes);
+        return new ViewDiff(view.Key(), null, changes, mode, (to ?? baseAfter)?.Key());
     }
 
     /// <summary>The view as it shows; a design whose inheritance is broken shows nothing.</summary>

@@ -123,9 +123,36 @@ public sealed class PostDesign : AggregateRoot<int>, ITenantOwned
     {
         if (revision.PostDesignId != Id || revision.PostId != PostId) throw new DomainException(Texts.T("The revision is of another design."));
         Baseline();
-        Draft = PageColors.Migrate(revision.Views).Views.Checked(); // a revision from before 2026-12-08 may hold raw colors
+        // A revision from before 2026-12-08 may hold raw colors, and one from before 2026-12-11 views of schema 1
+        // (Checked migrates them: ViewsMigration).
+        Draft = PageColors.Migrate(revision.Views).Views.Checked();
         Touch(by, now);
         Record(DesignRevisionKinds.Restored, by, now, restoredFrom: revision.Number);
+    }
+
+    /// <summary>A view gets its own copy of what <paramref name="from"/> shows (<see cref="ViewOps.Fork"/>): one revision.</summary>
+    public void ForkView(ViewKind view, ViewKind? from, string by, DateTimeOffset now) =>
+        ChangeViews(ViewOps.Fork(Draft, view, from), DesignRevisionKinds.Forked, by, now);
+
+    /// <summary>A view follows <paramref name="base"/> again (<see cref="ViewOps.Link"/>): one revision, none when it already does.</summary>
+    public void LinkView(ViewKind view, ViewKind @base, string by, DateTimeOffset now) =>
+        ChangeViews(ViewOps.Link(Draft, view, @base), DesignRevisionKinds.Linked, by, now);
+
+    /// <summary>
+    /// An Own view takes the base's changes named (<see cref="ViewOps.Resync"/>; null: every one without a conflict) and
+    /// remembers the base's version now: one revision. <paramref name="ancestor"/> is the base as it was when the view was
+    /// copied, from the revisions (null: not found).
+    /// </summary>
+    public void ResyncView(ViewKind view, ViewDesign? ancestor, IReadOnlyCollection<string>? changes, string by, DateTimeOffset now) =>
+        ChangeViews(ViewOps.Resync(Draft, view, ancestor, changes), DesignRevisionKinds.Resynced, by, now);
+
+    private void ChangeViews(DesignViews views, string kind, string by, DateTimeOffset now)
+    {
+        if (Same(Draft, views)) return;
+        Baseline();
+        Draft = views;
+        Touch(by, now);
+        Record(kind, by, now);
     }
 
     /// <summary>
@@ -163,8 +190,14 @@ public sealed class PostDesign : AggregateRoot<int>, ITenantOwned
     public static DesignViews WithTemplate(DesignViews draft, string kind, string templateKind, DesignViews template, IReadOnlyCollection<ViewKind>? views)
     {
         if (PostKindKeys.Normalize(templateKind) != kind) throw new DomainException(Texts.T("The template is for '{0}', the post is a '{1}'.", templateKind, kind));
-        foreach (var view in TemplateViews(views))
-            draft = draft.With(view, template[view]);
+        var applied = TemplateViews(views);
+        foreach (var view in applied)
+        {
+            // An Own view whose base is not taken with it was copied from the template's base: it takes this post's base
+            // version (the views migration fills it in), so a re-sync compares with the base it now sits beside.
+            var design = template[view];
+            draft = draft.With(view, design is { Mode: ViewMode.Own, Base: { } b } && !applied.Contains(b) ? design with { BaseVersion = null } : design);
+        }
         return draft.Checked();
     }
 

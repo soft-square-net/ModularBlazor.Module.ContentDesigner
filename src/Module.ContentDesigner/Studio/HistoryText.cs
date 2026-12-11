@@ -15,6 +15,9 @@ public static class HistoryText
         "published" => L["Published"],
         "restored" => L["Restored"],
         "imported" => L["Imported from a file"],
+        "forked" => L["Copied to its own design"],
+        "linked" => L["Linked"],
+        "resynced" => L["Re-synced"],
         _ => kind
     };
 

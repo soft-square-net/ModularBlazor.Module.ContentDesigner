@@ -37,9 +37,12 @@ public class ContentEditingTests
         var desktop = DesignEditor.Resolve(views, Views.Desktop);
         DesignEditor.FindPlacement(desktop, Loose)!.Hidden.ShouldBeTrue();
         DesignEditor.Children(desktop, Body).ShouldBe(["prop:headline", Heading, Loose, DesignEditor.Body]);
+        // Desktop followed Tablet, which follows Mobile: it got its own copy, and Mobile (and Tablet) still show the content
+        // through the body, untouched.
+        views.Desktop.Mode.ShouldBe(DView.Own);
         var mobile = DesignEditor.Resolve(views, Views.Mobile);
-        DesignEditor.FindPlacement(mobile, Loose)!.Hidden.ShouldBeFalse();
-        DesignEditor.Children(mobile, Body).ShouldBe(["prop:headline", Heading, Loose, DesignEditor.Body]);
+        DesignEditor.FindPlacement(mobile, Loose).ShouldBeNull();
+        DesignEditor.Children(mobile, Body).ShouldBe(["prop:headline", Heading, DesignEditor.Body]);
     }
 
     [Fact]

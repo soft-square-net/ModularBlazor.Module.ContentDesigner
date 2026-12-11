@@ -137,7 +137,7 @@ public sealed partial class StudioSession
     /// <summary>The current view's design as it shows (its own, or the one it inherits).</summary>
     public DView? Current => Views is null ? null : DesignEditor.Resolve(Views, View);
 
-    public string? InheritsFrom => Views?[View].InheritsFrom;
+    public string? InheritsFrom => Views?[View].LinkedTo;
 
     public event Action? Changed;
 

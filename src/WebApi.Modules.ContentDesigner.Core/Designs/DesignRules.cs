@@ -68,6 +68,7 @@ public static class DesignRules
         public const string HeadingLevel = "heading-level";
         public const string AmpRenderer = "amp-renderer";
         public const string Fallback = "fallback";
+        public const string MobileMissing = "mobile-missing";
     }
 
     public static IReadOnlyList<DesignProblem> Check(DesignViews views, int designKindVersion, DesignContext context, IReadOnlyCollection<ViewKind>? only = null)
@@ -82,7 +83,7 @@ public static class DesignRules
 
         foreach (var view in only is { Count: > 0 } ? only : ViewKinds.All)
         {
-            var own = views[view].InheritsFrom is null;
+            var own = !views[view].IsLinked;
             var design = views.Resolve(view);
             var path = "/" + view.Key();
             if (own)
@@ -91,10 +92,11 @@ public static class DesignRules
                 Visibility(view, design, contents, context, problems);
                 Accessibility(view, design, path, contents, problems);
             }
-            if (view == ViewKind.Amp) Amp(design, path, contents, context, problems);
+            if (view == ViewKind.Amp) Amp(design, path, contents, context, problems, views.Amp.IsLinked ? views.SourceOf(ViewKind.Amp) : null);
             else if (own) Fallbacks(view, design, contents, context, problems);
         }
         if (only is not { Count: > 0 } || only.Any(v => v != ViewKind.Amp)) Reparenting(views, problems);
+        if (only is not { Count: > 0 } || only.Contains(ViewKind.Mobile) || only.Contains(ViewKind.Desktop)) MobileFirst(views, contents, problems);
         return problems;
     }
 
@@ -232,13 +234,17 @@ public static class DesignRules
     private static IEnumerable<DesignContent> ShownContents(ViewDesign design, Dictionary<string, DesignContent> contents) =>
         VisualOrder(design, [.. contents.Values]).Where(p => p.Kind == PartKind.Content && contents.ContainsKey(p.Key)).Select(p => contents[p.Key]);
 
-    private static void Amp(ViewDesign design, string path, Dictionary<string, DesignContent> contents, DesignContext context, List<DesignProblem> problems)
+    /// <summary>The AMP view's blocks; <paramref name="linkedTo"/> is the view AMP follows, when it is Linked.</summary>
+    private static void Amp(ViewDesign design, string path, Dictionary<string, DesignContent> contents, DesignContext context, List<DesignProblem> problems,
+        ViewKind? linkedTo)
     {
         foreach (var content in ShownContents(design, contents).DistinctBy(c => c.FieldKey))
         {
             var support = context.Renderers(content.FieldKey);
             if (!support.HasAmp)
-                problems.Add(new(ViewKind.Amp, ProblemSeverity.Error, Codes.AmpRenderer, path, Texts.T("'{0}' has no AMP renderer; hide it in the AMP view.", content.FieldKey)));
+                problems.Add(new(ViewKind.Amp, ProblemSeverity.Error, Codes.AmpRenderer, path, linkedTo is { } source
+                    ? Texts.T("The AMP view is linked to the {0} view, which shows '{1}', and '{1}' has no AMP renderer: give the AMP view its own design and hide it there.", ViewName(source), content.FieldKey)
+                    : Texts.T("'{0}' has no AMP renderer; hide it in the AMP view.", content.FieldKey)));
             else if (!support.HasRenderer)
                 problems.Add(new(ViewKind.Amp, ProblemSeverity.Warning, Codes.Fallback, path, Texts.T("'{0}' shows with the fallback renderer in AMP (its values as text).", content.FieldKey)));
         }
@@ -262,7 +268,7 @@ public static class DesignRules
         var parts = mobile.AllPlacements.ToDictionary(p => p.Part, p => p.RegionId, StringComparer.Ordinal);
         foreach (var view in new[] { ViewKind.Tablet, ViewKind.Desktop })
         {
-            if (views[view].InheritsFrom is not null && ReferenceEquals(views.Resolve(view), mobile)) continue;
+            if (views[view].IsLinked && ReferenceEquals(views.Resolve(view), mobile)) continue;
             var design = views.Resolve(view);
             var other = design.AllRegions.ToDictionary(r => r.Id, r => r.ParentId, StringComparer.Ordinal);
             if (other.Count != regions.Count || other.Any(r => !regions.TryGetValue(r.Key, out var parent) || parent != r.Value))
@@ -277,6 +283,27 @@ public static class DesignRules
             foreach (var part in parts.Keys.Where(p => design.PlacementOf(PartRef.Parse(p)) is null))
                 problems.Add(new(view, ProblemSeverity.Error, Codes.Reparented, "/" + view.Key() + "/placements",
                     Texts.T("'{0}' is placed in the mobile view but not in the {1} view; hide it there instead.", part, ViewName(view))));
+        }
+    }
+    /// <summary>
+    /// Search engines index the mobile page first: a warning for each part the desktop view shows that the mobile view does
+    /// not (not placed, or hidden). A content the mobile view shows through its body counts as shown.
+    /// </summary>
+    private static void MobileFirst(DesignViews views, Dictionary<string, DesignContent> contents, List<DesignProblem> problems)
+    {
+        ViewDesign mobile, desktop;
+        try { (mobile, desktop) = (views.Resolve(ViewKind.Mobile), views.Resolve(ViewKind.Desktop)); }
+        catch (DomainException) { return; }
+        if (ReferenceEquals(mobile, desktop)) return;
+        var body = mobile.PlacementOf(PartRef.Body) is { } b && mobile.Shows(b);
+        foreach (var placement in desktop.AllPlacements.Where(desktop.Shows))
+        {
+            var part = PartRef.Parse(placement.Part);
+            if (part.Kind == PartKind.Body) continue;
+            if (mobile.PlacementOf(part) is { } there ? mobile.Shows(there) : part.Kind == PartKind.Content && body && contents.ContainsKey(part.Key))
+                continue;
+            problems.Add(new(ViewKind.Mobile, ProblemSeverity.Warning, Codes.MobileMissing, "/mobile/placements",
+                Texts.T("The mobile view does not show '{0}', which the desktop view shows; search engines index the mobile page first.", placement.Part)));
         }
     }
 }

@@ -22,6 +22,10 @@ public sealed class ContentDesignerRoutes : ICarterModule
         Designs.Open.Map(designs);
         Designs.Save.Map(designs);
         Designs.Arrange.Map(designs);
+        Designs.ForkView.Map(designs);
+        Designs.LinkView.Map(designs);
+        Designs.CompareViewWithBase.Map(designs);
+        Designs.ResyncView.Map(designs);
         Designs.ApplyTemplate.Map(designs);
         Designs.Check.Map(designs);
         Designs.CheckNode.Map(designs);

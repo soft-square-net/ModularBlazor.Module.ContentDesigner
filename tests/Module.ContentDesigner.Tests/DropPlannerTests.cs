@@ -55,8 +55,11 @@ public class DropPlannerTests
         var views = DesignEditor.MoveTo(Sample(), Views.Mobile, Paragraph, Head, 0);
 
         Children(views, Views.Mobile, Head).ShouldBe([Paragraph, "prop:headline"]);
-        Children(views, Views.Desktop, Head).ShouldBe(["prop:headline", Paragraph]); // the region changed; its own order did not
+        // Desktop has its own copy: the edit reaches Mobile and the views Linked to it, and nothing else.
+        Children(views, Views.Desktop, Head).ShouldBe(["prop:headline"]);
+        Children(views, Views.Desktop, Body).ShouldContain(Paragraph);
         views.Tablet.InheritsFrom.ShouldBe(Views.Mobile);
+        Children(views, Views.Tablet, Head).ShouldBe([Paragraph, "prop:headline"]);
         Children(views, Views.Amp, Body).ShouldContain(Paragraph); // AMP has its own tree
     }
 
@@ -87,7 +90,7 @@ public class DropPlannerTests
 
         views = DesignEditor.MoveTo(views, Views.Mobile, "region:" + Aside, Body, 1);
         Children(views, Views.Mobile, Body).ShouldBe([Heading, "region:" + Aside, Paragraph, DesignEditor.Body]);
-        DesignEditor.FindRegion(views.Desktop, Aside)!.ParentId.ShouldBe(Body);
+        DesignEditor.FindRegion(views.Desktop, Aside)!.ParentId.ShouldBeNull(); // Desktop has its own copy
     }
 
     [Fact]
@@ -116,7 +119,8 @@ public class DropPlannerTests
 
         var (added, id) = DesignEditor.AddRegionAt(views, Views.Mobile, "Row", Body, 0);
         Children(added, Views.Mobile, Body)[0].ShouldBe("region:" + id);
-        DesignEditor.FindRegion(added.Desktop, id).ShouldNotBeNull(); // structure: every web view with a design
+        DesignEditor.FindRegion(added.Desktop, id).ShouldBeNull(); // Desktop has its own copy: structure is no longer shared
+        DesignEditor.FindRegion(DesignEditor.Resolve(added, Views.Tablet), id).ShouldNotBeNull(); // Tablet follows Mobile
     }
 
     [Fact]

@@ -23,7 +23,16 @@ public static class DesignRevisionKinds
     /// <summary>An imported design file's views became the new draft.</summary>
     public const string Imported = "imported";
 
-    public static IReadOnlyList<string> All { get; } = [Created, Saved, Template, Published, Restored, Imported];
+    /// <summary>A view got its own copy of another view (<see cref="ViewOps.Fork"/>).</summary>
+    public const string Forked = "forked";
+
+    /// <summary>A view dropped its own copy and follows a base again (<see cref="ViewOps.Link"/>).</summary>
+    public const string Linked = "linked";
+
+    /// <summary>An Own view took changes of its base (<see cref="ViewOps.Resync"/>).</summary>
+    public const string Resynced = "resynced";
+
+    public static IReadOnlyList<string> All { get; } = [Created, Saved, Template, Published, Restored, Imported, Forked, Linked, Resynced];
 }
 
 /// <summary>

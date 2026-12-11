@@ -611,9 +611,10 @@ asks for the rights every 15 seconds. When they return, it opens up again, rejoi
 writes over a design that changed meanwhile: it shows that design and offers your copy ("Use my copy" or "Discard my
 copy"). Work kept from an earlier visit comes back in the same way.
 
-Views only reorder, hide and restyle one content tree: Mobile, Tablet and Desktop share their regions, so a structural
-edit in one applies to every web view with a design of its own; AMP has its own tree. A view that inherits another is
-given its own copy on its first edit. Edits stay in the browser (undo 50 deep) until Save; Publish saves first.
+Each view is Linked (it follows another view, its base) or Own (a design of its own, copied from a base it can be
+re-synced with). An edit changes the view you are in and every view Linked to it, nothing else; a Linked view is given
+its own copy on its first edit. The API forks, links and re-syncs views (`/posts/{id}/design/views/{view}/fork`,
+`/link`, `/resync`); designs of schema 1 (`inheritsFrom`) are migrated when read. Edits stay in the browser (undo 50 deep) until Save; Publish saves first.
 Styling is editorial tokens only.
 
 The library picker is a floating panel: filter Content's shared library by block field, stage (accepted by default) and
