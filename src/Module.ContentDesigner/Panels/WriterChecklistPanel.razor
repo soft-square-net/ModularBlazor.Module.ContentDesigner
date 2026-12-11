@@ -1,0 +1,56 @@
+@inherits StudioPanelBase
+@*
+  The Writer's "Ready to send" checklist (Studio layout plan, S4): the studio's Problems as tasks, not a second set of
+  checks (WriterChecklist). Blocking lines (errors: they stop publishing) come first, then advisory ones (warnings: they do
+  not). «Fix» selects what the line is about on the canvas.
+*@
+
+<section class="cd-writer-checklist" aria-label="@L["Ready to send"]">
+  @if (Session is null)
+  {
+    <p class="cd-empty" role="status">@L["Opening the post…"]</p>
+  }
+  else
+  {
+    var list = WriterUi.ChecklistOf(Session);
+    <div class="cd-writer-checklist__head">
+      <WriterReadySummary Session="Session" />
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small"
+              disabled="@(Session.Views is null || Session.Checking)" @onclick="() => Session.CheckAsync()">
+        @(Session.Checking ? L["Checking…"] : L["Check"])
+      </button>
+    </div>
+    @if (!list.Checked)
+    {
+      <p class="cd-empty">@L["Not checked yet."]</p>
+    }
+    else if (list.Items.Count == 0)
+    {
+      <p class="cd-ok">@L["No problems."]</p>
+    }
+    @foreach (var (blocking, title) in new[] { (true, L["Must fix before sending"].Value), (false, L["Worth a look"].Value) })
+    {
+      var items = list.Items.Where(i => i.Blocking == blocking).ToList();
+      if (items.Count == 0) continue;
+      <h4 class="cd-writer-checklist__title">@title</h4>
+      <ul class="cd-writer-checklist__list @(list.Stale ? "is-stale" : "")" data-kind="@(blocking ? "blocking" : "advisory")">
+        @foreach (var item in items)
+        {
+          <li class="cd-writer-checklist__item @(blocking ? "is-blocking" : "is-advisory")">
+            <span class="cd-writer-checklist__icon" aria-hidden="true">@Icon(blocking ? "triangle-alert" : "circle")</span>
+            <span class="cd-writer-checklist__text" dir="auto">@item.Message</span>
+            @if (item.Target is { } target)
+            {
+              <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small cd-writer-checklist__fix"
+                      @onclick="() => WriterUi.Fix(Session, target)">@L["Fix"]</button>
+            }
+          </li>
+        }
+      </ul>
+    }
+  }
+</section>
+
+@code {
+  private static MarkupString Icon(string name) => (MarkupString)LucideIcons.Svg(name, 14);
+}

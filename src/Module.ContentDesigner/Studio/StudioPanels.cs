@@ -47,3 +47,9 @@ using soft.square.net.Module.ContentDesigner.Studio;
     Area = "left", Icon = "sliders-horizontal", Order = 10)]
 [assembly: DockPanel("toolbox", "Toolbox", typeof(ToolboxPanel), ForStudio = StudioKeys.Designer, ForContext = new[] { StudioKeys.Post },
     Area = "right", Icon = "shapes", Order = 10)]
+
+// The Writer workspace's own panes (Studio layout plan, S4), listed under their own key so the classic studio does not offer them.
+[assembly: DockPanel("taskrail", "Tasks", typeof(WriterTaskRailPanel), ForStudio = StudioKeys.Writer, ForContext = new[] { StudioKeys.Post },
+    Area = "left", Icon = "list-checks", Order = 0)]
+[assembly: DockPanel("checklist", "Ready to send", typeof(WriterChecklistPanel), ForStudio = StudioKeys.Writer, ForContext = new[] { StudioKeys.Post },
+    Area = "right", Icon = "circle-check", Order = 0)]

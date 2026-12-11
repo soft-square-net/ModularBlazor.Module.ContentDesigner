@@ -342,8 +342,56 @@ const shell = {
   },
 };
 
+// contentDesigner.formatBar: the Writer's floating format bar (Studio layout plan, S4). attach(host, bar, dotnet) shows the bar
+//  ([data-cd-formatbar] in host) above words selected inside a content of the canvas and answers a handle whose dispose()
+//  stops it. The bar is placed in the host's coordinates from the selection's rectangle and kept inside the host on both sides, so
+//  it works right to left. .NET learns which content holds the selection (OnFormatSelection(contentId|null, valueKey|null)); the
+//  bar's buttons keep the selection (mousedown does not take the focus).
+const formatBar = {
+  attach(host, bar, dotnet) {
+    let last = null;
+    let frame = 0;
+    const report = (id, key) => {
+      const sig = `${id}|${key}`;
+      if (sig === last) return;
+      last = sig;
+      dotnet.invokeMethodAsync('OnFormatSelection', id, key).catch(() => { });
+    };
+    const hide = () => { bar.hidden = true; report(null, null); };
+    const update = () => {
+      frame = 0;
+      const sel = document.getSelection();
+      if (!sel || sel.isCollapsed || sel.rangeCount === 0) return hide();
+      const range = sel.getRangeAt(0);
+      const anchor = range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement;
+      const canvas = host.querySelector('.cd-canvas');
+      if (!anchor || !canvas || !canvas.contains(anchor)) return hide();
+      const block = anchor.closest('[data-block-id^="content:"]');
+      if (!block || bar.contains(anchor)) return hide();
+      const rect = range.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) return hide();
+      const area = host.getBoundingClientRect();
+      bar.hidden = false;
+      const width = bar.offsetWidth;
+      const height = bar.offsetHeight;
+      const margin = 6;
+      let left = rect.left + rect.width / 2 - width / 2;
+      left = Math.max(area.left + margin, Math.min(left, area.right - width - margin));
+      let top = rect.top - height - margin;
+      if (top < area.top + margin) top = rect.bottom + margin;
+      bar.style.insetInlineStart = 'auto';
+      bar.style.left = `${Math.round(left - area.left)}px`;
+      bar.style.top = `${Math.round(top - area.top)}px`;
+      report(block.getAttribute('data-block-id').slice('content:'.length), anchor.closest('[data-edit-key]')?.getAttribute('data-edit-key') ?? null);
+    };
+    const onChange = () => { if (!frame) frame = requestAnimationFrame(update); };
+    document.addEventListener('selectionchange', onChange);
+    return { dispose: () => { document.removeEventListener('selectionchange', onChange); if (frame) cancelAnimationFrame(frame); } };
+  },
+};
+
 export default function init() {
-  globalThis.contentDesigner = Object.assign(globalThis.contentDesigner ?? {}, { fullscreen, focusValue, toolbar, mountPanel, cards, viewTabs, shell });
+  globalThis.contentDesigner = Object.assign(globalThis.contentDesigner ?? {}, { fullscreen, focusValue, toolbar, mountPanel, cards, viewTabs, shell, formatBar });
   return {
     dispose() {
       if (globalThis.contentDesigner?.fullscreen === fullscreen) delete globalThis.contentDesigner.fullscreen;
@@ -353,6 +401,7 @@ export default function init() {
       if (globalThis.contentDesigner?.cards === cards) delete globalThis.contentDesigner.cards;
       if (globalThis.contentDesigner?.viewTabs === viewTabs) delete globalThis.contentDesigner.viewTabs;
       if (globalThis.contentDesigner?.shell === shell) delete globalThis.contentDesigner.shell;
+      if (globalThis.contentDesigner?.formatBar === formatBar) delete globalThis.contentDesigner.formatBar;
     },
   };
 }
