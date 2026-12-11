@@ -165,7 +165,13 @@
 
   private void Key(KeyboardEventArgs e)
   {
-    if (!e.AltKey || Session?.Selected is not { } id || Session.Locked || id.Length == 0) return;
+    if (Session?.Selected is not { } id || id.Length == 0) return;
+    if (e.Key == "Delete" && !e.AltKey && !e.CtrlKey) // the same as Delete on the canvas: a refusal says why in a toast
+    {
+      Session.DeleteSelected(id);
+      return;
+    }
+    if (!e.AltKey || Session.Locked) return;
     if (e.Key == "ArrowUp") Move(id, -1);
     else if (e.Key == "ArrowDown") Move(id, 1);
   }
