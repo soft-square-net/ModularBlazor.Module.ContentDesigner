@@ -25,7 +25,7 @@ public sealed class StudioHtmlCode : IRichTextProcessor
         var hide = WebUtility.HtmlEncode(ModuleTexts.L["Show formatted"]);
         var code = WebUtility.HtmlEncode(ModuleTexts.L["HTML code (read only)"]);
         return $"<div data-cd-html=\"view\">"
-            + $"<button type=\"button\" class=\"mud-button-root mud-button-icon cd-html__toggle\" data-cd-html-toggle=\"\" title=\"{show}\" aria-label=\"{show}\" aria-pressed=\"false\" data-show=\"{show}\" data-hide=\"{hide}\">{StudioIcons.Svg("code")}</button>"
+            + $"<button type=\"button\" class=\"mud-button-root mud-button-icon cd-html__toggle\" data-cd-html-toggle=\"\" title=\"{show}\" aria-label=\"{show}\" aria-pressed=\"false\" data-show=\"{show}\" data-hide=\"{hide}\">{LucideIcons.Svg("code")}</button>"
             + $"<div class=\"cd-html__view\">{html}</div>"
             + $"<pre class=\"cd-html__code\" dir=\"ltr\" tabindex=\"0\" aria-label=\"{code}\" hidden><code>{WebUtility.HtmlEncode(html)}</code></pre>"
             + "</div>";

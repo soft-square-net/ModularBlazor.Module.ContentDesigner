@@ -96,7 +96,7 @@
                      Description="@L["The template (display) it shows through in this view: opens the Templates pane, or the template picker when the pane is closed."].Value">
               <button id="cd-template" type="button" class="mud-button-root mud-button-outlined mud-button-small cd-pg__wide-button"
                       disabled="@(Session.Locked && !Session.TemplatesPaneOpen)" @onclick="() => OpenTemplatesAsync(id)">
-                <span aria-hidden="true">@((MarkupString)StudioIcons.Svg("library", 14))</span>
+                <span aria-hidden="true">@((MarkupString)LucideIcons.Svg("library", 14))</span>
                 <bdi>@(options.FirstOrDefault(o => o.Key == (shown ?? BlockDisplayChoice.DefaultDisplay))?.Title ?? shown ?? L["(the field's default)"].Value)</bdi>…
               </button>
             </PropRow>

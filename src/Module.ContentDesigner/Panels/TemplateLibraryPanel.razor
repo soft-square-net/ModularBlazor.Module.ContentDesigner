@@ -272,7 +272,7 @@
 
   private static string UiDir => TemplateLibrary.Dir;
 
-  private static MarkupString Icon(string name) => new(StudioIcons.Svg(name, 14));
+  private static MarkupString Icon(string name) => new(LucideIcons.Svg(name, 14));
 
   private LibraryCard? Active => _active >= 0 && _active < _list.Items.Count ? _list.Items[_active] : null;
 

@@ -41,7 +41,7 @@
 @* tabindex -1: a click on plain content focuses the studio, so its keys (Esc, Ctrl+Shift+F) reach it, not the body. *@
 <div class="cd-studio @(_focus ? "cd-studio--focus" : "")" tabindex="-1" @ref="_root" @onkeydown="OnKeyAsync">
   <div class="cd-studio__bar" role="toolbar" aria-label="@L["Studio"]">
-    @* The toolbar's buttons are icons (Lucide, StudioIcons): each one's name is its aria-label, and its tooltip says the
+    @* The toolbar's buttons are icons (Lucide, MudTail's icons: LucideIcons): each one's name is its aria-label, and its tooltip says the
        name (with the shortcut or why it is off). Arrows that point back are mirrored right to left (cd-flip). *@
     <a class="mud-button-root mud-button-text mud-button-small cd-icon-button" href="contentdesigner"
        aria-label="@L["Designs"]" title="@L["Designs"]"><span class="cd-flip">@Icon("arrow-left")</span></a>
@@ -276,7 +276,7 @@
     _ => "Your unsaved work is kept only while this page stays open: the browser's storage is not available."
   }];
 
-  private static MarkupString Icon(string name) => (MarkupString)StudioIcons.Svg(name, 18);
+  private static MarkupString Icon(string name) => (MarkupString)LucideIcons.Svg(name, 18);
 
   /// <summary>An icon button's tooltip: its name, then what more it says (a shortcut, why it is off), when there is more.</summary>
   private static string Tip(string name, string? more) => string.IsNullOrWhiteSpace(more) ? name : $"{name}: {more}";
@@ -314,6 +314,7 @@
 
   protected override async Task OnParametersSetAsync()
   {
+    await LucideIcons.EnsureAsync(MudTail); // the toolbar draws MudTail's icons, so they are fetched before it renders
     if (_openedFor == PostId) return;
     var postId = _openedFor = PostId;
     await CloseAsync();
@@ -546,6 +547,7 @@
   private async Task MountDockAsync()
   {
     var panels = Panels.For(StudioKeys.Studio, [StudioKeys.Post]);
+    await LucideIcons.EnsureAsync(MudTail, panels.Select(p => p.Icon));
     // The language too: the tabs' titles are given to the dock when it is made.
     var ids = System.Globalization.CultureInfo.CurrentUICulture.Name + "|" + string.Join('|', panels.Select(p => p.Id));
     _noPanels = panels.Count == 0;
@@ -564,7 +566,7 @@
     {
       key = p.Id,
       title = p.LocalTitle,
-      icon = StudioIcons.Svg(p.Icon), // MudDock takes markup; a contribution names a Lucide icon
+      icon = LucideIcons.Svg(p.Icon), // MudDock takes markup; a contribution names a Lucide icon
       document = p.Document,
       component = StudioPanels.RootComponent,
     }).ToList();

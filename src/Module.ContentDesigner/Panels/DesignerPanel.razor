@@ -59,6 +59,7 @@
   {
     if (_disposed) return;
     var panels = Panels.For(StudioKeys.Designer, [StudioKeys.Post]);
+    await LucideIcons.EnsureAsync(MudTail, panels.Select(p => p.Icon));
     var ids = System.Globalization.CultureInfo.CurrentUICulture.Name + "|" + string.Join('|', panels.Select(p => p.Id));
     var none = panels.Count == 0;
     if (none != _noPanels)
@@ -77,7 +78,7 @@
     {
       key = p.Id,
       title = p.LocalTitle,
-      icon = StudioIcons.Svg(p.Icon),
+      icon = LucideIcons.Svg(p.Icon),
       document = p.Document,
       component = StudioPanels.RootComponent,
     }).ToList();
