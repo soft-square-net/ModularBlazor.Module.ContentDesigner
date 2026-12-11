@@ -36,7 +36,7 @@
     </div>
 
     <section aria-labelledby="cd-resync-base">
-      <h3 id="cd-resync-base">@L["Changes of the base ({0})", StudioDigits.Of(compare.Changes.Count)]</h3>
+      <h3 id="cd-resync-base">@L["Changes of the base ({0})", StudioDigits.Of(_model.Offered)]</h3>
       @if (compare.Changes.Count == 0)
       {
         <p role="status">@L["The base has not changed since the view was copied."]</p>
@@ -51,10 +51,15 @@
           @foreach (var (change, index) in compare.Changes.Select((c, i) => (c, i)))
           {
             var id = "cd-resync-" + index.ToString(CultureInfo.InvariantCulture);
-            <li class="cd-resync__item @(change.Conflict ? "is-conflict" : "")" @key="change.Id">
-              <input type="checkbox" id="@id" data-change="@change.Id" checked="@_model.IsPicked(change.Id)"
+            var same = _model.IsSame(change.Id);
+            <li class="cd-resync__item @(change.Conflict ? "is-conflict" : "") @(same ? "is-same" : "")" @key="change.Id">
+              <input type="checkbox" id="@id" data-change="@change.Id" checked="@_model.IsPicked(change.Id)" disabled="@same"
                      @onchange="e => _model.Pick(change.Id, e.Value is true)" />
               <label for="@id">@HistoryText.Describe(_session, change.Change)</label>
+              @if (same)
+              {
+                <span class="cd-rdiff-badge" data-same title="@L["This view made the same change itself: there is nothing to take."]">@L["Already the same"]</span>
+              }
               @if (change.Conflict)
               {
                 <span class="cd-rdiff-badge is-changed" title="@L["This view changed the same thing since it was copied: taking the base's change replaces the view's."]">@L["Conflict"]</span>

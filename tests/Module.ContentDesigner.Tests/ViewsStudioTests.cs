@@ -182,6 +182,55 @@ public sealed class ViewsStudioTests : BunitContext
         _dialogs.Shown.Value.Parameters.GetProperty("view").GetString().ShouldBe("desktop");
     }
 
+    [Theory]
+    [InlineData(Views.Mobile)]
+    [InlineData(Views.Tablet)]
+    [InlineData(Views.Desktop)]
+    [InlineData(Views.Amp)]
+    public void The_command_menu_opens_under_the_tab_that_was_clicked(string view)
+    {
+        var cut = Tabs();
+
+        OpenMenu(cut, view);
+
+        var menu = cut.Find(".cd-views__menu");
+        menu.GetAttribute("data-anchor").ShouldBe(view);
+        menu.GetAttribute("aria-label").ShouldBe("أوامر عرض " + Views.Label(view));
+        // The menu is outside the scrolling strip (it would be clipped there) and the page places it under that tab.
+        cut.Find(".cd-views").QuerySelector(".cd-views__menu").ShouldBeNull();
+        JSInterop.Invocations.Count(i => i.Identifier == "contentDesigner.viewTabs.place").ShouldBeGreaterThan(0);
+    }
+
+    [Fact]
+    public void The_menu_follows_the_chevron_clicked_last()
+    {
+        var cut = Tabs();
+
+        OpenMenu(cut, Views.Desktop);
+        cut.Find(".cd-views__menu").GetAttribute("data-anchor").ShouldBe(Views.Desktop);
+        OpenMenu(cut, Views.Tablet); // another tab's chevron moves it
+        cut.Find(".cd-views__menu").GetAttribute("data-anchor").ShouldBe(Views.Tablet);
+        OpenMenu(cut, Views.Tablet); // the same one closes it
+        cut.FindAll(".cd-views__menu").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void The_tab_strip_is_a_scrolling_strip_that_keeps_the_active_tab_in_view_in_order()
+    {
+        var cut = Tabs();
+
+        // Every tab is in the strip, in the model's order (the page's direction mirrors it); the strip scrolls sideways
+        // when narrow (contentdesigner.css) and reveals the active tab (module.js).
+        cut.FindAll(".cd-views .cd-views__tab").Select(t => t.GetAttribute("data-view")).ShouldBe([Views.Mobile, Views.Tablet, Views.Desktop, Views.Amp]);
+        JSInterop.Invocations.Count(i => i.Identifier == "contentDesigner.viewTabs.reveal").ShouldBe(1);
+        _session.SelectView(Views.Amp);
+        cut.Render();
+        cut.WaitForAssertion(() => JSInterop.Invocations.Count(i => i.Identifier == "contentDesigner.viewTabs.reveal").ShouldBe(2));
+
+        var css = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Module.ContentDesigner", "wwwroot", "contentdesigner.css"));
+        css.ShouldContain(".cd-viewtabs .cd-views { overflow-x: auto;");
+    }
+
     [Fact]
     public void A_linked_view_offers_no_resync_and_the_base_view_offers_no_fork_of_itself()
     {
@@ -270,6 +319,40 @@ public sealed class ViewsStudioTests : BunitContext
         Posts().Single().Body.ShouldBe("""{"version":1,"changes":[]}""");
     }
 
+    [Fact]
+    public void A_base_change_the_view_has_itself_is_shown_as_already_the_same_unchecked_and_not_counted()
+    {
+        _api.ViewHidTooItself = true;
+        var dialog = new Reference(new { postId = PostId, view = "desktop" });
+        var cut = Render<ResyncViewWindow>(p => p.AddCascadingValue<IDialogReference>(dialog));
+        cut.WaitForAssertion(() => cut.FindAll("[data-change]").Count.ShouldBe(3));
+
+        var same = Box(cut, "placement:content:a/hidden");
+        same.HasAttribute("checked").ShouldBeFalse();
+        same.HasAttribute("disabled").ShouldBeTrue();
+        same.ParentElement!.ClassList.ShouldContain("is-same");
+        same.ParentElement.QuerySelector("[data-same]")!.TextContent.ShouldBe("مطابق بالفعل");
+        cut.FindAll("[data-same]").Count.ShouldBe(1); // not the others, not the conflict
+        Box(cut, "placement:prop:headline/span").HasAttribute("checked").ShouldBeTrue();
+        cut.Markup.ShouldContain("تغييرات الأساس (٢)"); // the same one is not counted
+        cut.Find("[data-command=apply]").TextContent.ShouldBe("خذ التغييرات المختارة (١)");
+
+        cut.Find("[data-pick=all]").Click(); // «اختر الكل» does not pick it either
+        Box(cut, "placement:content:a/hidden").HasAttribute("checked").ShouldBeFalse();
+        cut.Find("[data-command=apply]").TextContent.ShouldBe("خذ التغييرات المختارة (٢)");
+    }
+
+    [Fact]
+    public void Without_an_identical_change_in_the_view_nothing_is_already_the_same()
+    {
+        var dialog = new Reference(new { postId = PostId, view = "desktop" });
+        var cut = Render<ResyncViewWindow>(p => p.AddCascadingValue<IDialogReference>(dialog));
+        cut.WaitForAssertion(() => cut.FindAll("[data-change]").Count.ShouldBe(3));
+
+        cut.FindAll("[data-same]").ShouldBeEmpty();
+        cut.Markup.ShouldContain("تغييرات الأساس (٣)");
+    }
+
     private static AngleSharp.Dom.IElement Box(IRenderedComponent<ResyncViewWindow> cut, string change) =>
         cut.FindAll("[data-change]").Single(b => b.GetAttribute("data-change") == change);
 
@@ -338,6 +421,9 @@ public sealed class ViewsStudioTests : BunitContext
 
         public HttpClient CreateClient(string name) => new(this, disposeHandler: false) { BaseAddress = new Uri("http://localhost/") };
 
+        /// <summary>The Desktop view hid <c>content:a</c> itself, as the base did: that base change is already the same.</summary>
+        public bool ViewHidTooItself { get; set; }
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var path = request.RequestUri!.PathAndQuery;
@@ -355,7 +441,7 @@ public sealed class ViewsStudioTests : BunitContext
                         { "id": "placement:prop:headline/span", "change": { "op": "changed", "target": "placement", "id": "prop:headline", "property": "span", "before": null, "after": "6" }, "conflict": false },
                         { "id": "placement:content:a/tokens", "change": { "op": "changed", "target": "placement", "id": "content:a", "property": "tokens", "tokens": [ { "token": "tone", "before": null, "after": "accent" } ] }, "conflict": true }
                       ],
-                      "viewChanges": [ { "op": "changed", "target": "placement", "id": "content:a", "property": "tokens", "tokens": [ { "token": "tone", "before": null, "after": "muted" } ] } ] }
+                      "viewChanges": [ { "op": "changed", "target": "placement", "id": "content:a", "property": "tokens", "tokens": [ { "token": "tone", "before": null, "after": "muted" } ] }{{(ViewHidTooItself ? ""","""+""" { "op": "hidden", "target": "placement", "id": "content:a" } """ : "")}} ] }
                     """),
                 _ when path == $"/api/contentdesigner/posts/{PostId}/design" && request.Method == HttpMethod.Get => Json(Design(1, sample)),
                 _ when path == root + "tablet/fork" => Json(Design(2, sample with { Tablet = Own(Views.Mobile, "0000000000000002", "prop:headline", "content:a") })),

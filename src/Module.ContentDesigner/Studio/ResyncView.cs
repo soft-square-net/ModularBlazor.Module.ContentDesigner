@@ -23,6 +23,7 @@ public sealed class ResyncView
     private readonly Func<ContentDesignerClient> _api;
     private readonly StudioSession? _session;
     private readonly HashSet<string> _picked = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _same = new(StringComparer.Ordinal);
 
     public ResyncView(int postId, string view, Func<ContentDesignerClient> api, StudioSession? session)
     {
@@ -45,6 +46,22 @@ public sealed class ResyncView
 
     public bool IsPicked(string id) => _picked.Contains(id);
 
+    /// <summary>
+    /// A change of the base that the view has itself already (the view made the very same change since the copy, and it is
+    /// not a conflict): nothing to take. It is shown as already the same, unchecked, and is not counted.
+    /// </summary>
+    public bool IsSame(string id) => _same.Contains(id);
+
+    /// <summary>The changes that are worth taking: every one except those the view already has.</summary>
+    public int Offered => Compare?.Changes.Count(c => !_same.Contains(c.Id)) ?? 0;
+
+    /// <summary>Whether the view made <paramref name="change"/> itself (the same operation on the same thing, to the same value).</summary>
+    public static bool SameChange(DesignChange change, DesignChange mine) =>
+        change.Op == mine.Op && change.Target == mine.Target && change.Id == mine.Id && change.Node == mine.Node
+        && change.Property == mine.Property && change.After == mine.After
+        && Equals(change.To?.Parent, mine.To?.Parent) && change.To?.Index == mine.To?.Index
+        && (change.Tokens ?? []).Select(t => (t.Token, t.After)).SequenceEqual((mine.Tokens ?? []).Select(t => (t.Token, t.After)));
+
     public void Pick(string id, bool on)
     {
         if (on) _picked.Add(id);
@@ -55,7 +72,7 @@ public sealed class ResyncView
     public void PickAll(bool on)
     {
         _picked.Clear();
-        if (on && Compare is { } compare) foreach (var change in compare.Changes) _picked.Add(change.Id);
+        if (on && Compare is { } compare) foreach (var change in compare.Changes.Where(c => !_same.Contains(c.Id))) _picked.Add(change.Id);
     }
 
     /// <summary>The key of a view as the route names it ("desktop") or as the model does ("Desktop"); null when it names none.</summary>
@@ -77,7 +94,10 @@ public sealed class ResyncView
         }
         Compare = compare;
         _picked.Clear();
-        foreach (var change in compare.Changes.Where(c => !c.Conflict)) _picked.Add(change.Id);
+        _same.Clear();
+        foreach (var change in compare.Changes.Where(c => !c.Conflict && compare.ViewChanges.Any(mine => SameChange(c.Change, mine))))
+            _same.Add(change.Id);
+        foreach (var change in compare.Changes.Where(c => !c.Conflict && !_same.Contains(c.Id))) _picked.Add(change.Id);
     }
 
     /// <summary>
