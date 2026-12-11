@@ -36,14 +36,14 @@ public sealed class StudioLayoutDefaultsStore : IDisposable
     private async Task<IReadOnlyList<StudioLayoutDefaultDto>> ListAsync(string tenant)
     {
         await using var context = _database.For(tenant);
-        return (await new ListStudioLayoutDefaultsHandler(new EfRepository<StudioLayoutDefault>(context)).Handle(new ListStudioLayoutDefaultsQuery(), Ct)).Value;
+        return (await new ListStudioLayoutDefaultsHandler(new EfRepository<StudioLayoutDefault>(context), Substitute.For<UseCases.Ports.IOrganizationApi>()).Handle(new ListStudioLayoutDefaultsQuery(), Ct)).Value;
     }
 
     private async Task<Result<StudioLayoutDefaultDto>> SetAsync(string tenant, string workspace, string? layout, string[]? hidden, bool manages = true)
     {
         await using var context = _database.For(tenant);
         var access = Caller(manages);
-        return await new SetStudioLayoutDefaultHandler(new EfRepository<StudioLayoutDefault>(context), access, Rights(access), TimeProvider.System)
+        return await new SetStudioLayoutDefaultHandler(new EfRepository<StudioLayoutDefault>(context), access, Rights(access), TimeProvider.System, Substitute.For<UseCases.Ports.IOrganizationApi>())
             .Handle(new SetStudioLayoutDefaultCommand(workspace, layout, hidden), Ct);
     }
 
