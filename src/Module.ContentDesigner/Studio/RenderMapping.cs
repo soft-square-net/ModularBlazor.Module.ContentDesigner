@@ -31,7 +31,11 @@ public static class RenderMapping
     /// </summary>
     /// <param name="editable">The parts the caller may edit in place now (null: none, the studio is read only).</param>
     public static PageModel Page(RenderDocument document, RenderDesign design, string view, Func<string, bool>? editable = null) =>
-        Decorate(Views.IsWeb(view) ? ResponsiveMerge.Merge(document, design) : ResponsiveMerge.Single(document, design.Amp), editable);
+        Decorate(Views.IsWeb(view)
+            // While the web views share one tree they merge into the responsive page. Once one is forked (its own regions or
+            // parts, an ad slot added in Desktop only), each view draws its own blocks, as the server serves it.
+            ? DesignOutputs.SharesOneTree(design) ? ResponsiveMerge.Merge(document, design) : ResponsiveMerge.Single(document, design.Web(view.ToLowerInvariant())!)
+            : ResponsiveMerge.Single(document, design.Amp), editable);
 
     /// <summary>
     /// Adds MudCanvas's attributes to every node, so a click selects it: <c>data-block-id</c> (the selection id:

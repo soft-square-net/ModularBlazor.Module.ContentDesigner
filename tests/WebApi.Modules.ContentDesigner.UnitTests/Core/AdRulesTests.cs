@@ -138,4 +138,32 @@ public class AdRulesTests
         new ContentDesignerOptions { Ads = new AdsOptions { MaxSlotsPerView = 3 } }.Ads.MaxSlots.ShouldBe(3);
         new ContentDesignerOptions { Ads = new AdsOptions { MaxSlotsPerView = 0 } }.Ads.MaxSlots.ShouldBe(6);
     }
+
+    [Fact]
+    public void AnArabicStudioReadsTheAdMessagesInArabicIndicDigits()
+    {
+        var was = System.Globalization.CultureInfo.CurrentUICulture;
+        System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("ar");
+        try
+        {
+            var ads = Enumerable.Range(1, 7).Select(i => Ad($"ad-slot-{i}", "between", 10 + i)).ToList();
+            var problems = Ads(With(ads), Context(max: 6));
+
+            var many = problems.First(p => p.Code == DesignRules.Codes.AdTooMany && p.View == ViewKind.Mobile).Message;
+            many.ShouldContain("٧");
+            many.ShouldContain("٦");
+            var amp = problems.First(p => p.Code == DesignRules.Codes.AdInAmp).Message;
+            amp.ShouldContain("٧");
+            foreach (var message in new[] { many, amp }) message.Any(char.IsAsciiDigit).ShouldBeFalse(message);
+        }
+        finally { System.Globalization.CultureInfo.CurrentUICulture = was; }
+    }
+
+    [Fact]
+    public void AnEnglishStudioKeepsLatinDigits()
+    {
+        var ads = Enumerable.Range(1, 7).Select(i => Ad($"ad-slot-{i}", "between", 10 + i)).ToList();
+
+        Ads(With(ads), Context(max: 6)).First(p => p.Code == DesignRules.Codes.AdTooMany).Message.ShouldContain("7");
+    }
 }

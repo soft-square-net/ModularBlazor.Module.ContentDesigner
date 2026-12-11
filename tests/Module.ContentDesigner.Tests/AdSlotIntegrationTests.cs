@@ -204,7 +204,7 @@ public class AdSlotIntegrationTests
         PanePlace? PlaceIn(string workspace) => StudioWorkspaces.Catalog(workspace, [pane], grants).Select(p => (PanePlace?)p.Place).SingleOrDefault();
 
         PlaceIn(StudioWorkspaces.Designer).ShouldBe(PanePlace.Right);
-        PlaceIn(StudioWorkspaces.Admin).ShouldBe(PanePlace.Right);
+        PlaceIn(StudioWorkspaces.Admin).ShouldBe(PanePlace.RightLower);
         PlaceIn(StudioWorkspaces.Editor).ShouldBe(PanePlace.StripRight);
         PlaceIn(StudioWorkspaces.Writer).ShouldBeNull();
     }

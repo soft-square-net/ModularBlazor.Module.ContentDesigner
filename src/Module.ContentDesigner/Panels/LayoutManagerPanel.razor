@@ -115,7 +115,7 @@
   {
     PanePlace.Document => L["document"],
     PanePlace.Left or PanePlace.StripLeft => L["start side"],
-    PanePlace.Right or PanePlace.StripRight => L["end side"],
+    PanePlace.Right or PanePlace.RightLower or PanePlace.StripRight => L["end side"],
     _ => L["bottom"]
   };
 
