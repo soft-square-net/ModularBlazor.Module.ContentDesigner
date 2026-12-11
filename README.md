@@ -461,6 +461,56 @@ Publishing renders and checks every distinct page (and the AMP page): a page tha
 its head when DynamicFields built one, is an error of that view. Node overrides (the canvas toolbar's look of one node of
 a display) reach the published page through the value the node shows: its tokens and hidden go on that value's element.
 
+## Ad slots
+
+A design can hold **ad slot** blocks: a place in a view where the page shows an ad. The content designer owns the block's
+shape, its marker and its checks; which slot types exist, and whether a page shows an ad there, is the ads module's and the
+site's say. The designer never calls the ads module.
+
+**The block catalog is open.** A `block:{id}` part names a template of `BlockCatalog` (`ContentDesigner.Rendering`), a registry
+of `BlockPartTemplate(Id, Check, Component, AmpComponent, RequiredPermission, Category)`. `related-links` and `ad-slot` are
+built in; a client module adds one with `BlockCatalog.Register(...)`. A template with no `AmpComponent` is left out of AMP.
+A template with a `RequiredPermission` (a permission name; the designer does not know who declares it) can only be added,
+changed, moved, hidden or removed by someone who holds it, and so can a region that holds one:
+
+- the studio's layout operations refuse with a reason (Arabic first), and `GET /posts/{postId}/rights` lists the permissions
+  the caller holds among the ones templates ask for (`blockPermissions`; absent from an older server, which leaves the
+  command on);
+- the server checks every save and arrange of a view the same way, by comparing the saved placements with the ones sent
+  (403 «تحتاج إلى صلاحية وضع الإعلانات»). Applying a template, restoring a revision, and forking, linking or re-syncing a view
+  are not edits of one block and need their usual rights.
+
+**The `ad-slot` data** (`ads.place` is the permission; at most 2 KB, unknown keys are refused):
+
+```jsonc
+{ "slot": "top-banner",            // an ads slot type's code: ^[a-z0-9][a-z0-9-]{0,39}$
+  "kind": "top-banner",            // top-banner | in-article | mobile-anchor | rail | between
+  "after": 4,                      // in-article only: the paragraph it follows, 1-50
+  "reserve": { "mobile": 100, "desktop": 250 },   // pixels, 0-1000: for the canvas, not for the page
+  "amp": { "size": [320, 50] } }   // optional, used when AMP ads exist
+```
+
+**The marker** is the contract between the designer and the site: one empty `div` on web pages, no script, no style
+attribute, so with no ads the page looks as it did. The block's part id is `block:ad-slot-3` and the marker id is `ad-slot-3`
+(`^[A-Za-z0-9_-]{1,40}$`, unique in a view):
+
+```html
+<div class="cd-ad" data-ad-slot="top-banner" data-ad-kind="top-banner" data-ad-place="ad-slot-3" data-ad-after="4" data-block-type="ad-slot" data-mb-template="ad-slot"></div>
+```
+
+`data-ad-after` is written only when the block has `after`. The design's per-view attributes (`data-mb-*`) follow the contract
+attributes, so a reader matches attributes, not the whole tag. AMP pages get nothing until AMP ads exist.
+
+**`?ads=none`** on `GET /render/{publicId}` leaves every ad slot out of the page (the reader app asks so); any other value is
+a 400. Pages with and without ads are cached apart.
+
+**Checks** (per view, generic, no slot types): `ad-too-many` (warning, more than `Ads:MaxSlotsPerView`), `ad-near-heading`
+(warning, in Mobile an ad other than a top banner right under the headline), `ad-anchor-many` (error, more than one
+`mobile-anchor`), `ad-in-amp` (warning, the AMP view holds ad blocks), `ad-no-reserve` (warning, a `top-banner`, `in-article`,
+`rail` or `between` with no reserved height), `ad-in-body-after` (warning, an `in-article` with no `after`, or one beyond the
+body's paragraphs when the caller knows them). A hidden block is not counted. A block of a template the catalog does not know
+is a `block-template` error.
+
 ## Events
 
 `contentdesigner.design-published.v1` goes through the platform's outbox, in the same save as the change, when what the
@@ -476,6 +526,9 @@ render routes answer for a post changes because of its design: publish, unpublis
   `X-Design-Outputs` does: `["responsive"]`, or the views whose page differs. It is null for `withdrawn`, and absent from
   events sent before it existed: read the header then.
 
+- `adSlots` (optional, added with the ad slot block) counts the ad blocks each of those outputs shows, by kind:
+  `{ "mobile": { "top-banner": 1, "in-article": 2 } }`. An output with none is not listed; the property is absent when no
+  output has an ad block, and from events sent before it existed.
 - `change` is `published` or `withdrawn` (the render routes now answer 404).
 - A design is the same in every culture, so every culture's page changed. `cultures` lists what Content named then
   (translations and slugs): it may be empty, or leave out the source language.
@@ -504,6 +557,7 @@ Change them on the Host Modules page.
 | `TermUrlTemplate` | (empty) | A Taxonomies term's page, as `KeywordUrlTemplate`, plus `{scheme}` (the term's scheme key) |
 | `Stylesheets` | MudTail's core and editorial CSS | The responsive page's stylesheets, comma separated |
 | `RenderCacheMinutes` | `10` | How long a public page stays cached (0: not cached) |
+| `Ads:MaxSlotsPerView` | `6` | More ad slot blocks than this in one view is the `ad-too-many` warning ([ad slots](#ad-slots)) |
 | `DesignRevisionsKept` | `50` | How many revisions of a design are kept (the newest; at least 1) |
 | `PublishedDesignRevisionsKept` | `20` | How many publications are kept besides those (the newest; at least 1, so the live one is never dropped) |
 | `UnitlessEditorPermissions` | `newsroom.moderate,content.accept,content.publish` | Who may arrange and publish a post in no unit yet (the moderator and the Desk): any one of these, besides the ContentDesigner permission |
