@@ -159,7 +159,7 @@ Written after S8 (2026-12-11). The plan was built in eight phases; the numbers a
 | S7 | The defects the S6 check left open | #116 |
 | S8 | The gaps: the Writer format bar, the workspace pick, a real-app check (`s6-browser-check/s8-gaps.md`) | this change |
 
-The plan itself (this file) was PR #109. Per the three open questions: new permissions started with every role that holds `contentdesigner.arrange`; the tenant setting is `off` / `on` / `new-users`; the Writer's layout and ads are read-only.
+The plan itself (this file) was PR #109.
 
 **What was left out.** The ads slots and the `ads.place` permission (a separate plan in the Ads module); removing the classic Studio (it stays, one click away, and a tenant can keep it as the default); the template library follow-ups O1 to O9 and the views follow-ups F5 and F6; removing a mark with the Writer's format bar (marks are only added there; the editor dialog removes them); the Link command in the format bar (it opens the editor).
 
