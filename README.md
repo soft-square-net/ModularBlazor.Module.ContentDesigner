@@ -614,7 +614,7 @@ copy"). Work kept from an earlier visit comes back in the same way.
 Each view is Linked (it follows another view, its base) or Own (a design of its own, copied from a base it can be
 re-synced with). An edit changes the view you are in and every view Linked to it, nothing else; a Linked view is given
 its own copy on its first edit. The API forks, links and re-syncs views (`/posts/{id}/design/views/{view}/fork`,
-`/link`, `/resync`); designs of schema 1 (`inheritsFrom`) are migrated when read. Edits stay in the browser (undo 50 deep) until Save; Publish saves first.
+`/link`, `/resync`); designs of schema 1 (`inheritsFrom`) are migrated when read. In the studio each view tab shows its mode (a link icon and «مرتبط بـ…», or a fork icon) and a dot when an Own view's base changed; its menu forks, links (asking first when that drops the view's own layout) and opens the re-sync window (`Module.ContentDesigner/resync-view`), which takes only the base's changes you pick. Each is one undo step. Properties shows «يطبَّق على», the views an edit reaches. Edits stay in the browser (undo 50 deep) until Save; Publish saves first.
 Styling is editorial tokens only.
 
 The library picker is a floating panel: filter Content's shared library by block field, stage (accepted by default) and

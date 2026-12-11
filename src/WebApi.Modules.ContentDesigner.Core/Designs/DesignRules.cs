@@ -287,7 +287,9 @@ public static class DesignRules
     }
     /// <summary>
     /// Search engines index the mobile page first: a warning for each part the desktop view shows that the mobile view does
-    /// not (not placed, or hidden). A content the mobile view shows through its body counts as shown.
+    /// not (not placed, or hidden). A content the mobile view shows through its body counts as shown. The problem is the
+    /// mobile view's; its path names the block where it shows, in the desktop view (<c>/desktop/placements/{n}</c>), so
+    /// the studio's Problems list can go to it.
     /// </summary>
     private static void MobileFirst(DesignViews views, Dictionary<string, DesignContent> contents, List<DesignProblem> problems)
     {
@@ -296,13 +298,15 @@ public static class DesignRules
         catch (DomainException) { return; }
         if (ReferenceEquals(mobile, desktop)) return;
         var body = mobile.PlacementOf(PartRef.Body) is { } b && mobile.Shows(b);
-        foreach (var placement in desktop.AllPlacements.Where(desktop.Shows))
+        for (var index = 0; index < desktop.AllPlacements.Count; index++)
         {
+            var placement = desktop.AllPlacements[index];
+            if (!desktop.Shows(placement)) continue;
             var part = PartRef.Parse(placement.Part);
             if (part.Kind == PartKind.Body) continue;
             if (mobile.PlacementOf(part) is { } there ? mobile.Shows(there) : part.Kind == PartKind.Content && body && contents.ContainsKey(part.Key))
                 continue;
-            problems.Add(new(ViewKind.Mobile, ProblemSeverity.Warning, Codes.MobileMissing, "/mobile/placements",
+            problems.Add(new(ViewKind.Mobile, ProblemSeverity.Warning, Codes.MobileMissing, $"/desktop/placements/{index}",
                 Texts.T("The mobile view does not show '{0}', which the desktop view shows; search engines index the mobile page first.", placement.Part)));
         }
     }

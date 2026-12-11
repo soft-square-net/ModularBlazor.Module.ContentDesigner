@@ -4,9 +4,55 @@ namespace soft.square.net.Module.ContentDesigner.Studio;
 
 // The view commands (independent views, V1): fork, link and re-sync, run by the server. Each saves the unsaved edits first
 // and takes the server's answer as one change: one revision, and one undo step (the draft before it goes on the undo
-// stack, as for a template). The tabs, the menu and the re-sync window that call them are the Studio's next phase (V4).
+// stack, as for a template). The view tabs (ViewTabs: the mode, the base, the menu) and the re-sync window
+// (Module.ContentDesigner/resync-view) call them (V4).
 public sealed partial class StudioSession
 {
+    private IReadOnlySet<string> _baseChanged = new HashSet<string>(StringComparer.Ordinal);
+    private int? _baseCheckedAt;
+
+    /// <summary>Whether <paramref name="view"/> follows another view live (Linked).</summary>
+    public bool IsLinked(string view) => Views?[view].LinkedTo is not null;
+
+    /// <summary>The view <paramref name="view"/> follows (Linked) or was copied from (Own); null for the view the others start from.</summary>
+    public string? BaseOf(string view) => Views?[view] is not { } design ? null : design.LinkedTo ?? design.Base;
+
+    /// <summary>
+    /// The Own views whose base changed since they were copied (their base version is not the base's version now), as the
+    /// server compared the saved draft. Read by <see cref="RefreshBaseChangesAsync"/>; empty until then.
+    /// </summary>
+    public IReadOnlySet<string> BaseChanged => _baseChanged;
+
+    /// <summary>
+    /// Asks the server, for each Own view with a base, whether its base changed since the copy (the re-sync dot on its tab).
+    /// Once per saved version of the design; quiet: a view it cannot compare shows no dot.
+    /// </summary>
+    public async Task RefreshBaseChangesAsync(bool force = false)
+    {
+        if (Design is not { } design || Saved is not { } saved || (!force && _baseCheckedAt == design.Version)) return;
+        _baseCheckedAt = design.Version;
+        var changed = new HashSet<string>(StringComparer.Ordinal);
+        var api = _api();
+        foreach (var view in Studio.Views.All.Where(v => saved[v] is { Mode: DView.Own, Base: not null }))
+        {
+            try
+            {
+                if ((await api.CompareViewWithBaseAsync(PostId, Studio.Views.Device(view))).UpToDate == false) changed.Add(view);
+            }
+            catch (Exception e) when (e is ContentDesignerApiException or HttpRequestException or System.Text.Json.JsonException) { }
+        }
+        if (Design?.Version != design.Version) return; // a newer design came meanwhile: its own refresh says
+        _baseChanged = changed;
+        Notify();
+    }
+
+    /// <summary>The views <paramref name="view"/> may be linked to: the others offered, but none that follows it (a loop).</summary>
+    public IReadOnlyList<string> LinkTargets(string view) =>
+        Views is null ? [] : [.. OfferedViews.Where(v => v != view && !ReachOf(view).Contains(v))];
+
+    /// <summary>The views an Own <paramref name="view"/> may be copied from again («انسخ من…»): as <see cref="LinkTargets"/>.</summary>
+    public IReadOnlyList<string> ForkSources(string view) => LinkTargets(view);
+
     /// <summary>The views an edit of <paramref name="view"/> (default: the current one) reaches: it and the views Linked to it.</summary>
     public IReadOnlyList<string> ReachOf(string? view = null) =>
         Views is null ? [] : DesignEditor.Reach(Views, view ?? View);

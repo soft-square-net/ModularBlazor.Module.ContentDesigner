@@ -1,0 +1,147 @@
+@attribute [ClientDialog(ResyncView.Dialog, Title = ResyncView.ArabicTitle, Window = true, WindowWidth = "820px", WindowHeight = "75vh",
+  Permissions = [TemplateLibrary.ArrangePermission])]
+@using System.Globalization
+@inherits ContentDesignerPageBase
+@implements IDisposable
+
+@*
+  Dialog "Module.ContentDesigner/resync-view" (independent views, V4): re-sync an Own view with its base. It shows the
+  3-way comparison (GET .../design/views/{view}/resync): the base's changes since the view was copied (base then → base
+  now) as a checklist, and what the view itself changed since, for reference. Every change starts picked except a
+  conflict (the view changed the same thing). Apply takes only the picked ones (POST .../resync with their ids); through
+  the open studio's session when there is one, so it is one undo step there. Arabic first, right to left.
+    parameters  { postId: number, view: "mobile" | "tablet" | "desktop" | "amp" }
+    result      { applied: true, changes: [id] }   on Apply; canceled: nothing
+*@
+
+<div class="mud-dialog-content cd-resync" dir="@(Rtl ? "rtl" : "ltr")" aria-busy="@(Busy ? "true" : "false")">
+  @if (_model?.Compare is not { } compare)
+  {
+    <p class="cd-empty" role="status">@(Error ?? L["Comparing the view with its base…"])</p>
+  }
+  else
+  {
+    <p class="cd-hint">@L["The {0} view has its own design, copied from the {1} view. Pick the changes of the base to take.", Views.Label(_model.View), Views.Label(_model.Base ?? Views.Mobile)]</p>
+    @if (!compare.AncestorFound)
+    {
+      <p class="cd-pg__notice" role="note">@L["The base as it was when the view was copied is not stored any more: these are the differences between the base now and the view."]</p>
+    }
+
+    <div class="cd-resync__columns" role="group" aria-label="@L["The three sides"]">
+      <span class="cd-tag">@L["The base then"]</span>
+      <span aria-hidden="true" class="cd-flip">→</span>
+      <span class="cd-tag">@L["The base now"]</span>
+      <span class="cd-muted">·</span>
+      <span class="cd-tag">@L["This view"]</span>
+    </div>
+
+    <section aria-labelledby="cd-resync-base">
+      <h3 id="cd-resync-base">@L["Changes of the base ({0})", StudioDigits.Of(compare.Changes.Count)]</h3>
+      @if (compare.Changes.Count == 0)
+      {
+        <p role="status">@L["The base has not changed since the view was copied."]</p>
+      }
+      else
+      {
+        <div class="cd-buttons">
+          <button type="button" class="mud-button-root mud-button-text mud-button-small" data-pick="all" @onclick="() => _model.PickAll(true)">@L["Pick all"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-small" data-pick="none" @onclick="() => _model.PickAll(false)">@L["Pick none"]</button>
+        </div>
+        <ul class="cd-resync__list" role="list">
+          @foreach (var (change, index) in compare.Changes.Select((c, i) => (c, i)))
+          {
+            var id = "cd-resync-" + index.ToString(CultureInfo.InvariantCulture);
+            <li class="cd-resync__item @(change.Conflict ? "is-conflict" : "")" @key="change.Id">
+              <input type="checkbox" id="@id" data-change="@change.Id" checked="@_model.IsPicked(change.Id)"
+                     @onchange="e => _model.Pick(change.Id, e.Value is true)" />
+              <label for="@id">@HistoryText.Describe(_session, change.Change)</label>
+              @if (change.Conflict)
+              {
+                <span class="cd-rdiff-badge is-changed" title="@L["This view changed the same thing since it was copied: taking the base's change replaces the view's."]">@L["Conflict"]</span>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    @if (compare.ViewChanges.Count > 0)
+    {
+      <details class="cd-resync__mine">
+        <summary>@L["What this view changed since it was copied ({0})", StudioDigits.Of(compare.ViewChanges.Count)]</summary>
+        <ul class="cd-history-changes">
+          @foreach (var change in compare.ViewChanges)
+          {
+            <li class="cd-history-change is-@change.Op">@HistoryText.Describe(_session, change)</li>
+          }
+        </ul>
+      </details>
+    }
+  }
+  <div class="cd-rdiff-status" role="status" aria-live="polite">@_status</div>
+</div>
+
+<div class="mud-dialog-actions">
+  @if (_model?.Compare is not null)
+  {
+    <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" data-command="apply"
+            disabled="@(Busy || _session?.Locked == true)" @onclick="ApplyAsync">@ApplyText()</button>
+  }
+  <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => Dialog.Cancel()">@L["Cancel"]</button>
+</div>
+
+@code {
+  [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
+
+  private sealed record Parameters(int PostId, string? View);
+
+  private ResyncView? _model;
+  private StudioSession? _session;
+  private string? _status;
+  private readonly CancellationTokenSource _cts = new();
+
+  private static bool Rtl => CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    var parameters = Dialog.GetParameters<Parameters>();
+    if (parameters is not { PostId: > 0 } || ResyncView.ViewOf(parameters.View) is not { } view)
+    {
+      Error = L["Open the window with a post id (postId) and a view (view)."];
+      StateHasChanged();
+      return;
+    }
+    _session = StudioSessions.Find(parameters.PostId);
+    var model = new ResyncView(parameters.PostId, view, () => Api, _session);
+    if (await RunAsync(() => model.LoadAsync(_cts.Token), toast: false)) _model = model;
+    StateHasChanged();
+  }
+
+  private string ApplyText()
+  {
+    var picked = _model?.Picked.Count ?? 0;
+    return picked == 0 ? L["Keep the view as it is (mark re-synced)"] : L["Take the picked changes ({0})", StudioDigits.Of(picked)];
+  }
+
+  private async Task ApplyAsync()
+  {
+    if (_model is null) return;
+    var picked = _model.Picked.ToList();
+    var applied = false;
+    await RunAsync(async () => applied = await _model.ApplyAsync(_cts.Token), toast: false);
+    if (!applied)
+    {
+      _status = Error ?? _session?.Error;
+      return;
+    }
+    if (_session is null) await MudTail.ToastAsync(L["The {0} view is re-synced with its base.", Views.Label(_model.View)], "success");
+    Dialog.Close(new { applied = true, changes = picked });
+  }
+
+  public void Dispose()
+  {
+    _cts.Cancel();
+    _cts.Dispose();
+  }
+}
