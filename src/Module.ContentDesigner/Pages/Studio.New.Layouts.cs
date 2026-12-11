@@ -83,6 +83,7 @@ public partial class Studio
             NamedLayouts.SaveResult.BadName => L["A layout name is 1 to 40 characters."],
             NamedLayouts.SaveResult.TooMany => L["You can keep {0} named layouts per workspace: delete one first.", NamedLayouts.MaxNames],
             NamedLayouts.SaveResult.TooLarge => L["This layout is larger than 16 KiB and cannot be kept."],
+            NamedLayouts.SaveResult.ActingAs => L["Layouts are not saved while you act as another member."],
             _ => L["The layout was not saved."]
         }, result == NamedLayouts.SaveResult.Saved ? "success" : "error");
         await RefreshNamedLayoutsAsync();
@@ -104,7 +105,11 @@ public partial class Studio
 
     private async Task DeleteNamedLayoutAsync(string name)
     {
-        await Named.DeleteAsync(_workspace, name);
+        var result = await Named.TryDeleteAsync(_workspace, name);
+        if (result != NamedLayouts.DeleteResult.Deleted)
+            await MudTail.ToastAsync(result == NamedLayouts.DeleteResult.ActingAs
+                ? L["Layouts are not saved while you act as another member."]
+                : L["The layout was not deleted."], "error");
         await RefreshNamedLayoutsAsync();
         StateHasChanged();
     }
