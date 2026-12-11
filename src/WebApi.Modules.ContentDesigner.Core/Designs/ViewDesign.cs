@@ -58,18 +58,18 @@ public sealed record Placement(
 }
 
 /// <summary>
-/// What a <c>block:{id}</c> part is: a <see cref="Template"/> of the studio's catalog (<see cref="Templates"/>) and its
+/// What a <c>block:{id}</c> part is: a <see cref="Template"/> of the studio's block catalog (<c>ContentDesigner.Rendering</c>'s
+/// <c>BlockCatalog</c>, which a client module can add to: Core holds no list of templates, only their id's shape) and its
 /// <see cref="Data"/>, a JSON object. The design holds it, so it is part of the one Undo step that inserted it, and every view
 /// that shares the structure shows it. The renderers check the data again before they write it (the page is the boundary).
 /// </summary>
 public sealed record BlockPart(string Template, JsonElement Data)
 {
-    /// <summary>The templates the studio knows (its catalog: <c>ContentDesigner.Rendering</c>'s <c>BlockCatalog</c>).</summary>
-    public static readonly IReadOnlyList<string> Templates = ["related-links"];
-
     public const int MaxDataBytes = 16 * 1024;
 
-    public static bool IsTemplate(string? template) => template is not null && Templates.Contains(template);
+    /// <summary>Whether <paramref name="template"/> can name a template: lowercase words joined by '-', up to 40 characters.</summary>
+    public static bool IsTemplateId(string? template) =>
+        template is { Length: > 0 and <= 40 } && System.Text.RegularExpressions.Regex.IsMatch(template, "^[a-z][a-z0-9]*(-[a-z0-9]+)*$");
 }
 
 /// <summary>
@@ -229,7 +229,7 @@ public sealed record ViewDesign(
                     : Texts.T("{0}: only a 'block:' part has a template and data, not '{1}'.", where, part));
             if (placement.Block is { } block)
             {
-                if (!BlockPart.IsTemplate(block.Template)) throw new DomainException(Texts.T("{0}: '{1}' names the template '{2}', which the studio does not know.", where, part, block.Template));
+                if (!BlockPart.IsTemplateId(block.Template)) throw new DomainException(Texts.T("{0}: '{1}' names '{2}', which is not a template id (lowercase words joined by '-').", where, part, block.Template));
                 if (block.Data.ValueKind != JsonValueKind.Object || block.Data.GetRawText().Length > BlockPart.MaxDataBytes)
                     throw new DomainException(Texts.T("{0}: the data of '{1}' is a JSON object of at most {2} characters.", where, part, BlockPart.MaxDataBytes));
             }

@@ -2372,7 +2372,7 @@
           "Rendering"
         ],
         "summary": "The published post as its designed HTML page for a web view (mobile, tablet or desktop).",
-        "description": "Without view: the responsive page, or the mobile page when the web views differ. The X-Design-Outputs header lists the distinct web pages: 'responsive', or the views whose page differs, base first ('mobile,desktop').",
+        "description": "Without view: the responsive page, or the mobile page when the web views differ. The X-Design-Outputs header lists the distinct web pages: 'responsive', or the views whose page differs, base first ('mobile,desktop'). ads=none leaves the ad slots out of the page.",
         "operationId": "ContentDesigner_RenderPage",
         "parameters": [
           {
@@ -2392,6 +2392,13 @@
           },
           {
             "name": "view",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ads",
             "in": "query",
             "schema": {
               "type": "string"
@@ -4939,6 +4946,15 @@
               "null",
               "boolean"
             ]
+          },
+          "blockPermissions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           },
           "richText": {
             "type": "object",

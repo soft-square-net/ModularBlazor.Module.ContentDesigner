@@ -45,7 +45,10 @@ public sealed record DesignContext(
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, IReadOnlyList<string>>> FieldStyles,
     IReadOnlyDictionary<int, BlockTemplateRef> BlockTemplates,
     Func<string, RendererSupport> Renderers,
-    bool RootMissing = false);
+    bool RootMissing = false,
+    int MaxAdSlotsPerView = 6,
+    int? BodyParagraphs = null,
+    Func<string, bool>? KnownBlockTemplate = null);
 
 /// <summary>
 /// The design checks (plan section 4.2 to 4.4), pure: placed parts exist; required values and contents are visible in
@@ -73,6 +76,12 @@ public static class DesignRules
         public const string AmpRenderer = "amp-renderer";
         public const string Fallback = "fallback";
         public const string MobileMissing = "mobile-missing";
+        public const string AdTooMany = "ad-too-many";
+        public const string AdNearHeading = "ad-near-heading";
+        public const string AdAnchorMany = "ad-anchor-many";
+        public const string AdInAmp = "ad-in-amp";
+        public const string AdNoReserve = "ad-no-reserve";
+        public const string AdInBodyAfter = "ad-in-body-after";
     }
 
     public static IReadOnlyList<DesignProblem> Check(DesignViews views, int designKindVersion, DesignContext context, IReadOnlyCollection<ViewKind>? only = null)
@@ -95,7 +104,9 @@ public static class DesignRules
                 Parts(view, design, path, contents, values, context, problems);
                 Visibility(view, design, contents, context, problems);
                 Accessibility(view, design, path, contents, problems);
+                AdRules.Check(view, design, path, [.. contents.Values], context, problems);
             }
+            if (view == ViewKind.Amp) AdRules.InAmp(design, path, problems);
             if (view == ViewKind.Amp) Amp(design, path, contents, context, problems, views.Amp.IsLinked ? views.SourceOf(ViewKind.Amp) : null);
             else if (own) Fallbacks(view, design, contents, context, problems);
         }
@@ -123,6 +134,10 @@ public static class DesignRules
                     break;
                 case PartKind.Content when !contents.TryGetValue(part.Key, out _):
                     problems.Add(new(view, ProblemSeverity.Error, Codes.UnknownPart, at, Texts.T("Content {0} is not attached to the post any more.", part.Key)));
+                    break;
+                case PartKind.Block when placement.Block is { } block && context.KnownBlockTemplate?.Invoke(block.Template) == false:
+                    problems.Add(new(view, ProblemSeverity.Error, Codes.BlockTemplate, $"{at}/block/template",
+                        Texts.T("The block '{0}' is of the template '{1}', which this studio does not have. Remove it, or add the module that brings it.", part, block.Template)));
                     break;
                 case PartKind.Content:
                     var content = contents[part.Key];

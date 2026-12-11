@@ -188,7 +188,7 @@
   "{0}: '{1}' is not a value of the style token '{2}' ({3}).": "{0}: «{1}» ليس قيمة لرمز النمط «{2}» ({3}).",
   "{0}: '{1}' is placed twice.": "{0}: «{1}» موضوع مرتين.",
   "{0}: '{1}' names a node without an id (1 to {2} characters, no spaces or quotes).": "{0}: «{1}» يذكر عقدة بلا معرّف (من 1 إلى {2} حرفاً، بلا مسافات أو علامات اقتباس).",
-  "{0}: '{1}' names the template '{2}', which the studio does not know.": "{0}: «{1}» يذكر القالب «{2}» الذي لا يعرفه الاستوديو.",
+  "{0}: '{1}' names '{2}', which is not a template id (lowercase words joined by '-').": "{0}: «{1}» يذكر «{2}» وهو ليس معرّف قالب (كلمات صغيرة موصولة بـ «-»).",
   "{0}: '{1}' overrides more than {2} nodes.": "{0}: «{1}» يتجاوز أكثر من {2} عقدة.",
   "{0}: '{1}' overrides the node '{2}' twice.": "{0}: «{1}» يتجاوز العقدة «{2}» مرتين.",
   "{0}: '{1}' spans 1 to {2} columns or 'full'.": "{0}: «{1}» يمتد على 1 إلى {2} عموداً أو «full».",
@@ -223,5 +223,16 @@
   "A layout default is at most 16 KiB.": "الافتراضي للتخطيط لا يزيد عن 16 كيلوبايت.",
   "A pane id is letters, digits, '-', '_', '.' or ':'.": "معرّف اللوحة حروف وأرقام و'-' و'_' و'.' و':'.",
   "The canvas and the Layout manager cannot be hidden.": "لا يمكن إخفاء اللوحة ولا مدير التخطيطات.",
-  "Too many hidden panes.": "عدد اللوحات المخفية كبير جدًا."
+  "Too many hidden panes.": "عدد اللوحات المخفية كبير جدًا.",
+  "The block '{0}' is of the template '{1}', which this studio does not have. Remove it, or add the module that brings it.": "الكتلة «{0}» من القالب «{1}» وهو غير موجود في هذا الاستوديو. احذفها، أو أضف الوحدة التي تأتي به.",
+  "The {0} view has {1} ad slots; more than {2} make the page heavy, and the ad server drops the extra ones.": "في عرض {0} عدد {1} من مساحات الإعلانات؛ أكثر من {2} يُثقل الصفحة، وخادم الإعلانات يُسقط الزائد.",
+  "The {0} view has {1} sticky mobile anchors: a page has one.": "في عرض {0} عدد {1} من الأشرطة المثبّتة للجوال: للصفحة شريط واحد فقط.",
+  "In the {0} view an ad sits right under the headline; only a top banner belongs there.": "في عرض {0} إعلان تحت العنوان مباشرة؛ لا يليق هناك إلا الشريط العلوي.",
+  "The {0} slot in the {1} view reserves no height, so the page shifts when the ad loads.": "مساحة {0} في عرض {1} لا تحجز ارتفاعًا، فتتحرك الصفحة عند تحميل الإعلان.",
+  "The in-article slot in the {0} view does not say which paragraph it follows.": "مساحة داخل المقال في عرض {0} لا تذكر الفقرة التي تتبعها.",
+  "The in-article slot in the {0} view follows paragraph {1}, but the body has {2}.": "مساحة داخل المقال في عرض {0} تتبع الفقرة {1} والنص فيه {2} فقرات.",
+  "The AMP view holds {0} ad slots: they are left out of the AMP page.": "عرض AMP يحوي {0} من مساحات الإعلانات: تُترك خارج صفحة AMP.",
+  "You need the right to place ads ({0}) to add, change, move or remove an ad slot.": "تحتاج إلى صلاحية وضع الإعلانات ({0}) لإضافة مساحة إعلان أو تغييرها أو نقلها أو حذفها.",
+  "You need the right «{0}» to add, change, move or remove this block.": "تحتاج إلى الصلاحية «{0}» لإضافة هذه الكتلة أو تغييرها أو نقلها أو حذفها.",
+  "Only «none» is a value of ads (it leaves the ad slots out of the page).": "القيمة الوحيدة لـ ads هي «none» (تترك مساحات الإعلانات خارج الصفحة)."
 }

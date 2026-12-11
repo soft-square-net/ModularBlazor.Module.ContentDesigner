@@ -26,7 +26,7 @@
         <PropView Node="prop" Page="Page" Settings="Settings" />
         break;
     case TemplateNode template:
-        <TemplateView Node="template" Culture="@Page.Document.Culture" />
+        <TemplateView Node="template" Culture="@Page.Document.Culture" Amp="@Page.Amp" />
         break;
     case BlockNode block when block.Block.Children is not { Count: > 0 } && Withdrawn.Of(block.Block.Content) is { Count: > 0 } gone:
         @* MD3: ahead of any host or field renderer, so every view shows the same box. *@

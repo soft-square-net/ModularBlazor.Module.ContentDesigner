@@ -83,8 +83,8 @@ public class DesignBlockTests
     }
 
     [Fact]
-    public void TheCoreAndTheRendererKnowTheSameTemplates() =>
-        BlockPart.Templates.ShouldBe(BlockCatalog.Templates);
+    public void TheCatalogHoldsTheBuiltInTemplates() =>
+        BlockCatalog.Templates.Take(2).ShouldBe([BlockCatalog.RelatedLinks, BlockCatalog.AdSlot]);
 
     [Fact]
     public void ABlockPartNeedsItsTemplateAndData()
@@ -95,7 +95,9 @@ public class DesignBlockTests
         Should.NotThrow(() => new ViewDesign([region], [block]).Checked("v"));
         new ViewDesign([region], [block]).Checked("v").AllPlacements.Single().Block!.Template.ShouldBe("related-links");
         Should.Throw<DomainException>(() => new ViewDesign([region], [block with { Block = null }]).Checked("v"));
-        Should.Throw<DomainException>(() => new ViewDesign([region], [block with { Block = new BlockPart("fancy-ad", Data) }]).Checked("v"));
+        // The catalog is open (a client module adds templates): Core checks the id's shape, the studio and the check know the templates.
+        Should.NotThrow(() => new ViewDesign([region], [block with { Block = new BlockPart("fancy-ad", Data) }]).Checked("v"));
+        Should.Throw<DomainException>(() => new ViewDesign([region], [block with { Block = new BlockPart("Fancy Ad!", Data) }]).Checked("v"));
         Should.Throw<DomainException>(() => new ViewDesign([region], [block with { Block = new BlockPart("related-links", Json(new[] { 1 })) }]).Checked("v"));
         Should.Throw<DomainException>(() => new ViewDesign([region], [new Placement("prop:headline", "main", Block: block.Block)]).Checked("v"));
     }

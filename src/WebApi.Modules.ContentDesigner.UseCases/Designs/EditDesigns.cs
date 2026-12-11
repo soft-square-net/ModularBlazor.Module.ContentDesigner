@@ -71,7 +71,8 @@ public sealed class SaveDesignHandler(IRepository<PostDesign> designs, IAccessSc
         var whole = DesignResults.CheckViews(command.Views);
         if (!whole.IsSuccess) return whole.As<PostDesignDto>();
         return await DesignEdits.EditAsync(designs, access, rights, ContentDesignerPermissions.Arrange, command.PostId, command.Version,
-            (design, me) => design.ReplaceDraft(command.Views, me, clock.GetUtcNow()), ct);
+            (design, me) => design.ReplaceDraft(command.Views, me, clock.GetUtcNow()), ct,
+            guard: (design, post) => BlockRights.RefuseAsync(rights, post, BlockRights.Of(design.Draft), BlockRights.Of(command.Views), ct));
     }
 }
 
@@ -86,7 +87,9 @@ public sealed class ArrangeViewHandler(IRepository<PostDesign> designs, IAccessS
         if (!ViewDesign.IsComplete(command.Design))
             return Result<PostDesignDto>.Invalid(new ValidationError("design", Texts.T("Send the view's design, with whole regions and placements.")));
         return await DesignEdits.EditAsync(designs, access, rights, ContentDesignerPermissions.Arrange, command.PostId, command.Version,
-            (design, me) => design.Arrange(command.View, command.Design, me, clock.GetUtcNow()), ct);
+            (design, me) => design.Arrange(command.View, command.Design, me, clock.GetUtcNow()), ct,
+            guard: (design, post) => BlockRights.RefuseAsync(rights, post, [(command.View.Key(), design.Draft[command.View].AllPlacements)],
+                [(command.View.Key(), command.Design.AllPlacements)], ct));
     }
 }
 
@@ -148,7 +151,8 @@ public sealed class PublishDesignHandler(IRepository<PostDesign> designs, IConte
                 post.Contents.ToDictionary(c => c.ContentId, c => c.Revision, StringComparer.Ordinal),
                 post.Contents.ToDictionary(c => c.ContentId, c => c.NodeId, StringComparer.Ordinal),
                 me, now);
-            events.Published(design, post, now, outputs); // in the outbox of the same save
+            var adSlots = await workbench.AdSlotsAsync(design.Draft, outputs, ct);
+            events.Published(design, post, now, outputs, adSlots); // in the outbox of the same save
             await designs.UpdateAsync(design, ct);
             return PostDesignDto.From(design);
         });
@@ -196,8 +200,8 @@ internal static class DesignEdits
     /// <summary>Load, check the caller, their right on the post and the version, change through the aggregate, save.</summary>
     public static async ValueTask<Result<PostDesignDto>> EditAsync(IRepository<PostDesign> designs, IAccessScopes access, DesignRights rights,
         string permission, int postId, int version, Action<PostDesign, string> change, CancellationToken ct, Func<Result?>? refuse = null,
-        string? also = null) =>
-        await EditAsync(designs, access, rights, permission, postId, version, (design, me, _) => change(design, me), ct, refuse, also);
+        string? also = null, Func<PostDesign, ContentPost?, ValueTask<Result?>>? guard = null) =>
+        await EditAsync(designs, access, rights, permission, postId, version, (design, me, _) => change(design, me), ct, refuse, also, guard);
 
     /// <summary>
     /// As above, for a change that also needs the post as Content showed it (null: it showed none). <paramref name="refuse"/>
@@ -205,7 +209,7 @@ internal static class DesignEdits
     /// </summary>
     public static async ValueTask<Result<PostDesignDto>> EditAsync(IRepository<PostDesign> designs, IAccessScopes access, DesignRights rights,
         string permission, int postId, int version, Action<PostDesign, string, ContentPost?> change, CancellationToken ct, Func<Result?>? refuse = null,
-        string? also = null)
+        string? also = null, Func<PostDesign, ContentPost?, ValueTask<Result?>>? guard = null)
     {
         if (access.UserId is not { Length: > 0 } me) return Result<PostDesignDto>.Unauthorized(Texts.T("Sign in first."));
         if (await designs.FirstOrDefaultAsync(new DesignByPostSpec(postId), ct) is not { } design)
@@ -216,6 +220,8 @@ internal static class DesignEdits
         if (also is not null && await rights.RequireHeldAsync(also, post, ct) is { IsSuccess: false } refusedAlso) return refusedAlso.As<PostDesignDto>();
         if (design.Version != version)
             return Result<PostDesignDto>.Conflict(DesignResults.Stale(Texts.T("The design of post {0}", postId), design.Version, version));
+        // The rights of the blocks the change touches (a block template that asks for a permission), asked before anything changes.
+        if (guard is not null && await guard(design, post) is { IsSuccess: false } guarded) return guarded.As<PostDesignDto>();
         if (post is not null) design.Follow(post.Kind);
         change(design, me, post);
         if (refuse?.Invoke() is { IsSuccess: false } refused) return refused.As<PostDesignDto>();

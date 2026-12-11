@@ -1,7 +1,10 @@
 namespace soft.square.net.Module.ContentDesigner.Studio;
 
 /// <summary>An edit the design rules do not allow; the message says why.</summary>
-public sealed class EditException(string message) : Exception(message);
+public class EditException(string message) : Exception(message);
+
+/// <summary>An edit the caller's rights do not allow (a block whose template asks for a permission they lack): refused as forbidden, not as invalid.</summary>
+public sealed class EditForbiddenException(string message) : EditException(message);
 
 /// <summary>
 /// The studio's edits, pure: each takes the views and returns new ones. One rule (the independent views plan, V1): an

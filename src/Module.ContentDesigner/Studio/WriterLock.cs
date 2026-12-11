@@ -10,7 +10,7 @@ public static class WriterLock
 {
     /// <summary>The selectors of what is locked: the regions (sections, rows, columns) and the ad slots.</summary>
     public const string Regions = ".cd-canvas [data-block-id^=\"region:\"]";
-    public const string AdSlots = ".cd-canvas [data-ad-slot], .cd-canvas [data-block-type=\"ad\"]";
+    public const string AdSlots = ".cd-canvas [data-ad-slot], .cd-canvas [data-block-type=\"ad\"], .cd-canvas [data-block-type=\"ad-slot\"]";
 
     public static string Css(string reason)
     {

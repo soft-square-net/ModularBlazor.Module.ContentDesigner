@@ -1,22 +1,16 @@
 @namespace soft.square.net.ContentDesigner.Rendering
 @using soft.square.net.ContentDesigner.Rendering.Model
-@* A block the design holds itself (block:{id}). The same markup on the web and AMP: plain links, no script, no style attribute. *@
-@if (Node.Template == BlockCatalog.RelatedLinks && BlockCatalog.Links(Node.Data) is { Count: > 0 } links)
+@* A block the design holds itself (block:{id}): its template's component from the block catalog, on the web or on AMP. A
+   template with no component for the page (an ad slot on AMP, a template the catalog does not know) writes nothing. *@
+@if (BlockCatalog.Find(Node.Template) is { } template && (Amp ? template.AmpComponent : template.Component) is { } component)
 {
-    <nav @attributes="Node.Attributes" aria-labelledby="@HeadingId">
-        <h2 id="@HeadingId">@BlockCatalog.Heading(Culture)</h2>
-        <ul data-cd-related="">
-            @foreach (var link in links)
-            {
-                <li><a href="@link.Url" hreflang="@link.Culture">@link.Title</a></li>
-            }
-        </ul>
-    </nav>
+    <DynamicComponent Type="component" Parameters="@Parameters" />
 }
 
 @code {
     [Parameter, EditorRequired] public TemplateNode Node { get; set; } = default!;
     [Parameter] public string Culture { get; set; } = "en";
+    [Parameter] public bool Amp { get; set; }
 
-    private string HeadingId => "cd-block-" + new string([.. Node.Id.Where(char.IsLetterOrDigit)]);
+    private IDictionary<string, object> Parameters => new Dictionary<string, object> { ["Node"] = Node, ["Culture"] = Culture };
 }
