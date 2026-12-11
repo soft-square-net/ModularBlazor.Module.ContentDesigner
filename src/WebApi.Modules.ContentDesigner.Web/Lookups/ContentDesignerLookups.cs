@@ -158,7 +158,7 @@ public sealed class TemplateLookupRow
                 Kind = t.Kind,
                 PostKind = t.Kind,
                 IsDefault = t.IsDefault,
-                Tags = t.TagList,
+                Tags = t.TagList ?? "",
                 Description = t.DescriptionAr ?? t.Description,
                 DescriptionEn = t.Description,
                 PreviewUrl = t.PreviewAssetId == null ? null : before + t.PreviewAssetId + after,

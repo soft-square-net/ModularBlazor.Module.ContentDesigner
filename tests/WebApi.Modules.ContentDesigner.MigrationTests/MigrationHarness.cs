@@ -125,7 +125,7 @@ public abstract class MigrationHarness
             template.DescriptionAr.ShouldBe(arabicDescription);
             template.Tags.ShouldBe(["تحقيق", "long-read"]);
             template.TagRows.Select(r => r.Tag).ShouldBe(["تحقيق", "long-read"], ignoreOrder: true);
-            (await context.DocumentTemplates.AsNoTracking().CountAsync(t => t.TagList.Contains("|تحقيق|"), Ct)).ShouldBe(1);
+            (await context.DocumentTemplates.AsNoTracking().CountAsync(t => t.TagList!.Contains("|تحقيق|"), Ct)).ShouldBe(1);
             var tags = await context.DocumentTemplates.AsNoTracking().SelectMany(t => t.TagRows).GroupBy(r => r.Tag)
                 .Select(g => new { Tag = g.Key, Count = g.Count() }).OrderBy(g => g.Tag).ToListAsync(Ct);
             tags.Select(t => t.Tag).ShouldBe(["long-read", "تحقيق"], ignoreOrder: true);

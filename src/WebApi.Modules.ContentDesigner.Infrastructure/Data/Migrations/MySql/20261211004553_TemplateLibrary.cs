@@ -37,8 +37,7 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Mig
                 table: "contentdesigner_document_templates",
                 type: "varchar(1021)",
                 maxLength: 1021,
-                nullable: false,
-                defaultValue: "");
+                nullable: true);
 
             migrationBuilder.CreateTable(
                 name: "document_template_tags",

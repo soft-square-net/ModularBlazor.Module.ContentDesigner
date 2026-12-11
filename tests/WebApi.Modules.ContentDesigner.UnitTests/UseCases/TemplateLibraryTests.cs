@@ -232,7 +232,7 @@ public sealed class TemplateLibraryTests
 
         template.NameAr.ShouldBeNull();
         template.Tags.ShouldBeEmpty();
-        template.TagList.ShouldBe("");
+        template.TagList.ShouldBeNull();
         template.TagRows.ShouldBeEmpty();
     }
 
@@ -258,7 +258,7 @@ public sealed class TemplateLibraryTests
         DocumentTemplate.TagFilterValue(" Long Read ").ShouldBe("|long-read|");
         // The longest tag list fits its column.
         template.Describe(null, null, [.. Enumerable.Range(0, DocumentTemplate.MaxTags).Select(i => i.ToString("D2") + new string('x', DocumentTemplate.TagMaxLength - 2))], null, TestClock.Start);
-        template.TagList.Length.ShouldBeLessThanOrEqualTo(DocumentTemplate.TagListMaxLength);
+        template.TagList!.Length.ShouldBeLessThanOrEqualTo(DocumentTemplate.TagListMaxLength);
     }
 
     /// <summary>The routes the library uses, and the one permission each needs (no new permission).</summary>

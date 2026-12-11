@@ -369,12 +369,9 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Mig
                         .HasColumnType("NVARCHAR2(36)");
 
                     b.Property<string>("TagList")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
                         .HasMaxLength(1021)
                         .IsUnicode(true)
-                        .HasColumnType("NVARCHAR2(1021)")
-                        .HasDefaultValue("");
+                        .HasColumnType("NVARCHAR2(1021)");
 
                     b.Property<string>("TenantId")
                         .IsRequired()

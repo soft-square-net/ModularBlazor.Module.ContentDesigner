@@ -45,8 +45,11 @@ public sealed class DocumentTemplate : AggregateRoot<int>, ITenantOwned
     /// <summary>The Arabic description, or null (then <see cref="Description"/> shows in Arabic too).</summary>
     public string? DescriptionAr { get; private set; }
 
-    /// <summary>The tags as one column: <c>|news|long-read|</c>, or empty when there are none.</summary>
-    public string TagList { get; private set; } = "";
+    /// <summary>
+    /// The tags as one column: <c>|news|long-read|</c>, or null when there are none (not empty: Oracle stores an empty
+    /// string as NULL).
+    /// </summary>
+    public string? TagList { get; private set; }
 
     /// <summary>The tags as rows (one per tag), for the tags lookup.</summary>
     public IReadOnlyCollection<DocumentTemplateTag> TagRows => _tagRows;
@@ -110,7 +113,8 @@ public sealed class DocumentTemplate : AggregateRoot<int>, ITenantOwned
         NameAr = string.IsNullOrWhiteSpace(nameAr) ? null : nameAr.Trim();
         DescriptionAr = string.IsNullOrWhiteSpace(descriptionAr) ? null : descriptionAr.Trim();
         PreviewAssetId = preview;
-        var list = JoinTags(checkedTags);
+        var joined = JoinTags(checkedTags);
+        var list = joined.Length == 0 ? null : joined;
         if (list != TagList)
         {
             TagList = list;

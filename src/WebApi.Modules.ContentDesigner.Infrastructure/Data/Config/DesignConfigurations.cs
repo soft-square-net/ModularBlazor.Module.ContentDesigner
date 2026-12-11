@@ -77,7 +77,7 @@ public sealed class DocumentTemplateConfiguration : IEntityTypeConfiguration<Doc
         // The library's texts are Arabic first: Unicode columns on every engine (nvarchar, nvarchar2, text, utf8mb4).
         template.Property(t => t.NameAr).HasMaxLength(DocumentTemplate.NameMaxLength).IsUnicode();
         template.Property(t => t.DescriptionAr).HasMaxLength(DocumentTemplate.DescriptionMaxLength).IsUnicode();
-        template.Property(t => t.TagList).HasMaxLength(DocumentTemplate.TagListMaxLength).IsUnicode().HasDefaultValue("");
+        template.Property(t => t.TagList).HasMaxLength(DocumentTemplate.TagListMaxLength).IsUnicode();
         template.Property(t => t.PreviewAssetId).HasMaxLength(DocumentTemplate.PreviewAssetIdMaxLength);
         template.Ignore(t => t.Tags);
         template.Ignore(t => t.Titles);
