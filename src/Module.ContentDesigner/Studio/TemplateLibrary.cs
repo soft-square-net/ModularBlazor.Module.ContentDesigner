@@ -28,7 +28,7 @@ public static class TemplateLibrary
     /// The post-template picker capability. The Platform adds it as <c>PickerCapabilities.PostTemplate</c> (L1p); until
     /// the module builds against that release it is spelled here.
     /// </summary>
-    public const string PostTemplatePicker = "picker:post-template";
+    public const string PostTemplatePicker = PickerCapabilities.PostTemplate;
 
     /// <summary>The lookups the picker lists through (the server's <c>ContentDesignerLookups</c>).</summary>
     public const string TemplatesLookup = "contentdesigner.templates";

@@ -22,6 +22,7 @@ public sealed class ContentDesignerLookupsRegister
         templates.Name.ShouldBe("templates");
         templates.Entity.ShouldBe(typeof(TemplateLookupRow));
         templates.HasSource.ShouldBeTrue();
+        templates.FoldArabic.ShouldBeTrue(); // "اخبار" finds "أخبار"
         templates.SearchOn.ShouldBe(["NameAr", "Name", "Kind", "Tags", "Description", "DescriptionEn"]);
         // A cascade under the post kind picked from DynamicFields.
         templates.Parent.ShouldBe("Kind");
@@ -47,6 +48,7 @@ public sealed class ContentDesignerLookupsRegister
         tags.Name.ShouldBe("template-tags");
         tags.Entity.ShouldBe(typeof(TemplateTagLookupRow));
         tags.HasSource.ShouldBeTrue();
+        tags.FoldArabic.ShouldBeTrue();
         tags.SearchOn.ShouldBe(["Tag"]);
         tags.Columns.ShouldBe(["Templates"]);
         tags.Permission.ShouldBe(ContentDesignerPermissions.Read);
@@ -95,6 +97,7 @@ public sealed class ContentDesignerLookupsRegister
         public LambdaExpression? Order { get; set; }
         public Dictionary<string, LambdaExpression> Texts { get; } = [];
         public bool HasSource { get; set; }
+        public bool FoldArabic { get; set; }
         public Dictionary<string, string> Displays { get; } = [];
         public List<(string Property, string Culture, string Label)> Labels { get; } = [];
         public string[] SearchOn { get; set; } = [];
@@ -137,5 +140,6 @@ public sealed class ContentDesignerLookupsRegister
         public ILookupDefinitionBuilder<T> Source(Func<IServiceProvider, IQueryable<T>> source) { d.HasSource = true; return this; }
         public ILookupDefinitionBuilder<T> FieldLabel(string property, string culture, string label) { d.Labels.Add((property, culture, label)); return this; }
         public ILookupDefinitionBuilder<T> ColumnDisplay(string property, string display) { d.Displays[property] = display; return this; }
+        public ILookupDefinitionBuilder<T> FoldArabic() { d.FoldArabic = true; return this; }
     }
 }

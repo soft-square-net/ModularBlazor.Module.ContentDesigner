@@ -32,9 +32,7 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Web.Lookups;
 /// chips, and the <c>valueLookup</c> of the <c>Tags</c> filter). Key = text = the tag; column <c>Templates</c>, how many
 /// templates carry it. A tag no template carries any more no longer resolves.</item>
 /// </list>
-/// TODO(L1p): turn on Arabic folding on both searches (أ/إ/آ/ا, ة/ه, ى/ي, ؤ/ئ, tashkeel, tatweel) once the Platform's
-/// lookup engine has it (<c>SearchOn(..., fold: LookupFold.Arabic)</c> or <c>.FoldArabic()</c>, built in session
-/// tl-l1p-platform) and the Module SDK pin in global.json has moved to that release.
+/// Both searches fold Arabic (أ/إ/آ/ا, ة/ه, ى/ي, ؤ/ئ, tashkeel, tatweel) on both sides; filters are not folded.
 /// </summary>
 public sealed class ContentDesignerLookups : ILookupModule
 {
@@ -59,6 +57,7 @@ public sealed class ContentDesignerLookups : ILookupModule
             .Text("en", t => t.Name)
             .SearchOn(nameof(TemplateLookupRow.NameAr), nameof(TemplateLookupRow.Name), nameof(TemplateLookupRow.Kind),
                 nameof(TemplateLookupRow.Tags), nameof(TemplateLookupRow.Description), nameof(TemplateLookupRow.DescriptionEn))
+            .FoldArabic()
             .OrderBy(t => t.Name)
             .ParentField(nameof(TemplateLookupRow.Kind))
             .FilterOn(nameof(TemplateLookupRow.Kind), "Post kind", PostKinds)
@@ -87,6 +86,7 @@ public sealed class ContentDesignerLookups : ILookupModule
             .Key(t => t.Tag)
             .Text(t => t.Tag)
             .SearchOn(nameof(TemplateTagLookupRow.Tag))
+            .FoldArabic()
             .OrderBy(t => t.Tag)
             .Columns(nameof(TemplateTagLookupRow.Templates))
             .FieldLabel(nameof(TemplateTagLookupRow.Templates), "ar", "القوالب");
