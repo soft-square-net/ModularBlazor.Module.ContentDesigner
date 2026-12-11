@@ -175,19 +175,11 @@ Depends on V2, V3 and V4.
 
 V2 and V4 can run at the same time after V1, in separate worktrees, because V2 changes the renderer and V4 changes the Studio. V3 can start as soon as V2's endpoint contract is fixed.
 
-## Open questions for you
+## Decisions (2026-12-11)
 
-In each question, the recommended option comes first.
-
-1. **The base view for new posts.**
-   - *Recommended:* Mobile is the base, and Tablet, Desktop and AMP are Linked to it. This is today's starter, and Google indexes the mobile page first.
-   - *Alternative:* Desktop is the base and Mobile is Linked ("start from Desktop, then diverge").
-2. **How the views are served.**
-   - *Recommended:* the same URL for every device (dynamic serving with `Vary`).
-   - *Alternative:* separate mobile URLs (`m.`), which need cross-annotations and double the URLs.
-3. **The old API field `inheritsFrom`.**
-   - *Recommended:* keep it readable for one release, then remove it.
-   - *Alternative:* remove it now. Module.Ai reads it today (`ComposeCalls.cs`, to follow a view to its base when composing), so removing it now would also need a Module.Ai change in the same release.
+1. **Base view for new posts:** Mobile is the base. Tablet, Desktop and AMP are Linked to it.
+2. **Serving:** every device gets the same URL (dynamic serving with `Vary`).
+3. **`inheritsFrom`:** it stays readable for one release, then it is removed. Module.Ai moves to `mode`/`base` in V1a.
 
 ## Other modules touched
 
