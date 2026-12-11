@@ -46,6 +46,19 @@ public sealed partial class StudioSession
         return true;
     }
 
+    /// <summary>
+    /// Delete on a part (the canvas, Structure): hides it in this view, or removes an empty region. A refusal (read only, no
+    /// structure right, no <c>ads.place</c> for an ad) says why in a toast and changes nothing.
+    /// </summary>
+    public bool DeleteSelected(string id)
+    {
+        if (StructureRefused()) return false;
+        var view = View;
+        var done = Edit(v => DesignEditor.Delete(v, view, id));
+        if (Current is { } current && !DesignEditor.Exists(current, id)) Select(null);
+        return done;
+    }
+
     /// <summary>True while the design may not be changed (or, after a revoke, until the server says it may).</summary>
     public bool Locked => _suspended || Rights is { CanArrange: false };
 

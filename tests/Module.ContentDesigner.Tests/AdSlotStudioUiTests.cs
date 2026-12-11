@@ -106,6 +106,23 @@ public sealed class AdSlotStudioUiTests : BunitContext
     }
 
     [Fact]
+    public async Task A_top_banner_added_from_the_toolbox_opens_the_main_region_even_when_the_side_region_is_selected()
+    {
+        var session = await SessionAsync(AdSlotIntegrationTests.Holds, "region:side");
+        StudioSessions.Add(session);
+        try
+        {
+            var cut = Render<ToolboxPanel>(p => p.Add(t => t.Context, Open()));
+            cut.WaitForElement("[data-block-entry='ad-slot']").Click();
+
+            var added = session.Current!.AllPlacements.Single(p => p.Block?.Template == "ad-slot" && p.Part.EndsWith("-3"));
+            added.RegionId.ShouldBe("main");
+            DesignEditor.Children(session.Current!, "main")[0].ShouldBe(added.Part);
+        }
+        finally { StudioSessions.Remove(session); }
+    }
+
+    [Fact]
     public async Task Without_ads_place_the_toolbox_entry_is_disabled_with_the_reason_and_adds_nothing()
     {
         var session = await SessionAsync(AdSlotIntegrationTests.NoAds, "region:main");

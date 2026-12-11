@@ -88,7 +88,8 @@ public static class DropPlanner
                 var region = Region(parent);
                 return new DropPlan(v =>
                 {
-                    var (result, part) = DesignEditor.InsertBlock(v, view, new DBlock(blockTemplate, starter), region, index);
+                    var (at, first) = BlockPlacement.For(DesignEditor.Resolve(v, view), blockTemplate, starter, region, index);
+                    var (result, part) = DesignEditor.InsertBlock(v, view, new DBlock(blockTemplate, starter), at, first);
                     return (result, part);
                 });
             }

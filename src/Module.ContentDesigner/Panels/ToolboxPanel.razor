@@ -167,7 +167,8 @@
     var starter = BlockCatalog.Starter(template)!.Value;
     Session.EditWith(v =>
     {
-      var (result, part) = DesignEditor.InsertBlock(v, view, new DBlock(template, starter), region!, int.MaxValue);
+      var (at, index) = BlockPlacement.For(DesignEditor.Resolve(v, view), template, starter, region!, int.MaxValue); // a top banner opens the main region
+      var (result, part) = DesignEditor.InsertBlock(v, view, new DBlock(template, starter), at, index);
       return (result, part);
     });
   }

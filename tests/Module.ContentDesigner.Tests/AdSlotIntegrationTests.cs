@@ -42,14 +42,29 @@ public class AdSlotIntegrationTests
             new DView(regions, placements, Mode: DView.Own, Base: Views.Mobile), DView.Inherit(Views.Mobile));
     }
 
-    public static async Task<(StudioSession Session, StudioHandle Handle)> Open(string rights = Holds, DViews? views = null, string view = "Mobile")
+    public static async Task<(StudioSession Session, StudioHandle Handle)> Open(string rights = Holds, DViews? views = null, string view = "Mobile", Action<string, string>? toasts = null)
     {
         var client = new ContentDesignerClient(new HttpClient(new Api(rights)) { BaseAddress = new Uri("http://localhost/") });
-        var session = new StudioSession(7, () => client, e => e.Message, (_, _) => ValueTask.CompletedTask);
+        var session = new StudioSession(7, () => client, e => e.Message, (message, kind) => { toasts?.Invoke(message, kind); return ValueTask.CompletedTask; });
         session.TakeDesign(new PostDesignDto { PostId = 7, Version = 1, Draft = StudioJson.ToApi(views ?? Sample()) }, clearHistory: true);
         session.SelectView(view);
         await session.VerifyRightsAsync(TestContext.Current.CancellationToken);
         return (session, session.Handle);
+    }
+
+    [Fact]
+    public async Task Deleting_an_ad_without_ads_place_changes_nothing_and_says_why_in_a_toast()
+    {
+        var toasts = new List<(string Message, string Kind)>();
+        var (session, _) = await Open(NoAds, toasts: (m, k) => toasts.Add((m, k)));
+        var before = session.Views;
+
+        session.DeleteSelected("block:ad-slot-1").ShouldBeFalse();
+
+        session.Views.ShouldBeSameAs(before);
+        var toast = toasts.ShouldHaveSingleItem();
+        toast.Message.ShouldContain("ads.place");
+        toast.Kind.ShouldBe("warning");
     }
 
     [Fact]
