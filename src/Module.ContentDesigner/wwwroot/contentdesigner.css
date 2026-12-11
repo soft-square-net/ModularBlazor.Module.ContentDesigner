@@ -215,6 +215,9 @@
 .cd-palette-list > .cd-palette:hover { background: var(--mud-palette-action-default-hover); }
 .cd-palette-list > .cd-palette:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 1px; }
 .cd-palette__icon { color: var(--mud-palette-text-secondary); }
+/* A disabled entry's reason (a toolbox entry the user may not use) goes under its label, not as a column beside it. */
+.cd-palette-list > .cd-palette { flex-wrap: wrap; }
+.cd-palette__why { flex: 1 0 100%; font-size: .75rem; line-height: 1.35; color: var(--mud-palette-text-secondary); }
 body.mud-canvas-dragging .cd-palette { cursor: grabbing; }
 
 /* Explorer */
@@ -652,8 +655,10 @@ button.cd-tpl__crumb:hover { color: var(--mud-palette-primary); text-decoration:
 .cd-tb__group { display: flex; align-items: center; gap: 2px; flex: none; min-width: 0; position: relative; }
 .cd-tb__group--navigate { gap: 6px; flex: 0 1 auto; }
 .cd-tb__group--navigate .cd-studio__title { min-width: 0; flex: 0 1 auto; }
-/* The tags beside the title (kind, published, live) keep their size and the group never shrinks below them: only the title gives way (S8 D7). */
-.cd-tb__group--navigate { min-width: min-content; }
+/* The tags beside the title (kind, published, live) keep their size and only the title gives way (S8 D7). The group must be allowed to shrink (min-width 0):
+   with min-width: min-content it could not go below the title's full text, so at 1280 and below the toolbar grew wider than the pane and the View and
+   Publish groups sat off screen. `clip` keeps what is left from painting over the next group. */
+.cd-tb__group--navigate { min-width: 0; overflow: clip; }
 .cd-tb__group--navigate .cd-tag { flex: none; white-space: nowrap; }
 .cd-tb__group--navigate .cd-tag:first-of-type { flex: 0 1 auto; max-inline-size: 14ch; overflow: hidden; text-overflow: ellipsis; }
 .cd-tb__group--view { flex: 1 1 0; min-width: 250px; }
@@ -692,10 +697,12 @@ button.cd-tpl__crumb:hover { color: var(--mud-palette-primary); text-decoration:
 .cd-pop__item:disabled { opacity: .5; cursor: default; }
 .cd-pop__item.is-on { font-weight: 600; }
 .cd-pop__item.is-on::before { content: "●"; font-size: .6rem; }
-.cd-pop__item kbd, .cd-palette kbd { margin-inline-start: auto; font: inherit; font-size: .72rem; opacity: .7; padding: 1px 5px; border: 1px solid currentColor; border-radius: 4px; }
+.cd-pop__item kbd, .cd-palette[role="dialog"] kbd { margin-inline-start: auto; font: inherit; font-size: .72rem; opacity: .7; padding: 1px 5px; border: 1px solid currentColor; border-radius: 4px; }
 .cd-pop-backdrop { position: fixed; inset: 0; z-index: 1299; }
 .cd-palette-backdrop { position: fixed; inset: 0; z-index: 1400; background: rgba(0,0,0,.35); }
-.cd-palette { position: fixed; z-index: 1401; inset-block-start: 12vh; inset-inline: 0; margin-inline: auto; width: min(640px, calc(100vw - 32px)); display: flex; flex-direction: column;
+/* The command palette dialog only: the toolbox, library and template rows share the class name `cd-palette` (the classic studio's drag source),
+   and without the role scope each of them became this fixed 640px dialog and piled up over the toolbar (A2-9 defect 6, S9 left it open). */
+.cd-palette[role="dialog"] { position: fixed; z-index: 1401; inset-block-start: 12vh; inset-inline: 0; margin-inline: auto; width: min(640px, calc(100vw - 32px)); display: flex; flex-direction: column;
   background: var(--mud-palette-surface, #fff); color: var(--mud-palette-text-primary, inherit); border-radius: 12px; box-shadow: var(--mud-elevation-24, 0 16px 48px rgba(0,0,0,.35)); overflow: hidden; }
 .cd-palette__input { border: 0; border-bottom: 1px solid var(--mud-palette-lines-default, rgba(128,128,128,.3)); padding: 14px 16px; font: inherit; font-size: 1rem; background: transparent; color: inherit; outline: none; }
 .cd-palette__list { list-style: none; margin: 0; padding: 4px; max-height: 50vh; overflow: auto; }
