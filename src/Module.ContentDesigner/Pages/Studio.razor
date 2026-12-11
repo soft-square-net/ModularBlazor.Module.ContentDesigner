@@ -53,7 +53,7 @@
   {
     var commands = BuildCommands();
     _fit = FitFor(commands);
-    <StudioToolbar Session="_session" Commands="commands" Fit="_fit" Workspace="_workspace" Workspaces="StudioWorkspaces.Offered(_grants)"
+    <StudioToolbar Session="_session" Commands="commands" Fit="_fit" Workspace="@_workspace" Workspaces="StudioWorkspaces.Offered(_grants)"
                    OnWorkspace="SetWorkspaceAsync" OnResetLayout="ResetNewLayoutAsync" OnSwitchClassic="SwitchToClassicAsync"
                    NamedLayouts="_namedLayouts" CanManageLayouts="_grants.ManageLayouts" OnSaveLayoutAs="SaveLayoutAsAsync" OnApplyLayout="ApplyNamedLayoutAsync"
                    OnDeleteLayout="DeleteNamedLayoutAsync" OnOpenLayoutManager="OpenLayoutManagerAsync">
