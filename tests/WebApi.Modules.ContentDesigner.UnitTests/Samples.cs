@@ -96,9 +96,15 @@ public static class Samples
              new("spacing", ["none", "sm", "md", "lg", "xl"], true)])
     };
 
-    /// <summary>Designs hold lists, which records compare by reference; tests compare them as JSON.</summary>
+    /// <summary>
+    /// Designs hold lists, which records compare by reference; tests compare them as JSON. The arrangement is compared (and
+    /// the view a Linked view follows), not the mode's bookkeeping a migration adds (an Own view's base and base version).
+    /// </summary>
     public static void ShouldMatch(this ViewDesign actual, ViewDesign expected) =>
-        JsonSerializer.Serialize(actual.Checked("actual")).ShouldBe(JsonSerializer.Serialize(expected.Checked("expected")));
+        JsonSerializer.Serialize(Arrangement(actual.Checked("actual"))).ShouldBe(JsonSerializer.Serialize(Arrangement(expected.Checked("expected"))));
+
+    private static ViewDesign Arrangement(ViewDesign view) =>
+        view with { Mode = null, Base = null, BaseVersion = null, InheritsFrom = view.LinkedTo };
 
     public static Dictionary<string, string> Tokens(params (string Key, string Value)[] tokens) =>
         tokens.ToDictionary(t => t.Key, t => t.Value, StringComparer.Ordinal);

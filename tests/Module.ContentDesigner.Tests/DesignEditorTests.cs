@@ -37,15 +37,28 @@ public class DesignEditorTests
     }
 
     [Fact]
-    public void Inheriting_keeps_what_the_views_that_inherited_it_showed()
+    public void A_per_view_edit_of_a_linked_view_copies_it_based_on_the_view_it_followed()
     {
-        var views = DesignEditor.SetSpan(Sample(), Views.Tablet, Heading, "6"); // Tablet has its own; Desktop inherits Tablet
+        var views = DesignEditor.SetHidden(Sample(), Views.Tablet, Paragraph, true);
+
+        views.Tablet.Mode.ShouldBe(DView.Own);
+        views.Tablet.Base.ShouldBe(Views.Mobile);
+        views.Tablet.BaseVersion.ShouldBeNull(); // the server takes the base's version when the draft is saved
+        views.Tablet.InheritsFrom.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Linking_a_view_makes_the_views_linked_to_it_follow_along()
+    {
+        var views = DesignEditor.SetSpan(Sample(), Views.Tablet, Heading, "6"); // Tablet has its own; Desktop follows Tablet
 
         var result = DesignEditor.Inherit(views, Views.Tablet, Views.Mobile);
 
-        result.Tablet.InheritsFrom.ShouldBe(Views.Mobile);
-        result.Desktop.Inherits.ShouldBeFalse();
-        DesignEditor.FindPlacement(result.Desktop, Heading)!.Span.ShouldBe("6");
+        result.Tablet.LinkedTo.ShouldBe(Views.Mobile);
+        result.Tablet.Mode.ShouldBe(DView.Linked);
+        result.Desktop.LinkedTo.ShouldBe(Views.Tablet); // an edit reaches the view and every view Linked to it
+        DesignEditor.FindPlacement(DesignEditor.Resolve(result, Views.Desktop), Heading)!.Span.ShouldBeNull();
+        DesignEditor.Reach(result, Views.Mobile).ShouldBe([Views.Mobile, Views.Tablet, Views.Desktop]);
     }
 
     [Fact]
@@ -86,17 +99,33 @@ public class DesignEditorTests
     }
 
     [Fact]
-    public void A_region_added_in_a_web_view_joins_every_web_view_with_its_own_design_but_not_amp()
+    public void A_region_added_in_a_view_reaches_the_views_linked_to_it_and_nothing_else()
     {
-        var detached = DesignEditor.SetHidden(Sample(), Views.Desktop, Heading, true); // Desktop own, Tablet inherits Mobile
+        var detached = DesignEditor.SetHidden(Sample(), Views.Desktop, Heading, true); // Desktop own, Tablet follows Mobile
 
         var (views, id) = DesignEditor.AddRegion(detached, Views.Mobile, "Row", Body);
 
         id.ShouldBe("row-1");
         DesignEditor.FindRegion(views.Mobile, id)!.ParentId.ShouldBe(Body);
-        DesignEditor.FindRegion(views.Desktop, id).ShouldNotBeNull();
         views.Tablet.Inherits.ShouldBeTrue();
+        DesignEditor.FindRegion(DesignEditor.Resolve(views, Views.Tablet), id).ShouldNotBeNull(); // Linked: follows Mobile
+        DesignEditor.FindRegion(views.Desktop, id).ShouldBeNull(); // Own: untouched (no more "structure reaches every web view")
         DesignEditor.FindRegion(views.Amp, id).ShouldBeNull();
+        views.Desktop.ShouldBeSameAs(detached.Desktop);
+    }
+
+    [Fact]
+    public void A_structural_edit_in_a_linked_view_copies_it_and_leaves_its_base_alone()
+    {
+        var before = Sample();
+
+        var (views, id) = DesignEditor.AddRegion(before, Views.Desktop, "Row", Body);
+
+        views.Mobile.ShouldBeSameAs(before.Mobile);
+        views.Desktop.Mode.ShouldBe(DView.Own);
+        views.Desktop.Base.ShouldBe(Views.Tablet);
+        DesignEditor.FindRegion(views.Desktop, id).ShouldNotBeNull();
+        DesignEditor.FindRegion(DesignEditor.Resolve(views, Views.Tablet), id).ShouldBeNull();
     }
 
     [Fact]
@@ -131,12 +160,17 @@ public class DesignEditorTests
     }
 
     [Fact]
-    public void Unplace_takes_a_part_out_of_the_web_views()
+    public void Unplace_takes_a_part_out_of_the_view_and_the_views_linked_to_it()
     {
-        var views = DesignEditor.Unplace(Sample(), Views.Desktop, Paragraph);
+        var views = DesignEditor.Unplace(Sample(), Views.Mobile, Paragraph);
 
         DesignEditor.FindPlacement(views.Mobile, Paragraph).ShouldBeNull();
+        DesignEditor.FindPlacement(DesignEditor.Resolve(views, Views.Desktop), Paragraph).ShouldBeNull();
         DesignEditor.FindPlacement(views.Amp, Paragraph).ShouldNotBeNull();
+
+        var desktopOnly = DesignEditor.Unplace(Sample(), Views.Desktop, Paragraph);
+        DesignEditor.FindPlacement(desktopOnly.Mobile, Paragraph).ShouldNotBeNull();
+        DesignEditor.FindPlacement(desktopOnly.Desktop, Paragraph).ShouldBeNull();
     }
 
     [Fact]

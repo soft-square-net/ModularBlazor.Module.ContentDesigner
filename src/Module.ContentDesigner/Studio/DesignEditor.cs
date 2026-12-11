@@ -4,13 +4,10 @@ namespace soft.square.net.Module.ContentDesigner.Studio;
 public sealed class EditException(string message) : Exception(message);
 
 /// <summary>
-/// The studio's edits, pure: each takes the views and returns new ones. Two kinds:
-/// <list type="bullet">
-/// <item><b>Structure</b> (regions, and which region a part is in): one tree for Mobile, Tablet and Desktop, so a
-/// structural edit in a web view applies to every web view that has its own design. AMP has a tree of its own.</item>
-/// <item><b>Per view</b> (order, hidden, span, tokens): only the view being edited. A view that inherits another is
-/// detached first (it takes a copy of what it showed).</item>
-/// </list>
+/// The studio's edits, pure: each takes the views and returns new ones. One rule (the independent views plan, V1): an
+/// edit changes the view it is made in and every view Linked to it, and nothing else. A view Linked to another is copied
+/// first (copy on write, <see cref="Detach"/>: it becomes Own, based on the view it followed), so the views it followed
+/// stay as they were; structure (regions, and which region a part is in) is no longer shared by the web views.
 /// Selection ids: a region is <c>region:{id}</c>, a part its own text (<c>prop:headline</c>, <c>content:{id}</c>, <c>body</c>).
 /// </summary>
 public static partial class DesignEditor
@@ -38,7 +35,7 @@ public static partial class DesignEditor
     {
         var seen = new HashSet<string>();
         var current = view;
-        while (views[current].InheritsFrom is { } from)
+        while (views[current].LinkedTo is { } from)
         {
             if (!seen.Add(current)) throw new EditException(L["The {0} view inherits in a loop.", Views.Label(view)]);
             current = from;
@@ -48,26 +45,40 @@ public static partial class DesignEditor
 
     public static DView Resolve(DViews views, string view) => views[SourceOf(views, view)];
 
-    /// <summary>The view gets a copy of what it showed and stops inheriting.</summary>
+    /// <summary>
+    /// Fork («نسخ مستقل»): a Linked view gets its own copy of what it showed, based on the view it followed. Its base version
+    /// is the server's to fill in when the draft is saved (the base's version then).
+    /// </summary>
     public static DViews Detach(DViews views, string view)
     {
         var own = views[view];
-        if (!own.Inherits) return views;
+        if (own.LinkedTo is not { } from) return views;
         var shown = Resolve(views, view);
-        return views.With(view, shown with { InheritsFrom = null });
+        return views.With(view, new DView(shown.Regions, shown.Placements, Mode: DView.Own, Base: from));
     }
 
-    /// <summary>The view shows another one's design (its own is dropped).</summary>
+    /// <summary>
+    /// Link («ربط»): the view drops its own copy and follows <paramref name="from"/>. The views Linked to it follow along
+    /// (an edit reaches the view and every view Linked to it).
+    /// </summary>
     public static DViews Inherit(DViews views, string view, string from)
     {
         if (view == from) throw new EditException(L["The {0} view cannot inherit from itself.", Views.Label(view)]);
-        for (var current = from; views[current].InheritsFrom is { } next; current = next)
+        for (var current = from; views[current].LinkedTo is { } next; current = next)
             if (next == view) throw new EditException(L["{0} already shows {1}: that would be a loop.", Views.Label(from), Views.Label(view)]);
-        // Views that inherited this one now inherit what it will show, so nothing else changes under them.
-        var result = views;
-        foreach (var other in Views.All.Where(v => v != view && views[v].InheritsFrom == view))
-            result = result.With(other, Resolve(views, view) with { InheritsFrom = null });
-        return result.With(view, DView.Inherit(from));
+        return views.With(view, DView.Inherit(from));
+    }
+
+    /// <summary>The views an edit of <paramref name="view"/> reaches: the view and every view Linked to it (directly or not).</summary>
+    public static IReadOnlyList<string> Reach(DViews views, string view) =>
+        [.. Views.All.Where(v => v == view || Follows(views, v, view))];
+
+    private static bool Follows(DViews views, string view, string target)
+    {
+        var seen = new HashSet<string>();
+        for (var current = view; views[current].LinkedTo is { } next && seen.Add(current); current = next)
+            if (next == target) return true;
+        return false;
     }
 
     // ───────────── reading ─────────────
@@ -179,15 +190,12 @@ public static partial class DesignEditor
     // ───────────── structure ─────────────
 
     /// <summary>
-    /// The views a structural edit in <paramref name="view"/> changes: AMP alone, or every web view with a design of its
-    /// own (the edited one detached first). Web views that inherit follow their source.
+    /// The views a structural edit in <paramref name="view"/> changes: the view alone (copied first when it is Linked).
+    /// The views Linked to it follow it; no other view changes (the old rule that structure reaches every web view with a
+    /// design of its own is gone: views schema 2).
     /// </summary>
-    public static (DViews Views, IReadOnlyList<string> Targets) StructureTargets(DViews views, string view)
-    {
-        if (!Views.IsWeb(view)) return (Detach(views, view), [view]);
-        var detached = Detach(views, view);
-        return (detached, [.. Views.Web.Where(v => !detached[v].Inherits)]);
-    }
+    public static (DViews Views, IReadOnlyList<string> Targets) StructureTargets(DViews views, string view) =>
+        (Detach(views, view), [view]);
 
     /// <summary>Adds a region (in <paramref name="parentId"/>, or at the top) at the end; returns its id.</summary>
     public static (DViews Views, string RegionId) AddRegion(DViews views, string view, string kind, string? parentId)
@@ -227,8 +235,8 @@ public static partial class DesignEditor
     }
 
     /// <summary>
-    /// Inserts a new block (<c>block:{template}-{n}</c>) into a region at a position, in every view that shares the
-    /// structure (every web view with a design of its own, or AMP alone), as <see cref="Place"/> does; returns its id.
+    /// Inserts a new block (<c>block:{template}-{n}</c>) into a region at a position, in this view and the views Linked
+    /// to it, as <see cref="Place"/> does; returns its id.
     /// </summary>
     public static (DViews Views, string PartId) InsertBlock(DViews views, string view, DBlock block, string regionId, int index)
     {
@@ -344,8 +352,7 @@ public static partial class DesignEditor
 
     /// <summary>
     /// Moves a region or a part to position <paramref name="index"/> among the children of <paramref name="parentId"/>
-    /// (null: the top, for regions only). A new parent is a structural edit (every web view with its own design, or AMP
-    /// alone, as <see cref="Place"/>); the position is set in this view only.
+    /// (null: the top, for regions only), in this view and the views Linked to it (as <see cref="Place"/>).
     /// </summary>
     public static DViews MoveTo(DViews views, string view, string id, string? parentId, int index)
     {

@@ -85,10 +85,11 @@ public static class DesignExport
                 t.ContentJson is null ? null : JsonSerializer.Deserialize<JsonElement>(t.ContentJson)));
         }
 
-        DesignFileView View(ViewDesign view) => view.InheritsFrom is not null
-            ? new(InheritsFrom: view.InheritsFrom)
+        DesignFileView View(ViewDesign view) => view.LinkedTo is { } linked
+            ? new(InheritsFrom: linked, Mode: ViewMode.Linked, Base: linked)
             : new(view.AllRegions, [.. view.AllPlacements.Select(p => new DesignFilePlacement(p.Part, p.RegionId, p.Order, p.Hidden, p.Span,
-                p.Tokens, p.BlockTemplateId is { } id ? keys.GetValueOrDefault(id) : null, p.Display, p.Nodes, p.Block))]);
+                p.Tokens, p.BlockTemplateId is { } id ? keys.GetValueOrDefault(id) : null, p.Display, p.Nodes, p.Block))],
+                Mode: ViewMode.Own, Base: view.Base);
 
         var contents = new List<DesignFileContent>();
         var wanted = new HashSet<DisplayName>();

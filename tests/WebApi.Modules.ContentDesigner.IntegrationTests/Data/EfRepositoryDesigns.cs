@@ -163,7 +163,11 @@ public sealed class EfRepositoryDesigns : IDisposable
         var second = await revisions.FirstOrDefaultAsync(new RevisionByNumberSpec(7, 2), Ct);
         second!.PostDesignId.ShouldBe(saved.Id);
         second.TenantId.ShouldBe("acme");
-        Json(second.Views.Desktop).ShouldBe(Json(ViewDesign.Starter.Checked("x")));
+        // The arrangement as saved; the views migration made the view Own, copied from Mobile (views schema 2).
+        Json(second.Views.Desktop with { Mode = null, Base = null, BaseVersion = null }).ShouldBe(Json(ViewDesign.Starter.Checked("x")));
+        second.Views.Desktop.Mode.ShouldBe(ViewMode.Own);
+        second.Views.Desktop.Base.ShouldBe(ViewKind.Mobile);
+        second.Views.Desktop.BaseVersion.ShouldBe(ViewsMigration.VersionOf(second.Views.Mobile));
         (await new EfRepository<PostDesign>(read).FirstOrDefaultAsync(new DesignByPostSpec(7), Ct))!.RevisionCount.ShouldBe(3);
 
         // Another tenant sees none of them.

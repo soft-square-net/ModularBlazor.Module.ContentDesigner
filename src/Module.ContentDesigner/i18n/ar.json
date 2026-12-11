@@ -981,5 +981,11 @@
   "This block's display is not loaded yet: try again in a moment.": "لم يُحمَّل عرض هذه الكتلة بعد: حاول بعد لحظة.",
   "{0} (copy)": "{0} (نسخة)",
   "Saved as the template {0} (a draft in DynamicFields) and applied here.": "حُفظ قالبًا باسم {0} (مسودة في الحقول الديناميكية) وطُبّق هنا.",
-  "Apply a post template": "طبّق قالب منشور"
+  "Apply a post template": "طبّق قالب منشور",
+  "The {0} view has its own design now.": "صار لعرض {0} تصميمه المستقل.",
+  "The {0} view follows the {1} view now.": "صار عرض {0} يتبع عرض {1}.",
+  "The {0} view is re-synced with its base.": "زُومِن عرض {0} مع أساسه.",
+  "Copied to its own design": "نسخ مستقل",
+  "Linked": "رُبط",
+  "Re-synced": "زُومِن"
 }

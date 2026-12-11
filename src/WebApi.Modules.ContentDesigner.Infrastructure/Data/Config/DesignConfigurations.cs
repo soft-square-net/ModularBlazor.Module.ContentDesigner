@@ -28,6 +28,32 @@ internal static class JsonColumn
                 (a, b) => JsonSerializer.Serialize(a, Options) == JsonSerializer.Serialize(b, Options),
                 value => JsonSerializer.Serialize(value, Options).GetHashCode(),
                 value => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value, Options), Options)!));
+
+    /// <summary>
+    /// <see cref="AsJson{T}"/> for views, migrated as they are read (<see cref="ViewsMigration"/>: schema 1 views read as
+    /// schema 2). A design read is saved in the new schema only with its next change.
+    /// </summary>
+    public static PropertyBuilder<DesignViews> AsViewsJson(this PropertyBuilder<DesignViews> property) =>
+        property.HasConversion(
+            value => JsonSerializer.Serialize(value, Options),
+            json => ViewsMigration.Migrate(JsonSerializer.Deserialize<DesignViews>(json, Options)!),
+            new ValueComparer<DesignViews>(
+                (a, b) => JsonSerializer.Serialize(a, Options) == JsonSerializer.Serialize(b, Options),
+                value => JsonSerializer.Serialize(value, Options).GetHashCode(),
+                value => JsonSerializer.Deserialize<DesignViews>(JsonSerializer.Serialize(value, Options), Options)!));
+
+    /// <summary><see cref="AsJson{T}"/> for a published design, its views migrated as they are read.</summary>
+    public static PropertyBuilder<PublishedDesign?> AsPublishedJson(this PropertyBuilder<PublishedDesign?> property) =>
+        property.HasConversion(
+            value => JsonSerializer.Serialize(value, Options),
+            json => Migrated(JsonSerializer.Deserialize<PublishedDesign?>(json, Options)),
+            new ValueComparer<PublishedDesign?>(
+                (a, b) => JsonSerializer.Serialize(a, Options) == JsonSerializer.Serialize(b, Options),
+                value => JsonSerializer.Serialize(value, Options).GetHashCode(),
+                value => JsonSerializer.Deserialize<PublishedDesign?>(JsonSerializer.Serialize(value, Options), Options)));
+
+    private static PublishedDesign? Migrated(PublishedDesign? published) =>
+        published is null ? null : published with { Views = ViewsMigration.Migrate(published.Views) };
 }
 
 public sealed class PostDesignConfiguration : IEntityTypeConfiguration<PostDesign>
@@ -40,8 +66,8 @@ public sealed class PostDesignConfiguration : IEntityTypeConfiguration<PostDesig
         design.HasIndex(d => new { d.TenantId, d.Kind });
         design.Property(d => d.PublicId).HasMaxLength(PostDesign.PublicIdMaxLength);
         design.Property(d => d.Kind).HasMaxLength(PostDesign.KindMaxLength);
-        design.Property(d => d.Draft).AsJson().HasColumnName("DraftJson");
-        design.Property(d => d.Published).AsJson().HasColumnName("PublishedJson");
+        design.Property(d => d.Draft).AsViewsJson().HasColumnName("DraftJson");
+        design.Property(d => d.Published).AsPublishedJson().HasColumnName("PublishedJson");
         design.Property(d => d.CreatedBy).HasMaxLength(DataSchemaConstants.UserIdLength);
         design.Property(d => d.UpdatedBy).HasMaxLength(DataSchemaConstants.UserIdLength);
         design.Property(d => d.Version).IsConcurrencyToken();
@@ -61,7 +87,7 @@ public sealed class PostDesignRevisionConfiguration : IEntityTypeConfiguration<P
         revision.HasIndex(r => new { r.TenantId, r.PostDesignId, r.Number });
         revision.HasIndex(r => new { r.TenantId, r.PostId, r.Number });
         revision.Property(r => r.Kind).HasMaxLength(PostDesignRevision.KindMaxLength);
-        revision.Property(r => r.Views).AsJson().HasColumnName("ViewsJson");
+        revision.Property(r => r.Views).AsViewsJson().HasColumnName("ViewsJson");
         revision.Property(r => r.By).HasMaxLength(DataSchemaConstants.UserIdLength);
     }
 }
@@ -93,7 +119,7 @@ public sealed class DocumentTemplateConfiguration : IEntityTypeConfiguration<Doc
         });
         template.Navigation(t => t.TagRows).HasField("_tagRows").UsePropertyAccessMode(PropertyAccessMode.Field);
         template.Property(t => t.Kind).HasMaxLength(PostDesign.KindMaxLength);
-        template.Property(t => t.Views).AsJson().HasColumnName("ViewsJson");
+        template.Property(t => t.Views).AsViewsJson().HasColumnName("ViewsJson");
         template.Property(t => t.CreatedBy).HasMaxLength(DataSchemaConstants.UserIdLength);
         template.Property(t => t.Version).IsConcurrencyToken();
     }

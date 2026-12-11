@@ -339,7 +339,7 @@ public sealed class DesignImporter(
             if (source is null)
             {
                 items.Add(new(ImportAreas.Part, view.Key(), ImportActions.Update, Detail: Texts.T("The file has no such view; it inherits Mobile."), View: view.Key()));
-                source = new(InheritsFrom: ViewKind.Mobile);
+                source = new(InheritsFrom: ViewKind.Mobile, Mode: ViewMode.Linked, Base: ViewKind.Mobile);
             }
             void Left(string key, string detail) => items.Add(new(ImportAreas.Part, key, ImportActions.Unplaced, Detail: detail, View: view.Key()));
             void Style(string key) => Left(key, Texts.T("A style this version does not know."));
@@ -399,10 +399,13 @@ public sealed class DesignImporter(
             ViewDesign Of(ViewKind view)
             {
                 var plan = views[view];
-                return plan.Source.InheritsFrom is { } from
-                    ? new ViewDesign(InheritsFrom: from)
+                // A version 1 view (no mode) is read as the views migration reads it; a base version is the one in this post.
+                return plan.Source.LinkedTo is { } from
+                    ? ViewDesign.Linked(from)
                     : new ViewDesign(plan.Regions, [.. plan.Placements.Select(p =>
-                        p.Block is { } key && blockIds.TryGetValue(key, out var blockId) ? p.Placement with { BlockTemplateId = blockId } : p.Placement)]);
+                        p.Block is { } key && blockIds.TryGetValue(key, out var blockId) ? p.Placement with { BlockTemplateId = blockId } : p.Placement)],
+                        Mode: plan.Source.Mode is null ? null : ViewMode.Own,
+                        Base: plan.Source.Mode is null || plan.Source.Base == view ? null : plan.Source.Base);
             }
             return new DesignViews(Of(ViewKind.Mobile), Of(ViewKind.Tablet), Of(ViewKind.Desktop), Of(ViewKind.Amp)) { Format = pageDisplay };
         }

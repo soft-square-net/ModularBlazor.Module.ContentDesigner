@@ -3,7 +3,8 @@ using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Ports;
 namespace soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Transfer;
 
 /// <summary>
-/// A post design or a document template as a file (<c>contentdesigner.design</c>, version 1). Nothing in it is a database
+/// A post design or a document template as a file (<c>contentdesigner.design</c>, version 2: views are Linked or Own,
+/// <see cref="DesignFileView"/>; version 1 files, whose views only <c>inheritsFrom</c>, are read and upgraded). Nothing in it is a database
 /// id of the tenant it came from: the kind is a field key and version, block templates are named by a key of the file,
 /// contents by their field and place among the post's contents of that field, and the displays travel with it by field and
 /// key (<see cref="Displays"/>, DynamicFields' <c>dynamicfields.displays</c> bundle). Configuration packs can reuse it.
@@ -13,7 +14,7 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Transfer;
 public sealed record DesignFile
 {
     public const string FormatName = "contentdesigner.design";
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
     public const string TemplateType = "template";
     public const string DesignType = "design";
 
@@ -97,8 +98,24 @@ public sealed record DesignFileViews(DesignFileView? Mobile, DesignFileView? Tab
     };
 }
 
+/// <summary>
+/// One view of a file. Version 2 writes its <see cref="Mode"/> and <see cref="Base"/> (and <see cref="InheritsFrom"/>, the
+/// base of a Linked view, for version 1 readers); a version 1 view has only <see cref="InheritsFrom"/>, and is read as the
+/// views migration reads it (<see cref="ViewsMigration"/>). A base version is not carried: the importer takes the base's
+/// version in the post it lands in.
+/// </summary>
 public sealed record DesignFileView(IReadOnlyList<Region>? Regions = null, IReadOnlyList<DesignFilePlacement>? Placements = null,
-    ViewKind? InheritsFrom = null);
+    ViewKind? InheritsFrom = null, ViewMode? Mode = null, ViewKind? Base = null)
+{
+    /// <summary>The view a Linked view follows (as <see cref="ViewDesign.LinkedTo"/>), or null.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public ViewKind? LinkedTo => Mode switch
+    {
+        ViewMode.Linked => Base ?? InheritsFrom,
+        ViewMode.Own => null,
+        _ => InheritsFrom
+    };
+}
 
 /// <summary>A <see cref="Placement"/> whose block template is a key of the file.</summary>
 public sealed record DesignFilePlacement(string Part, string RegionId, int Order = 0, bool Hidden = false, string? Span = null,

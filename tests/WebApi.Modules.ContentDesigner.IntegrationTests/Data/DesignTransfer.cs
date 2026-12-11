@@ -334,9 +334,38 @@ public sealed class DesignTransfer : IDisposable
         other.Value.CanApply.ShouldBeFalse();
 
         var newer = JsonNode.Parse(file.GetRawText())!;
-        newer["formatVersion"] = 2;
+        newer["formatVersion"] = DesignFile.CurrentVersion + 1;
         (await Importer(context, "globex", post).PreviewAsync(new PreviewImportQuery(JsonSerializer.SerializeToElement(newer), new(7)), Ct))
             .Status.ShouldBe(ResultStatus.Invalid);
+    }
+
+    [Fact]
+    public async Task AFileOfFormatOneIsUpgradedToLinkedAndOwnViews()
+    {
+        var (file, _) = await ExportAsync();
+        file.GetProperty("formatVersion").GetInt32().ShouldBe(DesignFile.CurrentVersion);
+        // As a file written before the independent views (V1): format 1, views that inherit, no mode or base.
+        var old = JsonNode.Parse(file.GetRawText())!;
+        old["formatVersion"] = 1;
+        foreach (var view in new[] { "mobile", "tablet", "desktop", "amp" })
+        {
+            var v = old["views"]![view]!.AsObject();
+            v.Remove("mode");
+            v.Remove("base");
+        }
+        old["views"]!["tablet"] = JsonNode.Parse("""{ "inheritsFrom": "mobile" }""");
+
+        var done = await PreviewAndApplyAsync("globex", JsonSerializer.SerializeToElement(old), Post("b1", "b2"), new DesignImportTarget(7));
+
+        var draft = done.Design!.Draft;
+        draft.Schema.ShouldBe(DesignViews.CurrentSchema);
+        draft.Mobile.Mode.ShouldBe(ViewMode.Own);
+        draft.Tablet.Mode.ShouldBe(ViewMode.Linked);
+        draft.Tablet.Base.ShouldBe(ViewKind.Mobile);
+        draft.Desktop.Mode.ShouldBe(ViewMode.Own);
+        draft.Desktop.Base.ShouldBe(ViewKind.Mobile);
+        draft.Desktop.BaseVersion.ShouldNotBeNullOrEmpty();
+        draft.Desktop.AllPlacements[0].Part.ShouldBe("content:b2");
     }
 
     /// <summary>Runs the saves and then fails, as a database that cannot commit would.</summary>

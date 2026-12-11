@@ -28,3 +28,15 @@ public static class ViewKinds
     public static bool TryParse(string? text, out ViewKind view) =>
         Enum.TryParse(text, ignoreCase: true, out view) && Enum.IsDefined(view);
 }
+
+/// <summary>
+/// How a view gets its arrangement (views schema 2): <see cref="Linked"/> follows its base view live and has no regions
+/// or placements of its own; <see cref="Own"/> keeps its own copy, and remembers the base it was copied from and that
+/// base's version then (<see cref="ViewDesign.BaseVersion"/>), so it can be re-synced later.
+/// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter<ViewMode>))]
+public enum ViewMode
+{
+    Linked,
+    Own
+}

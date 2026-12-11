@@ -264,6 +264,198 @@
         }
       }
     },
+    "/api/contentdesigner/posts/{postId}/design/views/{view}/fork": {
+      "post": {
+        "tags": [
+          "Designs"
+        ],
+        "summary": "Give a view (mobile, tablet, desktop, amp) its own copy of what 'from' shows (default: the view it is linked to); it remembers that base and its version. 409 if it has its own design and no 'from' is named.",
+        "operationId": "ContentDesigner_ForkView",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "view",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostDesignDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contentdesigner/posts/{postId}/design/views/{view}/link": {
+      "post": {
+        "tags": [
+          "Designs"
+        ],
+        "summary": "A view drops its own copy and follows 'base' live; the views linked to it follow along. 409 if 'base' follows the view (a loop).",
+        "operationId": "ContentDesigner_LinkView",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "view",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostDesignDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contentdesigner/posts/{postId}/design/views/{view}/resync": {
+      "get": {
+        "tags": [
+          "Designs"
+        ],
+        "summary": "The base's changes since an own view was copied (base then, base now and the view: a 3-way comparison), each with the id a re-sync applies it by. 409 if the view is linked or has no base.",
+        "operationId": "ContentDesigner_CompareViewWithBase",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "view",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewResync"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Designs"
+        ],
+        "summary": "Re-sync an own view with its base: apply the base's changes named (null: all without a conflict) and take the base's version now, so the others are declined.",
+        "operationId": "ContentDesigner_ResyncView",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "view",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResyncRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostDesignDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/contentdesigner/posts/{postId}/design/apply-template": {
       "post": {
         "tags": [
@@ -3236,6 +3428,10 @@
           "amp": {
             "$ref": "#/components/schemas/ViewDesign"
           },
+          "schema": {
+            "type": "integer",
+            "format": "int32"
+          },
           "format": {
             "type": [
               "null",
@@ -3564,6 +3760,28 @@
           "lookup": { }
         }
       },
+      "ForkRequest": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "from": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ViewKind"
+              }
+            ]
+          }
+        }
+      },
       "FormatReason": {
         "required": [
           "code"
@@ -3851,6 +4069,22 @@
           },
           "more": {
             "type": "boolean"
+          }
+        }
+      },
+      "LinkRequest": {
+        "required": [
+          "version",
+          "base"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "base": {
+            "$ref": "#/components/schemas/ViewKind"
           }
         }
       },
@@ -5122,6 +5356,46 @@
           }
         }
       },
+      "ResyncChange": {
+        "required": [
+          "id",
+          "change",
+          "conflict"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "change": {
+            "$ref": "#/components/schemas/DesignChange"
+          },
+          "conflict": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ResyncRequest": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "changes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "SaveAsTemplateRequest": {
         "required": [
           "name"
@@ -5433,6 +5707,32 @@
                 "$ref": "#/components/schemas/ViewKind"
               }
             ]
+          },
+          "mode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ViewMode"
+              }
+            ]
+          },
+          "base": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ViewKind"
+              }
+            ]
+          },
+          "baseVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -5459,6 +5759,18 @@
               "$ref": "#/components/schemas/DesignChange"
             }
           },
+          "mode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "base": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "changed": {
             "type": "boolean"
           }
@@ -5472,6 +5784,60 @@
           "Amp",
           null
         ]
+      },
+      "ViewMode": {
+        "enum": [
+          "Linked",
+          "Own",
+          null
+        ]
+      },
+      "ViewResync": {
+        "required": [
+          "view",
+          "base",
+          "baseVersion",
+          "currentVersion",
+          "ancestorFound",
+          "changes",
+          "viewChanges"
+        ],
+        "type": "object",
+        "properties": {
+          "view": {
+            "$ref": "#/components/schemas/ViewKind"
+          },
+          "base": {
+            "$ref": "#/components/schemas/ViewKind"
+          },
+          "baseVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "currentVersion": {
+            "type": "string"
+          },
+          "ancestorFound": {
+            "type": "boolean"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResyncChange"
+            }
+          },
+          "viewChanges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DesignChange"
+            }
+          },
+          "upToDate": {
+            "type": "boolean"
+          }
+        }
       },
       "WorkspaceBlockValue": {
         "required": [

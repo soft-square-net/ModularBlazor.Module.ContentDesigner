@@ -109,8 +109,8 @@ public static class TemplatePreviews
         var views = ViewKinds.All.Select(view =>
         {
             var diff = DesignDiffer.Compare(view, before, after);
-            var inheritsBefore = before[view].InheritsFrom?.Key();
-            var inheritsAfter = after[view].InheritsFrom?.Key();
+            var inheritsBefore = before[view].LinkedTo?.Key();
+            var inheritsAfter = after[view].LinkedTo?.Key();
             var changes = diff.Changes.Count;
             var changed = changes > 0 || inheritsBefore != inheritsAfter
                 || (inheritsAfter is not null && Resolved(before, view) != Resolved(after, view));

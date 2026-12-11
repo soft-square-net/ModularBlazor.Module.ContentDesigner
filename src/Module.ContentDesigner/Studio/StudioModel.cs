@@ -50,19 +50,38 @@ public sealed record DNode(string Node, IReadOnlyDictionary<string, string>? Tok
     [JsonIgnore] public bool IsEmpty => !Hidden && (Tokens is null || Tokens.Count == 0);
 }
 
-/// <summary>One view: its regions and placements, or the view it inherits (then it has neither).</summary>
-public sealed record DView(IReadOnlyList<DRegion>? Regions = null, IReadOnlyList<DPlacement>? Placements = null, string? InheritsFrom = null)
+/// <summary>
+/// One view (Core's ViewDesign, views schema 2): <see cref="Mode"/> <c>Linked</c> follows <see cref="Base"/> and has no
+/// regions or placements; <c>Own</c> keeps its own, copied from <see cref="Base"/> (null for the view the others start
+/// from) at <see cref="BaseVersion"/>. A copy the studio makes while editing (<see cref="DesignEditor.Detach"/>) has no
+/// base version yet: the server takes the base's version when it is saved. <see cref="InheritsFrom"/> is the schema-1 name
+/// of a Linked view's base, kept in step for one release.
+/// </summary>
+public sealed record DView(IReadOnlyList<DRegion>? Regions = null, IReadOnlyList<DPlacement>? Placements = null, string? InheritsFrom = null,
+    string? Mode = null, string? Base = null, string? BaseVersion = null)
 {
+    public const string Linked = "Linked";
+    public const string Own = "Own";
+
     [JsonIgnore] public IReadOnlyList<DRegion> AllRegions => Regions ?? [];
     [JsonIgnore] public IReadOnlyList<DPlacement> AllPlacements => Placements ?? [];
-    [JsonIgnore] public bool Inherits => InheritsFrom is not null;
 
-    public static DView Inherit(string from) => new(InheritsFrom: from);
+    /// <summary>Whether the view follows another one (Linked; or, not migrated yet, one that inherits).</summary>
+    [JsonIgnore] public bool Inherits => Mode == Linked || (Mode is null && InheritsFrom is not null);
+
+    /// <summary>The view a Linked view follows, or null.</summary>
+    [JsonIgnore] public string? LinkedTo => !Inherits ? null : Mode == Linked ? Base ?? InheritsFrom : InheritsFrom;
+
+    /// <summary>A view that follows <paramref name="from"/> live.</summary>
+    public static DView Inherit(string from) => new(InheritsFrom: from, Mode: Linked, Base: from);
 }
 
 /// <summary>The four views.</summary>
 public sealed record DViews(DView Mobile, DView Tablet, DView Desktop, DView Amp)
 {
+    /// <summary>The views' schema (2: Linked and Own views); the server migrates older ones as it reads them.</summary>
+    public int? Schema { get; init; }
+
     /// <summary>The format the post is shown in (a page display, <c>full</c> or <c>full-…</c>), or null: this arrangement.</summary>
     public string? Format { get; init; }
 
@@ -177,7 +196,7 @@ public static class StudioJson
             view.AllPlacements.Any(p => p.Part == DesignEditor.LegacyItems)
                 ? view with { Placements = [.. view.AllPlacements.Select(p => p.Part == DesignEditor.LegacyItems ? p with { Part = DesignEditor.Body } : p)] }
                 : view;
-        return new DViews(View(views.Mobile), View(views.Tablet), View(views.Desktop), View(views.Amp)) { Format = views.Format };
+        return new DViews(View(views.Mobile), View(views.Tablet), View(views.Desktop), View(views.Amp)) { Format = views.Format, Schema = views.Schema };
     }
 
     public static DesignViews ToApi(DViews views) => Convert<DesignViews>(views);

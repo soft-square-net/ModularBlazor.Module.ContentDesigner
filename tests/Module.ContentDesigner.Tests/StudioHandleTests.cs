@@ -222,7 +222,7 @@ public class StudioHandleTests
     }
 
     [Fact]
-    public async Task A_block_goes_in_at_the_index_asked_for_and_every_web_view_that_shares_the_structure_gets_it()
+    public async Task A_block_goes_in_at_the_index_asked_for_and_reaches_the_views_linked_to_that_view_only()
     {
         var (session, handle, _, _) = Open();
         session.Edit(v => DesignEditor.Detach(v, Views.Desktop)).ShouldBeTrue(); // desktop has a design of its own now
@@ -230,9 +230,10 @@ public class StudioHandleTests
         (await handle.ApplyLayoutAsync(StudioViews.Mobile, [StudioLayoutOp.Insert("region:head", 1, Related(1))])).Applied.ShouldBeTrue();
 
         DesignEditor.Children(session.Views!.Mobile, "head").ShouldBe(["prop:headline", "block:related-links-1", "prop:author"]);
-        DesignEditor.Children(session.Views.Desktop, "head").ShouldContain("block:related-links-1"); // the structure is shared by the web views
-        session.Views.Desktop.AllPlacements.Single(p => p.Part == "block:related-links-1").Block.ShouldNotBeNull();
-        session.Views.Amp.Inherits.ShouldBeTrue(); // AMP inherits mobile's design and shows the block through it
+        // Desktop has its own copy: an edit reaches the view and the views Linked to it, and nothing else.
+        DesignEditor.Children(session.Views.Desktop, "head").ShouldNotContain("block:related-links-1");
+        session.Views.Amp.Inherits.ShouldBeTrue(); // AMP follows mobile's design and shows the block through it
+        DesignEditor.Children(DesignEditor.Resolve(session.Views, Views.Amp), "head").ShouldContain("block:related-links-1");
     }
 
     [Fact]
