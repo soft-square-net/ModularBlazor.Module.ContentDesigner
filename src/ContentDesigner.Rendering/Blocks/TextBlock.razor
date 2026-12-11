@@ -1,7 +1,7 @@
 @namespace soft.square.net.ContentDesigner.Rendering.Blocks
 @inherits BlockComponent
 @* block.text: one line of plain text. *@
-@if (Context.Text("text") is { } text)
+@if (Context.Shows("text") && Context.Text("text") is { } text)
 {
-    <p @attributes="Context.Attributes">@text</p>
+    <p @attributes="@(Context.WithPart("text"))">@text</p>
 }

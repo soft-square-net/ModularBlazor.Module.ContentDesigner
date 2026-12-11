@@ -17,6 +17,8 @@ public sealed record RenderedPage(string Html, bool Amp, int CssBytes, IReadOnly
 /// <list type="bullet">
 /// <item><see cref="CanonicalAsync"/>: the responsive page (Mobile, Tablet and Desktop merged), the editorial
 /// stylesheets, its JSON-LD and the <c>rel=amphtml</c> link.</item>
+/// <item><see cref="RenderViewAsync"/>: the page one web view is served (<see cref="DesignOutputs"/>): the responsive
+/// page while the web views share one tree, else that view's own page with the same head.</item>
 /// <item><see cref="AmpAsync"/>: the AMP page (the AMP view), the AMP boilerplate and runtime, the extension script of
 /// every amp-* component it uses, its CSS inlined in <c>&lt;style amp-custom&gt;</c>, and checked by
 /// <see cref="AmpChecker"/>.</item>
@@ -48,9 +50,28 @@ public sealed class PageRenderer(IServiceProvider services, ILoggerFactory logge
         });
     }
 
-    public async Task<RenderedPage> CanonicalAsync(RenderDocument document, RenderDesign design, RenderSettings settings)
+    /// <summary>The responsive page: Mobile, Tablet and Desktop merged into one tree (<see cref="ResponsiveMerge.Merge"/>).</summary>
+    public Task<RenderedPage> CanonicalAsync(RenderDocument document, RenderDesign design, RenderSettings settings) =>
+        WebPageAsync(document, ResponsiveMerge.Merge(document, design), settings);
+
+    /// <summary>
+    /// One web output of the design (<see cref="DesignOutputs"/>): the page a web view (<c>mobile</c>, <c>tablet</c> or
+    /// <c>desktop</c>) is served. While the web views share one tree it is the responsive page (<see cref="CanonicalAsync"/>,
+    /// byte for byte), whatever view is asked; otherwise the view's own arrangement alone (<see cref="ResponsiveMerge.Single"/>).
+    /// Null or <c>responsive</c> asks for the default: the responsive page, or Mobile (the base) when the views differ.
+    /// Every output has the same head (<see cref="RenderDocument.Head"/>: title, canonical, hreflang, Open Graph and the
+    /// JSON-LD), so search engines see one page whatever device they come as.
+    /// </summary>
+    public Task<RenderedPage> RenderViewAsync(RenderDocument document, RenderDesign design, string? view, RenderSettings settings)
     {
-        var body = await RenderBodyAsync(ResponsiveMerge.Merge(document, design), settings);
+        if (DesignOutputs.SharesOneTree(design)) return CanonicalAsync(document, design, settings);
+        var output = DesignOutputs.OutputOf(design, DesignOutputs.IsWebView(view) ? view!.ToLowerInvariant() : DesignOutputs.Mobile);
+        return WebPageAsync(document, ResponsiveMerge.Single(document, design.Web(output)!), settings);
+    }
+
+    private async Task<RenderedPage> WebPageAsync(RenderDocument document, PageModel page, RenderSettings settings)
+    {
+        var body = await RenderBodyAsync(page, settings);
         var html = new StringBuilder();
         Head(html, document, amp: false);
         foreach (var stylesheet in settings.Stylesheets) html.Append("<link rel=\"stylesheet\" href=\"").Append(Attr(stylesheet)).Append("\">");

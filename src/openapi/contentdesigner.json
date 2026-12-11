@@ -2234,7 +2234,8 @@
         "tags": [
           "Rendering"
         ],
-        "summary": "The published post as its designed responsive HTML page.",
+        "summary": "The published post as its designed HTML page for a web view (mobile, tablet or desktop).",
+        "description": "Without view: the responsive page, or the mobile page when the web views differ. The X-Design-Outputs header lists the distinct web pages: 'responsive', or the views whose page differs, base first ('mobile,desktop').",
         "operationId": "ContentDesigner_RenderPage",
         "parameters": [
           {
@@ -2251,6 +2252,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2260,6 +2268,16 @@
               "text/html": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }

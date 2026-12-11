@@ -62,6 +62,41 @@ public sealed class BlockContext
     public IReadOnlyDictionary<string, object> Part(string key) =>
         _node.PartAttributes.TryGetValue(key, out var attributes) ? attributes : Empty;
 
+    /// <summary>
+    /// The block element's attributes for a block that is one value's element (a heading, a line of text, a paragraph,
+    /// a quote's figure): <see cref="Attributes"/> with that value's part (<see cref="Part"/>: a node override's tokens,
+    /// and the views that hide it) laid over them. A part's token wins over the block's; hidden is either's, per
+    /// breakpoint. Without a part, <see cref="Attributes"/> as they are.
+    /// </summary>
+    public IReadOnlyDictionary<string, object> WithPart(string key)
+    {
+        var part = Part(key);
+        if (part.Count == 0) return _node.Attributes;
+        var merged = new Dictionary<string, object>(StringComparer.Ordinal);
+        foreach (var (name, value) in _node.Attributes) if (!IsHidden(name)) merged[name] = value;
+        foreach (var (name, value) in part) if (!IsHidden(name)) merged[name] = value;
+        // Hidden where the block or the value is hidden: each breakpoint's value in force, then only where it changes.
+        string? current = null;
+        for (var bp = 0; bp < TokenMap.Breakpoints.Count; bp++)
+        {
+            var hidden = InForce(_node.Attributes, bp) || InForce(part, bp) ? "true" : "false";
+            if (hidden == (current ?? "false") && (bp > 0 || hidden == "false")) { current ??= hidden; continue; }
+            merged[bp == TokenMap.Base ? "data-mb-hidden" : $"data-mb-hidden-{TokenMap.Breakpoints[bp]}"] = hidden;
+            current = hidden;
+        }
+        return merged;
+    }
+
+    private static bool IsHidden(string attribute) => attribute == "data-mb-hidden" || attribute.StartsWith("data-mb-hidden-", StringComparison.Ordinal);
+
+    private static bool InForce(IReadOnlyDictionary<string, object> attributes, int breakpoint)
+    {
+        string? value = null;
+        for (var bp = 0; bp <= breakpoint; bp++)
+            if (attributes.TryGetValue(bp == TokenMap.Base ? "data-mb-hidden" : $"data-mb-hidden-{TokenMap.Breakpoints[bp]}", out var at)) value = at as string;
+        return value == "true";
+    }
+
     /// <summary>The keys in the block template's order (the ones it names first), the shown ones only.</summary>
     public IEnumerable<string> Ordered(params string[] keys) =>
         keys.Select((k, i) => (k, rank: _node.PartOrder.IndexOf(k) is var at and >= 0 ? at : _node.PartOrder.Count + i))

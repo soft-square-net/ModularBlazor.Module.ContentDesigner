@@ -69,7 +69,9 @@ public class DesignEventsTests
         subject.ShouldBe("post:7");
         unitPath.ShouldBe("/org/sport");
         var json = JsonSerializer.SerializeToElement(data, data.GetType(), IntegrationEnvelope.JsonOptions);
-        json.EnumerateObject().Select(p => p.Name).ShouldBe(["postId", "publicId", "change", "cultures", "version", "designId", "at"]);
+        json.EnumerateObject().Select(p => p.Name).ShouldBe(["postId", "publicId", "change", "cultures", "version", "designId", "at", "outputs"]);
+        // The sample's web views share one tree: one responsive page for every device.
+        json.GetProperty("outputs").EnumerateArray().Select(o => o.GetString()).ShouldBe(["responsive"]);
         json.GetProperty("postId").GetInt32().ShouldBe(7);
         json.GetProperty("publicId").GetString().ShouldBe("pub-7");
         json.GetProperty("change").GetString().ShouldBe("published");
@@ -80,6 +82,34 @@ public class DesignEventsTests
     }
 
     [Fact]
+    public async Task PublishingADesignWithAnOwnDesktopViewListsItsPages()
+    {
+        _design.ReplaceDraft(soft.square.net.WebApi.Modules.ContentDesigner.UnitTests.Rendering.IndependentViewsTests.OwnDesktop(), "editor-1", TestClock.Start);
+
+        (await Publish(_design.Version)).IsSuccess.ShouldBeTrue();
+
+        var data = (DesignPublication)_outbox.Sent.ShouldHaveSingleItem().Data;
+        data.Outputs.ShouldBe(["mobile", "desktop"]);
+    }
+
+    [Fact]
+    public void TheEventStaysReadableBothWays()
+    {
+        // A consumer's copy from before outputs reads a new event, and an event sent before outputs reads as none.
+        var now = new DesignPublication(7, "pub-7", "published", ["ar"], 3, 1, TestClock.Start, ["mobile", "desktop"]);
+        var json = JsonSerializer.Serialize(now, IntegrationEnvelope.JsonOptions);
+        var old = JsonSerializer.Deserialize<OldPublication>(json, IntegrationEnvelope.JsonOptions)!;
+        old.PublicId.ShouldBe("pub-7");
+        old.Version.ShouldBe(3);
+
+        var before = JsonSerializer.Serialize(new OldPublication(7, "pub-7", "published", ["ar"], 3, 1, TestClock.Start), IntegrationEnvelope.JsonOptions);
+        JsonSerializer.Deserialize<DesignPublication>(before, IntegrationEnvelope.JsonOptions)!.Outputs.ShouldBeNull();
+    }
+
+    /// <summary>The event's shape before independent views V2, as a consumer keeps its own copy.</summary>
+    private sealed record OldPublication(int PostId, string PublicId, string Change, IReadOnlyList<string> Cultures, int Version, int DesignId, DateTimeOffset At);
+
+    [Fact]
     public async Task TakingADesignDownIsAWithdrawal()
     {
         await Publish(0);
@@ -87,6 +117,7 @@ public class DesignEventsTests
 
         var withdrawn = (DesignPublication)_outbox.Sent[1].Data;
         withdrawn.Change.ShouldBe("withdrawn");
+        withdrawn.Outputs.ShouldBeNull();
         withdrawn.Version.ShouldBeGreaterThan(((DesignPublication)_outbox.Sent[0].Data).Version);
     }
 

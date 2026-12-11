@@ -123,7 +123,7 @@ header or the token's tenant). Edits send the `version` they read and get 409 if
 | `PUT /posts/{postId}/contents/{contentId}/values` `{ values, before?, style?, culture? }` | `read` | Save a content's values (the field's whole values object, and the node's style when sent) through Content as one revision; Content decides who may and checks them (422 names what it refused); 409 when Content's values differ from `before`; returns the workspace |
 | `PUT /posts/{postId}/text` `{ part, key?, text, expected?, culture? }` | `read` | Edit one plain text value in place (`prop:{key}`, or `content:{id}` with its key) through Content, which decides who may; DynamicFields Text values only (one line); 409 when the text changed since `expected`; returns the workspace |
 | `POST /posts/{postId}/design/views/{view}/save-block-as-template` `{ part, name, withContent, design? }` | `templates` | Save how a content shows in a view as a block template (from the unsaved views when `design` is sent) |
-| `GET /render/{publicId}?culture=` | anonymous | The published post as its responsive HTML page |
+| `GET /render/{publicId}?culture=&view=` | anonymous | The published post as the HTML page a web view is served (`view`: `mobile`, `tablet` or `desktop`); see "Pages per view" |
 | `GET /render/{publicId}/amp?culture=` | anonymous | The published post as its AMP page |
 
 The permissions are `contentdesigner.read`, `contentdesigner.arrange`, `contentdesigner.templates` and
@@ -440,6 +440,27 @@ resolved for the request, URL-escaped; nothing the caller sends is put there. So
 The settings are one set for the deployment and the tenant id is the only thing that varies: tenants on **unrelated host
 names** (`daily.example`, `gazette.example`) cannot be written this way.
 
+## Pages per view
+
+Each web view (Mobile, Tablet, Desktop) is Linked to a base view or has its Own copy (views schema 2). The design
+publishes one page per distinct arrangement:
+
+- While Mobile, Tablet and Desktop **share one tree** (the same regions in the same parents, every part in the same
+  region; always so when Tablet and Desktop are Linked to Mobile), they merge into the one **responsive** page, byte for
+  byte the page from before views had modes. Order, hidden, span, tokens and node overrides may still differ per view.
+- Otherwise each distinct arrangement is a page of its own, named after the first web view that shows it: `mobile`
+  always, then `tablet` and `desktop` when theirs differs. A view Linked to another is served that view's page.
+
+`GET /render/{publicId}?view=` answers the page that view is served; without `view`, the responsive page, or Mobile (the
+base) when the views differ. Any other `view` answers 400. Every answer of both render routes carries
+**`X-Design-Outputs`**: `responsive`, or the distinct pages base first (`mobile,desktop`), so the site knows whether to
+ask per device and to send `Vary`. AMP stays on `/render/{publicId}/amp` and is never listed. Every page has the same
+head: title, canonical, hreflang, Open Graph and the JSON-LD. The render cache is per view.
+
+Publishing renders and checks every distinct page (and the AMP page): a page that does not render, or has no JSON-LD in
+its head when DynamicFields built one, is an error of that view. Node overrides (the canvas toolbar's look of one node of
+a display) reach the published page through the value the node shows: its tokens and hidden go on that value's element.
+
 ## Events
 
 `contentdesigner.design-published.v1` goes through the platform's outbox, in the same save as the change, when what the
@@ -447,8 +468,13 @@ render routes answer for a post changes because of its design: publish, unpublis
 `subject` is `post:{postId}`; the envelope's `unitPath` is the post's. The data is ids only:
 
 ```json
-{ "postId": 42, "publicId": "…", "change": "published", "cultures": ["ar", "en"], "version": 7, "designId": 3, "at": "2026-11-28T09:00:00+00:00" }
+{ "postId": 42, "publicId": "…", "change": "published", "cultures": ["ar", "en"], "version": 7, "designId": 3, "at": "2026-11-28T09:00:00+00:00",
+  "outputs": ["mobile", "desktop"] }
 ```
+
+- `outputs` (optional, added with pages per view) lists the published design's distinct web pages as
+  `X-Design-Outputs` does: `["responsive"]`, or the views whose page differs. It is null for `withdrawn`, and absent from
+  events sent before it existed: read the header then.
 
 - `change` is `published` or `withdrawn` (the render routes now answer 404).
 - A design is the same in every culture, so every culture's page changed. `cultures` lists what Content named then

@@ -443,11 +443,14 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
-        /// The published post as its designed responsive HTML page.
+        /// The published post as its designed HTML page for a web view (mobile, tablet or desktop).
         /// </summary>
+        /// <remarks>
+        /// Without view: the responsive page, or the mobile page when the web views differ. The X-Design-Outputs header lists the distinct web pages: 'responsive', or the views whose page differs, base first ('mobile,desktop').
+        /// </remarks>
         /// <returns>OK</returns>
         /// <exception cref="ContentDesignerApiException">A server side error occurred.</exception>
-        System.Threading.Tasks.Task<string> RenderPageAsync(string publicId, string? culture = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        System.Threading.Tasks.Task<string> RenderPageAsync(string publicId, string? culture = null, string? view = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
@@ -5005,11 +5008,14 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
-        /// The published post as its designed responsive HTML page.
+        /// The published post as its designed HTML page for a web view (mobile, tablet or desktop).
         /// </summary>
+        /// <remarks>
+        /// Without view: the responsive page, or the mobile page when the web views differ. The X-Design-Outputs header lists the distinct web pages: 'responsive', or the views whose page differs, base first ('mobile,desktop').
+        /// </remarks>
         /// <returns>OK</returns>
         /// <exception cref="ContentDesignerApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<string> RenderPageAsync(string publicId, string? culture = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        public virtual async System.Threading.Tasks.Task<string> RenderPageAsync(string publicId, string? culture = null, string? view = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             if (publicId == null)
                 throw new System.ArgumentNullException("publicId");
@@ -5032,6 +5038,10 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Client
                     if (culture != null)
                     {
                         urlBuilder_.Append(System.Uri.EscapeDataString("culture")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(culture, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (view != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("view")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(view, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
                     }
                     urlBuilder_.Length--;
 
@@ -5066,6 +5076,16 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Client
                                 throw new ContentDesignerApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
                             }
                             return objectResponse_.Object;
+                        }
+                        else
+                        if (status_ == 400)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ProblemDetails>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ContentDesignerApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ContentDesignerApiException<ProblemDetails>("Bad Request", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
                         }
                         else
                         {

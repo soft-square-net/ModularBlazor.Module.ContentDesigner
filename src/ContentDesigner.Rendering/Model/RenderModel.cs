@@ -19,8 +19,22 @@ public sealed record RenderBlockTemplate(
     IReadOnlyDictionary<string, string>? Tokens = null);
 
 /// <summary>
+/// The look of one node of a content's display in one view (the studio's canvas toolbar): its override
+/// <see cref="Tokens"/> and whether the view <see cref="Hidden"/> hides it. <see cref="Property"/> is the value the node
+/// shows (the display node's <c>property</c>), which is how the page's block renderers find it: they mark each value's
+/// element through <see cref="BlockContext.Part"/>. A node that shows no value (a stack, a link) has none, and the page
+/// leaves its override out.
+/// </summary>
+public sealed record RenderNodeOverride(
+    string Node,
+    string? Property = null,
+    IReadOnlyDictionary<string, string>? Tokens = null,
+    bool Hidden = false);
+
+/// <summary>
 /// Where one part (<c>prop:{key}</c>, <c>content:{id}</c>, <c>body</c>; <c>items</c> is the body's old name) shows in a
 /// view. <see cref="Display"/>: the DynamicFields display a content shows through (null: its field's default).
+/// <see cref="Nodes"/>: the overrides of single nodes of that display in this view.
 /// </summary>
 public sealed record RenderPlacement(
     string Part,
@@ -31,7 +45,8 @@ public sealed record RenderPlacement(
     IReadOnlyDictionary<string, string>? Tokens = null,
     RenderBlockTemplate? BlockTemplate = null,
     string? Display = null,
-    RenderBlockPart? Block = null)
+    RenderBlockPart? Block = null,
+    IReadOnlyList<RenderNodeOverride>? Nodes = null)
 {
     public const string Body = "body";
     public const string LegacyItems = "items";
@@ -50,7 +65,17 @@ public sealed record RenderView(IReadOnlyList<RenderRegion> Regions, IReadOnlyLi
 }
 
 /// <summary>The four views of a design, resolved.</summary>
-public sealed record RenderDesign(RenderView Mobile, RenderView Tablet, RenderView Desktop, RenderView Amp);
+public sealed record RenderDesign(RenderView Mobile, RenderView Tablet, RenderView Desktop, RenderView Amp)
+{
+    /// <summary>A web view by its key: <c>mobile</c>, <c>tablet</c> or <c>desktop</c> (null for any other).</summary>
+    public RenderView? Web(string view) => view switch
+    {
+        DesignOutputs.Mobile => Mobile,
+        DesignOutputs.Tablet => Tablet,
+        DesignOutputs.Desktop => Desktop,
+        _ => null
+    };
+}
 
 /// <summary>
 /// One content of the post (a DynamicFields node): <see cref="Id"/> is the id the design names it by (Content's

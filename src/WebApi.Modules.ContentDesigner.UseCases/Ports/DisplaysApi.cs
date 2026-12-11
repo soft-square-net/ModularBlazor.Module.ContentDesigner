@@ -41,7 +41,21 @@ public interface IDisplaysApi
 
     /// <summary>Removes a display an import just created, when the rest of the import could not be saved.</summary>
     Task DeleteAsync(string field, string key, int version, CancellationToken ct);
+
+    /// <summary>
+    /// The published displays that serve these field versions (<c>POST /displays/resolve</c>): for each one asked, the
+    /// display, or null when the field has none of that key (the caller then uses DynamicFields' starter display). What
+    /// DynamicFields does not answer (down, or a caller it refuses) is left out. The published page's renderer reads them
+    /// to find the value each overridden node shows.
+    /// </summary>
+    Task<IReadOnlyDictionary<DisplayRef, soft.square.net.DynamicFields.Rendering.Model.ResolvedDisplay?>> ResolveAsync(
+        IReadOnlyCollection<DisplayRef> displays, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<DisplayRef, soft.square.net.DynamicFields.Rendering.Model.ResolvedDisplay?>>(
+            new Dictionary<DisplayRef, soft.square.net.DynamicFields.Rendering.Model.ResolvedDisplay?>());
 }
+
+/// <summary>A display of one field version, by key.</summary>
+public sealed record DisplayRef(string Field, int Version, string Key);
 
 /// <summary>A display named by field and key, as DynamicFields' bundle routes take it.</summary>
 public sealed record DisplayName(string Field, string Key);

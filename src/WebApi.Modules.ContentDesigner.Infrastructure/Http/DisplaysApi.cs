@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Ports;
 using Df = soft.square.net.DynamicFields.Contracts;
+using Catalog = soft.square.net.DynamicFields.Rendering.Catalog;
+using Rendering = soft.square.net.DynamicFields.Rendering.Model;
 
 namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Http;
 
@@ -63,6 +65,27 @@ public sealed class DisplaysApi(Gateway gateway) : IDisplaysApi
     {
         using var response = await gateway.SendAsync(Service, HttpMethod.Delete, Path(field, key) + $"?version={version}", null, ct);
         if (!response.IsSuccessStatusCode) throw await Gateway.FailureAsync(Service, response, ct);
+    }
+
+    public async Task<IReadOnlyDictionary<DisplayRef, Rendering.ResolvedDisplay?>> ResolveAsync(IReadOnlyCollection<DisplayRef> displays, CancellationToken ct)
+    {
+        var result = new Dictionary<DisplayRef, Rendering.ResolvedDisplay?>();
+        if (displays.Count == 0) return result;
+        try
+        {
+            var items = displays.Select(d => new Catalog.DisplayRequest(d.Field, d.Version, d.Key)).ToList();
+            using var response = await gateway.SendAsync(Service, HttpMethod.Post, "/api/dynamicfields/displays/resolve", new { items }, ct);
+            if (!response.IsSuccessStatusCode) return result;
+            var answers = await response.Content.ReadFromJsonAsync<List<Catalog.DisplayResolution>>(Rendering.RenderJson.Options, ct) ?? [];
+            foreach (var answer in answers)
+                if (answer.Display is { } key)
+                    result[new DisplayRef(answer.Field, answer.Version, key)] = answer.FieldFound
+                        ? answer.Displays.FirstOrDefault(d => !d.IsDraft) ?? answer.Displays.FirstOrDefault()
+                        : null;
+        }
+        catch (HttpRequestException) { }
+        catch (System.Text.Json.JsonException) { }
+        return result;
     }
 
     public async Task SaveDraftAsync(string field, string key, int version, DisplayDraftSpec draft, CancellationToken ct)
