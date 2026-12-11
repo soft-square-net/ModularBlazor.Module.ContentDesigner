@@ -178,18 +178,44 @@ public partial class Studio
         catch (Exception e) when (e is JSDisconnectedException or ObjectDisposedException) { }
     }
 
+    /// <summary>The tab's own memory of the workspace pick, used only while the preference write is refused (acting as another member).</summary>
+    private const string ActingPickKey = "contentdesigner.studio.workspace.acting";
+
     private async Task<string?> ReadWorkspaceAsync()
     {
+        try
+        {
+            if (await JS.InvokeAsync<string?>("sessionStorage.getItem", ActingPickKey) is { Length: > 0 } acting) return acting;
+        }
+        catch (JSException) { }
         if (Preferences is not { } preferences) return null;
         try { return await preferences.GetAsync<string>(StudioChoice.Module, StudioWorkspaces.PreferenceKey); }
         catch (Exception e) when (e is not OperationCanceledException) { return null; }
     }
 
+    /// <summary>
+    /// Keeps the pick in the user's preferences. While acting as another member (Impersonation) the platform refuses writes to
+    /// their settings by design (403: the actor must not change them), so the pick is kept for the tab in sessionStorage instead
+    /// (S7 P1): it survives a reload and goes with the tab, and the person's own preferences stay as they were.
+    /// </summary>
     private async Task WriteWorkspaceAsync(string workspace)
     {
-        if (Preferences is not { } preferences) return;
-        try { await preferences.SetAsync(StudioChoice.Module, StudioWorkspaces.PreferenceKey, workspace); }
-        catch (Exception e) when (e is not OperationCanceledException) { } // the choice still holds for this visit
+        var kept = false;
+        if (Preferences is { } preferences)
+        {
+            try
+            {
+                await preferences.SetAsync(StudioChoice.Module, StudioWorkspaces.PreferenceKey, workspace);
+                kept = true;
+            }
+            catch (Exception e) when (e is not OperationCanceledException) { }
+        }
+        try
+        {
+            if (kept) await JS.InvokeVoidAsync("sessionStorage.removeItem", ActingPickKey);
+            else await JS.InvokeVoidAsync("sessionStorage.setItem", ActingPickKey, workspace);
+        }
+        catch (JSException) { } // the choice still holds for this visit
     }
 
     /// <summary>The post's rights changed (a shift ended, a grant came): a different set of panes may be offered.</summary>
