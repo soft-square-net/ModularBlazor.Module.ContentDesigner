@@ -166,6 +166,9 @@ public sealed partial class StudioSession
 
     public bool Busy => _busy > 0;
     public string? Error { get; private set; }
+
+    /// <summary>Why the post could not be opened (404, 403, else); <see cref="StudioOpenFailure.None"/> once it is open.</summary>
+    public StudioOpenFailure OpenFailure { get; private set; }
     public bool CanUndo => _undo.Count > 0;
     public bool CanRedo => _redo.Count > 0;
 
@@ -220,6 +223,13 @@ public sealed partial class StudioSession
     public async Task<bool> OpenAsync()
     {
         var opened = await RunAsync(LoadAsync);
+        // Only the first read decides it: a post whose workspace never arrived is "not opened", whatever failed after.
+        OpenFailure = opened ? StudioOpenFailure.None : Workspace is not null ? StudioOpenFailure.None : _lastStatus switch
+        {
+            404 => StudioOpenFailure.NotFound,
+            403 => StudioOpenFailure.Forbidden,
+            _ => StudioOpenFailure.Other
+        };
         if (opened) await RestoreKeptAsync();
         return opened;
     }
@@ -843,10 +853,13 @@ public sealed partial class StudioSession
     // ───────────── calls ─────────────
 
     /// <summary>Runs API calls: busy state, a readable error (toast unless asked not to), and <see cref="Changed"/>.</summary>
+    private int _lastStatus;
+
     public async Task<bool> RunAsync(Func<ContentDesignerClient, Task> call, bool toast = true)
     {
         Interlocked.Increment(ref _busy);
         Error = null;
+        _lastStatus = 0;
         Notify();
         try
         {
@@ -856,6 +869,7 @@ public sealed partial class StudioSession
         catch (Exception e)
         {
             Error = _describe(e);
+            _lastStatus = e is ContentDesignerApiException failed ? failed.StatusCode : 0;
             if (e is ContentDesignerApiException { StatusCode: 422 } refusal)
                 Refusals.Add(null, ContentRefusals.FromAnswer(refusal.Response));
             // Refused after the server allowed it: the rights may have ended.

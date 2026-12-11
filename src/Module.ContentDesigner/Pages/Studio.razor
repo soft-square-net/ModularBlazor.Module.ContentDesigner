@@ -269,7 +269,11 @@
     </div>
   }
 
-  @if (_session?.Error is { } error && _session.Views is null)
+  @if (IsNew && _session is { OpenFailure: not StudioOpenFailure.None } failed)
+  {
+    <StudioOpenError Failure="failed.OpenFailure" PostId="PostId" Detail="@failed.Error" />
+  }
+  else if (_session?.Error is { } error && _session.Views is null)
   {
     <p class="cd-error" role="alert">@error</p>
   }
@@ -277,7 +281,7 @@
   {
     <p class="cd-error" role="alert">@L["The studio's panes are not in your catalog. Ask an administrator to update the ContentDesigner module."]</p>
   }
-  <div class="cd-studio__dock" @ref="_host"></div>
+  <div class="cd-studio__dock" @ref="_host" hidden="@(IsNew && _session is { OpenFailure: not StudioOpenFailure.None })"></div>
   @if (_session?.LibraryOpen == true)
   {
     <LibraryPicker Session="_session" OnClose="() => _session.ShowLibrary(false)" />
