@@ -174,7 +174,9 @@ public sealed class DesignWorkbench(
             styles,
             templates.ToDictionary(t => t.Id, t => new BlockTemplateRef(t.FieldKey, t.View)),
             key => Registry.Support(key) is var (has, amp) ? new RendererSupport(has, amp) : new RendererSupport(false, true),
-            post.HasLegacyRoot);
+            post.HasLegacyRoot,
+            options.Value.Ads.MaxSlots,
+            KnownBlockTemplate: BlockCatalog.IsTemplate);
     }
 
     /// <summary>The one problem of a post made from a title and a body only: it blocks publishing, and says what to do.</summary>
@@ -654,7 +656,13 @@ public sealed class DesignWorkbench(
     /// <paramref name="document"/>, each node override told the value it shows (<see cref="NodeValuesAsync"/>), so the
     /// published page carries the overrides the studio's canvas shows.
     /// </summary>
-    public async Task<RenderDesign> RenderDesignAsync(DesignViews views, CancellationToken ct, RenderDocument? document = null)
+    public async Task<RenderDesign> RenderDesignAsync(DesignViews views, CancellationToken ct, RenderDocument? document = null, bool withoutAds = false)
+    {
+        var design = await RenderDesignWholeAsync(views, ct, document);
+        return withoutAds ? design.Without(BlockCategories.Ads) : design;
+    }
+
+    private async Task<RenderDesign> RenderDesignWholeAsync(DesignViews views, CancellationToken ct, RenderDocument? document)
     {
         var ids = ViewKinds.All.SelectMany(v => views.Resolve(v).AllPlacements).Select(p => p.BlockTemplateId).OfType<int>().Distinct().ToList();
         var templates = ids.Count == 0
@@ -753,9 +761,10 @@ public sealed class DesignWorkbench(
     /// The page a design shows: AMP, or the web page a view is served (<see cref="PageRenderer.RenderViewAsync"/>: the
     /// responsive page while the web views share one tree, else the view's own; no view: the default).
     /// </summary>
-    public async Task<RenderedPage> RenderAsync(DesignViews views, RenderDocument document, bool amp, CancellationToken ct, string? view = null)
+    public async Task<RenderedPage> RenderAsync(DesignViews views, RenderDocument document, bool amp, CancellationToken ct, string? view = null,
+        bool withoutAds = false)
     {
-        var design = await RenderDesignAsync(views, ct, document);
+        var design = await RenderDesignAsync(views, ct, document, withoutAds);
         return amp
             ? await renderer.AmpAsync(document, design, await AmpSettingsAsync(ct))
             : await renderer.RenderViewAsync(document, design, view, Settings);
@@ -767,6 +776,13 @@ public sealed class DesignWorkbench(
     /// </summary>
     public async Task<IReadOnlyList<string>> OutputsAsync(DesignViews views, CancellationToken ct) =>
         views.Format is not null ? [DesignOutputs.Responsive] : DesignOutputs.Of(await RenderDesignAsync(views, ct));
+
+    /// <summary>
+    /// The ad blocks each distinct web page shows, by kind (<see cref="DesignAds.Counts"/>), for the publish event; empty for
+    /// a design shown through a format, which has no blocks of its own.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>>> AdSlotsAsync(DesignViews views, IReadOnlyList<string> outputs, CancellationToken ct) =>
+        views.Format is not null ? new Dictionary<string, IReadOnlyDictionary<string, int>>() : DesignAds.Counts(await RenderDesignAsync(views, ct), outputs);
 
     /// <summary>The draft as a page, with the post's working document and its JSON-LD.</summary>
     public async Task<RenderedPage> RenderDraftAsync(DesignViews views, ContentPost post, bool amp, string? culture, CancellationToken ct,
@@ -802,7 +818,7 @@ public sealed class DesignWorkbench(
     /// configured): the page then renders without JSON-LD and types root values by their shape.
     /// </summary>
     public async Task<RenderedPage> RenderPublishedAsync(PublishedDesign design, PublishedPost post, bool amp, string culture, CancellationToken ct,
-        IReadOnlyDictionary<string, RenderPostList>? postLists = null, string? view = null)
+        IReadOnlyDictionary<string, RenderPostList>? postLists = null, string? view = null, bool withoutAds = false)
     {
         postLists ??= await PostListsAsync(post.Document, ByNode(design.NodeIds), post.PublicId, culture, amp, ct);
         // The page is in the language its values are in (Content's own render does the same): its lang, Content-Language
@@ -831,7 +847,7 @@ public sealed class DesignWorkbench(
             Document(post, design.NodeIds, postFields, language, jsonLd?.JsonLd, postTerms) with
             {
                 PostLists = postLists, Head = head, Posts = RenderPosts(referenced), Embeds = embeds.Embeds, EmbedProviders = embeds.Providers
-            }, amp, ct, view);
+            }, amp, ct, view, withoutAds);
     }
 
     /// <summary>

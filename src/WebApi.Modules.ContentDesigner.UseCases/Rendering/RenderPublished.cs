@@ -33,7 +33,7 @@ public sealed record RenderedHtml(string Html, IReadOnlyList<string> Outputs)
 /// view is served (<see cref="soft.square.net.ContentDesigner.Rendering.PageRenderer.RenderViewAsync"/>); none: the
 /// responsive page, or Mobile (the base) when the web views differ. It is part of the cache key. The AMP page ignores it.</para>
 /// </summary>
-public sealed record RenderPublishedQuery(string PublicId, bool Amp = false, string? Culture = null, string? View = null) : IQuery<Result<RenderedHtml>>;
+public sealed record RenderPublishedQuery(string PublicId, bool Amp = false, string? Culture = null, string? View = null, bool WithoutAds = false) : IQuery<Result<RenderedHtml>>;
 
 public sealed class RenderPublishedHandler(
     IReadRepository<PostDesign> designs,
@@ -62,7 +62,7 @@ public sealed class RenderPublishedHandler(
                 : null;
             // A design that was deleted and made anew counts its versions again: the publication time tells them apart.
             var key = string.Join('|', "contentdesigner-render", tenant.TenantId, query.PublicId, post.PublishedAt.UtcTicks,
-                published.DesignVersion, published.PublishedAt.UtcTicks, culture, query.Amp ? "amp" : "web", view ?? "", published.Views.Format ?? "", Fingerprint(post), Fingerprint(lists));
+                published.DesignVersion, published.PublishedAt.UtcTicks, culture, query.Amp ? "amp" : "web", view ?? "", query.WithoutAds ? "no-ads" : "", published.Views.Format ?? "", Fingerprint(post), Fingerprint(lists));
             if (cache.TryGetValue(key, out RenderedHtml? hit) && hit is not null) return hit;
 
             // A design that names a format is the post rendered through that page display (Content renders displays);
@@ -74,7 +74,7 @@ public sealed class RenderPublishedHandler(
                     return Result<RenderedHtml>.NotFound(Texts.T("Post {0} is not published.", query.PublicId));
                 html = new RenderedHtml(formatted);
             }
-            else html = new RenderedHtml((await workbench.RenderPublishedAsync(published, post, query.Amp, culture, ct, lists, view)).Html,
+            else html = new RenderedHtml((await workbench.RenderPublishedAsync(published, post, query.Amp, culture, ct, lists, view, query.WithoutAds)).Html,
                 await workbench.OutputsAsync(published.Views, ct));
             if (options.Value.RenderCacheMinutes > 0)
                 cache.Set(key, html, new MemoryCacheEntryOptions

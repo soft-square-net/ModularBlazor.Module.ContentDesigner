@@ -365,7 +365,7 @@ public sealed class DesignImporter(
                     part = PartRef.Content(mine);
                     field = fieldOf.GetValueOrDefault(mine);
                 }
-                else if (part.Kind == PartKind.Block && (p.Block is null || !BlockPart.IsTemplate(p.Block.Template)))
+                else if (part.Kind == PartKind.Block && (p.Block is null || !soft.square.net.ContentDesigner.Rendering.Model.BlockCatalog.IsTemplate(p.Block.Template)))
                 {
                     Left(p.Part, Texts.T("A block this version does not know."));
                     continue;

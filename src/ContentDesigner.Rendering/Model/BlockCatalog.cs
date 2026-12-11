@@ -29,13 +29,13 @@ public static class BlockCatalog
     public static bool IsTemplate(string? template) => BlockRegistry.Find(template) is not null;
 
     /// <summary>A registered template, or null.</summary>
-    public static BlockTemplate? Find(string? template) => BlockRegistry.Find(template);
+    public static BlockPartTemplate? Find(string? template) => BlockRegistry.Find(template);
 
     /// <summary>The permission an edit of a block of this template needs (null: none, or a template the catalog does not know).</summary>
     public static string? RequiredPermission(string? template) => BlockRegistry.Find(template)?.RequiredPermission;
 
     /// <summary>Adds a template to the catalog (a client module's block), or replaces the one with its id.</summary>
-    public static void Register(BlockTemplate template) => BlockRegistry.Register(template);
+    public static void Register(BlockPartTemplate template) => BlockRegistry.Register(template);
 
     /// <summary>
     /// The data of a template, checked and cut down to the fields the template knows; null with a <paramref name="reason"/> when it does not fit.

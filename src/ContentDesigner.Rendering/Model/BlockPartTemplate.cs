@@ -13,7 +13,7 @@ namespace soft.square.net.ContentDesigner.Rendering.Model;
 /// the whole category out.</para>
 /// </summary>
 /// <param name="Component">Takes <c>Node</c> (<see cref="TemplateNode"/>) and <c>Culture</c> (string) parameters.</param>
-public sealed record BlockTemplate(
+public sealed record BlockPartTemplate(
     string Id,
     Func<JsonElement, (JsonElement? Data, string Reason)> Check,
     Type Component,
@@ -36,21 +36,21 @@ public static class BlockCategories
 internal static class BlockRegistry
 {
     private static readonly object Gate = new();
-    private static readonly List<BlockTemplate> All = [];
-    private static readonly ConcurrentDictionary<string, BlockTemplate> ById = new(StringComparer.Ordinal);
+    private static readonly List<BlockPartTemplate> All = [];
+    private static readonly ConcurrentDictionary<string, BlockPartTemplate> ById = new(StringComparer.Ordinal);
 
     static BlockRegistry()
     {
-        Register(new BlockTemplate(BlockCatalog.RelatedLinks, BlockCatalog.CheckLinksData, typeof(RelatedLinksView), typeof(RelatedLinksView)));
-        Register(new BlockTemplate(BlockCatalog.AdSlot, AdSlot.Check, typeof(AdSlotView), null, AdSlot.RequiredPermission, BlockCategories.Ads));
+        Register(new BlockPartTemplate(BlockCatalog.RelatedLinks, BlockCatalog.CheckLinksData, typeof(RelatedLinksView), typeof(RelatedLinksView)));
+        Register(new BlockPartTemplate(BlockCatalog.AdSlot, AdSlot.Check, typeof(AdSlotView), null, AdSlot.RequiredPermission, BlockCategories.Ads));
     }
 
-    public static IReadOnlyList<BlockTemplate> Templates { get { lock (Gate) return [.. All]; } }
+    public static IReadOnlyList<BlockPartTemplate> Templates { get { lock (Gate) return [.. All]; } }
 
-    public static BlockTemplate? Find(string? id) => id is not null && ById.TryGetValue(id, out var template) ? template : null;
+    public static BlockPartTemplate? Find(string? id) => id is not null && ById.TryGetValue(id, out var template) ? template : null;
 
     /// <summary>Adds a template, or replaces the one with the same id (a module that loads twice).</summary>
-    public static void Register(BlockTemplate template)
+    public static void Register(BlockPartTemplate template)
     {
         if (!AdSlot.IsId(template.Id)) throw new ArgumentException($"'{template.Id}' is not a template id (lowercase words joined by '-').", nameof(template));
         lock (Gate)

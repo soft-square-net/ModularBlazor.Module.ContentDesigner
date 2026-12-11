@@ -29,8 +29,15 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Events;
 /// always its own page and never listed. Null when the change is <see cref="DesignPublicationChanges.Withdrawn"/>, and in
 /// events sent before it existed: a consumer then reads the header.
 /// </param>
+/// <param name="AdSlots">
+/// Ad slots (A2-1), added later and optional: for each of <see cref="Outputs"/> that shows ad blocks, how many of each kind
+/// (<c>{ "responsive": { "top-banner": 1, "in-article": 1 } }</c>); an output with none is not listed. Null in events sent
+/// before it existed and on a withdrawal; a consumer that does not know it ignores it.
+/// </param>
 public sealed record DesignPublication(int PostId, string PublicId, string Change, IReadOnlyList<string> Cultures, int Version,
-    int DesignId, DateTimeOffset At, IReadOnlyList<string>? Outputs = null);
+    int DesignId, DateTimeOffset At, IReadOnlyList<string>? Outputs = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>>? AdSlots = null);
 
 /// <summary>The values of <see cref="DesignPublication.Change"/>.</summary>
 public static class DesignPublicationChanges
@@ -53,8 +60,10 @@ public sealed class DesignEvents(IIntegrationEvents events)
     /// <param name="design">The design, already changed.</param>
     /// <param name="post">The post as Content showed it to the caller (null: it showed none).</param>
     /// <param name="outputs">The published design's distinct web pages (<see cref="DesignPublication.Outputs"/>).</param>
-    public void Published(PostDesign design, ContentPost? post, DateTimeOffset now, IReadOnlyList<string>? outputs = null) =>
-        Publish(design, post, DesignPublicationChanges.Published, design.Version, now, outputs);
+    /// <param name="adSlots">The ad blocks by output and kind (<see cref="DesignPublication.AdSlots"/>).</param>
+    public void Published(PostDesign design, ContentPost? post, DateTimeOffset now, IReadOnlyList<string>? outputs = null,
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>>? adSlots = null) =>
+        Publish(design, post, DesignPublicationChanges.Published, design.Version, now, outputs, adSlots);
 
     public void Withdrawn(PostDesign design, ContentPost? post, DateTimeOffset now) =>
         Publish(design, post, DesignPublicationChanges.Withdrawn, design.Version, now);
@@ -63,7 +72,8 @@ public sealed class DesignEvents(IIntegrationEvents events)
     public void Deleted(PostDesign design, ContentPost? post, DateTimeOffset now) =>
         Publish(design, post, DesignPublicationChanges.Withdrawn, design.Version + 1, now);
 
-    private void Publish(PostDesign design, ContentPost? post, string change, int version, DateTimeOffset now, IReadOnlyList<string>? outputs = null)
+    private void Publish(PostDesign design, ContentPost? post, string change, int version, DateTimeOffset now, IReadOnlyList<string>? outputs = null,
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>>? adSlots = null)
     {
         var cultures = (post?.Translations ?? []).Concat(post?.Slugs?.Keys ?? [])
             .Where(c => !string.IsNullOrWhiteSpace(c))
@@ -71,7 +81,8 @@ public sealed class DesignEvents(IIntegrationEvents events)
             .Order(StringComparer.Ordinal)
             .ToList();
         events.Publish(DesignPublished,
-            new DesignPublication(design.PostId, design.PublicId, change, cultures, version, design.Id, now, outputs),
+            new DesignPublication(design.PostId, design.PublicId, change, cultures, version, design.Id, now, outputs,
+                adSlots is { Count: > 0 } ? adSlots : null),
             subject: $"post:{design.PostId}", unitPath: post?.UnitPath);
     }
 }

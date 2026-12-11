@@ -86,6 +86,21 @@ public sealed class ContentDesignerOptions
 
     /// <summary>The designer studio's settings (<c>ContentDesigner:Studio:*</c>, the tenant setting <c>contentdesigner.studio.*</c>).</summary>
     public StudioOptions Studio { get; set; } = new();
+
+    /// <summary>The design checks of ad slots (<c>ContentDesigner:Ads:*</c>).</summary>
+    public AdsOptions Ads { get; set; } = new();
+}
+
+/// <summary>The design checks of ad slots; the ads module's own policy is the truth, these warn early.</summary>
+public sealed class AdsOptions
+{
+    public const int DefaultMaxSlotsPerView = 6;
+
+    /// <summary>More ad slots than this in one view is the <c>ad-too-many</c> warning (<c>ContentDesigner:Ads:MaxSlotsPerView</c>).</summary>
+    public int MaxSlotsPerView { get; set; } = DefaultMaxSlotsPerView;
+
+    /// <summary>The limit, or the default when it is not a positive number.</summary>
+    public int MaxSlots => MaxSlotsPerView > 0 ? MaxSlotsPerView : DefaultMaxSlotsPerView;
 }
 
 /// <summary>The designer studio's settings.</summary>

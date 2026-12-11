@@ -486,11 +486,11 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Client
         /// The published post as its designed HTML page for a web view (mobile, tablet or desktop).
         /// </summary>
         /// <remarks>
-        /// Without view: the responsive page, or the mobile page when the web views differ. The X-Design-Outputs header lists the distinct web pages: 'responsive', or the views whose page differs, base first ('mobile,desktop').
+        /// Without view: the responsive page, or the mobile page when the web views differ. The X-Design-Outputs header lists the distinct web pages: 'responsive', or the views whose page differs, base first ('mobile,desktop'). ads=none leaves the ad slots out of the page.
         /// </remarks>
         /// <returns>OK</returns>
         /// <exception cref="ContentDesignerApiException">A server side error occurred.</exception>
-        System.Threading.Tasks.Task<string> RenderPageAsync(string publicId, string? culture = null, string? view = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        System.Threading.Tasks.Task<string> RenderPageAsync(string publicId, string? culture = null, string? view = null, string? ads = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
@@ -5437,11 +5437,11 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Client
         /// The published post as its designed HTML page for a web view (mobile, tablet or desktop).
         /// </summary>
         /// <remarks>
-        /// Without view: the responsive page, or the mobile page when the web views differ. The X-Design-Outputs header lists the distinct web pages: 'responsive', or the views whose page differs, base first ('mobile,desktop').
+        /// Without view: the responsive page, or the mobile page when the web views differ. The X-Design-Outputs header lists the distinct web pages: 'responsive', or the views whose page differs, base first ('mobile,desktop'). ads=none leaves the ad slots out of the page.
         /// </remarks>
         /// <returns>OK</returns>
         /// <exception cref="ContentDesignerApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<string> RenderPageAsync(string publicId, string? culture = null, string? view = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        public virtual async System.Threading.Tasks.Task<string> RenderPageAsync(string publicId, string? culture = null, string? view = null, string? ads = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             if (publicId == null)
                 throw new System.ArgumentNullException("publicId");
@@ -5468,6 +5468,10 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Client
                     if (view != null)
                     {
                         urlBuilder_.Append(System.Uri.EscapeDataString("view")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(view, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (ads != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("ads")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(ads, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
                     }
                     urlBuilder_.Length--;
 
@@ -7970,6 +7974,9 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("canManageLayouts")]
         public bool? CanManageLayouts { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("blockPermissions")]
+        public System.Collections.Generic.IReadOnlyList<string>? BlockPermissions { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonPropertyName("richText")]
         public System.Collections.Generic.IDictionary<string, string>? RichText { get; set; } = default!;

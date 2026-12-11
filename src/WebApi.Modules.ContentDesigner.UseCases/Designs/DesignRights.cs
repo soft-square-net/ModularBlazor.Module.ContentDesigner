@@ -34,6 +34,13 @@ public sealed record PostRightsDto(int PostId, bool CanArrange, bool CanPublish,
     public bool? CanManageLayouts { get; init; }
 
     /// <summary>
+    /// The permissions the caller holds among the ones the block templates ask for (<c>ads.place</c> for an ad slot), on this
+    /// post; a block of a template that asks for one the list lacks may not be added, changed, moved or removed. Null when the
+    /// server did not say (an older one): the studio then leaves the command on, and the server checks every save.
+    /// </summary>
+    public IReadOnlyList<string>? BlockPermissions { get; init; }
+
+    /// <summary>
     /// Content id → what the caller may do to that content's rich text now: <c>none</c>, <c>basic</c> or <c>full</c>, as
     /// Content says (it checks every save). A content Content did not say it for is left out.
     /// </summary>
@@ -77,7 +84,8 @@ public sealed class DesignRights(IAccessScopes access, IContentApi content, IOpt
             return new PostRightsDto(postId, false, false, PostRightsReasons.NoUnit, null)
             {
                 CanStructure = false, CanViews = false, CanSource = await HoldsAsync(ContentDesignerPermissions.Source, scopes, ct),
-                CanManageLayouts = await HoldsAsync(ContentDesignerPermissions.LayoutsManage, [], ct)
+                CanManageLayouts = await HoldsAsync(ContentDesignerPermissions.LayoutsManage, [], ct),
+                BlockPermissions = []
             };
         var reason = arrange ? null : post is null ? PostRightsReasons.PostHidden : PostRightsReasons.NoRight;
         return new PostRightsDto(postId, arrange, publish, reason, post?.UnitId)
@@ -87,6 +95,8 @@ public sealed class DesignRights(IAccessScopes access, IContentApi content, IOpt
             CanViews = arrange && await HoldsAsync(ContentDesignerPermissions.Views, scopes, ct),
             CanSource = await HoldsAsync(ContentDesignerPermissions.Source, scopes, ct),
             CanManageLayouts = await HoldsAsync(ContentDesignerPermissions.LayoutsManage, [], ct),
+            // Blocks are part of the design, so these too need the right to arrange this post.
+            BlockPermissions = arrange ? await BlockRights.HeldAsync(this, scopes, ct) : [],
             RichText = (post?.Contents ?? []).Where(c => c.RichText is not null)
                 .GroupBy(c => c.ContentId, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().RichText!, StringComparer.Ordinal)
         };
