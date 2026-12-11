@@ -1,0 +1,76 @@
+@implements IAsyncDisposable
+@inject IModuleDialogs Dialogs
+@inject IJSRuntime JS
+@*
+  The Writer's floating format bar (Studio layout plan, S4): over words selected in a content of the canvas it offers bold,
+  italic, link, heading level and list (Lucide icons; the bar follows the reading direction). What each may do follows the
+  caller's rich text right on that content (WriterFormat). A button opens the content's rich text editor, the platform's
+  existing path, where the format is applied; the buttons keep the canvas's selection (mousedown does not take the focus).
+*@
+
+<div class="cd-writer-format" @ref="_bar" data-cd-formatbar role="toolbar" aria-label="@L["Format"]" hidden>
+  @foreach (var button in Buttons)
+  {
+    <button type="button" class="cd-ctb__btn" data-format="@button.Command" aria-label="@button.Label"
+            title="@(button.Why is null ? button.Label : button.Label + ": " + button.Why)" disabled="@(!button.Enabled)"
+            @onmousedown:preventDefault @onclick="() => ApplyAsync(button.Command)">
+      @Icon(button.Icon)@if (button.Command is FormatCommand.Heading2 or FormatCommand.Heading3)
+      {
+        <small aria-hidden="true">@(button.Command == FormatCommand.Heading2 ? "2" : "3")</small>
+      }
+    </button>
+  }
+</div>
+
+@code {
+  [Parameter] public StudioSession? Session { get; set; }
+
+  /// <summary>The element the bar floats in (the canvas's area).</summary>
+  [Parameter] public ElementReference Host { get; set; }
+
+  private IJSObjectReference? _handle;
+  private DotNetObjectReference<WriterFormatBar>? _self;
+  private ElementReference _bar;
+  private string? _contentId;
+  private string? _key;
+  private bool _failed;
+
+  private IReadOnlyList<FormatButton> Buttons =>
+    WriterFormat.Buttons(_contentId is { } id && Session is { } s ? s.RichTextOf(id) : "full", Session?.Locked == true);
+
+  private static MarkupString Icon(string name) => (MarkupString)LucideIcons.Svg(name, 16);
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender || _failed) return;
+    try
+    {
+      _self = DotNetObjectReference.Create(this);
+      _handle = await JS.InvokeAsync<IJSObjectReference>("contentDesigner.formatBar.attach", Host, _bar, _self);
+    }
+    catch (JSException) { _failed = true; } // an older host without the helper: the bar never shows
+    catch (JSDisconnectedException) { }
+    catch (InvalidOperationException) { _failed = true; }
+  }
+
+  /// <summary>The canvas selection moved into (or out of) a content's words.</summary>
+  [JSInvokable]
+  public Task OnFormatSelection(string? contentId, string? key)
+  {
+    _contentId = contentId;
+    _key = key;
+    return InvokeAsync(StateHasChanged);
+  }
+
+  private async Task ApplyAsync(FormatCommand command)
+  {
+    if (Session is null || _contentId is null || Buttons.FirstOrDefault(b => b.Command == command) is not { Enabled: true }) return;
+    await Session.OpenValueEditorAsync(Dialogs, _contentId, _key);
+  }
+
+  public async ValueTask DisposeAsync()
+  {
+    await MudTailInterop.DisposeHandleAsync(_handle);
+    _self?.Dispose();
+  }
+}

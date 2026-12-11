@@ -21,6 +21,11 @@
         <ViewTabs Session="Session" />
         @ViewOptions()
       }
+      @if (group == ToolbarFolding.Publish && Workspace == StudioWorkspaces.Writer)
+      {
+        @* The Writer's "Ready to send" summary beside the publish command (S4). *@
+        <WriterReadySummary Session="Session" />
+      }
       @foreach (var command in In(group)) { @Button(command) }
       @if (group == ToolbarFolding.Window) { @LayoutMenu() }
     </div>

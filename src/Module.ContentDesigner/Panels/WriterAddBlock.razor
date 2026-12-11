@@ -1,0 +1,47 @@
+@*
+  The Writer's inline "Add block" (Studio layout plan, S4), under the canvas: a writer lacks the structure right, so this is a
+  plain insert of the post's own blocks the view does not show yet (never a new region or a block kind), after the selected part or
+  at the end. It is an ordinary design edit (undoable) that takes the arrange right; the server checks it again when the design
+  is saved, and what it refuses is shown as it says.
+*@
+
+@if (Session is { WriterWorkspace: true, Locked: false })
+{
+  var blocks = Session.AddableBlocks();
+  <div class="cd-writer-add">
+    <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small cd-writer-add__button"
+            aria-haspopup="menu" aria-expanded="@(_open ? "true" : "false")" @onclick="() => _open = !_open">
+      @Icon("plus") @L["Add block"]
+    </button>
+    @if (_open)
+    {
+      <div class="cd-pop cd-writer-add__menu" role="menu" aria-label="@L["Add block"]">
+        @if (blocks.Count == 0)
+        {
+          <p class="cd-muted cd-writer-add__none" role="status">@L["Every block of this post is on the page already. A new kind of block is the designer's to add."]</p>
+        }
+        @foreach (var (part, label) in blocks)
+        {
+          <button type="button" role="menuitem" class="cd-pop__item" @key="part" @onclick="() => AddAsync(part)">
+            <span dir="auto">@label</span>
+          </button>
+        }
+      </div>
+    }
+  </div>
+}
+
+@code {
+  [Parameter] public StudioSession? Session { get; set; }
+
+  private bool _open;
+
+  private static MarkupString Icon(string name) => (MarkupString)LucideIcons.Svg(name, 14);
+
+  private async Task AddAsync(string part)
+  {
+    _open = false;
+    if (Session is null) return;
+    if (await Session.AddWriterBlockAsync(part, Session.Selected)) Session.Select(part);
+  }
+}

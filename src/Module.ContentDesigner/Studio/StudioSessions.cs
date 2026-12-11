@@ -21,6 +21,12 @@ public static class StudioKeys
     /// </summary>
     public const string StudioNew = "contentdesigner.new";
 
+    /// <summary>
+    /// The studio key of the panes only the new studio's Writer workspace offers (the task rail and the "Ready to send" checklist,
+    /// Studio layout plan S4). The classic studio does not list them.
+    /// </summary>
+    public const string Writer = "contentdesigner.writer";
+
     /// <summary>The page context key the studio sets to the open post's id (Content owns the entity, so its key).</summary>
     public const string Post = "content.post";
 }

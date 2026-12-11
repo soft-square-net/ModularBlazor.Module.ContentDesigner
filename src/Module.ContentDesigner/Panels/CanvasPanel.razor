@@ -60,6 +60,12 @@
       @L["The {0} view shows the {1} view's design. An edit here gives it its own copy.", Views.Label(Session.View), Views.Label(from)]
     </p>
   }
+  @if (Session is { LayoutLocked: true })
+  {
+    @* S4: the Writer's layout (regions, structure) and ad slots are the designer's: shown read only, never hidden. *@
+    <style>@WriterLock.Css(StudioSession.LockReason)</style>
+    <p class="cd-banner cd-writer-locked" role="note" data-writer-locked>@L["Locked by the designer: the layout and the ad slots are shown read only."]</p>
+  }
   @if (Session?.LockedByOther(Session.Selected) is { } held)
   {
     <p class="cd-banner cd-banner--warn cd-lock" role="status">@StudioText.Lock(held) @L["You can read it, not change it."]</p>
@@ -105,6 +111,10 @@
   }
   @* Double-clicking a content's text starts editing it (the canvas selects it first); typing keeps its lock. *@
   <CanvasToolbar Session="Session" />
+  @if (Session is { WriterWorkspace: true })
+  {
+    <WriterFormatBar Session="Session" Host="_designer" />
+  }
   <div class="mud-canvas cd-canvas" @ref="_host" @ondblclick="() => Session?.ActivateAsync(Dialogs, Session.Selected) ?? Task.CompletedTask"
        @oninput="_ => Session?.KeepTextLockAsync(Session.Selected) ?? Task.CompletedTask">
     <div class="mud-canvas__viewport">
@@ -122,6 +132,7 @@
       <div class="mud-canvas__overlay"></div>
     </div>
   </div>
+  <WriterAddBlock Session="Session" />
 </div>
 
 @code {
@@ -382,9 +393,11 @@
         Session.Select(id);
         break;
       case "drop":
+        if (payload.TryGetProperty("kind", out var dropKind) && dropKind.GetString() == "move" && Session.LayoutRefused()) break; // S4: a locked layout does not move
         return Session.DropAsync(new CanvasDrop(
           Str(payload, "kind") ?? "", Str(payload, "id"), Str(payload, "key"), Str(payload, "targetId"), Str(payload, "position")));
       case "move" when id is not null && payload.TryGetProperty("by", out var by):
+        if (Session.LayoutRefused()) break;
         Session.Edit(v => DesignEditor.Move(v, view, id, by.GetInt32()), id);
         break;
       case "delete" when id is not null && id != DropPlanner.Page:
@@ -395,6 +408,7 @@
       case "edit" when id is not null && payload.TryGetProperty("text", out var edited) && edited.ValueKind == JsonValueKind.String:
         return Session.EditTextAsync(id, edited.GetString() ?? "");
       case "resize" when id is not null && payload.TryGetProperty("span", out var span) && span.TryGetInt32(out var columns) && columns > 0:
+        if (Session.LayoutRefused()) break;
         Session.Edit(v => DesignEditor.SetSpan(v, view, id, Math.Min(columns, 12).ToString()), id);
         break;
       case "command" when payload.TryGetProperty("name", out var command):

@@ -133,13 +133,6 @@ public class StudioShellTests
     }
 
     [Fact]
-    public void The_writer_gets_the_editors_workbench_until_the_focus_canvas_is_built()
-    {
-        Locals(StudioWorkspaces.Catalog(StudioWorkspaces.Writer, Catalog, None))
-            .OrderBy(x => x).ShouldBe(Locals(StudioWorkspaces.Catalog(StudioWorkspaces.Editor, Catalog, None)).OrderBy(x => x));
-    }
-
-    [Fact]
     public void A_pane_the_user_may_not_use_is_hidden_not_shown_disabled()
     {
         var noStructure = Arranger with { Structure = false };

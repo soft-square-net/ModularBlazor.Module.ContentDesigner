@@ -33,7 +33,7 @@ public sealed record PlacedPane(ShellContribution Pane, PanePlace Place);
 /// menu; the choice is kept in <c>IUserPreferences</c> (<see cref="PreferenceKey"/>). Panes are named by their local dock id
 /// (what follows the last <c>:</c>), never by another module's types.</para>
 /// </summary>
-public static class StudioWorkspaces
+public static partial class StudioWorkspaces
 {
     public const string Writer = "writer";
     public const string Editor = "editor";
@@ -68,9 +68,6 @@ public static class StudioWorkspaces
         var id = digit switch { 1 => Writer, 2 => Editor, 3 => Designer, 4 => Admin, _ => null };
         return id is not null && Offered(grants).Contains(id) ? id : null;
     }
-
-    /// <summary>The layout the workspace uses (the Writer's is the Editor's until S4).</summary>
-    private static string LayoutOf(string workspace) => workspace == Writer ? Editor : workspace;
 
     /// <summary>The last part of a dock id ("contentdesigner:canvas" → "canvas").</summary>
     public static string LocalId(string id) => id[(id.LastIndexOf(':') + 1)..];
@@ -123,10 +120,11 @@ public static class StudioWorkspaces
         StripRight: []);
 
 
-    private static Spec SpecOf(string workspace) => LayoutOf(workspace) switch
+    private static Spec SpecOf(string workspace) => workspace switch
     {
         Admin => AdminSpec,
         Designer => DesignerSpec,
+        Writer => WriterSpec,
         _ => EditorSpec
     };
 
@@ -148,7 +146,7 @@ public static class StudioWorkspaces
     private static readonly HashSet<string> Known = new(StringComparer.Ordinal)
     {
         "canvas", "output", "designer", "contents", "structure", "templates", "explorer", "toolbox", "properties", "problems",
-        "activity", "workflow", "history", "jsonld", "formats", "ai", "seo", "allviews", "layouts"
+        "activity", "workflow", "history", "jsonld", "formats", "ai", "seo", "allviews", "layouts", WriterPanes.TaskRail, WriterPanes.Checklist
     };
 
     private static bool IsKnown(string local) => Known.Contains(local);

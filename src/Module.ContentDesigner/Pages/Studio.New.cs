@@ -53,7 +53,7 @@ public partial class Studio
     {
         if (!_hostReady || _session is not { RightsKnown: true } session) return;
         var grants = StudioGrants.Of(session.Rights);
-        var all = Panels.For(StudioKeys.Studio, [StudioKeys.Post]).Concat(Panels.For(StudioKeys.Designer, [StudioKeys.Post]))
+        var all = Panels.For(StudioKeys.Studio, [StudioKeys.Post]).Concat(Panels.For(StudioKeys.Designer, [StudioKeys.Post])).Concat(Panels.For(StudioKeys.Writer, [StudioKeys.Post]))
             .Concat(Panels.For(StudioKeys.StudioNew, [StudioKeys.Post]))
             .DistinctBy(p => p.Id).ToList();
         _grants = grants;
@@ -61,6 +61,7 @@ public partial class Studio
         var workspace = _workspace = StudioWorkspaces.Pick(grants, remembered);
         await LoadTenantDefaultsAsync();
         var tenant = TenantDefaultOf(workspace);
+        session.SetWriterWorkspace(workspace == StudioWorkspaces.Writer); // the Writer's layout is the designer's: shown read only
         var placed = _placed = LayoutPrecedence.Offered(StudioWorkspaces.Catalog(workspace, all, grants), tenant);
         PublishLayoutHost(workspace, grants, all);
         await RefreshNamedLayoutsAsync();
@@ -177,7 +178,7 @@ public partial class Studio
 
     private async Task ShowPaneAsync(string idOrLocal)
     {
-        var pane = _placed.Select(p => p.Pane).FirstOrDefault(p => p.Id == idOrLocal || StudioWorkspaces.LocalId(p.Id) == idOrLocal);
+        var pane = _placed.Select(p => p.Pane).FirstOrDefault(p => p.Id == idOrLocal || StudioWorkspaces.LocalId(p.Id) == idOrLocal || (idOrLocal == "seo" && SeoPanels.IsSeo(p)));
         if (_dock is null || pane is null) return;
         try { await _dock.InvokeVoidAsync("show", pane.Id); }
         catch (JSException) { }

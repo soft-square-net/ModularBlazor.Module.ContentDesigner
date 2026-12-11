@@ -56,3 +56,8 @@ using soft.square.net.Module.ContentDesigner.Studio;
     Document = true, Icon = "layout-grid", Order = 15, Permissions = new[] { "contentdesigner.views", "contentdesigner.arrange" })]
 [assembly: DockPanel("layouts", "Layout manager", typeof(LayoutManagerPanel), ForStudio = StudioKeys.StudioNew, ForContext = new[] { StudioKeys.Post },
     Area = "right", Icon = "layout-dashboard", Order = 35, Permissions = new[] { "contentdesigner.layouts.manage", "access.grants.manage" })]
+// The Writer workspace's own panes (Studio layout plan, S4), listed under their own key so the classic studio does not offer them.
+[assembly: DockPanel("taskrail", "Tasks", typeof(WriterTaskRailPanel), ForStudio = StudioKeys.Writer, ForContext = new[] { StudioKeys.Post },
+    Area = "left", Icon = "list-checks", Order = 0)]
+[assembly: DockPanel("checklist", "Ready to send", typeof(WriterChecklistPanel), ForStudio = StudioKeys.Writer, ForContext = new[] { StudioKeys.Post },
+    Area = "right", Icon = "circle-check", Order = 0)]
