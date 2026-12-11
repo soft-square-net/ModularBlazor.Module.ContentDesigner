@@ -54,7 +54,18 @@ public partial class Studio
     /// </summary>
     private async Task MountNewDockAsync()
     {
-        if (!_hostReady || _session is not { RightsKnown: true } session) return;
+        // One mount at a time (S7 D4): the page, the rights, the width and a hot reload can each ask for a mount while another
+        // is still awaiting, and two overlapping mounts each made a dock in the one host (a second copy of the studio).
+        await _mounting.WaitAsync();
+        try { await MountNewDockCoreAsync(); }
+        finally { _mounting.Release(); }
+    }
+
+    private readonly SemaphoreSlim _mounting = new(1, 1);
+
+    private async Task MountNewDockCoreAsync()
+    {
+        if (_disposed || !_hostReady || _session is not { RightsKnown: true } session) return;
         var grants = StudioGrants.Of(session.Rights);
         var all = Panels.For(StudioKeys.Studio, [StudioKeys.Post]).Concat(Panels.For(StudioKeys.Designer, [StudioKeys.Post])).Concat(Panels.For(StudioKeys.Writer, [StudioKeys.Post]))
             .Concat(Panels.For(StudioKeys.StudioNew, [StudioKeys.Post]))
