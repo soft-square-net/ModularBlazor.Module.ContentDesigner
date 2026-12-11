@@ -15,14 +15,27 @@ public static class BlockCatalog
     /// <summary>The template of related posts: <c>{ "items": [ { title, permalink, publicId?, postId?, culture? } ] }</c>.</summary>
     public const string RelatedLinks = "related-links";
 
-    public static IReadOnlyList<string> Templates { get; } = [RelatedLinks];
+    /// <summary>The template of an ad slot: a marker the site turns into an ad (<see cref="Model.AdSlot"/>).</summary>
+    public const string AdSlot = "ad-slot";
+
+    /// <summary>The ids of the registered templates (the built-in ones, and the ones a client module added).</summary>
+    public static IReadOnlyList<string> Templates => [.. BlockRegistry.Templates.Select(t => t.Id)];
 
     public const int MaxLinks = 8;
     public const int MaxTitle = 300;
     public const int MaxUrl = 2000;
     public const int MaxDataBytes = 16 * 1024;
 
-    public static bool IsTemplate(string? template) => template is not null && Templates.Contains(template);
+    public static bool IsTemplate(string? template) => BlockRegistry.Find(template) is not null;
+
+    /// <summary>A registered template, or null.</summary>
+    public static BlockTemplate? Find(string? template) => BlockRegistry.Find(template);
+
+    /// <summary>The permission an edit of a block of this template needs (null: none, or a template the catalog does not know).</summary>
+    public static string? RequiredPermission(string? template) => BlockRegistry.Find(template)?.RequiredPermission;
+
+    /// <summary>Adds a template to the catalog (a client module's block), or replaces the one with its id.</summary>
+    public static void Register(BlockTemplate template) => BlockRegistry.Register(template);
 
     /// <summary>
     /// The data of a template, checked and cut down to the fields the template knows; null with a <paramref name="reason"/> when it does not fit.
@@ -33,7 +46,15 @@ public static class BlockCatalog
         if (!IsTemplate(template)) { reason = $"The studio has no block template '{template}' (it has: {string.Join(", ", Templates)})."; return null; }
         if (data.ValueKind != JsonValueKind.Object) { reason = "The data of a block is a JSON object."; return null; }
         if (data.GetRawText().Length > MaxDataBytes) { reason = $"The data of a block is at most {MaxDataBytes} characters."; return null; }
-        return CheckLinks(data, out reason);
+        var (kept, why) = BlockRegistry.Find(template)!.Check(data);
+        reason = why;
+        return kept;
+    }
+
+    internal static (JsonElement? Data, string Reason) CheckLinksData(JsonElement data)
+    {
+        var kept = CheckLinks(data, out var reason);
+        return (kept, reason);
     }
 
     private static JsonElement? CheckLinks(JsonElement data, out string reason)

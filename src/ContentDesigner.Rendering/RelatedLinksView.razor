@@ -1,0 +1,22 @@
+@namespace soft.square.net.ContentDesigner.Rendering
+@using soft.square.net.ContentDesigner.Rendering.Model
+@* The related posts block. The same markup on the web and AMP: plain links, no script, no style attribute. *@
+@if (BlockCatalog.Links(Node.Data) is { Count: > 0 } links)
+{
+    <nav @attributes="Node.Attributes" aria-labelledby="@HeadingId">
+        <h2 id="@HeadingId">@BlockCatalog.Heading(Culture)</h2>
+        <ul data-cd-related="">
+            @foreach (var link in links)
+            {
+                <li><a href="@link.Url" hreflang="@link.Culture">@link.Title</a></li>
+            }
+        </ul>
+    </nav>
+}
+
+@code {
+    [Parameter, EditorRequired] public TemplateNode Node { get; set; } = default!;
+    [Parameter] public string Culture { get; set; } = "en";
+
+    private string HeadingId => "cd-block-" + new string([.. Node.Id.Where(char.IsLetterOrDigit)]);
+}

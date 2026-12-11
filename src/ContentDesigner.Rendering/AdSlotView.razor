@@ -1,0 +1,15 @@
+@namespace soft.square.net.ContentDesigner.Rendering
+@using soft.square.net.ContentDesigner.Rendering.Model
+@* The ad slot's marker, written on web pages only (an AMP page leaves it out until AMP ads exist). One empty div: no script, no
+   style attribute, no height, so a page with ads off looks as it did. The site reads the marker and turns it into an ad
+   placeholder (data-ad-slot, data-ad-kind, data-ad-place, optional data-ad-after). *@
+@if (AdSlot.Read(Node.Data) is { } ad && AdSlot.IsPlace(Node.Id))
+{
+    <div @attributes="Node.Attributes" class="cd-ad" data-ad-slot="@ad.Slot" data-ad-kind="@ad.Kind" data-ad-place="@Node.Id"
+         data-ad-after="@(ad.After?.ToString(System.Globalization.CultureInfo.InvariantCulture))" data-block-type="ad-slot"></div>
+}
+
+@code {
+    [Parameter, EditorRequired] public TemplateNode Node { get; set; } = default!;
+    [Parameter] public string Culture { get; set; } = "en";
+}
