@@ -17,6 +17,8 @@ Section 7 adds the sidebar template library you asked for (mockups E1 and E2).
 
 The template library is the first thing to build. Its plan, with Arabic and right-to-left as the designer's default, is in [template-library-plan.md](template-library-plan.md), with an Arabic mockup (E3).
 
+The new Studio layout, role workspaces and Lucide icons (decisions 1, 4 and 5, answered 2026-12-11) are planned in [studio-layout-plan.md](studio-layout-plan.md).
+
 How the new and old Studios live together: they are two Studios in one codebase, with a switch. The new one runs next to the classic one on `main`, behind a tenant setting and a per-user toggle, and there is no long-lived branch.
 
 Folders:
