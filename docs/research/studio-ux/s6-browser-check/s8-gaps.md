@@ -58,3 +58,7 @@ Seen live: selected words, bar above them in RTL, Italic -> `<em>` saved and sho
 - The refused-add path of «Add block» live (needs a writer without `contentdesigner.arrange`).
 - English at 1440 for every item; English was checked for the layout and the format bar's labels only.
 - Dark mode at other widths.
+
+## Follow-up fixes (branch fix/studio-s8-defects, not yet re-checked in a browser)
+
+D2, D4, D6, D7, D8 and the toolbox overlay are changed in code (D4 and D6 with tests); the CSS ones were not seen in a browser. G1 needs Platform (the preferences client reports success while the server refuses with 403).

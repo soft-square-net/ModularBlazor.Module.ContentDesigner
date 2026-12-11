@@ -40,7 +40,7 @@ public static class WriterTasks
     public static bool IsSeo(StudioProblem problem) => problem.Code.StartsWith("seo", StringComparison.OrdinalIgnoreCase);
 
     public static IReadOnlyList<WriterTask> Build(RenderDocument? document, DViews? views, IReadOnlyList<StudioProblem> problems,
-        bool checkedOnce, bool stale)
+        bool checkedOnce, bool stale, IReadOnlyCollection<string>? requiredTexts = null)
     {
         // The problems by step: SEO ones first, then the part each points at.
         var byTask = Order.ToDictionary(id => id, _ => new List<StudioProblem>(), StringComparer.Ordinal);
@@ -60,7 +60,9 @@ public static class WriterTasks
         var medias = contents.Where(c => MediaBlocks.Contains(c.FieldKey)).ToList();
         var written = bodies.FirstOrDefault(c => HasText(c.Content)) is not null;
         var emptyBody = bodies.FirstOrDefault(c => !HasText(c.Content));
-        var headlineDone = document is not null && HasText(document.Root, "headline");
+        // The headline step is done when the headline and every other required text of the post (its summary) has text.
+        var headlineDone = document is not null && HasText(document.Root, "headline")
+            && (requiredTexts ?? []).All(key => key == "headline" || HasText(document.Root, key));
 
         var allErrors = problems.Count(p => p.Severity == ProblemSeverity.Error);
         var ready = checkedOnce && !stale && allErrors == 0;

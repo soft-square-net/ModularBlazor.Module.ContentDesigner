@@ -1,3 +1,5 @@
+using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Designs;
+using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Ports;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.SettingsAggregate;
 
 namespace soft.square.net.WebApi.Modules.ContentDesigner.UnitTests.UseCases;
@@ -75,5 +77,25 @@ public class StudioLayoutDefaultTests
         row.HiddenPanes.ShouldBeEmpty();
         row.UpdatedBy.ShouldBe("u-2");
         Should.Throw<DomainException>(() => row.Set(null, null, " ", Now));
+    }
+
+    [Fact]
+    public async Task The_list_shows_who_saved_a_default_by_name_and_keeps_the_id_when_no_name_is_known()
+    {
+        var units = new[] { new UnitName(Guid.NewGuid(), "News", "الأخبار") };
+        var members = new[] { new UnitMemberName("u-1", "Wafa Writer") };
+        var rows = new[]
+        {
+            StudioLayoutDefault.Create("writer", Layout, null, "u-1", Now),
+            StudioLayoutDefault.Create("editor", Layout, null, "u-9", Now),
+        };
+        var repo = Substitute.For<IReadRepository<StudioLayoutDefault>>();
+        repo.ListAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<List<StudioLayoutDefault>>([.. rows]));
+
+        var result = await new ListStudioLayoutDefaultsHandler(repo, Bench.Organization(units, members)).Handle(new ListStudioLayoutDefaultsQuery(), default);
+
+        var byWorkspace = result.Value.ToDictionary(d => d.Workspace);
+        byWorkspace["writer"].UpdatedBy.ShouldBe("Wafa Writer");
+        byWorkspace["editor"].UpdatedBy.ShouldBe("u-9");
     }
 }

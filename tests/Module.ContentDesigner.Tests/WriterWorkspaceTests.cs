@@ -153,6 +153,19 @@ public sealed class WriterWorkspaceTests : BunitContext
     private static WriterTask Step(IReadOnlyList<WriterTask> tasks, string id) => tasks.Single(t => t.Id == id);
 
     [Fact]
+    public void The_headline_step_waits_for_a_required_summary()
+    {
+        var doc = Doc("عنوان");
+        string[] required = ["headline", "description"];
+
+        Step(WriterTasks.Build(doc, PlacedViews("prop:headline"), [], false, false, required), WriterTasks.Headline).State.ShouldBe(WriterTaskState.Todo);
+        Step(WriterTasks.Build(doc, PlacedViews("prop:headline"), [], false, false), WriterTasks.Headline).State.ShouldBe(WriterTaskState.Done);
+
+        var withSummary = new RenderDocument("post.news", "ar", "منشور", J("""{ "headline": "عنوان", "description": "ملخص" }"""), []);
+        Step(WriterTasks.Build(withSummary, PlacedViews("prop:headline"), [], false, false, required), WriterTasks.Headline).State.ShouldBe(WriterTaskState.Done);
+    }
+
+    [Fact]
     public void The_task_rail_follows_the_post_and_has_the_steps_in_order()
     {
         var empty = WriterTasks.Build(Doc(""), PlacedViews("prop:headline"), [], false, false);

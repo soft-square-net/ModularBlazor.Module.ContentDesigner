@@ -53,7 +53,8 @@ public static class WriterUi
 
     /// <summary>The tasks as the session stands now.</summary>
     public static IReadOnlyList<WriterTask> TasksOf(StudioSession session) =>
-        WriterTasks.Build(session.Document, session.Views, session.Problems, session.Report is not null, session.ReportStale);
+        WriterTasks.Build(session.Document, session.Views, session.Problems, session.Report is not null, session.ReportStale,
+            [.. (session.Workspace?.KindValues ?? []).Where(v => v.Required && v.Kind.EndsWith("Text", StringComparison.Ordinal)).Select(v => v.Key)]);
 
     public static WriterChecklist ChecklistOf(StudioSession session) =>
         WriterChecklist.Build(session.Problems, session.Views, session.Document, session.Report is not null, session.ReportStale);
