@@ -1545,6 +1545,93 @@
         }
       }
     },
+    "/api/contentdesigner/studio-layouts": {
+      "get": {
+        "tags": [
+          "Designs"
+        ],
+        "summary": "The tenant's default studio layout for each workspace (writer, editor, designer, admin) that has one: the layout to start from and the panes the tenant does not offer. A user's own saved layout wins over it.",
+        "operationId": "ContentDesigner_ListStudioLayoutDefaults",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StudioLayoutDefaultDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contentdesigner/studio-layouts/{workspace}": {
+      "put": {
+        "tags": [
+          "Designs"
+        ],
+        "summary": "Set the tenant's default layout for a workspace: a dock layout (JSON text, optional) and the panes not offered. At most 16 KiB. Needs contentdesigner.layouts.manage.",
+        "operationId": "ContentDesigner_SetStudioLayoutDefault",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LayoutDefaultRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioLayoutDefaultDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Designs"
+        ],
+        "summary": "Remove the tenant's default for a workspace, so the studio starts from the built-in layout. Needs contentdesigner.layouts.manage.",
+        "operationId": "ContentDesigner_RestoreStudioLayoutDefault",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/contentdesigner/designs/migrate-page-colors": {
       "post": {
         "tags": [
@@ -4036,6 +4123,30 @@
           }
         }
       },
+      "LayoutDefaultRequest": {
+        "required": [
+          "layout",
+          "hidden"
+        ],
+        "type": "object",
+        "properties": {
+          "layout": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hidden": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "LibraryContent": {
         "required": [
           "contentId",
@@ -5589,6 +5700,40 @@
         "properties": {
           "newStudio": {
             "type": "string"
+          }
+        }
+      },
+      "StudioLayoutDefaultDto": {
+        "required": [
+          "workspace",
+          "layout",
+          "hidden",
+          "updatedBy",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string"
+          },
+          "layout": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hidden": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

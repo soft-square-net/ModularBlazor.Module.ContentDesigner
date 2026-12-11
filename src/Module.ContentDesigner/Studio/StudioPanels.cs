@@ -48,6 +48,14 @@ using soft.square.net.Module.ContentDesigner.Studio;
 [assembly: DockPanel("toolbox", "Toolbox", typeof(ToolboxPanel), ForStudio = StudioKeys.Designer, ForContext = new[] { StudioKeys.Post },
     Area = "right", Icon = "shapes", Order = 10)]
 
+// The panes only the new studio offers (new studio layout plan, S5): they are on their own studio key (StudioKeys.StudioNew), so
+// the classic route's dock is unchanged. All views is a document tab and needs contentdesigner.views (arrange implies it, and
+// the shell cannot see implication, so it lists arrange too); the Layout manager needs contentdesigner.layouts.manage
+// (a tenant admin holds it through access.grants.manage), and is offered to the Admin workspace only.
+[assembly: DockPanel("allviews", "All views", typeof(AllViewsPanel), ForStudio = StudioKeys.StudioNew, ForContext = new[] { StudioKeys.Post },
+    Document = true, Icon = "layout-grid", Order = 15, Permissions = new[] { "contentdesigner.views", "contentdesigner.arrange" })]
+[assembly: DockPanel("layouts", "Layout manager", typeof(LayoutManagerPanel), ForStudio = StudioKeys.StudioNew, ForContext = new[] { StudioKeys.Post },
+    Area = "right", Icon = "layout-dashboard", Order = 35, Permissions = new[] { "contentdesigner.layouts.manage", "access.grants.manage" })]
 // The Writer workspace's own panes (Studio layout plan, S4), listed under their own key so the classic studio does not offer them.
 [assembly: DockPanel("taskrail", "Tasks", typeof(WriterTaskRailPanel), ForStudio = StudioKeys.Writer, ForContext = new[] { StudioKeys.Post },
     Area = "left", Icon = "list-checks", Order = 0)]

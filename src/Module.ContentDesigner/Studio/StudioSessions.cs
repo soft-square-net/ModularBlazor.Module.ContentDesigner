@@ -16,6 +16,12 @@ public static class StudioKeys
     public const string Designer = "contentdesigner.designer";
 
     /// <summary>
+    /// The studio key of the panes only the new studio offers (S5: All views, Layout manager). They are not on the classic
+    /// route's key, so its dock does not change.
+    /// </summary>
+    public const string StudioNew = "contentdesigner.new";
+
+    /// <summary>
     /// The studio key of the panes only the new studio's Writer workspace offers (the task rail and the "Ready to send" checklist,
     /// Studio layout plan S4). The classic studio does not list them.
     /// </summary>

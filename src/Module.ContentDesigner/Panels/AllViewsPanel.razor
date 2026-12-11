@@ -1,0 +1,219 @@
+@inherits StudioPanelBase
+@inject IModuleDialogs Dialogs
+@inject MudTailRuntime MudTail
+
+@*
+  The All views document tab (new studio layout plan, S5; mockup C): the views side by side as frames, each with its badges
+  (Own or Linked to its base, the view the others start from, "base changed" for an Own view whose base moved on), and
+  the structure × views matrix under them: ● shown, ○ placed but hidden, — not placed, ◆ the part has settings of its own in
+  that view. It reads the design as it is being edited and adds no server code: Fork («نسخة مستقلة»), Link («ربط») and Re-sync
+  («مزامنة مع الأساس») are the view tabs' own commands (StudioSession.Views, the V1 endpoints), each one revision and one undo
+  step. A command that drops an Own view's layout asks first. The pane needs contentdesigner.views; a post whose rights do not
+  give it shows the buttons off, with the reason.
+*@
+
+<div class="cd-allviews" dir="@TemplateLibrary.Dir">
+  @if (Session?.Views is not { } views)
+  {
+    <p class="cd-empty" role="status">@L["Opening the post…"]</p>
+  }
+  else
+  {
+    var offered = Session.OfferedViews;
+    var badges = AllViewsMatrix.Badges(views, offered, Session.BaseChanged);
+    var off = Session.Locked || Session.Busy || !Session.CanViews;
+    <div class="cd-allviews-frames" role="list" aria-label="@L["Views"]">
+      @foreach (var badge in badges)
+      {
+        var view = badge.View;
+        var resolved = DesignEditor.Resolve(views, view);
+        <section class="cd-allviews-frame @(Session.View == view ? "is-active" : "") @(badge.Linked ? "is-linked" : "is-own")" role="listitem"
+                 data-view="@view" aria-label="@Views.Label(view)">
+          <header class="cd-allviews-frame__head">
+            <button type="button" class="cd-allviews-frame__name" data-command="select" title="@L["Open the {0} view in the canvas", Views.Label(view)]"
+                    @onclick="() => Session.SelectView(view)">@Views.Label(view)</button>
+            @if (badge.Linked)
+            {
+              <span class="cd-allviews-badge cd-allviews-badge--linked" data-badge="linked">@Icon("link", 12)<span>@L["linked to {0}", Views.Label(badge.Base!)]</span></span>
+            }
+            else
+            {
+              <span class="cd-allviews-badge cd-allviews-badge--own" data-badge="own">@Icon("git-fork", 12)<span>@L["Own"]</span></span>
+              @if (badge.Base is { } baseView)
+              {
+                <span class="cd-allviews-badge" data-badge="base-of">@L["copied from {0}", Views.Label(baseView)]</span>
+              }
+              else
+              {
+                <span class="cd-allviews-badge cd-allviews-badge--base" data-badge="base">@L["Base"]</span>
+              }
+            }
+            @if (badge.OutOfDate)
+            {
+              <span class="cd-allviews-badge cd-allviews-badge--stale" data-badge="out-of-date">@L["Its base changed"]</span>
+            }
+          </header>
+          <div class="cd-allviews-frame__screen cd-allviews-frame__screen--@view.ToLowerInvariant()" aria-hidden="true">
+            @foreach (var placement in resolved.AllPlacements.OrderBy(p => p.Order))
+            {
+              var cell = AllViewsMatrix.CellOf(resolved, placement.Part);
+              <span class="cd-allviews-bar @(cell.State == PartState.Hidden ? "is-hidden" : "")" title="@StudioText.Title(Session, placement.Part)"></span>
+            }
+          </div>
+          <p class="cd-allviews-frame__count">@L["{0} shown, {1} hidden", badge.Shown, badge.Hidden]</p>
+          <div class="cd-allviews-frame__actions">
+            @if (badge.Linked)
+            {
+              <button type="button" class="mud-button-root mud-button-outlined mud-button-small" data-command="fork" disabled="@off" title="@Reason(off)"
+                      @onclick="() => RunAsync(new Command(Kind.Fork, view, null))">@L["Own copy"]</button>
+            }
+            else if (badge.Base is not null)
+            {
+              <button type="button" class="mud-button-root mud-button-outlined mud-button-small" data-command="resync" disabled="@off" title="@Reason(off)"
+                      @onclick="() => ResyncAsync(view)">@L["Re-sync with the base"]</button>
+            }
+            @{ var targets = Session.LinkTargets(view); }
+            @if (targets.Count > 0)
+            {
+              <select class="cd-select" aria-label="@L["Link or copy {0} from", Views.Label(view)]" data-target-of="@view" disabled="@off" @onchange="e => _targets[view] = e.Value as string">
+                @foreach (var target in targets)
+                {
+                  <option value="@target" selected="@(TargetOf(view, targets) == target)">@Views.Label(target)</option>
+                }
+              </select>
+              <button type="button" class="mud-button-root mud-button-outlined mud-button-small" data-command="link" disabled="@off" title="@Reason(off)"
+                      @onclick="() => Ask(new Command(Kind.Link, view, TargetOf(view, targets)))">@L["Link"]</button>
+              @if (!badge.Linked)
+              {
+                <button type="button" class="mud-button-root mud-button-outlined mud-button-small" data-command="copy" disabled="@off" title="@Reason(off)"
+                        @onclick="() => Ask(new Command(Kind.Fork, view, TargetOf(view, targets)))">@L["Copy from"]</button>
+              }
+            }
+          </div>
+          @if (_confirm is { } confirm && confirm.View == view)
+          {
+            <div class="cd-allviews-confirm" role="alertdialog" aria-label="@L["Confirm"]">
+              <p>@(confirm.Kind == Kind.Link
+                ? L["The {0} view drops its own layout and follows the {1} view. Undo brings it back.", Views.Label(view), Views.Label(confirm.Other!)]
+                : L["The {0} view drops its own layout and takes a new copy of the {1} view. Undo brings it back.", Views.Label(view), Views.Label(confirm.Other!)])</p>
+              <span class="cd-buttons">
+                <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" data-command="confirm" disabled="@Session.Busy"
+                        @onclick="() => RunAsync(confirm)">@L["Yes"]</button>
+                <button type="button" class="mud-button-root mud-button-text mud-button-small" data-command="cancel" @onclick="() => _confirm = null">@L["Cancel"]</button>
+              </span>
+            </div>
+          }
+        </section>
+      }
+    </div>
+
+    var rows = AllViewsMatrix.Build(views, offered, part => StudioText.Title(Session, part));
+    <h3 class="cd-allviews__title">@L["Structure by view"]</h3>
+    @if (rows.Count == 0)
+    {
+      <p class="cd-empty">@L["Nothing is placed in any view yet."]</p>
+    }
+    else
+    {
+      <div class="cd-allviews-matrix__scroll">
+        <table class="cd-allviews-matrix" aria-label="@L["Structure by view"]">
+          <thead>
+            <tr>
+              <th scope="col">@L["Part"]</th>
+              @foreach (var view in offered) { <th scope="col" data-view="@view">@Views.Label(view)</th> }
+            </tr>
+          </thead>
+          <tbody>
+            @foreach (var row in rows)
+            {
+              <tr class="@(row.Differs ? "differs" : "")" data-part="@row.Part">
+                <th scope="row"><button type="button" class="cd-allviews-matrix__part" @onclick="() => Session.Select(row.Part)">@row.Title</button></th>
+                @foreach (var view in offered)
+                {
+                  var cell = row.Cells[view];
+                  <td class="cd-allviews-cell cd-allviews-cell--@cell.State.ToString().ToLowerInvariant()" data-state="@cell.State.ToString().ToLowerInvariant()"
+                      data-own="@(cell.Own ? "true" : "false")" title="@CellTitle(view, cell)">
+                    <span aria-hidden="true">@Mark(cell)</span><span class="cd-sr">@CellTitle(view, cell)</span>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="cd-hint" role="note">@L["● shown, ○ hidden in this view, — not placed, ◆ has settings of its own there."]</p>
+    }
+  }
+</div>
+
+@code {
+  public enum Kind { Fork, Link }
+
+  public sealed record Command(Kind Kind, string View, string? Other);
+
+  private readonly Dictionary<string, string?> _targets = [];
+  private Command? _confirm;
+
+  private static MarkupString Icon(string name, int size = 14) => (MarkupString)LucideIcons.Svg(name, size);
+
+  private string? TargetOf(string view, IReadOnlyList<string> targets) =>
+    _targets.GetValueOrDefault(view) is { } chosen && targets.Contains(chosen) ? chosen : targets.FirstOrDefault();
+
+  private string? Reason(bool off) => !off ? null
+    : Session is { Locked: true } ? L["You may not change this post now."]
+    : Session is { CanViews: false } ? L["You may not change the views of this post."]
+    : L["Saving…"];
+
+  private static string Mark(MatrixCell cell) => cell.State switch
+  {
+    PartState.Shown => cell.Own ? "●◆" : "●",
+    PartState.Hidden => cell.Own ? "○◆" : "○",
+    _ => "—"
+  };
+
+  private static string CellTitle(string view, MatrixCell cell) => Views.Label(view) + ": " + cell.State switch
+  {
+    PartState.Shown => cell.Own ? L["shown, with settings of its own"].Value : L["shown"].Value,
+    PartState.Hidden => cell.Own ? L["hidden, with settings of its own"].Value : L["hidden"].Value,
+    _ => L["not placed"].Value
+  };
+
+  /// <summary>Linking or copying over an Own view drops its layout: it asks first. A Linked view has nothing to lose.</summary>
+  private Task Ask(Command command)
+  {
+    if (Session is { } session && !session.IsLinked(command.View))
+    {
+      _confirm = command;
+      return Task.CompletedTask;
+    }
+    return RunAsync(command);
+  }
+
+  private async Task RunAsync(Command command)
+  {
+    if (Session is not { } session) return;
+    _confirm = null;
+    _ = command.Kind == Kind.Fork
+      ? await session.ForkViewAsync(command.View, command.Other)
+      : await session.LinkViewAsync(command.View, command.Other!);
+  }
+
+  private async Task ResyncAsync(string view)
+  {
+    if (Session is not { } session) return;
+    if (!Dialogs.IsAvailable(ResyncView.Dialog))
+    {
+      await MudTail.ToastAsync(L["The re-sync window is not in your catalog."], "error");
+      return;
+    }
+    try
+    {
+      await Dialogs.ShowAsync(ResyncView.Dialog, new { postId = session.PostId, view = Views.Device(view) },
+        new DialogOptions { Title = ResyncView.Title(view), Window = new WindowOptions { Width = "820px", Height = "75vh" } });
+    }
+    catch (ModuleDialogException ex)
+    {
+      await MudTail.ToastAsync(ex.Message, "error");
+    }
+  }
+}
