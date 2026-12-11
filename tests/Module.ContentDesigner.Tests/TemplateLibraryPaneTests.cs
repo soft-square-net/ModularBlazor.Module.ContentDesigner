@@ -122,6 +122,8 @@ public sealed class TemplateLibraryPaneTests : BunitContext
         pane.WaitForAssertion(() => _lookups.Searches.Last().Query.Filters!.ShouldContain(new LookupFilter("Origin", "eq", "mine")));
         pane.FindAll(".cd-tpl__chips button").Single(b => b.TextContent == "جاهز لـ AMP").Click();
         pane.WaitForAssertion(() => _lookups.Searches.Last().Query.Filters!.ShouldContain(new LookupFilter("AmpReady", "eq", "true")));
+        // Tag chips arrive from an async lookup: wait for them before clicking.
+        pane.WaitForAssertion(() => pane.FindAll(".cd-tpl__chips button").ShouldContain(b => b.TextContent == "مقال-طويل"));
         pane.FindAll(".cd-tpl__chips button").Single(b => b.TextContent == "مقال-طويل").Click();
 
         pane.WaitForAssertion(() => _lookups.Searches.Last().Query.Filters.ShouldBe([

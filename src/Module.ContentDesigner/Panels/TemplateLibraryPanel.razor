@@ -235,6 +235,8 @@
   private int _active = -1;
   private string? _listedFor;
   private string? _tagsFor;
+  private Task _tagsLoad = Task.CompletedTask;
+  private CancellationTokenSource? _tags;
   private CancellationTokenSource? _search;
   private StudioDisplays? _displays;
   private StudioSession? _attached;
@@ -331,8 +333,15 @@
     }
     var view = Session.View;
     var tagsKey = LibraryList.TagsLookupOf(scope);
-    var tags = _tagsFor == tagsKey ? Task.CompletedTask : _list.LoadTagsAsync(scope, cts.Token);
-    _tagsFor = tagsKey;
+    if (_tagsFor != tagsKey)
+    {
+      // The tag chips load once per scope, on their own token: a newer search must not leave them unloaded.
+      _tags?.Cancel();
+      _tags = new CancellationTokenSource();
+      _tagsFor = tagsKey;
+      _tagsLoad = _list.LoadTagsAsync(scope, _tags.Token);
+    }
+    var tags = _tagsLoad;
     StateHasChanged();
     try
     {
@@ -546,6 +555,7 @@
     }
     if (_displays is not null) _displays.Changed -= OnDisplaysChanged;
     _search?.Cancel();
+    _tags?.Cancel();
     _ = MudTailInterop.DisposeHandleAsync(_observer);
     _self?.Dispose();
     base.Dispose();

@@ -169,6 +169,7 @@ public sealed class LibraryList(ILookupService lookups)
         try
         {
             var page = await lookups.SearchAsync(TagsLookupOf(scope), new LookupQuery { Take = 50 }, ct);
+            ct.ThrowIfCancellationRequested(); // a scope left meanwhile must not overwrite the new scope's tags
             Tags = [.. page.Items.Select(i => i.Key)];
         }
         catch (Exception e) when (e is HttpRequestException or JsonException or InvalidOperationException)
