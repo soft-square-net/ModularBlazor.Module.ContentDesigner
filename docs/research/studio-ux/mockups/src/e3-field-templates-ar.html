@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>E3 · مكتبة القوالب (عربي)</title>
+<link rel="stylesheet" href="mock.css">
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<style>
+  :root { font-family: "Segoe UI", Tahoma, "Noto Naskh Arabic", sans-serif; }
+  .body { flex: 1; display: grid; grid-template-columns: 390px 1fr 290px; gap: 6px; padding: 6px; min-height: 0; }
+  .scope { padding: 10px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+  .crumb { display: flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--muted); margin-bottom: 6px; }
+  .field-name { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; }
+  .search { height: 32px; border: 1px solid var(--line-2); border-radius: 7px; display: flex; align-items: center; gap: 6px; padding: 0 8px; color: var(--muted); background: #fff; margin-top: 8px; }
+  .filters { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 8px; }
+  .filters .tag { font-size: 11.5px; padding: 2px 9px; }
+  .filters .tag.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .cards { padding: 10px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+  .card { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+  .card.use { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); }
+  .card.hov { box-shadow: 0 6px 20px rgba(40,30,120,.18); border-color: #b9b1f4; }
+  .prev { height: 150px; background: #f1f2f7; padding: 12px; display: flex; gap: 10px; position: relative; }
+  .sk { background: #d9dce7; border-radius: 4px; }
+  .skimg { background: linear-gradient(200deg,#a9c9e6 0 55%, #3d7aa0 55%); border-radius: 4px; }
+  .cap { height: 6px; background: #c7cbd9; border-radius: 3px; margin-top: 6px; }
+  .cardf { display: flex; align-items: center; gap: 6px; padding: 8px 10px; }
+  .cardf b { font-size: 13px; }
+  .badge { position: absolute; top: 8px; inset-inline-end: 8px; }
+  .apply { display: flex; gap: 6px; padding: 0 10px 10px; }
+  .apply .btn { height: 28px; font-size: 12.5px; }
+  .canvas { padding: 14px; }
+  .page { width: 560px; font-family: "Noto Naskh Arabic", "Traditional Arabic", Tahoma, serif; }
+  .page h1 { font-family: inherit; font-size: 27px; line-height: 1.4; }
+  .page p { font-size: 14px; line-height: 1.8; }
+  .ghost { outline: 2px dashed var(--primary); outline-offset: 3px; position: relative; border-radius: 4px; }
+  .ghost .chip { position: absolute; top: -24px; inset-inline-start: -3px; background: var(--primary); color: #fff; font-size: 10.5px; padding: 2px 6px; border-radius: 4px 4px 0 0; display: flex; gap: 4px; align-items: center; font-family: "Segoe UI", Tahoma, sans-serif; }
+  .flip svg.lucide { transform: scaleX(-1); }
+  .note { font-size: 11.5px; }
+</style></head>
+<body><div class="app" style="position:relative">
+  <div class="titlebar">
+    <span class="flip"><i data-lucide="arrow-left"></i></span><i data-lucide="pen-tool" style="color:var(--primary)"></i>
+    <span class="post">العبّارات الكهربائية تنضم إلى الخط الصباحي</span><span class="tag">post.news</span><span class="tag warn"><span class="dot"></span>غير محفوظ</span>
+    <span class="grow"></span>
+    <div class="seg"><button class="btn"><i data-lucide="smartphone"></i>الجوال</button><button class="btn"><i data-lucide="tablet"></i>اللوحي</button><button class="btn on"><i data-lucide="monitor"></i>سطح المكتب</button><button class="btn"><i data-lucide="zap"></i>AMP</button></div>
+    <span class="flip"><button class="btn icon" title="تراجع"><i data-lucide="undo-2"></i></button></span><span class="flip"><button class="btn icon" title="إعادة"><i data-lucide="redo-2"></i></button></span>
+    <button class="btn outline"><i data-lucide="circle-check"></i>فحص</button>
+    <button class="btn primary"><i data-lucide="save"></i>حفظ</button>
+    <button class="btn outline" style="color:var(--primary)"><i data-lucide="send"></i>نشر</button>
+  </div>
+  <div class="body">
+    <div class="pane">
+      <div class="pane-h"><span class="ptab on"><i data-lucide="library"></i>القوالب</span><span class="ptab"><i data-lucide="list-tree"></i>البنية</span><span class="ptab"><i data-lucide="layers"></i>المحتويات</span></div>
+      <div class="scope">
+        <div class="crumb"><i data-lucide="file-text" style="width:12px;height:12px"></i>المنشور<span class="flip"><i data-lucide="chevron-right" style="width:12px;height:12px"></i></span>الرئيسي<span class="flip"><i data-lucide="chevron-right" style="width:12px;height:12px"></i></span>الصورة الرئيسية</div>
+        <div class="field-name"><i data-lucide="image" style="color:var(--primary)"></i>الصورة الرئيسية<span class="tag">حقل · ملف</span><span class="grow"></span><span class="small muted">١٢ قالبًا</span></div>
+        <div class="search"><i data-lucide="search"></i>ابحث في القوالب… (صوره = صورة)</div>
+        <div class="filters">
+          <span class="tag on">الكل</span><span class="tag">المستخدم</span><span class="tag">المؤسسة</span><span class="tag">الأساسية</span><span class="tag">قوالبي</span>
+          <span class="tag"><i data-lucide="monitor" style="width:12px"></i>يناسب سطح المكتب</span><span class="tag"><i data-lucide="zap" style="width:12px"></i>جاهز لـ AMP</span>
+        </div>
+      </div>
+      <div class="cards">
+        <div class="card use">
+          <div class="prev"><span class="tag p badge"><i data-lucide="check"></i>مستخدم · سطح المكتب</span>
+            <div style="flex:1"><div class="skimg" style="height:96px"></div><div class="cap" style="width:70%"></div><div class="cap" style="width:40%"></div></div></div>
+          <div class="cardf"><b>بعرض كامل، والتعليق أسفلها</b><span class="grow"></span><span class="tag">default</span><span class="tag ok">AMP</span></div>
+        </div>
+        <div class="card hov">
+          <div class="prev"><span class="tag badge"><i data-lucide="eye"></i>معاينة على اللوحة</span>
+            <div class="skimg" style="width:58%;height:126px"></div><div style="flex:1;padding-top:6px"><div class="cap"></div><div class="cap" style="width:80%"></div><div class="cap" style="width:60%"></div><div class="sk" style="height:18px;width:60%;margin-top:14px"></div></div></div>
+          <div class="cardf"><b>جنبًا إلى جنب مع صندوق المصدر</b><span class="grow"></span><span class="tag">المؤسسة</span></div>
+          <div class="apply"><button class="btn primary"><i data-lucide="check"></i>طبّق على هذا الحقل</button><button class="btn outline">كل العروض</button><button class="btn icon"><i data-lucide="ellipsis"></i></button></div>
+        </div>
+        <div class="card">
+          <div class="prev" style="padding:0"><div class="skimg" style="flex:1;height:150px;border-radius:0;position:relative"><div style="position:absolute;inset-inline-start:12px;bottom:12px;width:55%"><div class="cap" style="background:#fff;height:9px"></div><div class="cap" style="background:#ffffffaa;width:60%"></div></div></div></div>
+          <div class="cardf"><b>غلاف والعنوان فوق الصورة</b><span class="grow"></span><span class="tag">أساسي</span><span class="tag ok">AMP</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="pane">
+      <div class="pane-h"><span class="ptab on"><i data-lucide="monitor"></i>اللوحة · سطح المكتب</span><span class="pane-tools small">معاينة القالب: <b style="color:var(--primary)">&nbsp;جنبًا إلى جنب</b></span></div>
+      <div class="canvas">
+        <div class="page">
+          <h1>العبّارات الكهربائية تنضم إلى الخط الصباحي</h1>
+          <div class="byline">وفاء كريم · الأربعاء ٢ ديسمبر ٢٠٢٦</div>
+          <div class="ghost" style="margin-top:26px"><span class="chip"><i data-lucide="eye"></i>معاينة · لم تُطبَّق</span>
+            <div style="display:flex;gap:14px"><div class="img" style="width:60%;height:190px;margin:0"></div>
+              <div style="flex:1"><p style="font-size:13px">العبّارات الكهربائية الجديدة في الميناء عند الفجر.</p><div style="border:1px solid var(--line-2);border-radius:5px;padding:6px 8px;font-size:11.5px;color:var(--muted)"><i data-lucide="camera" style="width:12px;height:12px;vertical-align:-2px"></i> هيئة الميناء / سامي عادل</div></div></div></div>
+          <p style="margin-top:14px">ستختصر عبّارتان هادئتان جديدتان زمن العبور إلى اثنتي عشرة دقيقة، بحسب ما أعلنته هيئة الميناء يوم الاثنين.</p>
+        </div>
+      </div>
+    </div>
+    <div class="pane">
+      <div class="pane-h"><span class="ptab on"><i data-lucide="sliders-horizontal"></i>الخصائص</span><span class="ptab"><i data-lucide="sparkles"></i>المساعد</span></div>
+      <div class="pane-b">
+        <div class="row" style="margin-bottom:8px"><i data-lucide="image"></i><b>الصورة الرئيسية</b></div>
+        <div class="prop"><label>القالب</label><div class="field">بعرض كامل…<i data-lucide="library"></i></div>
+          <label>الملف</label><div class="field">ferry-dawn.jpg<i data-lucide="folder-open"></i></div>
+          <label>النص البديل</label><div class="field">عبّارة عند الشروق<i data-lucide="sparkles"></i></div></div>
+        <div class="sect"><i data-lucide="languages"></i>الاتجاه</div>
+        <div class="small muted" style="line-height:1.7">المصمّم يعمل بالعربية ومن اليمين إلى اليسار افتراضيًا. تُعرض المعاينات باتجاه المنشور ولغته.</div>
+        <button class="btn outline" style="margin-top:8px"><i data-lucide="bookmark-plus"></i>احفظ الشكل الحالي قالبًا…</button>
+      </div>
+    </div>
+  </div>
+  <div class="note" data-n="1" style="top:76px;right:400px">The library sits on the <b>right</b> in RTL; every label is Arabic first</div>
+  <div class="note" data-n="2" style="top:360px;right:400px">Previews render <b>dir=rtl</b> with the post's Arabic font; skeletons mirror</div>
+  <div class="note" data-n="3" style="top:360px;left:20px">Search folds Arabic letter forms (ة/ه, ى/ي, أ/إ/ا) and diacritics</div>
+</div>
+<script>lucide.createIcons();</script>
+</body></html>

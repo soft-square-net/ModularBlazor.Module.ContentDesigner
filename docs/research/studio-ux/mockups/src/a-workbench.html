@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>A · Workbench</title>
+<link rel="stylesheet" href="mock.css">
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<style>
+  .body { flex: 1; display: grid; grid-template-columns: 260px 1fr 300px; grid-template-rows: 1fr 170px; gap: 6px; padding: 6px; min-height: 0; }
+  .left { grid-column: 1; grid-row: 1 / 3; } .right { grid-column: 3; grid-row: 1 / 3; }
+  .center { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; }
+  .bottom { grid-column: 2; grid-row: 2; }
+  .viewbar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+</style></head>
+<body><div class="app" style="position:relative">
+  <div class="titlebar">
+    <i data-lucide="arrow-left"></i>
+    <i data-lucide="pen-tool" style="color:var(--primary)"></i>
+    <span class="post">Electric ferries join the morning route</span>
+    <span class="tag">post.news</span><span class="tag ok"><i data-lucide="globe"></i>published v3</span><span class="tag warn"><span class="dot"></span>unsaved</span>
+    <span class="grow"></span>
+    <span class="tag p"><i data-lucide="radio"></i>live</span>
+    <span class="avatars"><span class="avatar">WK</span><span class="avatar" style="background:#13a36b">SD</span></span>
+    <button class="btn outline"><i data-lucide="layout-dashboard"></i>Layout: Designer<i data-lucide="chevron-down"></i></button>
+  </div>
+  <div class="toolbar">
+    <div class="group"><span class="glabel">Edit</span>
+      <button class="btn icon" title="Undo (Ctrl+Z)"><i data-lucide="undo-2"></i></button>
+      <button class="btn icon dis" title="Redo (Ctrl+Y)"><i data-lucide="redo-2"></i></button>
+      <button class="btn icon" title="Revert to saved"><i data-lucide="rotate-ccw"></i></button>
+      <button class="btn icon" title="Copy style"><i data-lucide="paintbrush"></i></button>
+    </div>
+    <div class="group"><span class="glabel">Insert</span>
+      <button class="btn"><i data-lucide="square-plus"></i>Block</button>
+      <button class="btn"><i data-lucide="columns-3"></i>Region</button>
+      <button class="btn" style="color:var(--ad)"><i data-lucide="megaphone"></i>Ad slot</button>
+    </div>
+    <div class="group"><span class="glabel">View</span>
+      <div class="seg">
+        <button class="btn"><i data-lucide="smartphone"></i>Mobile</button>
+        <button class="btn"><i data-lucide="tablet"></i>Tablet</button>
+        <button class="btn on"><i data-lucide="monitor"></i>Desktop</button>
+        <button class="btn"><i data-lucide="zap"></i>AMP</button>
+      </div>
+      <button class="btn icon" title="Hidden items"><i data-lucide="eye"></i></button>
+      <button class="btn icon" title="Right to left"><i data-lucide="pilcrow-right"></i></button>
+      <button class="btn icon" title="Zoom"><i data-lucide="zoom-in"></i></button>
+    </div>
+    <div class="group"><span class="glabel">Check</span>
+      <button class="btn"><i data-lucide="circle-check"></i>Check</button>
+      <button class="btn"><i data-lucide="scan-eye"></i>Preview</button>
+      <button class="btn"><i data-lucide="file-code-2"></i>Output</button>
+    </div>
+    <span class="grow"></span>
+    <div class="group">
+      <button class="btn icon" title="History"><i data-lucide="history"></i></button>
+      <button class="btn primary"><i data-lucide="save"></i>Save</button>
+      <button class="btn outline" style="color:var(--primary)"><i data-lucide="send"></i>Publish</button>
+      <button class="btn icon" title="Focus"><i data-lucide="maximize"></i></button>
+    </div>
+  </div>
+  <div class="body">
+    <div class="pane left">
+      <div class="pane-h"><span class="ptab on"><i data-lucide="list-tree"></i>Structure</span><span class="ptab"><i data-lucide="shapes"></i>Blocks</span><span class="ptab"><i data-lucide="layers"></i>Contents</span></div>
+      <div class="pane-b tree">
+        <div class="muted small" style="height:20px">Desktop view · <b style="color:var(--primary)">own design</b> (from Mobile)</div>
+        <div style="--d:0"><i data-lucide="chevron-down"></i><i data-lucide="layout-template"></i>page</div>
+        <div style="--d:1"><i data-lucide="chevron-down"></i><i data-lucide="columns-2"></i>main <span class="k">8 / 4</span></div>
+        <div style="--d:2"><i data-lucide="heading"></i>Headline<span class="k">title</span></div>
+        <div style="--d:2" class="sel"><i data-lucide="image"></i>Lead image<span class="k">asset</span></div>
+        <div style="--d:2"><i data-lucide="user"></i>Byline</div>
+        <div style="--d:2;color:var(--ad)"><i data-lucide="megaphone"></i>Ad · top-banner<span class="k">728×90</span></div>
+        <div style="--d:2"><i data-lucide="text"></i>Body<span class="k">rich text</span></div>
+        <div style="--d:2;color:var(--ad)"><i data-lucide="megaphone"></i>Ad · in-article ×3<span class="k">auto</span></div>
+        <div style="--d:1"><i data-lucide="chevron-down"></i><i data-lucide="panel-right"></i>aside</div>
+        <div style="--d:2"><i data-lucide="link"></i>Related links</div>
+        <div style="--d:2;color:var(--ad)"><i data-lucide="megaphone"></i>Ad · sidebar<span class="k">300×600</span></div>
+        <div style="--d:2;opacity:.5"><i data-lucide="eye-off"></i>Fact box<span class="k">hidden</span></div>
+      </div>
+    </div>
+    <div class="pane center">
+      <div class="pane-h"><span class="ptab on"><i data-lucide="monitor"></i>Canvas · Desktop</span><span class="ptab"><i data-lucide="columns-4"></i>All views</span><span class="ptab"><i data-lucide="git-compare"></i>Compare</span>
+        <span class="pane-tools"><span class="small">1280px · 100%</span></span></div>
+      <div class="canvas">
+        <div class="page" style="width:720px;display:grid;grid-template-columns:2fr 1fr;gap:16px">
+          <div>
+            <h1>Electric ferries join the morning route</h1>
+            <div class="byline">Wafa Karim · Wednesday, December 2, 2026</div>
+            <div class="selbox"><span class="chip"><i data-lucide="image"></i>Lead image</span>
+              <div class="ctb"><button class="btn icon"><i data-lucide="align-left"></i></button><button class="btn icon"><i data-lucide="align-center"></i></button><button class="btn icon"><i data-lucide="stretch-horizontal"></i></button><button class="btn icon"><i data-lucide="palette"></i></button><button class="btn icon"><i data-lucide="eye-off"></i></button><button class="btn icon"><i data-lucide="ellipsis"></i></button></div>
+              <div class="img" style="margin:0"></div></div>
+            <div class="adslot" style="height:44px;margin-top:12px"><i data-lucide="megaphone"></i>Ad · top-banner · 728×90 (reserved 90px)</div>
+            <p>Two quiet new boats will cut the crossing to twelve minutes, the port authority said on Monday.</p>
+            <p>Crews repaired the sea wall and cleared the channel before the first ferry arrived.</p>
+          </div>
+          <div>
+            <div class="small muted" style="font-weight:700;margin-bottom:6px">RELATED</div>
+            <p>Harbour reopens to ships</p><p>New timetable from January</p>
+            <div class="adslot" style="height:220px">Ad · sidebar<br>300×600</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="pane right">
+      <div class="pane-h"><span class="ptab on"><i data-lucide="sliders-horizontal"></i>Properties</span><span class="ptab"><i data-lucide="sparkles"></i>AI</span><span class="ptab"><i data-lucide="search-check"></i>SEO</span></div>
+      <div class="pane-b">
+        <div class="row" style="margin-bottom:6px"><i data-lucide="image"></i><b>Lead image</b><span class="grow"></span><span class="tag p">Desktop only</span></div>
+        <div class="seg" style="width:100%;margin-bottom:8px"><button class="btn on" style="flex:1">This view</button><button class="btn" style="flex:1">All web views</button><button class="btn" style="flex:1">Display</button></div>
+        <div class="sect"><i data-lucide="layout"></i>Layout</div>
+        <div class="prop"><label>Width</label><div class="field">Full column<i data-lucide="chevron-down"></i></div>
+          <label>Span</label><div class="field">8 of 12<i data-lucide="chevron-down"></i></div>
+          <label>Spacing</label><div class="field">Comfortable<i data-lucide="chevron-down"></i></div>
+          <label>Hidden</label><div class="field">No<i data-lucide="toggle-left"></i></div></div>
+        <div class="sect"><i data-lucide="palette"></i>Style</div>
+        <div class="prop"><label>Tone</label><div class="field">Feature<i data-lucide="chevron-down"></i></div>
+          <label>Background</label><div class="swatches"><span style="background:#fff"></span><span style="background:#f1efff"></span><span style="background:#1d2030"></span><span style="background:#fff4e4"></span></div>
+          <label>Caption</label><div class="field">Below, muted<i data-lucide="chevron-down"></i></div></div>
+        <div class="sect"><i data-lucide="file-image"></i>Content</div>
+        <div class="prop"><label>Asset</label><div class="field">ferry-dawn.jpg<i data-lucide="folder-open"></i></div>
+          <label>Alt text</label><div class="field">A ferry at sunrise<i data-lucide="sparkles"></i></div></div>
+        <div class="sect"><i data-lucide="git-branch"></i>View inheritance</div>
+        <div class="small muted">Desktop started from Mobile on 2 Dec and now has its own design. <a style="color:var(--primary)">Re-sync from Mobile…</a></div>
+      </div>
+    </div>
+    <div class="pane bottom">
+      <div class="pane-h"><span class="ptab on"><i data-lucide="circle-alert"></i>Problems <span class="count">2</span></span><span class="ptab"><i data-lucide="file-code-2"></i>Outputs</span><span class="ptab"><i data-lucide="braces"></i>JSON-LD</span><span class="ptab"><i data-lucide="activity"></i>Activity</span><span class="ptab"><i data-lucide="workflow"></i>Workflow</span></div>
+      <div class="pane-b">
+        <div class="prob"><i data-lucide="circle-x" style="color:var(--err)"></i>AMP: Ad · sidebar has no amp-ad variant (300×600 not allowed in AMP column)<span class="where">AMP · aside</span></div>
+        <div class="prob"><i data-lucide="triangle-alert" style="color:var(--warn)"></i>Lead image alt text is shorter than 10 characters<span class="where">All views · main</span></div>
+        <div class="prob"><i data-lucide="circle-check" style="color:var(--ok)"></i>JSON-LD NewsArticle valid in all 4 outputs<span class="where">head</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="status"><span class="row"><i data-lucide="user-cog"></i>Designer</span><span class="row"><i data-lucide="monitor"></i>Desktop: own design</span><span class="row"><i data-lucide="smartphone"></i>Mobile · <i data-lucide="tablet"></i>Tablet inherits Mobile · <i data-lucide="zap"></i>AMP own</span><span class="grow"></span><span class="row"><i data-lucide="cloud"></i>Saved 2 min ago</span><span class="row"><i data-lucide="radio"></i>Live</span></div>
+
+  <div class="note" data-n="1" style="top:96px;left:560px">Toolbar <b>grouped by task</b> with labels: Edit · Insert · View · Check · Publish</div>
+  <div class="note" data-n="2" style="top:470px;left:20px">One <b>dock</b> per job, no dock inside a dock. Ad slots are tree items</div>
+  <div class="note" data-n="3" style="top:640px;left:1180px">Properties says <b>which view</b> an edit changes</div>
+</div>
+<script>lucide.createIcons();</script>
+</body></html>

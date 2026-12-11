@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>C · Views board</title>
+<link rel="stylesheet" href="mock.css">
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<style>
+  .body { flex: 1; display: grid; grid-template-columns: 300px 1fr 280px; grid-template-rows: 1fr 190px; gap: 6px; padding: 6px; min-height: 0; }
+  .left { grid-column: 1; grid-row: 1 / 3; } .right { grid-column: 3; grid-row: 1 / 3; }
+  .board { grid-column: 2; grid-row: 1; } .outs { grid-column: 2; grid-row: 2; }
+  .frames { display: flex; gap: 10px; align-items: flex-start; padding: 12px; background: #e9ebf2; height: 100%; overflow: hidden; }
+  .frame { display: flex; flex-direction: column; gap: 6px; }
+  .fh { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; }
+  .frame.sel .mini { outline: 2.5px solid var(--primary); outline-offset: 2px; }
+  .mini { background: #fff; border-radius: 4px; box-shadow: 0 2px 10px rgba(20,20,50,.12); padding: 10px; overflow: hidden; }
+  .mini h1 { font-family: Georgia, serif; margin: 0 0 6px; line-height: 1.15; }
+  .bar { height: 6px; background: #e4e6ee; border-radius: 3px; margin: 5px 0; }
+  .mini .img { height: auto; aspect-ratio: 16/9; margin-bottom: 6px; }
+  .mini .img::after { height: 8px; }
+  .mini .adslot { margin: 6px 0; font-size: 9px; }
+  .vt { display: grid; grid-template-columns: 1fr repeat(4, 22px); align-items: center; height: 24px; font-size: 12px; }
+  .vt.h { font-size: 10px; color: var(--muted); font-weight: 700; }
+  .vt span:not(:first-child) { text-align: center; }
+  .on-v { color: var(--ok); } .off-v { color: #c7cad6; } .ov { color: var(--primary); }
+  .chips { display: flex; gap: 4px; flex-wrap: wrap; }
+  .chips .tag.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .outrow { display: grid; grid-template-columns: 110px 1fr 90px 90px 110px 70px; align-items: center; gap: 8px; height: 26px; font-size: 12px; border-bottom: 1px solid var(--line); }
+</style></head>
+<body><div class="app" style="position:relative">
+  <div class="titlebar">
+    <i data-lucide="arrow-left"></i><i data-lucide="pen-tool" style="color:var(--primary)"></i>
+    <span class="post">Electric ferries join the morning route</span><span class="tag">post.news</span><span class="tag warn"><span class="dot"></span>unsaved</span>
+    <span class="grow"></span>
+    <button class="btn icon"><i data-lucide="undo-2"></i></button><button class="btn icon"><i data-lucide="redo-2"></i></button>
+    <button class="btn outline"><i data-lucide="circle-check"></i>Check all views</button>
+    <button class="btn primary"><i data-lucide="save"></i>Save</button>
+    <button class="btn outline" style="color:var(--primary)"><i data-lucide="send"></i>Publish 4 outputs</button>
+  </div>
+  <div class="toolbar">
+    <div class="group"><span class="glabel">Board</span>
+      <div class="seg"><button class="btn on"><i data-lucide="columns-4"></i>All 4</button><button class="btn"><i data-lucide="columns-2"></i>Pair</button><button class="btn"><i data-lucide="square"></i>One</button></div>
+    </div>
+    <div class="group"><span class="glabel">Selected view</span>
+      <button class="btn on"><i data-lucide="monitor"></i>Desktop</button>
+      <button class="btn"><i data-lucide="copy"></i>Copy from…</button>
+      <button class="btn"><i data-lucide="link-2"></i>Inherit from…</button>
+      <button class="btn"><i data-lucide="unlink-2"></i>Detach</button>
+      <button class="btn"><i data-lucide="git-compare"></i>Diff vs Mobile</button>
+    </div>
+    <div class="group"><span class="glabel">Insert</span>
+      <button class="btn"><i data-lucide="square-plus"></i>Block</button>
+      <button class="btn" style="color:var(--ad)"><i data-lucide="megaphone"></i>Ad slot</button>
+    </div>
+  </div>
+  <div class="body">
+    <div class="pane left">
+      <div class="pane-h"><span class="ptab on"><i data-lucide="list-tree"></i>Structure × views</span></div>
+      <div class="pane-b">
+        <div class="vt h"><span>ITEM</span><span><i data-lucide="smartphone" style="width:13px"></i></span><span><i data-lucide="tablet" style="width:13px"></i></span><span><i data-lucide="monitor" style="width:13px"></i></span><span><i data-lucide="zap" style="width:13px"></i></span></div>
+        <div class="vt"><span class="row"><i data-lucide="heading"></i>Headline</span><span class="on-v">●</span><span class="on-v">●</span><span class="on-v">●</span><span class="on-v">●</span></div>
+        <div class="vt" style="background:var(--primary-soft);border-radius:5px"><span class="row"><i data-lucide="image"></i>Lead image</span><span class="on-v">●</span><span class="on-v">●</span><span class="ov">◆</span><span class="on-v">●</span></div>
+        <div class="vt"><span class="row"><i data-lucide="user"></i>Byline</span><span class="on-v">●</span><span class="on-v">●</span><span class="on-v">●</span><span class="off-v">○</span></div>
+        <div class="vt" style="color:var(--ad)"><span class="row"><i data-lucide="megaphone"></i>Ad · top-banner</span><span class="off-v">○</span><span class="on-v">●</span><span class="on-v">●</span><span class="ov">◆</span></div>
+        <div class="vt" style="color:var(--ad)"><span class="row"><i data-lucide="megaphone"></i>Ad · mobile-anchor</span><span class="on-v">●</span><span class="off-v">○</span><span class="off-v">○</span><span class="ov">◆</span></div>
+        <div class="vt"><span class="row"><i data-lucide="text"></i>Body</span><span class="on-v">●</span><span class="on-v">●</span><span class="on-v">●</span><span class="on-v">●</span></div>
+        <div class="vt" style="color:var(--ad)"><span class="row"><i data-lucide="megaphone"></i>Ad · in-article ×3</span><span class="on-v">●</span><span class="on-v">●</span><span class="on-v">●</span><span class="ov">◆</span></div>
+        <div class="vt"><span class="row"><i data-lucide="link"></i>Related links</span><span class="off-v">○</span><span class="on-v">●</span><span class="ov">◆</span><span class="off-v">○</span></div>
+        <div class="vt" style="color:var(--ad)"><span class="row"><i data-lucide="megaphone"></i>Ad · sidebar</span><span class="off-v">○</span><span class="off-v">○</span><span class="on-v">●</span><span class="off-v">○</span></div>
+        <div class="small muted" style="margin-top:10px;line-height:1.6">● shown · ○ not in this view · <span class="ov">◆</span> own settings in this view</div>
+      </div>
+    </div>
+    <div class="pane board">
+      <div class="frames">
+        <div class="frame"><div class="fh"><i data-lucide="smartphone"></i>Mobile<span class="tag p">own</span></div>
+          <div class="mini" style="width:140px"><h1 style="font-size:13px">Electric ferries join the morning route</h1><div class="img"></div><div class="bar"></div><div class="bar" style="width:80%"></div><div class="adslot" style="height:26px">ad</div><div class="bar"></div><div class="bar" style="width:70%"></div><div class="adslot" style="height:20px">anchor</div></div></div>
+        <div class="frame"><div class="fh"><i data-lucide="tablet"></i>Tablet<span class="tag"><i data-lucide="link-2"></i>Mobile</span></div>
+          <div class="mini" style="width:180px"><div class="adslot" style="height:22px">ad · 468×60</div><h1 style="font-size:15px">Electric ferries join the morning route</h1><div class="img"></div><div class="bar"></div><div class="bar" style="width:85%"></div><div class="bar"></div><div class="adslot" style="height:30px">in-article</div><div class="bar" style="width:60%"></div></div></div>
+        <div class="frame sel"><div class="fh"><i data-lucide="monitor"></i>Desktop<span class="tag p">own</span><span class="tag warn">1 change</span></div>
+          <div class="mini" style="width:290px;display:grid;grid-template-columns:2fr 1fr;gap:8px"><div><div class="adslot" style="height:22px">ad · 728×90</div><h1 style="font-size:17px">Electric ferries join the morning route</h1><div class="img" style="outline:2px solid var(--primary)"></div><div class="bar"></div><div class="bar" style="width:85%"></div><div class="adslot" style="height:28px">in-article</div><div class="bar"></div></div><div><div class="bar" style="width:60%"></div><div class="bar"></div><div class="bar" style="width:70%"></div><div class="adslot" style="height:110px">sidebar 300×600</div></div></div></div>
+        <div class="frame"><div class="fh"><i data-lucide="zap"></i>AMP<span class="tag p">own</span><span class="tag ok">valid</span></div>
+          <div class="mini" style="width:140px"><h1 style="font-size:13px">Electric ferries join the morning route</h1><div class="img"></div><div class="adslot" style="height:28px">amp-ad 300×250</div><div class="bar"></div><div class="bar" style="width:80%"></div><div class="adslot" style="height:20px">amp-sticky-ad</div></div></div>
+      </div>
+    </div>
+    <div class="pane outs">
+      <div class="pane-h"><span class="ptab on"><i data-lucide="file-code-2"></i>Outputs</span><span class="ptab"><i data-lucide="circle-alert"></i>Problems <span class="count">1</span></span><span class="ptab"><i data-lucide="braces"></i>JSON-LD</span></div>
+      <div class="pane-b" style="padding:4px 10px">
+        <div class="outrow muted small" style="font-weight:700"><span>OUTPUT</span><span>URL</span><span>HTML</span><span>JSON-LD in head</span><span>Ads</span><span></span></div>
+        <div class="outrow"><span class="row"><i data-lucide="smartphone"></i>Mobile</span><span class="muted">/news/2026/12/ferries?v=m</span><span>38 KB</span><span class="on-v row"><i data-lucide="check"></i>NewsArticle</span><span>3 slots</span><span><i data-lucide="external-link"></i></span></div>
+        <div class="outrow"><span class="row"><i data-lucide="tablet"></i>Tablet</span><span class="muted">same as Mobile (inherits)</span><span>38 KB</span><span class="on-v row"><i data-lucide="check"></i>NewsArticle</span><span>3 slots</span><span><i data-lucide="external-link"></i></span></div>
+        <div class="outrow"><span class="row"><i data-lucide="monitor"></i>Desktop</span><span class="muted">/news/2026/12/ferries</span><span>52 KB</span><span class="on-v row"><i data-lucide="check"></i>NewsArticle</span><span>5 slots</span><span><i data-lucide="external-link"></i></span></div>
+        <div class="outrow"><span class="row"><i data-lucide="zap"></i>AMP</span><span class="muted">/amp/news/2026/12/ferries</span><span>31 KB · css 9 KB</span><span class="on-v row"><i data-lucide="check"></i>NewsArticle</span><span>2 amp-ad</span><span><i data-lucide="external-link"></i></span></div>
+      </div>
+    </div>
+    <div class="pane right">
+      <div class="pane-h"><span class="ptab on"><i data-lucide="sliders-horizontal"></i>Properties</span><span class="ptab"><i data-lucide="sparkles"></i>AI</span></div>
+      <div class="pane-b">
+        <div class="row" style="margin-bottom:8px"><i data-lucide="image"></i><b>Lead image</b></div>
+        <div class="small muted" style="margin-bottom:4px">Applies to</div>
+        <div class="chips" style="margin-bottom:10px"><span class="tag"><i data-lucide="smartphone"></i>Mobile</span><span class="tag"><i data-lucide="tablet"></i>Tablet</span><span class="tag on"><i data-lucide="monitor"></i>Desktop</span><span class="tag"><i data-lucide="zap"></i>AMP</span></div>
+        <div class="sect"><i data-lucide="layout"></i>Layout · Desktop</div>
+        <div class="prop"><label>Span</label><div class="field">8 of 12<i data-lucide="chevron-down"></i></div>
+          <label>Ratio</label><div class="field">16:9<i data-lucide="chevron-down"></i></div>
+          <label>Hidden</label><div class="field">No<i data-lucide="toggle-left"></i></div></div>
+        <div class="sect"><i data-lucide="git-compare"></i>Differs from Mobile</div>
+        <div class="small" style="line-height:1.6">Span 12 → <b>8</b><br>Ratio 4:3 → <b>16:9</b></div>
+        <button class="btn outline" style="margin-top:6px"><i data-lucide="undo-dot"></i>Take Mobile's values</button>
+      </div>
+    </div>
+  </div>
+  <div class="note" data-n="1" style="top:52px;left:640px">Every view visible; each has its <b>own output</b> and an inherit/own badge</div>
+  <div class="note" data-n="2" style="top:520px;left:16px">A <b>matrix</b>: which item shows in which view</div>
+  <div class="note" data-n="3" style="top:470px;left:1180px"><b>Applies to</b> chips replace the hidden "All views" switch</div>
+</div>
+<script>lucide.createIcons();</script>
+</body></html>
