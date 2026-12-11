@@ -159,4 +159,43 @@ public sealed class AdSlotStudioUiTests : BunitContext
         }
         finally { StudioSessions.Remove(session); }
     }
+
+    // ───────────── the canvas draws the slot ─────────────
+
+    private static soft.square.net.ContentDesigner.Rendering.TemplateNode AdNode(JsonElement data) =>
+        new("ad-slot-1", "ad-slot", data, new Dictionary<string, object>());
+
+    [Fact]
+    public void An_ad_slot_is_the_plain_marker_without_a_preview_so_published_pages_do_not_change()
+    {
+        var cut = Render<soft.square.net.ContentDesigner.Rendering.AdSlotView>(p => p.Add(a => a.Node, AdNode(AdSlotIntegrationTests.AdData("in-article", 4))));
+        var box = cut.Find("[data-ad-slot]");
+        box.ClassList.ShouldNotContain("cd-ad--preview");
+        box.HasAttribute("style").ShouldBeFalse();
+        box.HasAttribute("data-cd-caption").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void The_studio_draws_the_slot_as_a_captioned_box_as_high_as_the_views_reserve_with_arabic_digits()
+    {
+        var settings = AdPreviews.With(new soft.square.net.ContentDesigner.Rendering.Model.RenderSettings(), () => "Mobile");
+        var cut = Render<soft.square.net.ContentDesigner.Rendering.AdSlotView>(p => p
+            .Add(a => a.Node, AdNode(AdSlotIntegrationTests.AdData("in-article", 4))).Add(a => a.Settings, settings));
+        var box = cut.Find("[data-ad-slot]");
+        box.ClassList.ShouldContain("cd-ad--preview");
+        box.GetAttribute("style").ShouldBe("min-block-size:100px"); // the phone's reserve
+        box.GetAttribute("data-cd-caption").ShouldContain("بعد الفقرة ٤");
+        box.GetAttribute("data-cd-caption").ShouldContain("إعلان");
+        box.GetAttribute("data-cd-caption").ShouldContain("١٠٠");
+        box.GetAttribute("data-block-type").ShouldBe("ad-slot"); // the Writer lock still finds it
+    }
+
+    [Fact]
+    public void The_desktop_view_draws_the_desktop_reserve()
+    {
+        var ad = soft.square.net.ContentDesigner.Rendering.Model.AdSlot.Read(AdSlotIntegrationTests.AdData())!;
+        AdPreviews.Of(ad, "Desktop").Height.ShouldBe(250);
+        AdPreviews.Of(ad, "Mobile").Height.ShouldBe(100);
+        AdPreviews.Of(ad, "Tablet").Height.ShouldBe(100);
+    }
 }

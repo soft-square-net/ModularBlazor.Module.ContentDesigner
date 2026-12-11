@@ -167,6 +167,9 @@ public sealed record RenderDocument(
 }
 
 /// <summary>Site-wide render settings.</summary>
+/// <summary>What the studio draws for an ad slot: the caption in the box and the height it reserves (pixels; null: the stripes' own).</summary>
+public sealed record AdSlotPreview(string Caption, int? Height);
+
 public sealed record RenderSettings
 {
     /// <summary>The stylesheets of the canonical page: MudTail's core (palette) and its editorial pack.</summary>
@@ -181,6 +184,12 @@ public sealed record RenderSettings
     /// it instead of MudTail's default palette (<see cref="soft.square.net.ContentDesigner.Rendering.Amp.AmpStyles.For"/>). Null: the default palette.
     /// </summary>
     public RenderTheme? Theme { get; init; }
+
+    /// <summary>
+    /// The studio's drawing of an ad slot (a striped box with a caption, as high as the slot reserves): null on every published page,
+    /// where the slot is the empty marker and the site decides. Only the studio sets it, so it never changes a page's output.
+    /// </summary>
+    public Func<AdSlotData, AdSlotPreview?>? AdPreview { get; init; }
 
     /// <summary>The URL of an asset the document does not describe; <c>{id}</c> is the asset id.</summary>
     public string AssetUrlTemplate { get; init; } = "/api/storage/items/{id}/content";

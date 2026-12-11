@@ -84,7 +84,7 @@ public abstract class ThumbPanelBase : StudioPanelBase
         base.OnInitialized();
         _links = new StudioAssetLinks(StudioAssetLinks.FromStorage(() => HttpClients.CreateClient(HttpClientNames.WebApi)));
         _links.Changed += OnLinksChanged;
-        ThumbSettings = RenderMapping.Settings(HttpClients.CreateClient(HttpClientNames.WebApi).BaseAddress, _links);
+        ThumbSettings = AdPreviews.With(RenderMapping.Settings(HttpClients.CreateClient(HttpClientNames.WebApi).BaseAddress, _links), () => Session?.View ?? Views.Mobile);
     }
 
     private void OnLinksChanged() => _ = InvokeAsync(StateHasChanged);

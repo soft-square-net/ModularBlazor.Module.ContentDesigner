@@ -6,11 +6,17 @@
    design's own per-view attributes (data-mb-*: hidden, span, order) follow, so a reader matches attributes, not the whole tag. *@
 @if (AdSlot.Read(Node.Data) is { } ad && AdSlot.IsPlace(Node.Id))
 {
-    <div class="cd-ad" data-ad-slot="@ad.Slot" data-ad-kind="@ad.Kind" data-ad-place="@Node.Id"
-         data-ad-after="@(ad.After?.ToString(System.Globalization.CultureInfo.InvariantCulture))" data-block-type="ad-slot" @attributes="Node.Attributes"></div>
+    var preview = Settings?.AdPreview?.Invoke(ad);
+    <div class="@(preview is null ? "cd-ad" : "cd-ad cd-ad--preview")" data-ad-slot="@ad.Slot" data-ad-kind="@ad.Kind" data-ad-place="@Node.Id"
+         data-ad-after="@(ad.After?.ToString(System.Globalization.CultureInfo.InvariantCulture))" data-block-type="ad-slot"
+         data-cd-caption="@preview?.Caption" style="@(preview?.Height is { } height ? $"min-block-size:{height.ToString(System.Globalization.CultureInfo.InvariantCulture)}px" : null)"
+         @attributes="Node.Attributes"></div>
 }
 
 @code {
     [Parameter, EditorRequired] public TemplateNode Node { get; set; } = default!;
     [Parameter] public string Culture { get; set; } = "en";
+
+    /// <summary>The studio's settings (its ad preview); null or without a preview, the slot is the plain marker.</summary>
+    [Parameter] public RenderSettings? Settings { get; set; }
 }
