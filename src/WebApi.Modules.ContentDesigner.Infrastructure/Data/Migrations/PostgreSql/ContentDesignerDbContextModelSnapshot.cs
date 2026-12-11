@@ -339,6 +339,11 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Mig
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
 
+                    b.Property<string>("DescriptionAr")
+                        .HasMaxLength(1000)
+                        .IsUnicode(true)
+                        .HasColumnType("character varying(1000)");
+
                     b.Property<bool>("IsDefault")
                         .HasColumnType("boolean");
 
@@ -354,6 +359,23 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Mig
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<string>("NameAr")
+                        .HasMaxLength(200)
+                        .IsUnicode(true)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("PreviewAssetId")
+                        .HasMaxLength(36)
+                        .HasColumnType("character varying(36)");
+
+                    b.Property<string>("TagList")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(1021)
+                        .IsUnicode(true)
+                        .HasColumnType("character varying(1021)")
+                        .HasDefaultValue("");
 
                     b.Property<string>("TenantId")
                         .IsRequired()
@@ -388,6 +410,41 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Mig
                         .HasForeignKey("PostDesignId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.ContentDesigner.Core.TemplateAggregate.DocumentTemplate", b =>
+                {
+                    b.OwnsMany("soft.square.net.WebApi.Modules.ContentDesigner.Core.TemplateAggregate.DocumentTemplateTag", "TagRows", b1 =>
+                        {
+                            b1.Property<int>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("integer");
+
+                            NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b1.Property<int>("Id"));
+
+                            b1.Property<int>("DocumentTemplateId")
+                                .HasColumnType("integer");
+
+                            b1.Property<string>("Tag")
+                                .IsRequired()
+                                .HasMaxLength(50)
+                                .IsUnicode(true)
+                                .HasColumnType("character varying(50)");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("Tag");
+
+                            b1.HasIndex("DocumentTemplateId", "Tag")
+                                .IsUnique();
+
+                            b1.ToTable("document_template_tags", "contentdesigner");
+
+                            b1.WithOwner()
+                                .HasForeignKey("DocumentTemplateId");
+                        });
+
+                    b.Navigation("TagRows");
                 });
 
             modelBuilder.Entity("soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate.PostDesign", b =>

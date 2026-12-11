@@ -32,7 +32,8 @@ public sealed class GetDocumentTemplate : IEndpoint
 
 public sealed class CreateDocumentTemplate : IEndpoint
 {
-    public sealed record NewDocumentTemplate(string Name, string? Description, string Kind, int KindVersion, DesignViews Views, bool MakeDefault = false);
+    public sealed record NewDocumentTemplate(string Name, string? Description, string Kind, int KindVersion, DesignViews Views, bool MakeDefault = false,
+        string? NameAr = null, string? DescriptionAr = null, IReadOnlyList<string>? Tags = null, string? PreviewAssetId = null);
 
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
         app.MapPost("/document-templates", HandleAsync)
@@ -41,13 +42,16 @@ public sealed class CreateDocumentTemplate : IEndpoint
             .WithSummary("A new document template for a kind; makeDefault makes it the kind's default.");
 
     private static async Task<Results<Created<DocumentTemplateDto>, ProblemHttpResult>> HandleAsync(NewDocumentTemplate r, ISender sender, CancellationToken ct) =>
-        (await sender.Send(new CreateDocumentTemplateCommand(r.Name, r.Description, r.Kind, r.KindVersion, r.Views, r.MakeDefault), ct))
+        (await sender.Send(new CreateDocumentTemplateCommand(r.Name, r.Description, r.Kind, r.KindVersion, r.Views, r.MakeDefault,
+            new TemplateLibraryInfo(r.NameAr, r.DescriptionAr, r.Tags, r.PreviewAssetId)), ct))
             .ToCreatedResult(t => $"document-templates/{t.Id}");
 }
 
 public sealed class EditDocumentTemplate : IEndpoint
 {
-    public sealed record DocumentTemplateEdit(int Version, string Name, string? Description, DesignViews Views);
+    /// <param name="NameAr">The template library's texts, tags and preview image: null keeps the template's own.</param>
+    public sealed record DocumentTemplateEdit(int Version, string Name, string? Description, DesignViews Views,
+        string? NameAr = null, string? DescriptionAr = null, IReadOnlyList<string>? Tags = null, string? PreviewAssetId = null);
 
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
         app.MapPut("/document-templates/{id:int}", HandleAsync)
@@ -55,7 +59,8 @@ public sealed class EditDocumentTemplate : IEndpoint
             .WithName("ContentDesigner_EditDocumentTemplate");
 
     private static async Task<Results<Ok<DocumentTemplateDto>, ProblemHttpResult>> HandleAsync(int id, DocumentTemplateEdit r, ISender sender, CancellationToken ct) =>
-        (await sender.Send(new EditDocumentTemplateCommand(id, r.Version, r.Name, r.Description, r.Views), ct)).ToOkResult();
+        (await sender.Send(new EditDocumentTemplateCommand(id, r.Version, r.Name, r.Description, r.Views,
+            new TemplateLibraryInfo(r.NameAr, r.DescriptionAr, r.Tags, r.PreviewAssetId)), ct)).ToOkResult();
 }
 
 public sealed class DeleteDocumentTemplate : IEndpoint
@@ -86,7 +91,9 @@ public sealed class SetDefaultTemplate : IEndpoint
 
 public sealed class SaveDesignAsTemplate : IEndpoint
 {
-    public sealed record SaveAsTemplateRequest(string Name, string? Description = null, bool MakeDefault = false);
+    /// <param name="Name">The name (English, or the only one); <paramref name="NameAr"/> the Arabic one.</param>
+    public sealed record SaveAsTemplateRequest(string Name, string? Description = null, bool MakeDefault = false,
+        string? NameAr = null, string? DescriptionAr = null, IReadOnlyList<string>? Tags = null, string? PreviewAssetId = null);
 
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
         app.MapPost("/posts/{postId:int}/design/save-as-template", HandleAsync)
@@ -95,7 +102,8 @@ public sealed class SaveDesignAsTemplate : IEndpoint
             .WithSummary("Save the post's draft as a document template of its kind (the post's own contents fall into items).");
 
     private static async Task<Results<Created<DocumentTemplateDto>, ProblemHttpResult>> HandleAsync(int postId, SaveAsTemplateRequest r, ISender sender, CancellationToken ct) =>
-        (await sender.Send(new SaveDesignAsTemplateCommand(postId, r.Name, r.Description, r.MakeDefault), ct)).ToCreatedResult(t => $"document-templates/{t.Id}");
+        (await sender.Send(new SaveDesignAsTemplateCommand(postId, r.Name, r.Description, r.MakeDefault,
+            new TemplateLibraryInfo(r.NameAr, r.DescriptionAr, r.Tags, r.PreviewAssetId)), ct)).ToCreatedResult(t => $"document-templates/{t.Id}");
 }
 
 public sealed class ListBlockTemplates : IEndpoint

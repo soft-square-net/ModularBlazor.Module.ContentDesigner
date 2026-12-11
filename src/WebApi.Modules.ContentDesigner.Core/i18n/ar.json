@@ -195,5 +195,8 @@
   "{0}: region '{1}' is nested in itself or deeper than {2} levels.": "{0}: المنطقة «{1}» متداخلة في نفسها أو أعمق من {2} مستويات.",
   "{0}: region '{1}' spans 1 to {2} columns or 'full'.": "{0}: المنطقة «{1}» تمتد على 1 إلى {2} عموداً أو «full».",
   "{0}: the data of '{1}' is a JSON object of at most {2} characters.": "{0}: بيانات «{1}» كائن JSON من {2} حرفاً على الأكثر.",
-  "{0}: the region id '{1}' is used twice.": "{0}: معرّف المنطقة «{1}» مستخدم مرتين."
+  "{0}: the region id '{1}' is used twice.": "{0}: معرّف المنطقة «{1}» مستخدم مرتين.",
+  "A preview image is a file in Storage (its id).": "صورة المعاينة ملف في التخزين (معرّفه).",
+  "A tag is a word or two of at most {0} characters, without | or a comma.": "الوسم كلمة أو كلمتان من {0} حرفًا على الأكثر، بلا | ولا فاصلة.",
+  "A template has at most {0} tags.": "للقالب {0} وسمًا على الأكثر."
 }

@@ -79,7 +79,12 @@ public sealed class Arrange : IEndpoint
             : (await sender.Send(new ArrangeViewCommand(postId, kind, request.Version, request.Design), ct)).ToOkResult();
 }
 
-/// <summary>POST /posts/{postId}/design/apply-template.</summary>
+/// <summary>
+/// POST /posts/{postId}/design/apply-template[?dryRun=true]. With <c>dryRun</c>, nothing is saved: the answer is the design
+/// as it would be, with its <see cref="PostDesignDto.Preview"/> (the views that would change and the display each of the
+/// post's contents would get), for the confirmation window; without it, the template is applied as an edit (one revision,
+/// one undo step in the studio).
+/// </summary>
 public sealed class ApplyTemplate : IEndpoint
 {
     public sealed record ApplyRequest(int Version, int TemplateId, IReadOnlyList<ViewKind>? Views = null);
@@ -88,10 +93,13 @@ public sealed class ApplyTemplate : IEndpoint
         app.MapPost("/posts/{postId:int}/design/apply-template", HandleAsync)
             .RequirePermission(ContentDesignerPermissions.Arrange)
             .WithName("ContentDesigner_ApplyTemplate")
-            .WithSummary("Take a document template's views (all, or the ones named) into the draft.");
+            .WithSummary("Take a document template's views (all, or the ones named) into the draft. dryRun=true saves nothing: it answers the design as it would be, with a preview of the views that change and the display each content gets.");
 
-    private static async Task<Results<Ok<PostDesignDto>, ProblemHttpResult>> HandleAsync(int postId, ApplyRequest request, ISender sender, CancellationToken ct) =>
-        (await sender.Send(new ApplyTemplateCommand(postId, request.Version, request.TemplateId, request.Views), ct)).ToOkResult();
+    private static async Task<Results<Ok<PostDesignDto>, ProblemHttpResult>> HandleAsync(int postId, ApplyRequest request, ISender sender, CancellationToken ct,
+        bool dryRun = false) =>
+        dryRun
+            ? (await sender.Send(new PreviewTemplateQuery(postId, request.Version, request.TemplateId, request.Views), ct)).ToOkResult()
+            : (await sender.Send(new ApplyTemplateCommand(postId, request.Version, request.TemplateId, request.Views), ct)).ToOkResult();
 }
 
 /// <summary>POST /posts/{postId}/design/check: the Problems panel.</summary>
