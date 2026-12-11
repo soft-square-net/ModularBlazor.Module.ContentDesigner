@@ -33,6 +33,7 @@ public partial class Studio
     private bool _hostReady;
     private bool _paletteOpen;
     private int _toolbarWidth = 1440;
+    private HashSet<string>? _knownPanes; // D7: the pane ids the layout was saved with
     private bool _widthKnown;
     private bool _mobile;
     private IJSObjectReference? _shell;
@@ -115,10 +116,23 @@ public partial class Studio
         var storageKey = StorageKey(workspace);
         // The user's layout on the server wins over the one this browser kept (the browser's copy is the offline fallback).
         _layouts ??= new StudioLayoutStore(Preferences);
-        if (await _layouts.LoadAsync(workspace) is { } kept) await WriteStoredAsync(storageKey, kept);
+        _knownPanes = null;
+        var keptByUser = false;
+        if (await _layouts.LoadAsync(workspace) is { } kept)
+        {
+            _knownPanes = DockLayouts.KnownOf(kept) is { } list ? [.. list] : null;
+            keptByUser = true;
+            await WriteStoredAsync(storageKey, kept);
+        }
         await DockLayouts.RetitleSavedAsync(JS, storageKey, placed.ToDictionary(p => p.Pane.Id, p => p.Pane.LocalTitle, StringComparer.Ordinal));
         _dock = await MudTail.CreateAsync("dock", _host, new { storageKey, layout = InitialLayout(tenant, placed), definitions }, _self);
-        await MergeLayoutAsync(StudioWorkspaces.MergeCatalog(placed));
+        var catalog = StudioWorkspaces.MergeCatalog(placed);
+        await MergeLayoutAsync(catalog);
+        // The panes offered now are the known ones from here on: a pane closed later stays closed, a pane offered later is new.
+        _knownPanes ??= new HashSet<string>(StringComparer.Ordinal);
+        var newlyKnown = catalog.Count(p => _knownPanes.Add(p.Key));
+        // Written back only for a user who has a layout of their own: a copy of the tenant's default would stop following it.
+        if (newlyKnown > 0 && keptByUser && await CurrentLayoutAsync() is { } now) _layouts.Changed(DockLayouts.WithKnown(now, _knownPanes), workspace);
         await AttachShellAsync();
         StateHasChanged();
     }
@@ -146,7 +160,7 @@ public partial class Studio
         if (_dock is null) return;
         try
         {
-            if (DockLayouts.Merge(await _dock.InvokeAsync<string>("serialize"), catalog).Json is { } merged)
+            if (DockLayouts.Merge(await _dock.InvokeAsync<string>("serialize"), catalog, _knownPanes).Json is { } merged)
                 await _dock.InvokeVoidAsync("load", merged);
         }
         catch (JSException) { }
@@ -203,7 +217,7 @@ public partial class Studio
     public Task OnMudEvent(string name, JsonElement payload)
     {
         if (IsNew && !_mobile && name == "layout" && payload.ValueKind == JsonValueKind.String && payload.GetString() is { } layout)
-            _layouts?.Changed(layout, _workspace);
+            _layouts?.Changed(_knownPanes is { } known ? DockLayouts.WithKnown(layout, known) : layout, _workspace);
         return Task.CompletedTask;
     }
 
