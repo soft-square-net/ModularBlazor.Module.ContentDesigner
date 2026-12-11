@@ -49,7 +49,7 @@
       _handle = await JS.InvokeAsync<IJSObjectReference>("contentDesigner.formatBar.attach", Host, _bar, _self);
     }
     catch (JSException) { _failed = true; } // an older host without the helper: the bar never shows
-    catch (JSDisconnectedException) { }
+    catch (Exception e) when (e is JSDisconnectedException or ObjectDisposedException) { }
     catch (InvalidOperationException) { _failed = true; }
   }
 

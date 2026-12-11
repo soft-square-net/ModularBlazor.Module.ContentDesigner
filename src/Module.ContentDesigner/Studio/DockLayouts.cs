@@ -74,9 +74,11 @@ public static class DockLayouts
     /// bump). A pane the catalog has and the layout lacks is added to a group of its declared <c>Area</c> (a document to the
     /// group of documents), next to the panes it follows in catalog order, or first; a pane the layout has and the catalog no
     /// longer offers is dropped. <see cref="LayoutMerge.Json"/> is null when nothing changes (or the text is not a layout).
-    /// Panes the user moved, closed or put on a strip stay where they are.
+    /// Panes the user moved, closed or put on a strip stay where they are. <paramref name="known"/> (S7 D7) is the pane ids the
+    /// layout was saved with (<see cref="KnownOf"/>): a pane in it that the layout lacks was closed on purpose and is not added
+    /// again; only an id that was not known is a new pane. Null (a layout saved before the list) adds every missing pane.
     /// </summary>
-    public static LayoutMerge Merge(string? saved, IReadOnlyList<LayoutPane> catalog)
+    public static LayoutMerge Merge(string? saved, IReadOnlyList<LayoutPane> catalog, IReadOnlyCollection<string>? known = null)
     {
         if (string.IsNullOrWhiteSpace(saved)) return new(null, [], []);
         try
@@ -97,7 +99,7 @@ public static class DockLayouts
 
             var present = Panels(layout).Select(KeyOf).OfType<string>().ToHashSet(StringComparer.Ordinal);
             var added = new List<string>();
-            foreach (var pane in catalog.Where(p => !present.Contains(p.Key)))
+            foreach (var pane in catalog.Where(p => !present.Contains(p.Key) && known?.Contains(p.Key) != true))
             {
                 var groups = Groups(layout["root"]).Where(g => g["panels"] is JsonArray).ToList();
                 if (groups.Count == 0) groups = [.. Groups(layout).Where(g => g["panels"] is JsonArray)];
@@ -112,13 +114,43 @@ public static class DockLayouts
                 var at = 0;
                 for (var i = 0; i < list.Count; i++)
                     if (KeyOf(list[i]) is { } k && catalog.ToList().FindIndex(p => p.Key == k) is var position and >= 0 && position < index) at = i + 1;
-                list.Insert(at, new JsonObject { ["key"] = pane.Key, ["title"] = pane.Title });
+                if (pane.Reveal)
+                {
+                    // A pane that must be seen on arrival (the Writer's task rail) is the group's active tab.
+                    list.Insert(at, new JsonObject { ["id"] = pane.Key, ["key"] = pane.Key, ["title"] = pane.Title });
+                    group["activeId"] = pane.Key;
+                }
+                else list.Insert(at, new JsonObject { ["key"] = pane.Key, ["title"] = pane.Title });
                 present.Add(pane.Key);
                 added.Add(pane.Key);
             }
             return added.Count == 0 && dropped.Count == 0 ? new(null, [], []) : new(layout.ToJsonString(), added, dropped);
         }
         catch (JsonException) { return new(null, [], []); }
+    }
+
+    /// <summary>The pane ids a saved layout was written with (<c>known</c> beside its <c>root</c>), or null when it has no list.</summary>
+    public static IReadOnlySet<string>? KnownOf(string? saved)
+    {
+        if (string.IsNullOrWhiteSpace(saved)) return null;
+        try
+        {
+            if (JsonNode.Parse(saved) is not JsonObject layout || layout["known"] is not JsonArray list) return null;
+            return list.Select(n => n is JsonValue v && v.TryGetValue<string>(out var id) ? id : null).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        }
+        catch (JsonException) { return null; }
+    }
+
+    /// <summary>The layout with its list of known pane ids set (the dock ignores a property it does not know, so the list rides with the layout).</summary>
+    public static string WithKnown(string layout, IEnumerable<string> ids)
+    {
+        try
+        {
+            if (JsonNode.Parse(layout) is not JsonObject at) return layout;
+            at["known"] = new JsonArray([.. ids.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Select(id => (JsonNode?)JsonValue.Create(id))]);
+            return at.ToJsonString();
+        }
+        catch (JsonException) { return layout; }
     }
 
     private static string? KeyOf(JsonNode? panel) =>
@@ -183,8 +215,9 @@ public static class DockLayouts
     }
 }
 
-/// <summary>A pane the studio offers: its dock id, title, declared area (<c>left</c>, <c>right</c>, <c>bottom</c>) and whether it is a document tab.</summary>
-public sealed record LayoutPane(string Key, string Title, string? Area, bool Document);
+/// <summary>A pane the studio offers: its dock id, title, declared area (<c>left</c>, <c>right</c>, <c>bottom</c>) and whether it is a document tab.
+/// <paramref name="Reveal"/>: when the merge adds it, it becomes the active tab of its group.</summary>
+public sealed record LayoutPane(string Key, string Title, string? Area, bool Document, bool Reveal = false);
 
 /// <summary>The result of <see cref="DockLayouts.Merge"/>: the merged layout (null when unchanged), and the panes added and dropped.</summary>
 public sealed record LayoutMerge(string? Json, IReadOnlyList<string> Added, IReadOnlyList<string> Dropped);

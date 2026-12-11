@@ -55,10 +55,10 @@ public partial class Studio
 
     private async Task<string?> CurrentLayoutAsync()
     {
-        if (_dock is null) return null;
+        if (_dock is null || _mobile) return null; // a phone's one-pane layout is never a layout to keep
         try { return await _dock.InvokeAsync<string>("serialize"); }
         catch (JSException) { return null; }
-        catch (JSDisconnectedException) { return null; }
+        catch (Exception e) when (e is JSDisconnectedException or ObjectDisposedException) { return null; }
     }
 
     /// <summary>The tenant's defaults changed (the Layout manager): read them again; the dock is mounted again when the panes offered changed.</summary>
@@ -109,5 +109,10 @@ public partial class Studio
         StateHasChanged();
     }
 
-    private Task OpenLayoutManagerAsync() => ShowPaneAsync("layouts");
+    /// <summary>The Layout manager pane is only in the Admin workspace (S7 D8): from another one the user, if allowed, goes to Admin first.</summary>
+    private async Task OpenLayoutManagerAsync()
+    {
+        if (PaneOf("layouts") is null && _grants.ManageLayouts && _workspace != StudioWorkspaces.Admin) await SetWorkspaceAsync(StudioWorkspaces.Admin);
+        await ShowPaneAsync("layouts");
+    }
 }

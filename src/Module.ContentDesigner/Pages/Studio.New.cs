@@ -33,6 +33,9 @@ public partial class Studio
     private bool _hostReady;
     private bool _paletteOpen;
     private int _toolbarWidth = 1440;
+    private HashSet<string>? _knownPanes; // D7: the pane ids the layout was saved with
+    private bool _widthKnown;
+    private bool _mobile;
     private IJSObjectReference? _shell;
     private int _problemAt = -1;
 
@@ -51,7 +54,18 @@ public partial class Studio
     /// </summary>
     private async Task MountNewDockAsync()
     {
-        if (!_hostReady || _session is not { RightsKnown: true } session) return;
+        // One mount at a time (S7 D4): the page, the rights, the width and a hot reload can each ask for a mount while another
+        // is still awaiting, and two overlapping mounts each made a dock in the one host (a second copy of the studio).
+        await _mounting.WaitAsync();
+        try { await MountNewDockCoreAsync(); }
+        finally { _mounting.Release(); }
+    }
+
+    private readonly SemaphoreSlim _mounting = new(1, 1);
+
+    private async Task MountNewDockCoreAsync()
+    {
+        if (_disposed || !_hostReady || _session is not { RightsKnown: true } session) return;
         var grants = StudioGrants.Of(session.Rights);
         var all = Panels.For(StudioKeys.Studio, [StudioKeys.Post]).Concat(Panels.For(StudioKeys.Designer, [StudioKeys.Post])).Concat(Panels.For(StudioKeys.Writer, [StudioKeys.Post]))
             .Concat(Panels.For(StudioKeys.StudioNew, [StudioKeys.Post]))
@@ -67,7 +81,9 @@ public partial class Studio
         await RefreshNamedLayoutsAsync();
         await LucideIcons.EnsureAsync(MudTail, placed.Select(p => p.Pane.Icon).Concat(CommandIcons));
 
-        var key = workspace + "|" + System.Globalization.CultureInfo.CurrentUICulture.Name + "|" + string.Join('|', placed.Select(p => p.Pane.Id + "@" + p.Place));
+        if (!_widthKnown) await MeasureWidthAsync();
+        var mobile = _mobile = ToolbarFolding.IsMobile(_toolbarWidth);
+        var key = workspace + (mobile ? "|mobile|" : "|") + System.Globalization.CultureInfo.CurrentUICulture.Name + "|" + string.Join('|', placed.Select(p => p.Pane.Id + "@" + p.Place));
         _noPanels = placed.Count == 0;
         if (key == _mountedKey && _dock is not null)
         {
@@ -91,16 +107,56 @@ public partial class Studio
             document = p.Pane.Document,
             component = StudioPanels.RootComponent,
         }).ToList();
+        _self ??= DotNetObjectReference.Create(this);
+        if (mobile)
+        {
+            // A phone (W2): one pane at a time, built fresh each time; the user's desktop layout is neither read nor written.
+            var mobileKey = StorageKey(workspace) + "/mobile";
+            try { await JS.InvokeVoidAsync("localStorage.removeItem", mobileKey); }
+            catch (JSException) { }
+            _dock = await MudTail.CreateAsync("dock", _host, new
+            {
+                storageKey = mobileKey,
+                layout = JsonSerializer.Deserialize<JsonElement>(JsonSerializer.Serialize(StudioWorkspaces.MobileLayout(placed))),
+                definitions
+            }, _self);
+            await AttachShellAsync();
+            StateHasChanged();
+            return;
+        }
         var storageKey = StorageKey(workspace);
         // The user's layout on the server wins over the one this browser kept (the browser's copy is the offline fallback).
         _layouts ??= new StudioLayoutStore(Preferences);
-        if (await _layouts.LoadAsync(workspace) is { } kept) await WriteStoredAsync(storageKey, kept);
+        _knownPanes = null;
+        var keptByUser = false;
+        if (await _layouts.LoadAsync(workspace) is { } kept)
+        {
+            _knownPanes = DockLayouts.KnownOf(kept) is { } list ? [.. list] : null;
+            keptByUser = true;
+            await WriteStoredAsync(storageKey, kept);
+        }
         await DockLayouts.RetitleSavedAsync(JS, storageKey, placed.ToDictionary(p => p.Pane.Id, p => p.Pane.LocalTitle, StringComparer.Ordinal));
-        _self ??= DotNetObjectReference.Create(this);
         _dock = await MudTail.CreateAsync("dock", _host, new { storageKey, layout = InitialLayout(tenant, placed), definitions }, _self);
-        await MergeLayoutAsync(StudioWorkspaces.MergeCatalog(placed));
+        var catalog = StudioWorkspaces.MergeCatalog(placed);
+        await MergeLayoutAsync(catalog);
+        // The panes offered now are the known ones from here on: a pane closed later stays closed, a pane offered later is new.
+        _knownPanes ??= new HashSet<string>(StringComparer.Ordinal);
+        var newlyKnown = catalog.Count(p => _knownPanes.Add(p.Key));
+        // Written back only for a user who has a layout of their own: a copy of the tenant's default would stop following it.
+        if (newlyKnown > 0 && keptByUser && await CurrentLayoutAsync() is { } now) _layouts.Changed(DockLayouts.WithKnown(now, _knownPanes), workspace);
         await AttachShellAsync();
         StateHasChanged();
+    }
+
+    /// <summary>The studio's width before the dock is made, so a phone never flashes the desktop dock.</summary>
+    private async Task MeasureWidthAsync()
+    {
+        try
+        {
+            _toolbarWidth = await JS.InvokeAsync<int>("contentDesigner.shell.measure", _root);
+            _widthKnown = true;
+        }
+        catch (JSException) { } // the helper is not loaded: the default width stands
     }
 
     private async Task WriteStoredAsync(string key, string layout)
@@ -115,25 +171,51 @@ public partial class Studio
         if (_dock is null) return;
         try
         {
-            if (DockLayouts.Merge(await _dock.InvokeAsync<string>("serialize"), catalog).Json is { } merged)
+            if (DockLayouts.Merge(await _dock.InvokeAsync<string>("serialize"), catalog, _knownPanes).Json is { } merged)
                 await _dock.InvokeVoidAsync("load", merged);
         }
         catch (JSException) { }
-        catch (JSDisconnectedException) { }
+        catch (Exception e) when (e is JSDisconnectedException or ObjectDisposedException) { }
     }
+
+    /// <summary>The tab's own memory of the workspace pick, used only while the preference write is refused (acting as another member).</summary>
+    private const string ActingPickKey = "contentdesigner.studio.workspace.acting";
 
     private async Task<string?> ReadWorkspaceAsync()
     {
+        try
+        {
+            if (await JS.InvokeAsync<string?>("sessionStorage.getItem", ActingPickKey) is { Length: > 0 } acting) return acting;
+        }
+        catch (JSException) { }
         if (Preferences is not { } preferences) return null;
         try { return await preferences.GetAsync<string>(StudioChoice.Module, StudioWorkspaces.PreferenceKey); }
         catch (Exception e) when (e is not OperationCanceledException) { return null; }
     }
 
+    /// <summary>
+    /// Keeps the pick in the user's preferences. While acting as another member (Impersonation) the platform refuses writes to
+    /// their settings by design (403: the actor must not change them), so the pick is kept for the tab in sessionStorage instead
+    /// (S7 P1): it survives a reload and goes with the tab, and the person's own preferences stay as they were.
+    /// </summary>
     private async Task WriteWorkspaceAsync(string workspace)
     {
-        if (Preferences is not { } preferences) return;
-        try { await preferences.SetAsync(StudioChoice.Module, StudioWorkspaces.PreferenceKey, workspace); }
-        catch (Exception e) when (e is not OperationCanceledException) { } // the choice still holds for this visit
+        var kept = false;
+        if (Preferences is { } preferences)
+        {
+            try
+            {
+                await preferences.SetAsync(StudioChoice.Module, StudioWorkspaces.PreferenceKey, workspace);
+                kept = true;
+            }
+            catch (Exception e) when (e is not OperationCanceledException) { }
+        }
+        try
+        {
+            if (kept) await JS.InvokeVoidAsync("sessionStorage.removeItem", ActingPickKey);
+            else await JS.InvokeVoidAsync("sessionStorage.setItem", ActingPickKey, workspace);
+        }
+        catch (JSException) { } // the choice still holds for this visit
     }
 
     /// <summary>The post's rights changed (a shift ended, a grant came): a different set of panes may be offered.</summary>
@@ -158,6 +240,9 @@ public partial class Studio
     private async Task ResetNewLayoutAsync()
     {
         var workspace = _workspace;
+        // The dock writes its layout to storage when it is disposed: it goes first, or that write undoes the removal below (S7 R1).
+        await MudTailInterop.DisposeHandleAsync(_dock);
+        _dock = null;
         try { await JS.InvokeVoidAsync("localStorage.removeItem", StorageKey(workspace)); }
         catch (JSException) { }
         if (_layouts is not null) await _layouts.ResetAsync(workspace);
@@ -171,8 +256,8 @@ public partial class Studio
     [JSInvokable]
     public Task OnMudEvent(string name, JsonElement payload)
     {
-        if (IsNew && name == "layout" && payload.ValueKind == JsonValueKind.String && payload.GetString() is { } layout)
-            _layouts?.Changed(layout, _workspace);
+        if (IsNew && !_mobile && name == "layout" && payload.ValueKind == JsonValueKind.String && payload.GetString() is { } layout)
+            _layouts?.Changed(_knownPanes is { } known ? DockLayouts.WithKnown(layout, known) : layout, _workspace);
         return Task.CompletedTask;
     }
 
@@ -182,7 +267,7 @@ public partial class Studio
         if (_dock is null || pane is null) return;
         try { await _dock.InvokeVoidAsync("show", pane.Id); }
         catch (JSException) { }
-        catch (JSDisconnectedException) { }
+        catch (Exception e) when (e is JSDisconnectedException or ObjectDisposedException) { }
     }
 
     // ───────────── toolbar, commands, Ctrl+K ─────────────
@@ -335,6 +420,9 @@ public partial class Studio
     {
         if (width == _toolbarWidth) return;
         _toolbarWidth = width;
+        _widthKnown = true;
+        // Crossing the phone width changes the dock (one pane at a time), not only the toolbar.
+        InvokeAsync(() => ToolbarFolding.IsMobile(width) != _mobile && _dock is not null ? MountNewDockAsync() : Task.CompletedTask);
         InvokeAsync(StateHasChanged);
     }
 
@@ -357,13 +445,13 @@ public partial class Studio
     {
         int Count(string group) => commands.Count(c => c.Group == group && c.OnToolbar);
         int Labeled(string group) => commands.Count(c => c.Group == group && c.OnToolbar && c.Labeled);
-        // The Navigate group carries the title and tags, View the view tabs and the options button, Window the Layout menu.
+        // The Navigate group carries the title and tags, View the view tabs (they scroll, so the estimate is their minimum) and the options button, Window the Layout menu.
         var groups = new List<ToolbarGroup>
         {
             new(ToolbarFolding.Navigate, Count(ToolbarFolding.Navigate), 180),
             new(ToolbarFolding.Edit, Count(ToolbarFolding.Edit)),
             new(ToolbarFolding.Insert, Count(ToolbarFolding.Insert), 0, Labeled(ToolbarFolding.Insert)),
-            new(ToolbarFolding.View, Count(ToolbarFolding.View) + 1, 280),
+            new(ToolbarFolding.View, Count(ToolbarFolding.View) + 1, 250), // the icon tabs (four of ~58 px): the strip scrolls if still short
             new(ToolbarFolding.Check, Count(ToolbarFolding.Check), 0, Labeled(ToolbarFolding.Check)),
             new(ToolbarFolding.Publish, Count(ToolbarFolding.Publish), 0, Labeled(ToolbarFolding.Publish)),
             new(ToolbarFolding.Window, Count(ToolbarFolding.Window) + 1, 0, 1), // the Layout menu names the workspace

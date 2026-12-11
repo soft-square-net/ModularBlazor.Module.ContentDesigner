@@ -53,6 +53,58 @@ public class StudioLayoutTests
     }
 
     [Fact]
+    public void A_pane_that_must_be_seen_becomes_the_active_tab_of_its_group_when_the_merge_adds_it()
+    {
+        // The Writer's task rail, added to a layout saved before it (the group opened on Contents).
+        var rail = new LayoutPane("cd:taskrail", "المهام", "left", false, Reveal: true);
+        var saved = Layout(["cd:contents"], ["cd:designer"]);
+
+        var merged = DockLayouts.Merge(saved, [rail, Contents, Designer]);
+
+        var group = JsonDocument.Parse(merged.Json!).RootElement.GetProperty("root").GetProperty("children").EnumerateArray().First();
+        group.GetProperty("activeId").GetString().ShouldBe("cd:taskrail");
+        KeysOf(merged.Json!, "g0").ShouldBe(["cd:taskrail", "cd:contents"]);
+
+        // A pane that need not be seen leaves the active tab alone.
+        var plain = DockLayouts.Merge(saved, [Templates, Contents, Designer]);
+        JsonDocument.Parse(plain.Json!).RootElement.GetProperty("root").GetProperty("children").EnumerateArray().First().TryGetProperty("activeId", out _).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void A_pane_the_user_closed_stays_closed_and_a_pane_that_was_never_known_still_appears()
+    {
+        // S7 D7. The layout was saved when Contents, Structure, Designer and Workflow were offered; Structure was closed on purpose.
+        var saved = DockLayouts.WithKnown(Layout(["cd:contents"], ["cd:designer"], ["cd:workflow"]), ["cd:contents", "cd:structure", "cd:designer", "cd:workflow"]);
+        var known = DockLayouts.KnownOf(saved);
+        known.ShouldNotBeNull();
+
+        // Structure is known, so it is not added again; Templates is new, so it is.
+        var merged = DockLayouts.Merge(saved, [Templates, Contents, Structure, Designer, Workflow], known);
+
+        merged.Added.ShouldBe(["cd:templates"]);
+        KeysOf(merged.Json!, "g0").ShouldBe(["cd:templates", "cd:contents"]);
+
+        // Nothing new and the closed pane is the only one missing: nothing to write.
+        DockLayouts.Merge(saved, [Contents, Structure, Designer, Workflow], known).Json.ShouldBeNull();
+
+        // A layout saved before the list existed adds every missing pane, as before.
+        DockLayouts.KnownOf(Layout(["cd:contents"])).ShouldBeNull();
+        DockLayouts.Merge(Layout(["cd:contents"], ["cd:designer"]), [Contents, Structure, Designer], null).Added.ShouldBe(["cd:structure"]);
+    }
+
+    [Fact]
+    public void The_list_of_known_panes_rides_with_the_layout_and_leaves_it_otherwise_as_it_is()
+    {
+        var layout = Layout(["cd:contents"], ["cd:designer"]);
+
+        var withKnown = DockLayouts.WithKnown(layout, ["cd:b", "cd:a", "cd:a"]);
+
+        DockLayouts.KnownOf(withKnown)!.OrderBy(k => k).ShouldBe(["cd:a", "cd:b"]);
+        KeysOf(withKnown, "g0").ShouldBe(["cd:contents"]);
+        DockLayouts.WithKnown("not json", ["x"]).ShouldBe("not json");
+    }
+
+    [Fact]
     public void A_new_pane_follows_the_panes_before_it_in_the_catalog_and_a_bottom_pane_joins_the_bottom()
     {
         var saved = Layout(["cd:contents"], ["cd:designer", "cd:problems"]);

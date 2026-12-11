@@ -334,7 +334,7 @@
       await _toolbar.InvokeVoidAsync("place", target?.Part, target?.Node);
     }
     catch (JSException) { _toolbarMissing = true; } // an older host without the helper: Properties still edits everything
-    catch (JSDisconnectedException) { }
+    catch (Exception e) when (e is JSDisconnectedException or ObjectDisposedException) { }
   }
 
   /// <summary>A click inside a block picked a node of its display (null: the block itself).</summary>

@@ -19,7 +19,7 @@
   The menu takes the focus when it opens (Tab reaches its commands); Esc closes the confirmation, then the menu.
 *@
 
-<span class="cd-viewtabs">
+<span class="cd-viewtabs @(IconsOnly ? "cd-viewtabs--icons" : "")">
   <span class="cd-views" role="tablist" aria-label="@L["Views"]" @ref="_strip">
     @* The AMP view only while the tenant uses AMP (Module.Seo's setting; shown when Module.Seo can't say). *@
     @foreach (var view in Session?.OfferedViews ?? Views.All)
@@ -32,11 +32,24 @@
         <button type="button" role="tab" aria-selected="@(active ? "true" : "false")" data-view="@view"
                 class="cd-views__tab @(active ? "is-active" : "") @(linked ? "is-linked" : "is-own")" disabled="@(Session?.Views is null)"
                 title="@TabTitle(view, linked, @base, stale)" @onclick="() => Session!.SelectView(view)">
-          <span class="cd-views__icon" aria-hidden="true">@Icon(linked ? "link" : "git-fork")</span>
-          <span>@Views.Label(view)</span>
+          @if (IconsOnly)
+          {
+            @* Icons only (the toolbar's room is short): the device, with a small mark for a Linked view; the name is the tooltip and the screen-reader text. *@
+            <span class="cd-views__device" aria-hidden="true">@Icon(DeviceIcon(view), 18)</span>
+            @if (linked)
+            {
+              <span class="cd-views__link" aria-hidden="true">@Icon("link", 11)</span>
+            }
+            <span class="cd-sr">@Views.Label(view)</span>
+          }
+          else
+          {
+            <span class="cd-views__icon" aria-hidden="true">@Icon(linked ? "link" : "git-fork")</span>
+            <span>@Views.Label(view)</span>
+          }
           @if (linked && @base is not null)
           {
-            <span class="cd-views__mode">@L["linked to {0}", Views.Label(@base)]</span>
+            <span class="@(IconsOnly ? "cd-sr" : "cd-views__mode")">@L["linked to {0}", Views.Label(@base)]</span>
           }
           @if (stale)
           {
@@ -106,6 +119,17 @@
 
 @code {
   [Parameter, EditorRequired] public StudioSession? Session { get; set; }
+
+  /// <summary>Icons only, the name in the tooltip: the new studio's toolbar (the classic one keeps the names).</summary>
+  [Parameter] public bool IconsOnly { get; set; }
+
+  private static string DeviceIcon(string view) => view switch
+  {
+    Views.Mobile => "smartphone",
+    Views.Tablet => "tablet",
+    Views.Desktop => "monitor",
+    _ => "zap"
+  };
 
   public enum CommandKind { Fork, Link }
 
@@ -225,7 +249,8 @@
       : @base is not null
         ? L["{0}: its own design, copied from {1}.", Views.Label(view), Views.Label(@base)].Value
         : L["{0}: its own design; the other views start from it.", Views.Label(view)].Value;
-    return stale ? mode + " " + L["Its base changed since: re-sync to take its changes."] : mode;
+    if (stale) mode += " " + L["Its base changed since: re-sync to take its changes."];
+    return IconsOnly ? Views.Label(view) + " — " + mode : mode;
   }
 
   private string ConfirmText(Command command) => command.Kind == CommandKind.Link

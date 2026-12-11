@@ -211,7 +211,7 @@ else
       await panel.InvokeVoidAsync("dispose");
       await panel.DisposeAsync();
     }
-    catch (JSDisconnectedException) { }
+    catch (Exception e) when (e is JSDisconnectedException or ObjectDisposedException) { }
     catch (JSException) { }
   }
 

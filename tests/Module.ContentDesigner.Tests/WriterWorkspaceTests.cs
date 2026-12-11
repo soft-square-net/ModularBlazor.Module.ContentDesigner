@@ -119,6 +119,19 @@ public sealed class WriterWorkspaceTests : BunitContext
         json.ShouldNotContain("structure");
     }
 
+    [Fact]
+    public void The_writers_start_group_opens_on_the_task_rail_even_when_contents_comes_first_in_the_catalog()
+    {
+        // S7 W1: the catalog lists Contents before the rail; the group must still open on the rail.
+        var placed = StudioWorkspaces.Catalog(StudioWorkspaces.Writer, Every, new StudioGrants(false, false, false, false, false));
+        var root = JsonDocument.Parse(JsonSerializer.Serialize(StudioWorkspaces.DefaultLayout(placed))).RootElement.GetProperty("root");
+
+        var start = root.GetProperty("children").EnumerateArray().First();
+        var panels = start.GetProperty("panels").EnumerateArray().Select(p => p.GetProperty("key").GetString()!).ToList();
+        StudioWorkspaces.LocalId(panels[0]).ShouldBe(WriterPanes.TaskRail);
+        start.GetProperty("activeId").GetString().ShouldBe(panels[0]);
+    }
+
     // ───────────── the task rail ─────────────
 
     private static readonly JsonElement Empty = JsonDocument.Parse("{}").RootElement;

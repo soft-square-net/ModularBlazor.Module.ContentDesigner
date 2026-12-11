@@ -176,7 +176,24 @@ public static partial class StudioWorkspaces
     public static IReadOnlyList<LayoutPane> MergeCatalog(IEnumerable<PlacedPane> panes) => [.. panes.Select(p => new LayoutPane(
         p.Pane.Id, p.Pane.LocalTitle,
         p.Place is PanePlace.Left or PanePlace.StripLeft ? "left" : p.Place == PanePlace.Bottom ? "bottom" : "right",
-        p.Place == PanePlace.Document))];
+        p.Place == PanePlace.Document, LocalId(p.Pane.Id) is WriterPanes.TaskRail or WriterPanes.Checklist))];
+
+    /// <summary>
+    /// A phone's layout (S7 W2): one group holding every pane as a tab, the canvas first and active, then the other documents and the panes by area,
+    /// the tabs along the bottom as the switcher. No splits, no strips: one pane at a time.
+    /// </summary>
+    public static object MobileLayout(IReadOnlyList<PlacedPane> panes)
+    {
+        var order = new[] { PanePlace.Document, PanePlace.Left, PanePlace.Right, PanePlace.Bottom, PanePlace.StripLeft, PanePlace.StripRight };
+        var tabs = panes.OrderBy(p => LocalId(p.Pane.Id) == "canvas" ? 0 : 1).ThenBy(p => Array.IndexOf(order, p.Place)).Select(p => new { id = p.Pane.Id, key = p.Pane.Id, title = p.Pane.LocalTitle }).ToList();
+        return new
+        {
+            version = 1,
+            root = tabs.Count == 0 ? null : new { type = "group", weight = 1, activeId = tabs[0].id, tabsAtBottom = true, panels = tabs },
+            left = Array.Empty<object>(),
+            right = Array.Empty<object>(),
+        };
+    }
 
     /// <summary>
     /// The workspace's first layout for MudDock: the start panes, the documents over the bottom panes, and the end panes in
@@ -184,8 +201,16 @@ public static partial class StudioWorkspaces
     /// </summary>
     public static object DefaultLayout(IReadOnlyList<PlacedPane> panes)
     {
-        object Group(IEnumerable<PlacedPane> items, double weight) =>
-            new { type = "group", weight, panels = items.Select(p => new { key = p.Pane.Id, title = p.Pane.LocalTitle }).ToList() };
+        // The Writer's task rail and "Ready to send" checklist are the tab their group opens on (S7 W1), whatever its place in the catalog order.
+        object Group(IEnumerable<PlacedPane> items, double weight)
+        {
+            var ordered = items.OrderBy(p => LocalId(p.Pane.Id) is WriterPanes.TaskRail or WriterPanes.Checklist ? 0 : 1).ToList();
+            return new
+            {
+                type = "group", weight, activeId = ordered.Count > 0 ? ordered[0].Pane.Id : null,
+                panels = ordered.Select(p => new { id = p.Pane.Id, key = p.Pane.Id, title = p.Pane.LocalTitle }).ToList()
+            };
+        }
 
         List<PlacedPane> At(PanePlace place) => [.. panes.Where(p => p.Place == place)];
         var left = At(PanePlace.Left);
