@@ -1126,5 +1126,8 @@
   "Format": "تنسيق",
   "Your rich text right covers words, bold and italic only.": "صلاحيتك في النص المنسق تشمل الكلمات والغامق والمائل فقط.",
   "Add block": "إضافة كتلة",
-  "Every block of this post is on the page already. A new kind of block is the designer's to add.": "كل كتل هذا المنشور موجودة في الصفحة. إضافة نوع جديد من الكتل من شأن المصمم."
+  "Every block of this post is on the page already. A new kind of block is the designer's to add.": "كل كتل هذا المنشور موجودة في الصفحة. إضافة نوع جديد من الكتل من شأن المصمم.",
+  "The {0} view has no block '{1}'.": "عرض {0} لا يحوي الكتلة '{1}'.",
+  "“{0}” needs a block part.": "العملية «{0}» تحتاج إلى جزء كتلة.",
+  "The data of a block is a JSON object.": "بيانات الكتلة كائن JSON."
 }

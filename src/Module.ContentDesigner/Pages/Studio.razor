@@ -7,6 +7,7 @@
 @inject IStudioPanels Panels
 @inject soft.square.net.ModularBlazor.Abstractions.Shell.IStudioHandles StudioHandles
 @inject IPageContext PageContext
+@inject soft.square.net.ModularBlazor.Abstractions.Shell.IStudioProblemSources ProblemSources
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
 @inject IServiceProvider Services
@@ -409,6 +410,10 @@
       ? new HttpDisplayDrafts(clients.CreateClient(HttpClientNames.WebApi))
       : null;
     session.Changed += OnSessionChanged;
+    // Other modules' findings (the Ads pane's unknown slot types, say) stand in Problems and the Writer's checklist (A2-4).
+    var contextValue = postId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    session.ExternalProblems = () => ProblemSources.For(StudioKeys.Studio, contextValue);
+    ProblemSources.Changed += OnExternalProblemsChanged;
     session.ProblemsWanted += OnProblemsWanted;
     session.TemplatesWanted += OnTemplatesWanted;
     session.PageSaved += OnPageSaved;
@@ -635,6 +640,9 @@
     catch (JSDisconnectedException) { }
   });
 
+  /// <summary>A module's problem source changed or came or went: the session says so, and every pane that shows problems draws again.</summary>
+  private void OnExternalProblemsChanged() => _session?.Notify();
+
   private void OnProblemsWanted() => InvokeAsync(async () =>
   {
     // The studio's own Problems panel: its contribution id is "{module id}:problems".
@@ -753,6 +761,8 @@
     if (_session is not null)
     {
       _session.Changed -= OnSessionChanged;
+      ProblemSources.Changed -= OnExternalProblemsChanged;
+      _session.ExternalProblems = null;
       _session.ProblemsWanted -= OnProblemsWanted;
       _session.TemplatesWanted -= OnTemplatesWanted;
       _session.PageSaved -= OnPageSaved;

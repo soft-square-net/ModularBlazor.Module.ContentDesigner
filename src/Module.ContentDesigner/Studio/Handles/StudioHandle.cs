@@ -13,13 +13,13 @@ namespace soft.square.net.Module.ContentDesigner.Studio.Handles;
 /// revision and its problems, and layout operations applied as one Undo step. Values are not here: they are saved through
 /// Content's API, with its rights and version.
 /// </summary>
-public sealed class StudioHandle : IStudioHandle, IStudioCommits, IDisposable
+public sealed class StudioHandle : IStudioHandle, IStudioDesignView, IStudioCommits, IDisposable
 {
     private readonly StudioSession _session;
     private Seen _seen;
     private long _revision;
 
-    private readonly record struct Seen(string View, string? Culture, string? Selection, DViews? Views, object? Report, int Refusals, int Checks);
+    private readonly record struct Seen(string View, string? Culture, string? Selection, DViews? Views, object? Report, int Refusals, int Checks, string External);
 
     public StudioHandle(StudioSession session)
     {
@@ -70,7 +70,8 @@ public sealed class StudioHandle : IStudioHandle, IStudioCommits, IDisposable
         Views.All.FirstOrDefault(v => string.Equals(v, key, StringComparison.OrdinalIgnoreCase));
 
     private Seen Snapshot() =>
-        new(_session.View, _session.Culture, _session.Selected, _session.Views, _session.Report, _session.Refusals.All.Count, _session.NodeChecksVersion);
+        new(_session.View, _session.Culture, _session.Selected, _session.Views, _session.Report, _session.Refusals.All.Count, _session.NodeChecksVersion,
+            _session.ExternalProblems is null ? "" : string.Join("|", _session.ExternalProblems().Select(p => p.Code + p.PartId)));
 
     /// <summary>The session changed: a new revision when the design did (an edit, Undo, Redo, a reload), and one Changed when anything the handle shows did.</summary>
     private void OnSessionChanged()
@@ -102,7 +103,7 @@ public sealed class StudioHandle : IStudioHandle, IStudioCommits, IDisposable
         problem.Severity == ProblemSeverity.Warning ? StudioProblemSeverity.Warning : StudioProblemSeverity.Problem,
         part,
         string.IsNullOrEmpty(problem.Path) ? null : problem.Path,
-        problem.Refused ? "content" : "check");
+        problem.Refused ? "content" : problem.Design?.AdditionalProperties.TryGetValue("source", out var source) == true && source?.ToString() is { Length: > 0 } named ? named : "check");
 
     /// <summary>Whether <paramref name="part"/> is <paramref name="selection"/> or in it (a region's regions and parts, at any depth).</summary>
     private static bool Inside(DView view, string part, string selection)
@@ -172,6 +173,38 @@ public sealed class StudioHandle : IStudioHandle, IStudioCommits, IDisposable
 
     public Task CheckAsync(CancellationToken cancellationToken = default) => _session.CheckAsync();
 
+    // ───────────── the design as a module's panel reads it (IStudioDesignView) ─────────────
+
+    public bool Linked => _session.IsLinked(_session.View);
+
+    public string? LinkedTo => _session.IsLinked(_session.View) && _session.BaseOf(_session.View) is { } baseView ? ViewKey(baseView) : null;
+
+    public bool HoldsPermission(string permission) => _session.HoldsBlockPermission(permission);
+
+    /// <summary>The blocks of a template in the view shown (a Linked view shows its base's), in region order.</summary>
+    public IReadOnlyList<StudioBlock> Blocks(string template)
+    {
+        if (_session.Current is not { } design) return [];
+        var blocks = new List<StudioBlock>();
+        foreach (var region in design.AllRegions)
+        {
+            var children = DesignEditor.Children(design, region.Id);
+            for (var index = 0; index < children.Count; index++)
+                if (DesignEditor.FindPlacement(design, children[index]) is { Block: { } block } placement
+                    && string.Equals(block.Template, template, StringComparison.Ordinal))
+                    blocks.Add(new StudioBlock(placement.Part, region.Id, index, block.Data, placement.Hidden));
+        }
+        return blocks;
+    }
+
+    public IReadOnlyList<string> Regions => _session.Current is { } design ? [.. design.AllRegions.Select(r => r.Id)] : [];
+
+    public string? SelectedRegion => _session.Current is { } design && _session.Selected is { } selected
+        ? (DesignEditor.IsRegion(selected) ? DesignEditor.RegionId(selected) : DesignEditor.ParentOf(design, selected))
+        : null;
+
+    public Task<bool> ForkAsync(CancellationToken cancellationToken = default) => _session.ForkViewAsync(_session.View);
+
     /// <summary>The session closed: it stops listening, and lets go of every listener (so no module is kept loaded by it).</summary>
     public void Dispose()
     {
@@ -188,7 +221,7 @@ public static class LayoutOps
     public static IReadOnlySet<string> Known { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
         StudioLayoutOps.Move, StudioLayoutOps.Hide, StudioLayoutOps.Show, StudioLayoutOps.Span, StudioLayoutOps.Token, StudioLayoutOps.Insert,
-        StudioLayoutOps.Remove
+        StudioLayoutOps.Remove, StudioLayoutOps.SetData
     };
 
     /// <summary>One operation on <paramref name="view"/> (a studio view: "Mobile"); a refused one throws <see cref="EditException"/>.</summary>
@@ -200,6 +233,7 @@ public static class LayoutOps
     public static DViews Apply(DViews views, string view, StudioLayoutOp op, Func<string, bool>? holds = null)
     {
         if (op.Kind == StudioLayoutOps.Insert) return Insert(views, view, op, holds);
+        if (op.Kind == StudioLayoutOps.SetData) return SetData(views, view, op, holds);
         var target = op.Target is { Length: > 0 } t ? t : throw new EditException(L["“{0}” needs a part.", op.Kind]);
         var shown = DesignEditor.Resolve(views, view);
         // A content that shows through the body has no placement of its own: hiding it is the one thing it can take.
@@ -237,6 +271,22 @@ public static class LayoutOps
         if (BlockCatalog.Check(template.GetString(), data, out var reason) is not { } kept) throw new EditException(reason);
         Require(BlockCatalog.RequiredPermission(template.GetString()), holds);
         return DesignEditor.InsertBlock(views, view, new DBlock(template.GetString()!, kept), region, op.Index ?? int.MaxValue).Views;
+    }
+
+    /// <summary>
+    /// Sets the data of a block part (<see cref="StudioLayoutOp.Target"/>) to <see cref="StudioLayoutOp.Value"/>, checked like an
+    /// insert: the template's own check, then the permission the template asks for. The part keeps its id and its place.
+    /// </summary>
+    private static DViews SetData(DViews views, string view, StudioLayoutOp op, Func<string, bool>? holds)
+    {
+        if (op.Target is not { Length: > 0 } target || !DesignEditor.IsBlock(target)) throw new EditException(L["“{0}” needs a block part.", op.Kind]);
+        var shown = DesignEditor.Resolve(views, view);
+        if (DesignEditor.FindPlacement(shown, target)?.Block is not { } block)
+            throw new EditException(L["The {0} view has no '{1}'.", Views.Label(view), target]);
+        if (op.Value is not { ValueKind: JsonValueKind.Object } data) throw new EditException(L["The data of a block is a JSON object."]);
+        Require(BlockCatalog.RequiredPermission(block.Template), holds);
+        if (BlockCatalog.Check(block.Template, data, out var reason) is not { } kept) throw new EditException(reason);
+        return DesignEditor.SetBlockData(views, view, target, kept);
     }
 
     /// <summary>

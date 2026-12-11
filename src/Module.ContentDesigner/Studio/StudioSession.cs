@@ -116,7 +116,42 @@ public sealed partial class StudioSession
     /// The Problems panel: the last check's findings (a content checked while typing shows that check instead) with
     /// Content's refusals joined in.
     /// </summary>
-    public IReadOnlyList<StudioProblem> Problems => ContentRefusals.Merge(DesignFindings(), Refusals.All, Document);
+    public IReadOnlyList<StudioProblem> Problems => ExternalProblems is null
+        ? ContentRefusals.Merge(DesignFindings(), Refusals.All, Document)
+        : [.. ContentRefusals.Merge(DesignFindings(), Refusals.All, Document), .. ExternalFindings()];
+
+    /// <summary>
+    /// Other modules' findings about the open design (<see cref="IStudioProblemSources"/>, A2-4): the page gives the asker, so the
+    /// Problems pane, the canvas marks, the Writer's checklist and the handle's problems all see them with the studio's own.
+    /// </summary>
+    public Func<IReadOnlyList<ModularBlazor.Abstractions.Shell.StudioProblem>>? ExternalProblems { get; set; }
+
+    /// <summary>The external findings as rows of the Problems panel, each pointing at its block in the view shown (a part the view lacks points nowhere).</summary>
+    private IEnumerable<StudioProblem> ExternalFindings()
+    {
+        var shown = Current;
+        foreach (var found in ExternalProblems!())
+        {
+            var index = found.PartId is { } part && shown is not null ? IndexOfPlacement(shown, part) : -1;
+            var design = new DesignProblem
+            {
+                View = index < 0 ? null : new View { Value = Studio.Views.Kind(View) },
+                Severity = found.Severity == ModularBlazor.Abstractions.Shell.StudioProblemSeverity.Warning ? ProblemSeverity.Warning : ProblemSeverity.Error,
+                Code = found.Code,
+                Path = index < 0 ? found.Path ?? "" : $"/{View.ToLowerInvariant()}/placements/{index}",
+                Message = found.Message
+            };
+            design.AdditionalProperties["source"] = found.Source;
+            yield return new StudioProblem(design, null, null, found.Message);
+        }
+    }
+
+    private static int IndexOfPlacement(DView design, string part)
+    {
+        for (var i = 0; i < design.AllPlacements.Count; i++)
+            if (design.AllPlacements[i].Part == part) return i;
+        return -1;
+    }
 
     /// <summary>The problems about one part (a selection id), in any view.</summary>
     public IReadOnlyList<StudioProblem> ProblemsOf(string id) => [.. Problems.Where(p => ProblemTargets.IsAbout(p, id, Views, Document))];
