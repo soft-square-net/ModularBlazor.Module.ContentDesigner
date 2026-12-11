@@ -177,4 +177,25 @@ public partial class TranslationTests
     [InlineData("""{"root":{"type":"group","panels":[{"key":"designer","title":"Designer"}]}}""")]
     public void A_layout_with_nothing_to_retitle_is_left_alone(string? saved) =>
         DockLayouts.Retitle(saved, new Dictionary<string, string> { ["designer"] = "Designer" }).ShouldBeNull();
+
+    /// <summary>
+    /// S7 T1. A key twice in an i18n file made the client-module inspector throw (S6 D1: "Link" in ar.json) and abort every local
+    /// install, while <see cref="JsonSerializer"/> into a dictionary keeps the last one silently, so only a scan of the tokens sees it.
+    /// </summary>
+    [Fact]
+    public void No_i18n_file_has_a_key_twice()
+    {
+        var files = Directory.EnumerateFiles(Path.Combine(ModuleDir(), "i18n"), "*.json").ToList();
+        files.ShouldNotBeEmpty();
+        foreach (var file in files)
+        {
+            var reader = new Utf8JsonReader(File.ReadAllBytes(file), new JsonReaderOptions { CommentHandling = JsonCommentHandling.Skip });
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var duplicates = new List<string>();
+            while (reader.Read())
+                if (reader.TokenType == JsonTokenType.PropertyName && reader.CurrentDepth == 1 && !seen.Add(reader.GetString()!))
+                    duplicates.Add(reader.GetString()!);
+            duplicates.ShouldBeEmpty($"{Path.GetFileName(file)} has these keys more than once");
+        }
+    }
 }
