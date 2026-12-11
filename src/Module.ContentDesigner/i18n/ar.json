@@ -1092,6 +1092,8 @@
   "A layout name is 1 to 40 characters.": "اسم التخطيط من حرف إلى 40 حرفًا.",
   "You can keep {0} named layouts per workspace: delete one first.": "يمكنك حفظ {0} تخطيطات مسماة لكل مساحة عمل: احذف أحدها أولًا.",
   "The layout was not saved.": "لم يُحفظ التخطيط.",
+  "Layouts are not saved while you act as another member.": "لا تُحفظ التخطيطات أثناء العمل بصفة عضو آخر: هي من إعدادات ذلك العضو.",
+  "The layout was not deleted.": "لم يُحذف التخطيط.",
   "Saved layouts": "التخطيطات المحفوظة",
   "Delete the layout «{0}»": "احذف التخطيط «{0}»",
   "Layout name": "اسم التخطيط",

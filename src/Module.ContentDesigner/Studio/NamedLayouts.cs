@@ -58,7 +58,10 @@ public sealed class NamedLayouts(IUserPreferences? preferences)
         catch (Exception e) when (e is not OperationCanceledException) { return null; }
     }
 
-    public enum SaveResult { Saved, BadName, TooMany, TooLarge, NotKept }
+    public enum SaveResult { Saved, BadName, TooMany, TooLarge, NotKept, ActingAs }
+
+    /// <summary>What became of a delete: the platform refuses a member's settings to someone acting as them.</summary>
+    public enum DeleteResult { Deleted, NotKept, ActingAs }
 
     /// <summary>Keeps the layout under the name; a new name is refused beyond <see cref="MaxNames"/>.</summary>
     public async Task<SaveResult> SaveAsync(string workspace, string name, string layoutJson, CancellationToken ct = default)
@@ -80,21 +83,37 @@ public sealed class NamedLayouts(IUserPreferences? preferences)
         if (names.Count >= MaxNames && !names.Contains(clean, StringComparer.OrdinalIgnoreCase)) return SaveResult.TooMany;
         try
         {
-            await preferences.SetAsync(StudioChoice.Module, Key(workspace, clean), value, ct);
-            return SaveResult.Saved;
+            // TrySetAsync says whether the server kept it, and takes a refused value back out of the memory copy: the name must
+            // not appear in the list of layouts as if it were saved (S8 G1).
+            var written = await preferences.TrySetAsync(StudioChoice.Module, Key(workspace, clean), value, ct);
+            return written.Status switch
+            {
+                PreferenceWriteStatus.ActingAsAnotherMember => SaveResult.ActingAs,
+                _ when written.Refused => SaveResult.NotKept,
+                _ => SaveResult.Saved,
+            };
         }
         catch (Exception e) when (e is UserPreferenceException or ArgumentException) { return SaveResult.NotKept; }
     }
 
-    public async Task<bool> DeleteAsync(string workspace, string name, CancellationToken ct = default)
+    public async Task<bool> DeleteAsync(string workspace, string name, CancellationToken ct = default) =>
+        await TryDeleteAsync(workspace, name, ct) == DeleteResult.Deleted;
+
+    /// <summary>Deletes the layout and says why not when the platform refused (it stays in the list then).</summary>
+    public async Task<DeleteResult> TryDeleteAsync(string workspace, string name, CancellationToken ct = default)
     {
-        if (preferences is null || Clean(name) is null) return false;
+        if (preferences is null || Clean(name) is null) return DeleteResult.NotKept;
         try
         {
-            await preferences.SetAsync(StudioChoice.Module, Key(workspace, name), null, ct);
-            return true;
+            var written = await preferences.TrySetAsync<string>(StudioChoice.Module, Key(workspace, name), null, ct);
+            return written.Status switch
+            {
+                PreferenceWriteStatus.ActingAsAnotherMember => DeleteResult.ActingAs,
+                _ when written.Refused => DeleteResult.NotKept,
+                _ => DeleteResult.Deleted,
+            };
         }
-        catch (Exception e) when (e is UserPreferenceException or ArgumentException) { return false; }
+        catch (Exception e) when (e is UserPreferenceException or ArgumentException) { return DeleteResult.NotKept; }
     }
 
     private static (string Name, string Layout)? Read(JsonElement value) =>
