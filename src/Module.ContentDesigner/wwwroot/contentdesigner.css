@@ -643,10 +643,15 @@ button.cd-tpl__crumb:hover { color: var(--mud-palette-primary); text-decoration:
 .cd-tb__group { display: flex; align-items: center; gap: 2px; flex: none; min-width: 0; position: relative; }
 .cd-tb__group--navigate { gap: 6px; flex: 0 1 auto; }
 .cd-tb__group--navigate .cd-studio__title { min-width: 0; flex: 0 1 auto; }
-.cd-tb__group--view { flex: 1 1 0; min-width: 190px; }
+.cd-tb__group--view { flex: 1 1 0; min-width: 250px; }
 .cd-tb__group--view .cd-viewtabs { flex: 0 1 auto; }
 .cd-tb__group--view .cd-tb__opts { flex: none; }
 /* A phone (below 700 px): the toolbar may take two rows and the view tabs, the second row's own, scroll sideways (W2). */
+/* Icons-only view tabs: a fixed size so the four never overlap; the mode mark (Linked) sits in the corner. */
+.cd-viewtabs--icons .cd-views__tab { position: relative; justify-content: center; min-inline-size: 36px; padding: 4px 6px; }
+.cd-viewtabs--icons .cd-views__link { position: absolute; inset-block-end: 1px; inset-inline-end: 1px; display: inline-flex; opacity: .75; }
+.cd-viewtabs--icons .cd-views__more { padding: 0 2px; }
+.cd-viewtabs--icons .cd-views__dot { position: absolute; inset-block-start: 3px; inset-inline-end: 3px; }
 .cd-tb--narrow { flex-wrap: wrap; }
 .cd-tb--narrow .cd-tb__group--view { flex: 1 1 100%; order: 9; border-inline-start: 0; padding-inline-start: 0; }
 .cd-tb--narrow .cd-tb__group--more { order: 8; }
