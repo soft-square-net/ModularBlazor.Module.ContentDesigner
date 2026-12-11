@@ -132,14 +132,15 @@ public sealed class DesignTransfer : IDisposable
         return tenant;
     }
 
-    private DesignImporter Importer(ContentDesignerDbContext context, string tenant, ContentPost post, ITransferTransaction? transaction = null)
+    private DesignImporter Importer(ContentDesignerDbContext context, string tenant, ContentPost post, ITransferTransaction? transaction = null,
+        Func<IAccessScopes>? access = null)
     {
         var content = Substitute.For<IContentApi>();
         content.GetPostAsync(default, default).ReturnsForAnyArgs(Task.FromResult<ContentPost?>(post));
         var options = Options.Create(new ContentDesignerOptions());
-        var access = Everything();
+        var scopes = access?.Invoke() ?? Everything();
         return new DesignImporter(new EfRepository<PostDesign>(context), new EfRepository<DocumentTemplate>(context),
-            new EfRepository<BlockTemplate>(context), content, Fields(), _displays[tenant], access, new DesignRights(access, content, options),
+            new EfRepository<BlockTemplate>(context), content, Fields(), _displays[tenant], scopes, new DesignRights(scopes, content, options),
             transaction ?? new TransferTransaction(context),
             new DesignRevisionRetention(new EfRepository<PostDesignRevision>(context), options), TimeProvider.System);
     }
@@ -316,6 +317,64 @@ public sealed class DesignTransfer : IDisposable
         left.ShouldContain("content:a2");
         left.ShouldContain("prop:headline · sparkle");
         done.Design!.Draft.Mobile.AllPlacements.Select(p => p.Part).ShouldBe(["prop:headline", "content:b1", "body"]);
+    }
+
+    /// <summary>The file of <see cref="ExportAsync"/> with an ad slot block placed in the mobile view's main region.</summary>
+    private async Task<JsonElement> FileWithAdSlotAsync()
+    {
+        var (file, _) = await ExportAsync();
+        var node = JsonNode.Parse(file.GetRawText())!;
+        node["views"]!["mobile"]!["placements"]!.AsArray().Add(JsonNode.Parse(
+            """{ "part": "block:ad-slot-1", "regionId": "main", "order": 9, "block": { "template": "ad-slot", "data": { "slot": "top-banner", "kind": "top-banner", "reserve": { "mobile": 100, "desktop": 250 } } } }"""));
+        return JsonSerializer.SerializeToElement(node);
+    }
+
+    private static IAccessScopes WithoutAdsPlace()
+    {
+        var access = Everything();
+        access.HasPermissionAsync("ads.place", Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(false));
+        access.HasPermissionAsync("ads.place", Arg.Any<CancellationToken>()).Returns(Task.FromResult(false));
+        return access;
+    }
+
+    [Fact]
+    public async Task AFileWithAnAdSlotIsRefusedWithoutAdsPlaceAndAppliedWithIt()
+    {
+        var file = await FileWithAdSlotAsync();
+        var post = Post("b1", "b2");
+        DesignImportDto preview;
+        await using (var context = _database.For("globex"))
+            preview = (await Importer(context, "globex", post).PreviewAsync(new PreviewImportQuery(file, new DesignImportTarget(7)), Ct)).Value;
+
+        await using (var refused = _database.For("globex"))
+        {
+            var result = await Importer(refused, "globex", post, access: WithoutAdsPlace)
+                .ApplyAsync(new ImportDesignCommand(file, new DesignImportTarget(7), preview.Stamp), Ct);
+            result.Status.ShouldBe(ResultStatus.Forbidden);
+            result.Errors.ShouldContain(e => e.Contains("ads.place"));
+            (await new EfRepository<PostDesign>(refused).FirstOrDefaultAsync(new DesignByPostSpec(7), Ct)).ShouldBeNull();
+        }
+
+        await using var allowed = _database.For("globex");
+        var done = await Importer(allowed, "globex", post).ApplyAsync(new ImportDesignCommand(file, new DesignImportTarget(7), preview.Stamp), Ct);
+        done.IsSuccess.ShouldBeTrue(string.Join("; ", done.Errors));
+        done.Value.Design!.Draft.Mobile.AllPlacements.ShouldContain(p => p.Part == "block:ad-slot-1");
+    }
+
+    [Fact]
+    public async Task AFileWithoutAdSlotsImportsWithoutAdsPlace()
+    {
+        var (file, _) = await ExportAsync();
+        var post = Post("b1", "b2");
+        DesignImportDto preview;
+        await using (var context = _database.For("globex"))
+            preview = (await Importer(context, "globex", post).PreviewAsync(new PreviewImportQuery(file, new DesignImportTarget(7)), Ct)).Value;
+
+        await using var apply = _database.For("globex");
+        var done = await Importer(apply, "globex", post, access: WithoutAdsPlace)
+            .ApplyAsync(new ImportDesignCommand(file, new DesignImportTarget(7), preview.Stamp), Ct);
+
+        done.IsSuccess.ShouldBeTrue(string.Join("; ", done.Errors));
     }
 
     [Fact]

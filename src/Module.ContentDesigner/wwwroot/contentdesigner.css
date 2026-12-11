@@ -253,6 +253,13 @@ body.mud-canvas-dragging .cd-palette { cursor: grabbing; }
 .cd-problems__only { display: inline-flex; align-items: center; gap: .25rem; }
 .cd-aside { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
 .cd-aside__text { flex: 1 1 16rem; min-width: 0; font: inherit; padding: .2rem .4rem; border: 1px solid var(--mud-palette-lines-default); border-radius: 4px; background: var(--mud-palette-surface); color: inherit; }
+/* An ad slot in the canvas (and the template cards): a striped box, as high as the view's reserve, captioned with what it is and where it goes.
+   Logical properties only, so it mirrors in RTL; the stripes and the caption use the palette, not fixed colours. */
+.cd-ad--preview { position: relative; box-sizing: border-box; inline-size: 100%; min-block-size: 48px; display: flex; align-items: center; justify-content: center;
+  border: 1px dashed var(--mud-palette-lines-default, #9e9e9e); border-radius: 4px; color: var(--mud-palette-text-secondary, #616161);
+  background: repeating-linear-gradient(135deg, transparent 0 10px, color-mix(in srgb, var(--mud-palette-text-primary, #000) 8%, transparent) 10px 20px); }
+.cd-ad--preview::before { content: attr(data-cd-caption); padding-inline: 8px; padding-block: 2px; font-size: 12px; line-height: 1.4;
+  background: var(--mud-palette-surface, #fff); border-radius: 3px; }
 .cd-canvas [data-has-text="true"] { cursor: text; }
 /* Editable text: a dotted underline on hover (outlines are the problem marks). */
 .cd-canvas [data-has-text="true"]:hover { text-decoration: underline dotted var(--mud-palette-primary); text-underline-offset: 3px; }
@@ -772,3 +779,9 @@ button.cd-tpl__crumb:hover { color: var(--mud-palette-primary); text-decoration:
 .cd-writer-add { position: relative; display: flex; justify-content: center; padding: 8px; }
 .cd-writer-add__menu { inset-block-start: auto; inset-block-end: calc(100% + 4px); max-height: 240px; overflow: auto; min-width: 200px; }
 .cd-writer-locked { margin: 0; }
+
+/* The Outputs pane's facts (size, ads): a compact definition list under the toolbar. */
+.cd-output-facts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 8px; font-size: 12px; }
+.cd-output-facts > div { display: flex; gap: 6px; }
+.cd-output-facts dt { color: var(--mud-palette-text-secondary, #616161); }
+.cd-output-facts dd { margin: 0; }

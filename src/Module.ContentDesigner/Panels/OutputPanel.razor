@@ -58,6 +58,10 @@
         }
       </ul>
     }
+    <dl class="cd-output-facts" data-cd="output-facts">
+      <div><dt>@L["Size"]</dt><dd>@L["{0} bytes", StudioDigits.Of(preview.Html.Length.ToString("N0"))]</dd></div>
+      <div data-cd="output-ads"><dt>@L["Ads"]</dt><dd>@(OutputAds.Summary(preview.Html) ?? L["None"].Value)</dd></div>
+    </dl>
     <div class="cd-toolbar">
       <button type="button" class="mud-button-root mud-button-small mud-button-text" aria-pressed="@_exact.ToString().ToLowerInvariant()"
               @onclick="() => _exact = !_exact">@(_exact ? L["Show indented"] : L["Show exact output"])</button>

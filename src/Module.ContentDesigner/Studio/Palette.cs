@@ -1,9 +1,9 @@
 namespace soft.square.net.Module.ContentDesigner.Studio;
 
 /// <summary>What a palette item brings to the canvas.</summary>
-public enum PaletteKind { Part, Region, Template, Library }
+public enum PaletteKind { Part, Region, Template, Library, Block }
 
-/// <summary>A palette item: a part to place, a region kind to add, a block template to apply, a library content to add.</summary>
+/// <summary>A palette item: a part to place, a region kind to add, a block template to apply, a library content to add, a new block of a catalog template (a module's contribution).</summary>
 public sealed record PaletteItem(PaletteKind Kind, string Value)
 {
     public int? TemplateId => Kind == PaletteKind.Template && int.TryParse(Value, out var id) ? id : null;
@@ -20,6 +20,7 @@ public static class Palette
     public const string RegionPrefix = "new-region:";
     public const string TemplatePrefix = "template:";
     public const string LibraryPrefix = "library:";
+    public const string BlockPrefix = "new-block:";
 
     public static string Part(string part) => PartPrefix + part;
 
@@ -28,6 +29,9 @@ public static class Palette
     public static string Template(int id) => TemplatePrefix + id.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     public static string Library(string contentId) => LibraryPrefix + contentId;
+
+    /// <summary>A new block of the catalog template <paramref name="template"/> (<c>ad-slot</c>), with the template's starter data.</summary>
+    public static string Block(string template) => BlockPrefix + template;
 
     public static PaletteItem? Parse(string? key)
     {
@@ -38,6 +42,8 @@ public static class Palette
             return new(PaletteKind.Region, key[RegionPrefix.Length..]);
         if (key.StartsWith(TemplatePrefix, StringComparison.Ordinal) && int.TryParse(key[TemplatePrefix.Length..], out var id) && id > 0)
             return new(PaletteKind.Template, key[TemplatePrefix.Length..]);
+        if (key.StartsWith(BlockPrefix, StringComparison.Ordinal) && soft.square.net.ContentDesigner.Rendering.Model.AdSlot.IsId(key[BlockPrefix.Length..]))
+            return new(PaletteKind.Block, key[BlockPrefix.Length..]);
         if (key.StartsWith(LibraryPrefix, StringComparison.Ordinal) && key.Length > LibraryPrefix.Length)
             return new(PaletteKind.Library, key[LibraryPrefix.Length..]);
         return null;

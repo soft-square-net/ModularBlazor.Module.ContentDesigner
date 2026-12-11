@@ -11,6 +11,18 @@
     [Parameter, EditorRequired] public TemplateNode Node { get; set; } = default!;
     [Parameter] public string Culture { get; set; } = "en";
     [Parameter] public bool Amp { get; set; }
+    [Parameter] public RenderSettings? Settings { get; set; }
 
-    private IDictionary<string, object> Parameters => new Dictionary<string, object> { ["Node"] = Node, ["Culture"] = Culture };
+    // A template's component takes the settings only when it declares them (the ad slot's studio preview).
+    private IDictionary<string, object> Parameters
+    {
+        get
+        {
+            var parameters = new Dictionary<string, object> { ["Node"] = Node, ["Culture"] = Culture };
+            if (Settings is not null && BlockCatalog.Find(Node.Template) is { } template && (Amp ? template.AmpComponent : template.Component) is { } type
+                && type.GetProperty(nameof(Settings), typeof(RenderSettings)) is not null)
+                parameters["Settings"] = Settings;
+            return parameters;
+        }
+    }
 }

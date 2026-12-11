@@ -1,0 +1,79 @@
+@using System.Text.Json
+@using soft.square.net.ModularBlazor.Abstractions.Shell
+@using soft.square.net.Share.All
+@inject IServiceProvider Services
+
+@*
+  The Properties editor a module contributes for a block template (StudioBlockContribution: the Ads module's ad-slot editor). The
+  studio resolves the component through the shell (the module is loaded and kept while it is shown) and gives it the block's data,
+  whether it may change it, the view, and DataChanged: the whole new data, which the studio checks against the template and writes
+  as one Undo step that keeps the part id. Read only (with the reason) when the user lacks the template's permission, the design
+  is locked (Writer, shift ended, someone else's lock), or the view is Linked (the edit would reach a base the user is not in).
+*@
+
+@if (_type is not null)
+{
+  <PropCategory Id="@("block-" + Template)" Title="@Title" Note="@(Why)">
+    @if (Why is not null)
+    {
+      <p class="cd-pg__notice" data-cd="why">@Why</p>
+    }
+    <ErrorBoundary @key="PartId">
+      <ChildContent>
+        <DynamicComponent Type="_type" Parameters="Parameters()" />
+      </ChildContent>
+      <ErrorContent Context="error">
+        <p class="cd-pg__notice" role="alert">@L["This editor failed: {0}", error.Message]</p>
+      </ErrorContent>
+    </ErrorBoundary>
+  </PropCategory>
+}
+
+@code {
+  [Parameter, EditorRequired] public StudioSession Session { get; set; } = default!;
+  [Parameter, EditorRequired] public string PartId { get; set; } = "";
+  [Parameter, EditorRequired] public DBlock Block { get; set; } = default!;
+
+  private Type? _type;
+  private ShellContribution? _contribution;
+  private string? _loaded;
+
+  private string Template => Block.Template;
+  private string Title => _contribution is null ? Template : BlockContributions.TitleOf(_contribution);
+
+  /// <summary>Why the editor is read only (the studio's reason), or null when the user may change the block.</summary>
+  private string? Why => BlockContributions.WhyNotChange(Session, Template)
+    ?? (Session.IsLinked(Session.View) && Session.BaseOf(Session.View) is { } from
+      ? L["This view follows the {0} view: change the block there, or copy the view first.", Views.Label(from)].Value
+      : null);
+
+  protected override async Task OnParametersSetAsync()
+  {
+    var key = Template;
+    if (_loaded == key) return;
+    _loaded = key;
+    _type = null;
+    _contribution = BlockContributions.For(Services.GetService(typeof(IStudioBlocks)) as IStudioBlocks, Template);
+    if (_contribution is null || Services.GetService(typeof(IShellContributions)) is not IShellContributions shell) return;
+    _type = await shell.ResolveAsync(_contribution);
+  }
+
+  private IDictionary<string, object?> Parameters() => new Dictionary<string, object?>
+  {
+    ["Data"] = (JsonElement?)Block.Data,
+    ["ReadOnly"] = Why is not null,
+    ["View"] = Session.View,
+    ["DataChanged"] = EventCallback.Factory.Create<JsonElement>(this, Changed)
+  };
+
+  private void Changed(JsonElement data)
+  {
+    var part = PartId;
+    var view = Session.View;
+    Session.Edit(views =>
+    {
+      if (BlockCatalog.Check(Template, data, out var reason) is not { } kept) throw new EditException(reason);
+      return DesignEditor.SetBlockData(views, view, part, kept);
+    });
+  }
+}
