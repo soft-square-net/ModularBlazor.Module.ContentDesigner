@@ -349,16 +349,41 @@ const shell = {
 //  it works right to left. .NET learns which content holds the selection (OnFormatSelection(contentId|null, valueKey|null)); the
 //  bar's buttons keep the selection (mousedown does not take the focus).
 const formatBar = {
-  attach(host, bar, dotnet) {
+  attach(hostRef, bar, dotnet) {
+    // The element reference the component passes is not set yet when its child first renders: the bar finds its own host.
+    const host = hostRef?.querySelector ? hostRef : bar.closest('.cd-designer');
+    if (!host) return { dispose() { }, apply: () => null };
     let last = null;
     let frame = 0;
+    // The canvas makes a block draggable and its text unselectable (MudCanvas). The Writer's words must be selectable, and a
+    // writer without the structure right cannot move blocks anyway: pressing on a content's text takes the drag off the block
+    // until the selection is gone again (S8: the bar never appeared because no word could be selected).
+    const unlocked = [];
+    let pressed = false;
+    const lock = () => { while (unlocked.length) { const u = unlocked.pop(); if (u.drag) u.el.draggable = true; u.el.style.userSelect = u.us; } };
+    const onDown = (e) => {
+      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      const t = e.target?.nodeType === 1 ? e.target : e.target?.parentElement;
+      if (!t || !t.closest('.cd-canvas') || !t.closest('[data-block-id^="content:"]') || t.closest('[data-cd-toolbar], [data-cd-formatbar], button, input, select, textarea, a')) return;
+      pressed = true;
+      for (let el = t; el && !el.classList.contains('cd-canvas'); el = el.parentElement) {
+        if (el.draggable || getComputedStyle(el).userSelect === 'none') {
+          unlocked.push({ el, drag: el.draggable, us: el.style.userSelect });
+          if (el.draggable) el.draggable = false;
+          el.style.userSelect = 'text';
+        }
+      }
+    };
+    const onUp = () => { pressed = false; if (document.getSelection()?.isCollapsed !== false) lock(); };
+    host.addEventListener('mousedown', onDown, true);
+    document.addEventListener('mouseup', onUp, true);
     const report = (id, key) => {
       const sig = `${id}|${key}`;
       if (sig === last) return;
       last = sig;
       dotnet.invokeMethodAsync('OnFormatSelection', id, key).catch(() => { });
     };
-    const hide = () => { bar.hidden = true; report(null, null); };
+    const hide = () => { bar.hidden = true; report(null, null); if (!pressed) lock(); };
     const update = () => {
       frame = 0;
       const sel = document.getSelection();
@@ -388,8 +413,9 @@ const formatBar = {
     const onChange = () => { if (!frame) frame = requestAnimationFrame(update); };
     document.addEventListener('selectionchange', onChange);
     return {
-      dispose: () => { document.removeEventListener('selectionchange', onChange); if (frame) cancelAnimationFrame(frame); },
-      apply: (command, html) => applyFormat(command, html),
+      dispose: () => { document.removeEventListener('selectionchange', onChange); host.removeEventListener('mousedown', onDown, true); document.removeEventListener('mouseup', onUp, true); lock(); if (frame) cancelAnimationFrame(frame); },
+      // The saved value renders anew and the selection goes with it: the bar goes too (no selection change event says so).
+      apply: (command, html) => { const answer = applyFormat(command, html); if (answer !== null) hide(); return answer; },
     };
   },
 };
@@ -409,12 +435,28 @@ function applyFormat(command, html) {
   const nws = (text) => text.replace(/\s/g, '');
   const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
   const body = doc.body;
-  if (nws(block.textContent ?? '') !== nws(body.textContent ?? '')) return null;
-  const before = document.createRange();
-  before.selectNodeContents(block);
-  before.setEnd(range.startContainer, range.startOffset);
-  const start = nws(before.toString()).length;
-  const length = nws(range.toString()).length;
+  // The block's own words: the read-only HTML view the canvas keeps next to rich text (StudioHtmlCode) is not part of them.
+  const own = (node) => !node.parentElement?.closest('.cd-html__code, [data-cd-html-toggle]');
+  const textNodes = [];
+  for (const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT); walker.nextNode();) if (own(walker.currentNode)) textNodes.push(walker.currentNode);
+  if (nws(textNodes.map((n) => n.data).join('')) !== nws(body.textContent ?? '')) return null;
+  // Characters before the selection and in it, white space not counted, over the block's own words.
+  let start = 0;
+  let length = 0;
+  const startAt = range.startContainer;
+  const endAt = range.endContainer;
+  for (const node of textNodes) {
+    const text = node.data;
+    const before = node !== startAt && !!(node.compareDocumentPosition(startAt) & Node.DOCUMENT_POSITION_FOLLOWING); // node comes before the start
+    const after = node !== endAt && !!(node.compareDocumentPosition(endAt) & Node.DOCUMENT_POSITION_PRECEDING); // node comes after the end
+    if (before) start += nws(text).length;
+    else if (!after) {
+      const from = node === startAt ? range.startOffset : 0;
+      const to = node === endAt ? range.endOffset : text.length;
+      start += nws(text.slice(0, from)).length;
+      length += nws(text.slice(from, to)).length;
+    }
+  }
   if (length === 0) return null;
   // The range in the parsed copy.
   const walker = doc.createTreeWalker(body, NodeFilter.SHOW_TEXT);

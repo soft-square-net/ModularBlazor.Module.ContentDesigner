@@ -29,7 +29,16 @@ public sealed partial class StudioSession
     /// <summary>Saves new HTML for a content's rich text value (the whole values object, the other values as they were). True when saved.</summary>
     public async Task<bool> SetRichTextAsync(string contentId, string key, string html)
     {
-        if (!CanEditValues(contentId) || RichTextOf(contentId) == "none") return false;
+        if (ValuesReadOnlyReason(contentId) is { } reason)
+        {
+            await _toast(reason, "info"); // the bar's buttons stay enabled while a lock or a refusal holds: say why nothing happened
+            return false;
+        }
+        if (RichTextRefusal(contentId) is { } refusal)
+        {
+            await _toast(refusal, "info");
+            return false;
+        }
         if (ValueEditing.ValuesOf(Document, contentId) is not { } before) return false;
         await StartValuesEditAsync(contentId);
         var values = JsonNode.Parse(before.GetRawText())!.AsObject();
