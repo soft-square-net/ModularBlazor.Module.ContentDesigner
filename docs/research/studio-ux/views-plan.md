@@ -168,6 +168,7 @@ Depends on V2, V3 and V4.
 | V0 | ContentDesigner (docs) | — | S |
 | V1 | ContentDesigner (Core, server, API) | V0 | M–L |
 | V2 | ContentDesigner (rendering, publish) | V1 | M |
+| V1a | Ai (`ComposeCalls` reads `mode`/`base`) | V1 contract | S |
 | V3 | Site, Readers | V2 (contract only: `?view=`, `X-Design-Outputs`) | S–M |
 | V4 | ContentDesigner (Studio) | V1 | M |
 | V5 | All of the above | V2, V3, V4 | S–M |
@@ -186,4 +187,8 @@ In each question, the recommended option comes first.
    - *Alternative:* separate mobile URLs (`m.`), which need cross-annotations and double the URLs.
 3. **The old API field `inheritsFrom`.**
    - *Recommended:* keep it readable for one release, then remove it.
-   - *Alternative:* remove it now. Other modules don't read it, but external API clients might.
+   - *Alternative:* remove it now. Module.Ai reads it today (`ComposeCalls.cs`, to follow a view to its base when composing), so removing it now would also need a Module.Ai change in the same release.
+
+## Other modules touched
+
+- **Module.Ai.** `ComposeCalls` reads `inheritsFrom` from the design JSON to find the view a design is shown from. It moves to `mode` and `base` in a small PR alongside V1. While `inheritsFrom` stays readable, nothing breaks in between.
