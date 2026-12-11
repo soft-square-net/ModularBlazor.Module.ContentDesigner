@@ -1,0 +1,40 @@
+@using soft.square.net.Module.ContentDesigner.Studio
+@using static soft.square.net.Module.ContentDesigner.ModuleTexts
+
+@*
+  What the studio shows instead of its panes when the post could not be opened (the workspace read failed): the reason
+  (404: no such post, or not visible to the user; 403: no right to open it; else the error text) and a link back to the
+  posts list. Without it the panes said "Opening the post…" for ever.
+*@
+
+<section class="cd-open-error" role="alert" data-failure="@Failure.ToString().ToLowerInvariant()">
+  <h2 class="cd-open-error__title">@Title</h2>
+  <p class="cd-open-error__text">@Text</p>
+  @if (Failure == StudioOpenFailure.Other && !string.IsNullOrWhiteSpace(Detail))
+  {
+    <p class="cd-error"><bdi>@Detail</bdi></p>
+  }
+  <a class="mud-button-root mud-button-outlined mud-button-primary mud-button-small cd-open-error__back" href="contentdesigner">@L["Back to the posts list"]</a>
+</section>
+
+@code {
+  [Parameter] public StudioOpenFailure Failure { get; set; }
+  [Parameter] public int PostId { get; set; }
+
+  /// <summary>The session's error text, shown for a failure that has no message of its own.</summary>
+  [Parameter] public string? Detail { get; set; }
+
+  private string Title => Failure switch
+  {
+    StudioOpenFailure.NotFound => L["This post was not found"],
+    StudioOpenFailure.Forbidden => L["You may not open this post"],
+    _ => L["The post could not be opened"],
+  };
+
+  private string Text => Failure switch
+  {
+    StudioOpenFailure.NotFound => L["Post {0} does not exist, or you cannot see it. It may have been deleted, or the link is wrong.", StudioDigits.Of(PostId)],
+    StudioOpenFailure.Forbidden => L["Your account has no right to open post {0} in the studio. Ask an administrator for the right, or open another post.", StudioDigits.Of(PostId)],
+    _ => L["Something went wrong while the post was opening. Go back to the posts list and try again."],
+  };
+}

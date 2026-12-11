@@ -65,7 +65,7 @@ public partial class Studio
 
     private async Task MountNewDockCoreAsync()
     {
-        if (_disposed || !_hostReady || _session is not { RightsKnown: true } session) return;
+        if (_disposed || !_hostReady || _session is not { RightsKnown: true, OpenFailure: StudioOpenFailure.None } session) return;
         var grants = StudioGrants.Of(session.Rights);
         var all = Panels.For(StudioKeys.Studio, [StudioKeys.Post]).Concat(Panels.For(StudioKeys.Designer, [StudioKeys.Post])).Concat(Panels.For(StudioKeys.Writer, [StudioKeys.Post]))
             .Concat(Panels.For(StudioKeys.StudioNew, [StudioKeys.Post]))

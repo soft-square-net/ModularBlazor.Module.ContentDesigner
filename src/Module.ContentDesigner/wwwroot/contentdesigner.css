@@ -802,3 +802,8 @@ button.cd-tpl__crumb:hover { color: var(--mud-palette-primary); text-decoration:
 .cd-output-facts > div { display: flex; gap: 6px; }
 .cd-output-facts dt { color: var(--mud-palette-text-secondary, #616161); }
 .cd-output-facts dd { margin: 0; }
+
+/* The post could not be opened (404, 403 or another failure): a message and the way back, in place of the panes. */
+.cd-open-error { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; padding: 1.5rem; max-width: 40rem; margin: 2rem auto; }
+.cd-open-error__title { margin: 0; font-size: 1.25rem; }
+.cd-open-error__text { margin: 0; }
