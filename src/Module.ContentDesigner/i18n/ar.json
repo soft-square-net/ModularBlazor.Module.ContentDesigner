@@ -1159,5 +1159,12 @@
   ", ": "، ",
   "own design": "تصميم خاص",
   "Show the {0} view": "اعرض عرض {0}",
-  "Where a change applies": "أين يسري التغيير"
+  "Where a change applies": "أين يسري التغيير",
+  "Writer tools": "أدوات الكاتب",
+  "Write": "الكتابة",
+  "AI": "الذكاء الاصطناعي",
+  "SEO": "تحسين البحث",
+  "Notes": "ملاحظات",
+  "Layout, ads and views are set by the desk design. Ask an editor to change them.": "التخطيط والإعلانات والعروض يحددها تصميم المكتب. اطلب من محرر تغييرها.",
+  "This panel could not be opened.": "تعذّر فتح هذه اللوحة."
 }

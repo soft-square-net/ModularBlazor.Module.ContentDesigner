@@ -5,7 +5,23 @@
   is saved, and what it refuses is shown as it says.
 *@
 
-@if (Session is { WriterWorkspace: true, Locked: false })
+@if (Session is { WriterWorkspace: true, Locked: false } && Listed)
+{
+  var listed = Session.AddableBlocks();
+  <div class="cd-writer-tiles">
+    @if (listed.Count == 0)
+    {
+      <p class="cd-muted" role="status">@L["Every block of this post is on the page already. A new kind of block is the designer's to add."]</p>
+    }
+    @foreach (var (part, label) in listed)
+    {
+      <button type="button" class="cd-writer-tiles__tile" data-add-part="@part" @key="part" @onclick="() => AddAsync(part)">
+        @Icon("plus")<span dir="auto">@label</span>
+      </button>
+    }
+  </div>
+}
+else if (Session is { WriterWorkspace: true, Locked: false })
 {
   var blocks = Session.AddableBlocks();
   <div class="cd-writer-add">
@@ -33,6 +49,9 @@
 
 @code {
   [Parameter] public StudioSession? Session { get; set; }
+
+  /// <summary>The blocks listed as tiles (the Writer screen's Add tab) instead of behind a button.</summary>
+  [Parameter] public bool Listed { get; set; }
 
   private bool _open;
 

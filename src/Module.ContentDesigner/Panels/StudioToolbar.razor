@@ -153,18 +153,7 @@
       @if (_menu == "view")
       {
         <div class="cd-pop cd-pop--form" role="dialog" aria-label="@L["View options"]">
-          <label class="cd-check"><input type="checkbox" checked="@(Session?.ShowHidden ?? true)" disabled="@(Session is null)"
-                                         @onchange="e => Session!.SetShowHidden(e.Value is true)" /> @L["Hidden"]</label>
-          <label class="cd-pop__field"><span>@L["Direction"]</span>
-            <select class="cd-select" disabled="@(Session is null)" value="@(Session?.Direction ?? "")"
-                    @onchange="e => Session!.SetDirection(e.Value as string is { Length: > 0 } d ? d : null)">
-              <option value="">@L["Post's direction"]</option>
-              <option value="ltr">LTR</option>
-              <option value="rtl">RTL</option>
-            </select></label>
-          <label class="cd-pop__field"><span>@L["Culture"]</span>
-            <input class="cd-input cd-input--short" placeholder="@L["culture"]" value="@Session?.Culture" disabled="@(Session is null)"
-                   @onchange="e => Session!.SetCultureAsync(e.Value as string)" /></label>
+          <ViewOptionsFields Session="Session" />
         </div>
       }
     </span>;

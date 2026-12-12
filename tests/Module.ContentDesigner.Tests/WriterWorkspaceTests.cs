@@ -500,4 +500,48 @@ public sealed class WriterWorkspaceTests : BunitContext
         cut.Render(); // the summary reads the session each time it renders
         Render<WriterReadySummary>(p => p.Add(t => t.Session, session)).Find("[data-state]").GetAttribute("data-state").ShouldBe("blocked");
     }
+
+    // ───────────── the Writer screen (studio design v1) ─────────────
+
+    private sealed class PostContext : IPageContext
+    {
+        public IReadOnlyDictionary<string, string> Values { get; } = new Dictionary<string, string>();
+        public string? Get(string key) => key == StudioKeys.Post ? PostId.ToString(CultureInfo.InvariantCulture) : null;
+        public void Set(string key, string value) { }
+        public void Clear(string key) { }
+#pragma warning disable CS0067
+        public event Action? Changed;
+#pragma warning restore CS0067
+    }
+
+    [Fact]
+    public async Task The_writer_screen_offers_a_tab_only_for_the_panes_it_has_and_says_the_layout_is_the_desks()
+    {
+        var (session, _) = await OpenedAsync(structure: false, "prop:headline");
+        session.SetWriterWorkspace(true);
+        StudioSessions.Add(session);
+        using var _ = new Cleanup(() => StudioSessions.Remove(session));
+        Services.AddSingleton<IPageContext>(new PostContext());
+        ComponentFactories.AddStub<CanvasPanel>();
+        var picked = new List<string>();
+
+        var cut = Render<WriterShell>(p => p
+            .Add(s => s.Panes, [new PlacedPane(Pane("contents"), PanePlace.Left), new PlacedPane(Pane("properties"), PanePlace.Right),
+                new PlacedPane(Pane(WriterPanes.TaskRail), PanePlace.Left), new PlacedPane(Pane(WriterPanes.Checklist), PanePlace.Right)])
+            .Add(s => s.OnTab, picked.Add));
+
+        cut.FindAll("[data-writer-tab]").Select(b => b.GetAttribute("data-writer-tab")).ShouldBe([WriterTabs.Write, WriterTabs.Add, WriterTabs.Media]);
+        cut.Find("[data-ready-count]").TextContent.ShouldContain("من");
+        cut.FindAll("button.cd-writer-rail__task").Count.ShouldBe(5);
+        cut.Find("[data-writer-lock]").TextContent.ShouldContain("تصميم المكتب");
+
+        cut.Find("[data-writer-tab=add]").Click();
+        picked.ShouldBe([WriterTabs.Add]);
+        cut.Render(p => p.Add(s => s.Tab, WriterTabs.Add));
+        cut.FindAll("[data-add-part]").Count.ShouldBe(session.AddableBlocks().Count);
+
+        // A tab whose pane is not offered falls back to Write.
+        cut.Render(p => p.Add(s => s.Tab, WriterTabs.Ai));
+        cut.Find("[data-writer-side]").GetAttribute("data-writer-side").ShouldBe(WriterTabs.Write);
+    }
 }

@@ -37,6 +37,8 @@ public partial class Studio
     private HashSet<string>? _knownPanes; // D7: the pane ids the layout was saved with
     private bool _widthKnown;
     private bool _mobile;
+    private bool _writerShell; // the Writer screen (no dock) is what shows
+    private string _writerTab = WriterTabs.Write;
     private IJSObjectReference? _shell;
     private int _problemAt = -1;
 
@@ -84,6 +86,23 @@ public partial class Studio
 
         if (!_widthKnown) await MeasureWidthAsync();
         var mobile = _mobile = ToolbarFolding.IsMobile(_toolbarWidth);
+        if (workspace == StudioWorkspaces.Writer)
+        {
+            // Design v1: the Writer has its own screen (Panels/WriterShell), not a dock layout.
+            await MudTailInterop.DisposeHandleAsync(_dock);
+            _dock = null;
+            _mountedKey = null;
+            _noPanels = false;
+            _writerShell = true;
+            await AttachShellAsync();
+            StateHasChanged();
+            return;
+        }
+        if (_writerShell)
+        {
+            _writerShell = false;
+            StateHasChanged(); // the dock's host shows again before the dock measures it
+        }
         var key = workspace + (mobile ? "|mobile|" : "|") + System.Globalization.CultureInfo.CurrentUICulture.Name + "|" + string.Join('|', placed.Select(p => p.Pane.Id + "@" + p.Place));
         _noPanels = placed.Count == 0;
         if (key == _mountedKey && _dock is not null)
@@ -291,11 +310,22 @@ public partial class Studio
 
     private async Task ShowPaneAsync(string idOrLocal)
     {
+        if (_writerShell)
+        {
+            if (WriterTabs.Of(idOrLocal) is { } tab) await InvokeAsync(() => SetWriterTab(tab));
+            return;
+        }
         var pane = _placed.Select(p => p.Pane).FirstOrDefault(p => p.Id == idOrLocal || StudioWorkspaces.LocalId(p.Id) == idOrLocal || (idOrLocal == "seo" && SeoPanels.IsSeo(p)));
         if (_dock is null || pane is null) return;
         try { await _dock.InvokeVoidAsync("show", pane.Id); }
         catch (JSException) { }
         catch (Exception e) when (e is JSDisconnectedException or ObjectDisposedException) { }
+    }
+
+    private void SetWriterTab(string tab)
+    {
+        _writerTab = tab;
+        StateHasChanged();
     }
 
     // ───────────── toolbar, commands, Ctrl+K ─────────────
@@ -304,7 +334,8 @@ public partial class Studio
     [
         "arrow-left", "undo-2", "redo-2", "rotate-ccw", "library", "circle-check", "file-code-2", "braces", "history", "save", "send",
         "refresh-cw", "eye-off", "workflow", "layout-dashboard", "focus", "maximize", "minimize", "search", "settings-2", "ellipsis",
-        "square-dashed", "trash-2", "megaphone", "square-plus", "pencil", "pen-tool"
+        "square-dashed", "trash-2", "megaphone", "square-plus", "pencil", "pen-tool",
+        "images", "sparkles", "search-check", "message-square", "lock", "plus"
     ];
 
     private PlacedPane? PaneOf(string local) => _placed.FirstOrDefault(p => StudioWorkspaces.LocalId(p.Pane.Id) == local);
@@ -373,7 +404,7 @@ public partial class Studio
             items.Add(new("workspace:" + workspace, L["Workspace: {0}", StudioToolbar.WorkspaceName(workspace)], L["Workspace"], "layout-dashboard", "Alt+" + digit,
                 workspace, workspace == _workspace ? L["This is the workspace now."] : null));
         }
-        items.Add(new("reset-layout", L["Reset layout"], L["Workspace"], "rotate-ccw", "Alt+0", L["The panes back where they started"]));
+        if (!_writerShell) items.Add(new("reset-layout", L["Reset layout"], L["Workspace"], "rotate-ccw", "Alt+0", L["The panes back where they started"]));
         items.Add(new("next-problem", L["Next problem"], StudioToolbar.GroupLabel(ToolbarFolding.Check), "circle-alert", "F8", L["Problems"],
             _session?.Problems.Count > 0 ? null : L["No problems."]));
         foreach (var placed in _placed.Where(p => !items.Any(i => i.Id == p.Pane.Id)))
@@ -454,6 +485,7 @@ public partial class Studio
         if (width == _toolbarWidth) return;
         _toolbarWidth = width;
         _widthKnown = true;
+        if (_writerShell) _mobile = ToolbarFolding.IsMobile(width);
         // Crossing the phone width changes the dock (one pane at a time), not only the toolbar.
         InvokeAsync(() => ToolbarFolding.IsMobile(width) != _mobile && _dock is not null ? MountNewDockAsync() : Task.CompletedTask);
         InvokeAsync(StateHasChanged);
