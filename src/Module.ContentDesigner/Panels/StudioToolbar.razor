@@ -11,14 +11,20 @@
   @foreach (var group in ToolbarFolding.Order)
   {
     if (Fit.Folded.Contains(group)) continue;
+    // A group with nothing in it (Navigate, since the title has its own bar) takes no room.
+    if (group == ToolbarFolding.Navigate && TitleContent is null && !In(group).Any()) continue;
     <div class="cd-tb__group cd-tb__group--@group" role="group" aria-label="@GroupLabel(group)" data-group="@group">
       @if (group == ToolbarFolding.Navigate)
       {
         @TitleContent
       }
+      else if (Fit.Labels && group != ToolbarFolding.Window)
+      {
+        <span class="cd-tb__glabel" aria-hidden="true">@GroupLabel(group)</span>
+      }
       @if (group == ToolbarFolding.View)
       {
-        <ViewTabs Session="Session" IconsOnly="true" />
+        <ViewTabs Session="Session" IconsOnly="!Fit.Labels" Devices="true" />
         @ViewOptions()
       }
       @if (group == ToolbarFolding.Publish && Workspace == StudioWorkspaces.Writer)
@@ -130,19 +136,20 @@
   }
 
   private RenderFragment Button(StudioCommand command) => @<button type="button" data-command="@command.Id"
-      class="mud-button-root mud-button-small cd-icon-button cd-tb__btn @(Fit.Labels && command.Labeled ? "cd-tb__btn--labeled" : "") @(command.Primary ? "mud-button-filled mud-button-primary" : command.Pressed ? "mud-button-filled mud-button-primary" : "mud-button-text")"
+      class="mud-button-root mud-button-small cd-icon-button cd-tb__btn @(Fit.Labels && command.Labeled ? "cd-tb__btn--labeled" : "") @(command.Primary || command.Pressed ? "mud-button-filled mud-button-primary" : command.Id == "publish" ? "mud-button-outlined mud-button-primary" : "mud-button-text")"
       aria-label="@command.Label" title="@command.Tip" aria-pressed="@(command.Pressed ? "true" : null)"
       disabled="@(!command.Enabled)" @onclick="() => Run(command)">
       @Icon(command.Icon)
       @if (Fit.Labels && command.Labeled) { <span class="cd-tb__label">@command.Label</span> }
       @if (command.Dot) { <span class="cd-dirty" aria-hidden="true">●</span> }
+      @if (command.Id == "check" && Session?.Problems.Count > 0) { <span class="cd-tb__count" data-problem-count>@StudioDigits.Of(Session!.Problems.Count)</span> }
     </button>;
 
   /// <summary>View options: the hidden-parts switch, the direction and the culture of the canvas (they are the view's, not the post's).</summary>
   private RenderFragment ViewOptions() => @<span class="cd-tb__opts">
       <button type="button" class="mud-button-root mud-button-text mud-button-small cd-icon-button" data-command="view-options" aria-haspopup="true"
               aria-expanded="@(_menu == "view" ? "true" : "false")" aria-label="@L["View options"]" title="@L["View options"]"
-              @onclick='() => Toggle("view")'>@Icon("settings-2")@if (Fit.Labels) { <span class="cd-tb__label">@L["View options"]</span> }</button>
+              @onclick='() => Toggle("view")'>@Icon("settings-2")</button>
       @if (_menu == "view")
       {
         <div class="cd-pop cd-pop--form" role="dialog" aria-label="@L["View options"]">

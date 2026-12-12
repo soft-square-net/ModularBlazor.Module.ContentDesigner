@@ -1,0 +1,26 @@
+@*
+  The visible layout switch (studio design v1): Writer or Designer. Designer is the Workbench: it goes to the workspace
+  (Editor, Designer or Admin) the user last used there, else their highest; the Layout menu still picks each of them. A user
+  who has only the Writer's workspace sees no switch. The pick is remembered per user (the page keeps it).
+*@
+@using soft.square.net.Module.ContentDesigner.Studio
+
+@if (Workspaces.Count > 1)
+{
+  var writer = Workspace == StudioWorkspaces.Writer;
+  <div class="cd-seg" role="group" aria-label="@L["Layout"]" data-layout-switch>
+    <button type="button" class="cd-seg__btn @(writer ? "" : "is-on")" data-layout="designer" aria-pressed="@(writer ? "false" : "true")"
+            @onclick="() => Pick(DesignWorkspace)">@((MarkupString)LucideIcons.Svg("layout-dashboard", 16))<span>@L["Designer"]</span></button>
+    <button type="button" class="cd-seg__btn @(writer ? "is-on" : "")" data-layout="writer" aria-pressed="@(writer ? "true" : "false")"
+            @onclick="() => Pick(StudioWorkspaces.Writer)">@((MarkupString)LucideIcons.Svg("pencil", 16))<span>@L["Writer"]</span></button>
+  </div>
+}
+
+@code {
+  [Parameter, EditorRequired] public string Workspace { get; set; } = StudioWorkspaces.Editor;
+  [Parameter, EditorRequired] public IReadOnlyList<string> Workspaces { get; set; } = [];
+  [Parameter, EditorRequired] public string DesignWorkspace { get; set; } = StudioWorkspaces.Editor;
+  [Parameter] public EventCallback<string> OnWorkspace { get; set; }
+
+  private Task Pick(string workspace) => workspace == Workspace ? Task.CompletedTask : OnWorkspace.InvokeAsync(workspace);
+}

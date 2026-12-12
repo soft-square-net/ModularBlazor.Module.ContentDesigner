@@ -48,33 +48,36 @@
 <PageHeader Title="@Title" />
 
 @* tabindex -1: a click on plain content focuses the studio, so its keys (Esc, Ctrl+Shift+F) reach it, not the body. *@
-<div class="cd-studio @(_focus ? "cd-studio--focus" : "") @(_mobile ? "cd-studio--mobile" : "")" tabindex="-1" @ref="_root" @onkeydown="OnKeyAsync">
+<div class="cd-studio @(IsNew ? "cd-studio--new" : "") @(_focus ? "cd-studio--focus" : "") @(_mobile ? "cd-studio--mobile" : "")" tabindex="-1" @ref="_root" @onkeydown="OnKeyAsync">
   @if (IsNew)
   {
     var commands = BuildCommands();
     _fit = FitFor(commands);
+    @* The title bar (studio design v1): the post, its state, and the visible Writer / Designer switch. *@
+    <header class="cd-titlebar">
+      <a class="mud-button-root mud-button-text mud-button-small cd-icon-button" href="contentdesigner"
+         aria-label="@L["Designs"]" title="@L["Designs"]"><span class="cd-flip">@Icon("arrow-left")</span></a>
+      <strong class="cd-studio__title" title="@_session?.Workspace?.Post.PublicId">@Title</strong>
+      @if (_session?.Workspace is { } kindOf)
+      {
+        <span class="cd-tag"><bdi>@kindOf.Post.Kind</bdi></span>
+        @if (_session.Design?.Published is not null)
+        {
+          <span class="cd-tag cd-tag--ok">@L["published"]</span>
+        }
+        <span class="cd-tag cd-titlebar__state @(_session.Dirty ? "cd-tag--warn" : "cd-tag--ok")" data-save-state="@(_session.Dirty ? "unsaved" : "saved")">@(_session.Dirty ? L["Unsaved changes"] : L["Saved"])</span>
+      }
+      <span class="cd-studio__spacer"></span>
+      @if (_reload is { } live)
+      {
+        <span class="cd-tag @(live.Mode == StudioSync.Live ? "cd-tag--ok" : "")">@(live.Mode == StudioSync.Live ? L["live"] : L["polling"])</span>
+      }
+      <WorkspaceSwitch Workspace="@_workspace" Workspaces="StudioWorkspaces.Offered(_grants)" DesignWorkspace="@DesignWorkspace" OnWorkspace="SetWorkspaceAsync" />
+    </header>
     <StudioToolbar Session="_session" Commands="commands" Fit="_fit" Workspace="@_workspace" Workspaces="StudioWorkspaces.Offered(_grants)"
                    OnWorkspace="SetWorkspaceAsync" OnResetLayout="ResetNewLayoutAsync" OnSwitchClassic="SwitchToClassicAsync"
                    NamedLayouts="_namedLayouts" CanManageLayouts="_grants.ManageLayouts" OnSaveLayoutAs="SaveLayoutAsAsync" OnApplyLayout="ApplyNamedLayoutAsync"
-                   OnDeleteLayout="DeleteNamedLayoutAsync" OnOpenLayoutManager="OpenLayoutManagerAsync">
-      <TitleContent>
-        <a class="mud-button-root mud-button-text mud-button-small cd-icon-button" href="contentdesigner"
-           aria-label="@L["Designs"]" title="@L["Designs"]"><span class="cd-flip">@Icon("arrow-left")</span></a>
-        <strong class="cd-studio__title" title="@_session?.Workspace?.Post.PublicId">@Title</strong>
-        @if (_session?.Workspace is { } kindOf)
-        {
-          <span class="cd-tag"><bdi>@kindOf.Post.Kind</bdi></span>
-          @if (_session.Design?.Published is not null)
-          {
-            <span class="cd-tag cd-tag--ok">@L["published"]</span>
-          }
-        }
-        @if (_reload is { } live)
-        {
-          <span class="cd-tag @(live.Mode == StudioSync.Live ? "cd-tag--ok" : "")">@(live.Mode == StudioSync.Live ? L["live"] : L["polling"])</span>
-        }
-      </TitleContent>
-    </StudioToolbar>
+                   OnDeleteLayout="DeleteNamedLayoutAsync" OnOpenLayoutManager="OpenLayoutManagerAsync" />
     @if (_paletteOpen)
     {
       <CommandPalette Items="BuildSearchItems(commands)" OnRun="item => RunSearchItemAsync(item, commands)" OnClose="ClosePaletteAsync" />
@@ -282,6 +285,15 @@
     <p class="cd-error" role="alert">@L["The studio's panes are not in your catalog. Ask an administrator to update the ContentDesigner module."]</p>
   }
   <div class="cd-studio__dock" @ref="_host" hidden="@(IsNew && _session is { OpenFailure: not StudioOpenFailure.None })"></div>
+  @if (IsNew && _session is { Views: not null, OpenFailure: StudioOpenFailure.None } shown)
+  {
+    <footer class="cd-status" role="status">
+      <span>@L["Workspace: {0}", StudioToolbar.WorkspaceName(_workspace)]</span>
+      <span>@Views.Label(shown.View): @(shown.IsLinked(shown.View) && shown.BaseOf(shown.View) is { } from ? L["linked to {0}", Views.Label(from)] : L["own design"])</span>
+      <span class="cd-studio__spacer"></span>
+      <span>@(shown.Dirty ? L["Unsaved changes"] : L["Saved"])</span>
+    </footer>
+  }
   @if (_session?.LibraryOpen == true)
   {
     <LibraryPicker Session="_session" OnClose="() => _session.ShowLibrary(false)" />

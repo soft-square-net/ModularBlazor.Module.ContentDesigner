@@ -84,6 +84,18 @@ public static partial class DesignEditor
         return false;
     }
 
+    /// <summary>
+    /// «كل العروض» in Properties (studio design v1): the change is made in every view that has its own design and has the part;
+    /// a Linked view follows its base, so none is forked.
+    /// </summary>
+    public static DViews InEveryView(DViews views, string id, Func<DViews, string, DViews> change)
+    {
+        var next = views;
+        foreach (var view in Views.All)
+            if (next[view].LinkedTo is null && Exists(next[view], id)) next = change(next, view);
+        return next;
+    }
+
     // ───────────── reading ─────────────
 
     public static DRegion? FindRegion(DView view, string regionId) => view.AllRegions.FirstOrDefault(r => r.Id == regionId);

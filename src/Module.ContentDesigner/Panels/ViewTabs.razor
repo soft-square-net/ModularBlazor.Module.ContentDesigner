@@ -42,6 +42,15 @@
             }
             <span class="cd-sr">@Views.Label(view)</span>
           }
+          else if (Devices)
+          {
+            <span class="cd-views__device" aria-hidden="true">@Icon(DeviceIcon(view), 16)</span>
+            <span>@Views.Label(view)</span>
+            @if (linked)
+            {
+              <span class="cd-views__mark" aria-hidden="true">@Icon("link", 11)</span>
+            }
+          }
           else
           {
             <span class="cd-views__icon" aria-hidden="true">@Icon(linked ? "link" : "git-fork")</span>
@@ -49,7 +58,7 @@
           }
           @if (linked && @base is not null)
           {
-            <span class="@(IconsOnly ? "cd-sr" : "cd-views__mode")">@L["linked to {0}", Views.Label(@base)]</span>
+            <span class="@(IconsOnly || Devices ? "cd-sr" : "cd-views__mode")">@L["linked to {0}", Views.Label(@base)]</span>
           }
           @if (stale)
           {
@@ -122,6 +131,9 @@
 
   /// <summary>Icons only, the name in the tooltip: the new studio's toolbar (the classic one keeps the names).</summary>
   [Parameter] public bool IconsOnly { get; set; }
+
+  /// <summary>The new studio's tabs: the device's icon and the view's name, a small mark for a Linked view.</summary>
+  [Parameter] public bool Devices { get; set; }
 
   private static string DeviceIcon(string view) => view switch
   {
