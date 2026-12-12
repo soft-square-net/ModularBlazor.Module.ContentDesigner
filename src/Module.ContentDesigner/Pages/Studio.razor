@@ -67,6 +67,10 @@
         }
         <span class="cd-tag cd-titlebar__state @(_session.Dirty ? "cd-tag--warn" : "cd-tag--ok")" data-save-state="@(_session.Dirty ? "unsaved" : "saved")">@(_session.Dirty ? L["Unsaved changes"] : L["Saved"])</span>
       }
+      @if (_writerShell && _desk is { } stands)
+      {
+        <span class="cd-tag" data-desk-state="@stands.State">@(stands.Writing ? L["Writing"] : L["At the desk"])</span>
+      }
       <span class="cd-studio__spacer"></span>
       @if (_reload is { } live)
       {
@@ -411,6 +415,7 @@
     _mountedKey = null; // the other studio's dock is made again
     _writerShell = false;
     _writerTab = WriterTabs.Write;
+    _desk = null;
     _dockPanels = "";
     await CloseAsync();
     DesignerPanel.OuterShow = openNew ? ShowPaneAsync : null; // the new studio has no Designer dock: its one dock shows the pane

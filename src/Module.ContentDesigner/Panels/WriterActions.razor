@@ -15,12 +15,14 @@
               disabled="@(Session?.Views is null)" @onclick="() => Session!.SelectView(view)">@Views.Label(view)</button>
     }
   </span>
-  @foreach (var id in new[] { "undo", "redo", "check", "save", "publish", "unpublish" })
+  @foreach (var id in new[] { "undo", "redo", "check", "save", "publish", "unpublish", "send-desk" })
   {
     if (Commands.FirstOrDefault(c => c.Id == id) is not { } command) continue;
-    var labeled = id is "save" or "publish" or "check";
+    // Publishing is the desk's: a writer without the right has no button for it, not a greyed one.
+    if (id is "publish" or "unpublish" && !command.Enabled && Session?.CanPublish != true) continue;
+    var labeled = id is "save" or "publish" or "check" or "send-desk";
     <button type="button" data-command="@command.Id"
-            class="mud-button-root mud-button-small cd-wa__btn @(labeled ? "" : "cd-icon-button") @(command.Primary ? "mud-button-filled mud-button-primary" : id == "publish" ? "mud-button-outlined mud-button-primary" : "mud-button-text")"
+            class="mud-button-root mud-button-small cd-wa__btn @(labeled ? "" : "cd-icon-button") @(command.Primary || id == "send-desk" ? "mud-button-filled mud-button-primary" : id == "publish" ? "mud-button-outlined mud-button-primary" : "mud-button-text")"
             aria-label="@command.Label" title="@command.Tip" disabled="@(!command.Enabled)" @onclick="() => Run(command)">
       @Icon(command.Icon)
       @if (labeled) { <span class="cd-wa__label">@command.Label</span> }

@@ -1166,5 +1166,14 @@
   "SEO": "تحسين البحث",
   "Notes": "ملاحظات",
   "Layout, ads and views are set by the desk design. Ask an editor to change them.": "التخطيط والإعلانات والعروض يحددها تصميم المكتب. اطلب من محرر تغييرها.",
-  "This panel could not be opened.": "تعذّر فتح هذه اللوحة."
+  "This panel could not be opened.": "تعذّر فتح هذه اللوحة.",
+  "Send to desk": "أرسل إلى المكتب",
+  "Sending…": "جارٍ الإرسال…",
+  "Sent to the desk.": "أُرسل المنشور إلى المكتب.",
+  "The post could not be sent. Try again.": "تعذّر إرسال المنشور. حاول مرة أخرى.",
+  "Writing": "قيد الكتابة",
+  "At the desk": "في المكتب",
+  "AI assistant": "مساعد الذكاء الاصطناعي",
+  "Select text on the page, then ask the assistant to write or rephrase it.": "حدد نصًا في الصفحة ثم اطلب من المساعد كتابته أو إعادة صياغته.",
+  "Open the assistant": "افتح المساعد"
 }

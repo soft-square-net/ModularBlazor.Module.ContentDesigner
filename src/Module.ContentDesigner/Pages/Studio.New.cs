@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using System.Text.Json;
 using Microsoft.JSInterop;
+using soft.square.net.ModularBlazor.Abstractions;
 using soft.square.net.ModularBlazor.Abstractions.Preferences;
 using soft.square.net.ModularBlazor.Abstractions.Shell;
 using soft.square.net.Share.All;
@@ -39,6 +40,9 @@ public partial class Studio
     private bool _mobile;
     private bool _writerShell; // the Writer screen (no dock) is what shows
     private string _writerTab = WriterTabs.Write;
+    private DeskSubmit? _deskRoute;
+    private DeskPost? _desk; // where the post stands with the desk; null until Content said (then no Send button)
+    private bool _sending;
     private IJSObjectReference? _shell;
     private int _problemAt = -1;
 
@@ -96,6 +100,7 @@ public partial class Studio
             _writerShell = true;
             await AttachShellAsync();
             StateHasChanged();
+            _ = InvokeAsync(ReadDeskAsync); // the screen does not wait for it
             return;
         }
         if (_writerShell)
@@ -322,6 +327,50 @@ public partial class Studio
         catch (Exception e) when (e is JSDisconnectedException or ObjectDisposedException) { }
     }
 
+    // ───────────── send to desk ─────────────
+
+    private DeskSubmit? DeskRoute => _deskRoute ??=
+        Services.GetService(typeof(IHttpClientFactory)) is IHttpClientFactory clients ? new DeskSubmit(clients.CreateClient(HttpClientNames.WebApi)) : null;
+
+    private async Task ReadDeskAsync()
+    {
+        if (_disposed || DeskRoute is not { } route) return;
+        var postId = PostId;
+        var desk = await route.ReadAsync(postId);
+        if (_disposed || PostId != postId) return;
+        _desk = desk;
+        StateHasChanged();
+    }
+
+    /// <summary>Saves what is unsaved, then sends the post (Content's submit): its refusal is shown as it says.</summary>
+    private async Task SendToDeskAsync()
+    {
+        if (_sending || _session is not { } session || DeskRoute is not { } route) return;
+        _sending = true;
+        StateHasChanged();
+        try
+        {
+            if (session.Dirty)
+            {
+                await session.SaveAsync();
+                if (session.Dirty) return; // the save said why
+            }
+            // Content's version as it is now: the save and the contents' changes move it.
+            if (await route.ReadAsync(session.PostId) is not { } desk)
+            {
+                await MudTail.ToastAsync(L["The post could not be sent. Try again."], "error");
+                return;
+            }
+            var refusal = await route.SubmitAsync(session.PostId, desk.Version);
+            await MudTail.ToastAsync(refusal ?? L["Sent to the desk."].Value, refusal is null ? "success" : "error");
+        }
+        finally
+        {
+            _sending = false;
+            await ReadDeskAsync();
+        }
+    }
+
     private void SetWriterTab(string tab)
     {
         _writerTab = tab;
@@ -384,6 +433,9 @@ public partial class Studio
                 s.Busy || !s.CanPublishNow ? (PublishHint ?? RightHint) : null, Labeled: true));
             list.Add(new("unpublish", ToolbarFolding.Publish, "eye-off", L["Unpublish"], () => s.UnpublishAsync(), null, s.Busy || !s.CanPublish ? RightHint : null));
         }
+        if (_writerShell && _desk is { CanSubmit: true })
+            list.Add(new("send-desk", ToolbarFolding.Publish, "send", L["Send to desk"], SendToDeskAsync, null,
+                _sending || s?.Busy == true ? L["Sending…"] : null, null, Labeled: true));
         if (_viewer is not null)
             list.Add(new("workflow-run", ToolbarFolding.Publish, "workflow", L["Workflow"], ShowWorkflowAsync, null, null, L["Where the post's workflow run is now (read only)"]));
         list.Add(new("focus", ToolbarFolding.Window, "focus", _focus ? L["Exit focus"] : L["Fill the window"], () => SetFocusAsync(!_focus),

@@ -881,6 +881,7 @@ button.cd-tpl__crumb:hover { color: var(--mud-palette-primary); text-decoration:
 .cd-writer__card { border: 1px solid var(--mud-palette-lines-default); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .cd-writer__cardhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .cd-writer__card .cd-writer-checklist__head .cd-writer-summary { flex: 1; }
+.cd-writer__card p { margin: 0; font-size: 13px; }
 .cd-writer__lock { display: flex; gap: 8px; margin: 0; padding: 10px; border-radius: 8px; font-size: 12px;
   color: var(--mud-palette-text-secondary); background: var(--mud-palette-background-gray); }
 .cd-writer__modulewrap, .cd-writer__module { min-height: 320px; display: flex; flex-direction: column; }
