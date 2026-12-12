@@ -11,6 +11,16 @@ public sealed partial class StudioSession
     private IReadOnlySet<string> _baseChanged = new HashSet<string>(StringComparer.Ordinal);
     private int? _baseCheckedAt;
 
+    /// <summary>Properties' scope (studio design v1): false, a change is this view's (and the views Linked to it); true, every view's.</summary>
+    public bool PropertiesForAllViews { get; private set; }
+
+    public void SetPropertiesScope(bool allViews)
+    {
+        if (PropertiesForAllViews == allViews) return;
+        PropertiesForAllViews = allViews;
+        Notify();
+    }
+
     /// <summary>Whether <paramref name="view"/> follows another view live (Linked).</summary>
     public bool IsLinked(string view) => Views?[view].LinkedTo is not null;
 
