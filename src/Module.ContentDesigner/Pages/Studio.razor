@@ -57,25 +57,37 @@
     <header class="cd-titlebar">
       <a class="mud-button-root mud-button-text mud-button-small cd-icon-button" href="contentdesigner"
          aria-label="@L["Designs"]" title="@L["Designs"]"><span class="cd-flip">@Icon("arrow-left")</span></a>
-      <strong class="cd-studio__title" title="@_session?.Workspace?.Post.PublicId">@Title</strong>
+      @* The app's header already names the post; only focus mode, which covers that header, names it here. *@
+      @if (_focus)
+      {
+        <strong class="cd-studio__title" title="@_session?.Workspace?.Post.PublicId">@Title</strong>
+      }
       @if (_session?.Workspace is { } kindOf)
       {
-        <span class="cd-tag"><bdi>@kindOf.Post.Kind</bdi></span>
+        if (!_writerShell)
+        {
+          <span class="cd-tag"><bdi>@kindOf.Post.Kind</bdi></span>
+        }
         @if (_session.Design?.Published is not null)
         {
           <span class="cd-tag cd-tag--ok">@L["published"]</span>
         }
         <span class="cd-tag cd-titlebar__state @(_session.Dirty ? "cd-tag--warn" : "cd-tag--ok")" data-save-state="@(_session.Dirty ? "unsaved" : "saved")">@(_session.Dirty ? L["Unsaved changes"] : L["Saved"])</span>
       }
+      @if (_writerShell && _desk is { } stands)
+      {
+        <span class="cd-tag" data-desk-state="@stands.State">@(stands.Writing ? L["Writing"] : L["At the desk"])</span>
+      }
       <span class="cd-studio__spacer"></span>
-      @if (_reload is { } live)
+      @* The Writer is kept to what a writer needs: only the fallback is worth saying there (the app's header already says live). *@
+      @if (_reload is { } live && !(_writerShell && live.Mode == StudioSync.Live))
       {
         <span class="cd-tag @(live.Mode == StudioSync.Live ? "cd-tag--ok" : "")">@(live.Mode == StudioSync.Live ? L["live"] : L["polling"])</span>
       }
       @if (_writerShell)
       {
         <WriterActions Session="_session" Commands="commands" Workspaces="StudioWorkspaces.Offered(_grants)" OnWorkspace="SetWorkspaceAsync"
-                       OnSwitchClassic="SwitchToClassicAsync" />
+                       OnSwitchClassic="SwitchToClassicAsync" Compact="_toolbarWidth < ToolbarFolding.GroupLabelsFrom" ViewNames="_toolbarWidth >= ToolbarFolding.LabelsFrom" />
       }
       <WorkspaceSwitch Workspace="@_workspace" Workspaces="StudioWorkspaces.Offered(_grants)" DesignWorkspace="@DesignWorkspace" OnWorkspace="SetWorkspaceAsync" />
     </header>
@@ -411,6 +423,7 @@
     _mountedKey = null; // the other studio's dock is made again
     _writerShell = false;
     _writerTab = WriterTabs.Write;
+    _desk = null;
     _dockPanels = "";
     await CloseAsync();
     DesignerPanel.OuterShow = openNew ? ShowPaneAsync : null; // the new studio has no Designer dock: its one dock shows the pane

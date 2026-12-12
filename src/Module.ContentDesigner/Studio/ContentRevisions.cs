@@ -98,7 +98,7 @@ public sealed class ContentRevisions(HttpClient http)
         return given.Count == 0 ? "" : "?" + string.Join('&', given);
     }
 
-    private static async Task ThrowIfRefusedAsync(HttpResponseMessage response, CancellationToken ct)
+    internal static async Task ThrowIfRefusedAsync(HttpResponseMessage response, CancellationToken ct)
     {
         if (response.IsSuccessStatusCode) return;
         string? detail = null;

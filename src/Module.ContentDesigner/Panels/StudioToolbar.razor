@@ -18,13 +18,13 @@
       {
         @TitleContent
       }
-      else if (Fit.Labels && group != ToolbarFolding.Window)
+      else if (Fit.GroupLabels && group != ToolbarFolding.Window)
       {
         <span class="cd-tb__glabel" aria-hidden="true">@GroupLabel(group)</span>
       }
       @if (group == ToolbarFolding.View)
       {
-        <ViewTabs Session="Session" IconsOnly="!Fit.Labels" Devices="true" />
+        <ViewTabs Session="Session" IconsOnly="!Fit.GroupLabels" Devices="true" />
         @ViewOptions()
       }
       @if (group == ToolbarFolding.Publish && Workspace == StudioWorkspaces.Writer)

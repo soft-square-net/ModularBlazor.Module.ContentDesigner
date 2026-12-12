@@ -163,7 +163,7 @@
         <div class="cd-tree__row">
           <button type="button" class="cd-tree__label" title="@L["In the body; Content sets its order"]" @onclick="() => Session!.Select(node.Select)">
             <span class="cd-tree__kind">@node.Label</span>
-            @(node.Title ?? "")
+            <span class="cd-tree__name">@(node.Title ?? "")</span>
           </button>
         </div>
         @if (node.Children.Count > 0)
