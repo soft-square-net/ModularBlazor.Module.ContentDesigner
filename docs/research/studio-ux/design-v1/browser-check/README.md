@@ -27,6 +27,8 @@ Arabic first and then English, at 1440, 1280 and 390 px. The writer was reached 
 - The article title was repeated under the app's header. It now shows only in focus mode, which covers the header.
 - Selected buttons and the status bar had dark text on the primary colour (`--mud-palette-primary-text` does not exist).
 - English buttons were in capitals.
+- The Writer's view buttons were words only. They now carry device icons, with names from 1100 px of studio width
+  and icons alone below it.
 - Body nodes in the structure tree wrapped one word per line.
 
 ## Differences left

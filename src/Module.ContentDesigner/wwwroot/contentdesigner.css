@@ -916,3 +916,5 @@ button.cd-tpl__crumb:hover { color: var(--mud-palette-primary); text-decoration:
 .cd-titlebar:has(.cd-wa--compact) { gap: 6px; padding-inline: 8px; }
 .cd-wa--compact { gap: 2px; }
 .cd-wa--compact .cd-seg__btn { padding-inline: 7px; font-size: 12px; }
+.cd-wa__device { display: inline-flex; }
+.cd-wa--compact .cd-wa__views .cd-seg__btn { gap: 4px; min-width: 32px; }

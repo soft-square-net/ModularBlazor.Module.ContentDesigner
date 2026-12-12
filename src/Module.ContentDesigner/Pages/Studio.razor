@@ -87,7 +87,7 @@
       @if (_writerShell)
       {
         <WriterActions Session="_session" Commands="commands" Workspaces="StudioWorkspaces.Offered(_grants)" OnWorkspace="SetWorkspaceAsync"
-                       OnSwitchClassic="SwitchToClassicAsync" Compact="_toolbarWidth < ToolbarFolding.GroupLabelsFrom" />
+                       OnSwitchClassic="SwitchToClassicAsync" Compact="_toolbarWidth < ToolbarFolding.GroupLabelsFrom" ViewNames="_toolbarWidth >= ToolbarFolding.LabelsFrom" />
       }
       <WorkspaceSwitch Workspace="@_workspace" Workspaces="StudioWorkspaces.Offered(_grants)" DesignWorkspace="@DesignWorkspace" OnWorkspace="SetWorkspaceAsync" />
     </header>

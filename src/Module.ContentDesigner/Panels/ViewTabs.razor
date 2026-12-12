@@ -135,7 +135,7 @@
   /// <summary>The new studio's tabs: the device's icon and the view's name, a small mark for a Linked view.</summary>
   [Parameter] public bool Devices { get; set; }
 
-  private static string DeviceIcon(string view) => view switch
+  internal static string DeviceIcon(string view) => view switch
   {
     Views.Mobile => "smartphone",
     Views.Tablet => "tablet",
