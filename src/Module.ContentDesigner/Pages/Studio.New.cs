@@ -568,7 +568,7 @@ public partial class Studio
             new(ToolbarFolding.Navigate, Count(ToolbarFolding.Navigate)),
             new(ToolbarFolding.Edit, Count(ToolbarFolding.Edit)),
             new(ToolbarFolding.Insert, Count(ToolbarFolding.Insert), 0, Labeled(ToolbarFolding.Insert)),
-            new(ToolbarFolding.View, Count(ToolbarFolding.View) + 1, _toolbarWidth >= ToolbarFolding.LabelsFrom ? 360 : 250), // the view tabs: named when there is room, else icons; the strip scrolls if still short
+            new(ToolbarFolding.View, Count(ToolbarFolding.View) + 1, _toolbarWidth >= ToolbarFolding.GroupLabelsFrom ? 360 : 250), // the view tabs: named when there is room, else icons; the strip scrolls if still short
             new(ToolbarFolding.Check, Count(ToolbarFolding.Check), 0, Labeled(ToolbarFolding.Check)),
             new(ToolbarFolding.Publish, Count(ToolbarFolding.Publish), 0, Labeled(ToolbarFolding.Publish)),
             new(ToolbarFolding.Window, Count(ToolbarFolding.Window) + 1, 0, 1), // the Layout menu names the workspace

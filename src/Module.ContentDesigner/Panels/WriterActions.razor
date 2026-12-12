@@ -6,7 +6,7 @@
 *@
 @using soft.square.net.Module.ContentDesigner.Studio
 
-<span class="cd-wa" role="toolbar" aria-label="@L["Studio"]">
+<span class="cd-wa @(Compact ? "cd-wa--compact" : "")" role="toolbar" aria-label="@L["Studio"]">
   <span class="cd-seg cd-wa__views" role="group" aria-label="@L["Views"]">
     @foreach (var view in Session?.OfferedViews ?? Views.All)
     {
@@ -20,7 +20,7 @@
     if (Commands.FirstOrDefault(c => c.Id == id) is not { } command) continue;
     // Publishing is the desk's: a writer without the right has no button for it, not a greyed one.
     if (id is "publish" or "unpublish" && !command.Enabled && Session?.CanPublish != true) continue;
-    var labeled = id is "save" or "publish" or "check" or "send-desk";
+    var labeled = id == "send-desk" || !Compact && id is "save" or "publish" or "check";
     <button type="button" data-command="@command.Id"
             class="mud-button-root mud-button-small cd-wa__btn @(labeled ? "" : "cd-icon-button") @(command.Primary || id == "send-desk" ? "mud-button-filled mud-button-primary" : id == "publish" ? "mud-button-outlined mud-button-primary" : "mud-button-text")"
             aria-label="@command.Label" title="@command.Tip" disabled="@(!command.Enabled)" @onclick="() => Run(command)">
@@ -75,6 +75,9 @@
   [Parameter, EditorRequired] public StudioSession? Session { get; set; }
   [Parameter, EditorRequired] public IReadOnlyList<StudioCommand> Commands { get; set; } = [];
   [Parameter] public IReadOnlyList<string> Workspaces { get; set; } = [];
+
+  /// <summary>Little room: only "Send to desk" keeps its words.</summary>
+  [Parameter] public bool Compact { get; set; }
   [Parameter] public EventCallback<string> OnWorkspace { get; set; }
   [Parameter] public EventCallback OnSwitchClassic { get; set; }
 
