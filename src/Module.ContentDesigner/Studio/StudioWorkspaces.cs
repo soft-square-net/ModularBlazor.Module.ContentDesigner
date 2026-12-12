@@ -118,9 +118,9 @@ public static partial class StudioWorkspaces
         Left: ["structure", "toolbox", "templates"],
         Documents: ["canvas", "output", "allviews"],
         Bottom: ["problems", "jsonld", "formats"],
-        Right: ["properties", AdSlotsPane, "history"],
+        Right: ["properties", "ai", SeoPane, AdSlotsPane, "history"],
         StripLeft: ["contents"],
-        StripRight: ["ai", SeoPane, "workflow", "activity"]);
+        StripRight: ["workflow", "activity"]);
 
     private static readonly Spec AdminSpec = new(
         Left: ["contents", "structure", "toolbox", "templates"],
@@ -150,11 +150,23 @@ public static partial class StudioWorkspaces
         foreach (var pane in panes)
         {
             if (!Allows(pane, grants)) continue;
-            var local = SeoPanels.IsSeo(pane) ? "seo" : LocalId(pane.Id);
+            var local = SpecId(pane);
             if (PlaceOf(spec, local) is { } place) placed.Add(new PlacedPane(pane, place));
             else if (!IsKnown(local)) placed.Add(new PlacedPane(pane, DeclaredPlace(pane))); // another module's pane: where it asks
         }
-        return placed;
+        // In the spec's order: a group of the built-in layout opens on its first pane (canvas, structure, properties).
+        return [.. placed.OrderBy(p => RankOf(spec, SpecId(p.Pane)))];
+    }
+
+    /// <summary>The name a workspace's spec calls a pane by: Module.Seo's is "seo", Module.Ai's "assistant" is "ai".</summary>
+    private static string SpecId(ShellContribution pane) =>
+        SeoPanels.IsSeo(pane) ? "seo" : LocalId(pane.Id) is "assistant" ? "ai" : LocalId(pane.Id);
+
+    private static int RankOf(Spec spec, string local)
+    {
+        foreach (var list in new[] { spec.Documents, spec.Left, spec.Right, spec.RightLower ?? [], spec.Bottom, spec.StripLeft, spec.StripRight })
+            if (Array.IndexOf(list, local) is var at and >= 0) return at;
+        return int.MaxValue;
     }
 
     private static readonly HashSet<string> Known = new(StringComparer.Ordinal)
