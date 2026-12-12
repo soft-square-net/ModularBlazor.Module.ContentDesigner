@@ -72,12 +72,20 @@
       {
         <span class="cd-tag @(live.Mode == StudioSync.Live ? "cd-tag--ok" : "")">@(live.Mode == StudioSync.Live ? L["live"] : L["polling"])</span>
       }
+      @if (_writerShell)
+      {
+        <WriterActions Session="_session" Commands="commands" Workspaces="StudioWorkspaces.Offered(_grants)" OnWorkspace="SetWorkspaceAsync"
+                       OnSwitchClassic="SwitchToClassicAsync" />
+      }
       <WorkspaceSwitch Workspace="@_workspace" Workspaces="StudioWorkspaces.Offered(_grants)" DesignWorkspace="@DesignWorkspace" OnWorkspace="SetWorkspaceAsync" />
     </header>
+    if (!_writerShell)
+    {
     <StudioToolbar Session="_session" Commands="commands" Fit="_fit" Workspace="@_workspace" Workspaces="StudioWorkspaces.Offered(_grants)"
                    OnWorkspace="SetWorkspaceAsync" OnResetLayout="ResetNewLayoutAsync" OnSwitchClassic="SwitchToClassicAsync"
                    NamedLayouts="_namedLayouts" CanManageLayouts="_grants.ManageLayouts" OnSaveLayoutAs="SaveLayoutAsAsync" OnApplyLayout="ApplyNamedLayoutAsync"
                    OnDeleteLayout="DeleteNamedLayoutAsync" OnOpenLayoutManager="OpenLayoutManagerAsync" />
+    }
     @if (_paletteOpen)
     {
       <CommandPalette Items="BuildSearchItems(commands)" OnRun="item => RunSearchItemAsync(item, commands)" OnClose="ClosePaletteAsync" />
@@ -284,8 +292,12 @@
   {
     <p class="cd-error" role="alert">@L["The studio's panes are not in your catalog. Ask an administrator to update the ContentDesigner module."]</p>
   }
-  <div class="cd-studio__dock" @ref="_host" hidden="@(IsNew && _session is { OpenFailure: not StudioOpenFailure.None })"></div>
-  @if (IsNew && _session is { Views: not null, OpenFailure: StudioOpenFailure.None } shown)
+  <div class="cd-studio__dock" @ref="_host" hidden="@(IsNew && (_writerShell || _session is { OpenFailure: not StudioOpenFailure.None }))"></div>
+  @if (IsNew && _writerShell && _session is { OpenFailure: StudioOpenFailure.None })
+  {
+    <WriterShell Panes="_placed" Tab="@_writerTab" OnTab="SetWriterTab" />
+  }
+  @if (IsNew && !_writerShell && _session is { Views: not null, OpenFailure: StudioOpenFailure.None } shown)
   {
     <footer class="cd-status" role="status">
       <span>@L["Workspace: {0}", StudioToolbar.WorkspaceName(_workspace)]</span>
@@ -397,6 +409,8 @@
     var postId = _openedFor = PostId;
     _openedNew = openNew;
     _mountedKey = null; // the other studio's dock is made again
+    _writerShell = false;
+    _writerTab = WriterTabs.Write;
     _dockPanels = "";
     await CloseAsync();
     DesignerPanel.OuterShow = openNew ? ShowPaneAsync : null; // the new studio has no Designer dock: its one dock shows the pane
@@ -524,7 +538,7 @@
   {
     if (_viewer is not { } viewer) return;
     await MudTailInterop.DisposeHandleAsync(_viewerWindow);
-    _viewerWindow = await MudTail.CreateAsync("window", _host, new
+    _viewerWindow = await MudTail.CreateAsync("window", _writerShell ? _root : _host, new
     {
       title = L["Workflow"].Value,
       html = WorkflowRunViewer.Frame(viewer, L["Workflow"].Value),
@@ -652,6 +666,7 @@
   /// <summary>The Properties «القالب» row asked for the Templates pane: brought forward in the dock.</summary>
   private void OnTemplatesWanted() => InvokeAsync(async () =>
   {
+    if (IsNew && _writerShell) return; // the Writer has no Templates pane
     var templates = Panels.For(StudioKeys.Studio, [StudioKeys.Post]).FirstOrDefault(p => p.Id.EndsWith(":templates", StringComparison.Ordinal));
     if (_dock is null || templates is null) return;
     try { await _dock.InvokeVoidAsync("show", templates.Id); }
@@ -666,6 +681,11 @@
 
   private void OnProblemsWanted() => InvokeAsync(async () =>
   {
+    if (IsNew && _writerShell)
+    {
+      await ShowPaneAsync("problems"); // the Writer's checklist
+      return;
+    }
     // The studio's own Problems panel: its contribution id is "{module id}:problems".
     var problems = Panels.For(StudioKeys.Studio, [StudioKeys.Post]).FirstOrDefault(p => p.Id.EndsWith(":problems", StringComparison.Ordinal));
     if (_dock is null || problems is null) return;

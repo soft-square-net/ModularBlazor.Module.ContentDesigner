@@ -859,3 +859,46 @@ button.cd-tpl__crumb:hover { color: var(--mud-palette-primary); text-decoration:
   background: var(--mud-palette-primary); color: var(--mud-palette-primary-text); }
 .cd-studio--new .cd-studio__post { font-size: .78rem; }
 .cd-studio--mobile .cd-status { display: none; }
+
+/* ── The Writer screen (design v1): rail, writing page, one side column; no dock. ── */
+.cd-wa { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cd-wa__btn { position: relative; gap: 4px; }
+.cd-wa__menu { inset-inline-end: 0; inset-inline-start: auto; min-width: 230px; display: flex; flex-direction: column; gap: 6px; }
+.cd-writer { flex: 1; min-height: 0; display: grid; grid-template-columns: 68px minmax(0, 1fr) 340px;
+  border-block-start: 1px solid var(--mud-palette-lines-default); }
+.cd-writer__rail { display: flex; flex-direction: column; gap: 2px; padding: 8px 4px; overflow: auto;
+  border-inline-end: 1px solid var(--mud-palette-lines-default); }
+.cd-writer__tool { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 2px; border: 0; border-radius: 8px;
+  background: none; color: var(--mud-palette-text-secondary); font: inherit; font-size: 11px; cursor: pointer; }
+.cd-writer__tool:hover { background: var(--mud-palette-action-default-hover); }
+.cd-writer__tool.is-on { color: var(--mud-palette-primary); background: color-mix(in srgb, var(--mud-palette-primary) 12%, transparent); }
+.cd-writer__page { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--mud-palette-background-gray); }
+.cd-writer__page > .cd-designer { flex: 1; min-height: 0; }
+.cd-writer__side { min-height: 0; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px;
+  border-inline-start: 1px solid var(--mud-palette-lines-default); background: var(--mud-palette-surface); }
+.cd-writer__side h3 { margin: 0; font-size: 14px; }
+.cd-writer__side > * { flex-shrink: 0; }
+.cd-writer__card { border: 1px solid var(--mud-palette-lines-default); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.cd-writer__cardhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.cd-writer__card .cd-writer-checklist__head .cd-writer-summary { flex: 1; }
+.cd-writer__lock { display: flex; gap: 8px; margin: 0; padding: 10px; border-radius: 8px; font-size: 12px;
+  color: var(--mud-palette-text-secondary); background: var(--mud-palette-background-gray); }
+.cd-writer__modulewrap, .cd-writer__module { min-height: 320px; display: flex; flex-direction: column; }
+.cd-writer__modulewrap { flex: 1; }
+.cd-writer__modulewrap[hidden] { display: none; }
+.cd-writer__module > * { flex: 1; min-height: 0; }
+.cd-writer-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cd-writer-tiles > p { grid-column: 1 / -1; margin: 0; }
+.cd-writer-tiles__tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px; border-radius: 8px;
+  border: 1px dashed var(--mud-palette-lines-inputs); background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.cd-writer-tiles__tile:hover { border-color: var(--mud-palette-primary); color: var(--mud-palette-primary); }
+.cd-studio--new .cd-writer__page .cd-writer-add__button { border-style: dashed; }
+/* The format bar is the design's dark floating bar. */
+.cd-studio--new .cd-writer-format { background: var(--mud-palette-dark); color: var(--mud-palette-dark-text); border-color: transparent; }
+.cd-studio--new .cd-writer-format button { color: inherit; }
+@media (max-width: 1100px) { .cd-writer { grid-template-columns: 60px minmax(0, 1fr) 290px; } .cd-wa__label { display: none; } }
+@media (max-width: 760px) {
+  .cd-writer { grid-template-columns: 54px minmax(0, 1fr); grid-template-rows: minmax(380px, 62vh) auto; overflow: auto; }
+  .cd-writer__rail { grid-row: 1 / span 2; }
+  .cd-writer__side { border-inline-start: 0; border-block-start: 1px solid var(--mud-palette-lines-default); overflow: visible; }
+}

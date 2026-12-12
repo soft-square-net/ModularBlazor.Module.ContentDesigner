@@ -1,0 +1,100 @@
+@*
+  The Writer screen's one bar of actions (studio design v1), in the title bar where the other workspaces have the toolbar:
+  the views, undo and redo, the check, save and publish, and the "more" menu (view options, the other commands, the
+  workspaces and the classic Studio). It runs the page's own command list, so a command is offered and refused exactly as
+  on the toolbar.
+*@
+@using soft.square.net.Module.ContentDesigner.Studio
+
+<span class="cd-wa" role="toolbar" aria-label="@L["Studio"]">
+  <span class="cd-seg cd-wa__views" role="group" aria-label="@L["Views"]">
+    @foreach (var view in Session?.OfferedViews ?? Views.All)
+    {
+      var on = Session?.View == view;
+      <button type="button" class="cd-seg__btn @(on ? "is-on" : "")" data-view="@view" aria-pressed="@(on ? "true" : "false")"
+              disabled="@(Session?.Views is null)" @onclick="() => Session!.SelectView(view)">@Views.Label(view)</button>
+    }
+  </span>
+  @foreach (var id in new[] { "undo", "redo", "check", "save", "publish", "unpublish" })
+  {
+    if (Commands.FirstOrDefault(c => c.Id == id) is not { } command) continue;
+    var labeled = id is "save" or "publish" or "check";
+    <button type="button" data-command="@command.Id"
+            class="mud-button-root mud-button-small cd-wa__btn @(labeled ? "" : "cd-icon-button") @(command.Primary ? "mud-button-filled mud-button-primary" : id == "publish" ? "mud-button-outlined mud-button-primary" : "mud-button-text")"
+            aria-label="@command.Label" title="@command.Tip" disabled="@(!command.Enabled)" @onclick="() => Run(command)">
+      @Icon(command.Icon)
+      @if (labeled) { <span class="cd-wa__label">@command.Label</span> }
+      @if (command.Dot) { <span class="cd-dirty" aria-hidden="true">●</span> }
+      @if (id == "check" && Session?.Problems.Count > 0) { <span class="cd-tb__count" data-problem-count>@StudioDigits.Of(Session!.Problems.Count)</span> }
+    </button>
+  }
+  <span class="cd-tb__opts">
+    <button type="button" class="mud-button-root mud-button-text mud-button-small cd-icon-button" data-command="more" aria-haspopup="true"
+            aria-expanded="@(_open ? "true" : "false")" aria-label="@L["More commands"]" title="@L["More commands"]"
+            @onclick="() => _open = !_open">@Icon("ellipsis")</button>
+    @if (_open)
+    {
+      <div class="cd-pop cd-wa__menu" role="dialog" aria-label="@L["More commands"]">
+        <ViewOptionsFields Session="Session" />
+        <hr class="cd-pop__sep" />
+        @foreach (var id in new[] { "revert", "workflow-run", "focus", "fullscreen", "search" })
+        {
+          if (Commands.FirstOrDefault(c => c.Id == id) is not { } command) continue;
+          <button type="button" class="cd-pop__item" data-command="@command.Id" disabled="@(!command.Enabled)" title="@command.Tip" @onclick="() => Run(command)">
+            @Icon(command.Icon)<span>@command.Label</span>
+          </button>
+        }
+        @if (Workspaces.Count > 1)
+        {
+          <hr class="cd-pop__sep" />
+          <div class="cd-pop__head">@L["Workspace"]</div>
+          @foreach (var workspace in Workspaces)
+          {
+            <button type="button" class="cd-pop__item @(workspace == StudioWorkspaces.Writer ? "is-on" : "")" data-workspace="@workspace"
+                    aria-pressed="@(workspace == StudioWorkspaces.Writer ? "true" : "false")" @onclick="() => PickAsync(workspace)">
+              <span>@StudioToolbar.WorkspaceName(workspace)</span>
+            </button>
+          }
+        }
+        <hr class="cd-pop__sep" />
+        <button type="button" class="cd-pop__item" data-command="switch-classic" @onclick="ClassicAsync"
+                title="@L["Open this post in the classic Studio. You can come back from its toolbar."]">
+          <span>@L["Switch to the classic Studio"]</span></button>
+      </div>
+    }
+  </span>
+</span>
+@if (_open)
+{
+  <div class="cd-pop-backdrop" @onclick="() => _open = false"></div>
+}
+
+@code {
+  [Parameter, EditorRequired] public StudioSession? Session { get; set; }
+  [Parameter, EditorRequired] public IReadOnlyList<StudioCommand> Commands { get; set; } = [];
+  [Parameter] public IReadOnlyList<string> Workspaces { get; set; } = [];
+  [Parameter] public EventCallback<string> OnWorkspace { get; set; }
+  [Parameter] public EventCallback OnSwitchClassic { get; set; }
+
+  private bool _open;
+
+  private static MarkupString Icon(string name) => (MarkupString)LucideIcons.Svg(name, 16);
+
+  private async Task Run(StudioCommand command)
+  {
+    _open = false;
+    if (command.Enabled) await command.Run();
+  }
+
+  private async Task PickAsync(string workspace)
+  {
+    _open = false;
+    await OnWorkspace.InvokeAsync(workspace);
+  }
+
+  private async Task ClassicAsync()
+  {
+    _open = false;
+    await OnSwitchClassic.InvokeAsync();
+  }
+}
