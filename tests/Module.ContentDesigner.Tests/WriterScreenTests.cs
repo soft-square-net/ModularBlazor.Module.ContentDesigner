@@ -13,7 +13,7 @@ public class WriterScreenTests
     [InlineData("x:checklist", WriterTabs.Write)]
     [InlineData("x:toolbox", WriterTabs.Add)]
     [InlineData("x:contents", WriterTabs.Media)]
-    [InlineData("x:ai", WriterTabs.Ai)]
+    [InlineData("x:assistant", WriterTabs.Ai)] // Module.Ai's pane id
     [InlineData("seo", WriterTabs.Seo)]
     [InlineData("x:history", WriterTabs.Notes)]
     [InlineData("x:activity", WriterTabs.Notes)]

@@ -22,7 +22,7 @@ public static class WriterTabs
             WriterPanes.TaskRail or WriterPanes.Checklist or "properties" or "problems" => Write,
             "toolbox" => Add,
             "contents" => Media,
-            "ai" => Ai,
+            "assistant" or "ai" => Ai, // Module.Ai's pane is "assistant"
             "activity" or "history" or "workflow" => Notes,
             _ => null
         };
