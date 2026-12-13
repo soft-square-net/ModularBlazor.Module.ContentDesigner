@@ -611,9 +611,12 @@ public sealed class DesignWorkbench(
     /// The renderer's document of a working post (the studio, the draft preview and the checks), in the culture asked for,
     /// else the tenant's studio default (<see cref="StudioOptions.DefaultCulture"/>, Arabic and right to left by default).
     /// </summary>
+    /// <summary>The culture the studio shows: the one asked for, else the tenant's default.</summary>
+    public string CultureOf(string? culture) => string.IsNullOrWhiteSpace(culture) ? options.Value.Studio.Culture : culture.Trim();
+
     public RenderDocument Document(ContentPost post, PostFields postFields, string? culture, string? jsonLd, PostTerms? postTerms = null)
     {
-        var language = string.IsNullOrWhiteSpace(culture) ? options.Value.Studio.Culture : culture;
+        var language = CultureOf(culture);
         var byNode = post.Contents.GroupBy(c => c.NodeId).ToDictionary(g => g.Key, g => g.First().ContentId, StringComparer.Ordinal);
         var addresses = AddressesOf(post, culture);
         return new RenderDocument(post.Kind, language, PageTitle(post.Document, post.Title), PostDocuments.Root(post.Document).Clone(),

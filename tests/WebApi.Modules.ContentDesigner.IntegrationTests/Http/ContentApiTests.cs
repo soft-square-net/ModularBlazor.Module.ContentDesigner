@@ -53,6 +53,27 @@ public class ContentApiTests
         post.PlannedPaths.ShouldNotBeNull()["und"].ShouldBe("/news/2026/12/02/pub-7");
     }
 
+    [Fact]
+    public async Task ATranslationsTextsAreReadAndWrittenBack()
+    {
+        var server = new Content("""
+            {"id":7,"title":"T","version":3,"publicId":"pub-7","schemaId":"post.news","schemaVersion":2,"document":{},
+             "translations":[{"language":"ar","nodes":{"$root":{"headline":{"value":"عنوان","sourceHash":"h1"}}},"updatedBy":"u"}]}
+            """);
+        var api = Api(server);
+
+        var overlay = (await api.GetPostAsync(7, Ct))!.Overlays.ShouldHaveSingleItem();
+        overlay.Language.ShouldBe("ar");
+        overlay.Nodes["$root"]["headline"].Value.GetString().ShouldBe("عنوان");
+
+        await api.SetPostTranslationAsync(7, 3, "ar", overlay.Nodes, Ct);
+        server.Calls[^1].ShouldStartWith("PUT /api/content/posts/7/translations/ar ");
+        server.Calls[^1].ShouldContain("\"sourceHash\":\"h1\"");
+
+        await api.SetPostTranslationAsync(7, 3, "ar", new Dictionary<string, IReadOnlyDictionary<string, OverlayText>>(), Ct);
+        server.Calls[^1].ShouldStartWith("DELETE /api/content/posts/7/translations/ar?version=3");
+    }
+
     [Theory]
     [InlineData(""","canonicalPath":"/news/final-day" """, "/news/final-day")]
     [InlineData("", null)] // published before URL prefixes

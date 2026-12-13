@@ -308,20 +308,9 @@ public class StudioShellTests
 
     private static readonly IReadOnlyList<ToolbarGroup> Groups =
     [
-        new(ToolbarFolding.Navigate, 1, 180), new(ToolbarFolding.Edit, 3), new(ToolbarFolding.Insert, 1, 0, 1), new(ToolbarFolding.View, 1, 280),
-        new(ToolbarFolding.Check, 3, 0, 1), new(ToolbarFolding.Publish, 4, 0, 2), new(ToolbarFolding.Window, 4, 0, 1),
+        new(ToolbarFolding.Navigate, 1, 180), new(ToolbarFolding.Edit, 3), new(ToolbarFolding.Insert, 1), new(ToolbarFolding.View, 1, 280),
+        new(ToolbarFolding.Check, 3), new(ToolbarFolding.Publish, 4), new(ToolbarFolding.Window, 4),
     ];
-
-    [Fact]
-    public void Button_labels_show_from_1100_px_and_the_groups_names_from_1280()
-    {
-        ToolbarFolding.Fit(Groups, 1920).GroupLabels.ShouldBeTrue();
-        ToolbarFolding.Fit(Groups, 1280).GroupLabels.ShouldBeTrue();
-        ToolbarFolding.Fit(Groups, 1279).GroupLabels.ShouldBeFalse();
-        ToolbarFolding.Fit(Groups, 1128).Labels.ShouldBeTrue(); // a 1440 px window beside the app's sidebar
-        ToolbarFolding.Fit(Groups, 1099).Labels.ShouldBeFalse();
-        ToolbarFolding.Fit(Groups, 1024).Labels.ShouldBeFalse();
-    }
 
     [Fact]
     public void Each_group_of_the_built_in_layout_opens_on_the_pane_the_design_shows_first()

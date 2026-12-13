@@ -83,7 +83,16 @@ public sealed record ContentPost(
     /// Null from a Content without URL patterns.
     /// </summary>
     public IReadOnlyDictionary<string, string>? PlannedPaths { get; init; }
+
+    /// <summary>The post's translations (<see cref="Translations"/> names their languages), see <c>PostLanguages</c>.</summary>
+    public IReadOnlyList<PostOverlay> Overlays { get; init; } = [];
 }
+
+/// <summary>A post's text in one more language: per node id (<c>$root</c> for the post's own values), per value key.</summary>
+public sealed record PostOverlay(string Language, IReadOnlyDictionary<string, IReadOnlyDictionary<string, OverlayText>> Nodes);
+
+/// <summary>One translated value (a text, or a list of texts) and the hash of the original it was translated from.</summary>
+public sealed record OverlayText(JsonElement Value, string SourceHash);
 
 /// <summary>
 /// A published post (Content's anonymous <c>GET /public/{publicId}?culture=</c>). <see cref="Permalink"/> is its address in
@@ -253,6 +262,10 @@ public interface IContentApi
 
     /// <summary>The values of the post's kind (Content's <c>PUT /posts/{id}/root</c>), with the root's style kept.</summary>
     Task SetPostRootAsync(int postId, int version, int fieldVersion, JsonElement content, JsonElement style, CancellationToken ct);
+
+    /// <summary>Replaces the post's translation into one language (Content's rules decide who may); no nodes removes it.</summary>
+    Task SetPostTranslationAsync(int postId, int version, string language,
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, OverlayText>> nodes, CancellationToken ct);
 }
 
 /// <summary>

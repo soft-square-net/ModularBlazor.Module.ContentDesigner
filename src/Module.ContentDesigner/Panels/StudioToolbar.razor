@@ -7,7 +7,7 @@
 *@
 @using soft.square.net.Module.ContentDesigner.Studio
 
-<div class="cd-studio__bar cd-tb @(Fit.Labels ? "cd-tb--labels" : "") @(Fit.Narrow ? "cd-tb--narrow" : "")" role="toolbar" aria-label="@L["Studio"]" data-cd-toolbar-root>
+<div class="cd-studio__bar cd-tb @(Fit.Narrow ? "cd-tb--narrow" : "")" role="toolbar" aria-label="@L["Studio"]" data-cd-toolbar-root>
   @foreach (var group in ToolbarFolding.Order)
   {
     if (Fit.Folded.Contains(group)) continue;
@@ -18,13 +18,10 @@
       {
         @TitleContent
       }
-      else if (Fit.GroupLabels && group != ToolbarFolding.Window)
-      {
-        <span class="cd-tb__glabel" aria-hidden="true">@GroupLabel(group)</span>
-      }
       @if (group == ToolbarFolding.View)
       {
-        <ViewTabs Session="Session" IconsOnly="!Fit.GroupLabels" Devices="true" />
+        <ViewTabs Session="Session" IconsOnly="true" Devices="true" />
+        <LanguageSwitch Session="Session" />
         @ViewOptions()
       }
       @if (group == ToolbarFolding.Publish && Workspace == StudioWorkspaces.Writer)
@@ -136,11 +133,10 @@
   }
 
   private RenderFragment Button(StudioCommand command) => @<button type="button" data-command="@command.Id"
-      class="mud-button-root mud-button-small cd-icon-button cd-tb__btn @(Fit.Labels && command.Labeled ? "cd-tb__btn--labeled" : "") @(command.Primary || command.Pressed ? "mud-button-filled mud-button-primary" : command.Id == "publish" ? "mud-button-outlined mud-button-primary" : "mud-button-text")"
+      class="mud-button-root mud-button-small cd-icon-button cd-tb__btn @(command.Primary || command.Pressed ? "mud-button-filled mud-button-primary" : command.Id == "publish" ? "mud-button-outlined mud-button-primary" : "mud-button-text")"
       aria-label="@command.Label" title="@command.Tip" aria-pressed="@(command.Pressed ? "true" : null)"
       disabled="@(!command.Enabled)" @onclick="() => Run(command)">
       @Icon(command.Icon)
-      @if (Fit.Labels && command.Labeled) { <span class="cd-tb__label">@command.Label</span> }
       @if (command.Dot) { <span class="cd-dirty" aria-hidden="true">●</span> }
       @if (command.Id == "check" && Session?.Problems.Count > 0) { <span class="cd-tb__count" data-problem-count>@StudioDigits.Of(Session!.Problems.Count)</span> }
     </button>;
@@ -160,10 +156,10 @@
 
   /// <summary>The "Layout: …" menu: the workspaces on offer, Reset layout and the way back to the classic studio.</summary>
   private RenderFragment LayoutMenu() => @<span class="cd-tb__opts">
-      <button type="button" class="mud-button-root mud-button-text mud-button-small cd-tb__btn cd-tb__layout" data-command="layout" aria-haspopup="menu"
+      <button type="button" class="mud-button-root mud-button-text mud-button-small cd-icon-button cd-tb__btn" data-command="layout" aria-haspopup="menu"
               aria-expanded="@(_menu == "layout" ? "true" : "false")" aria-label="@L["Layout: {0}", WorkspaceName(Workspace)]"
               title="@L["Layout: {0}", WorkspaceName(Workspace)]" @onclick='() => Toggle("layout")'>
-        @Icon("layout-dashboard")<span class="cd-tb__label cd-tb__label--layout">@L["Layout: {0}", WorkspaceName(Workspace)]</span></button>
+        @Icon("layout-dashboard")</button>
       @if (_menu == "layout")
       {
         <div class="cd-pop" role="menu" aria-label="@L["Layout"]">@LayoutItems()</div>

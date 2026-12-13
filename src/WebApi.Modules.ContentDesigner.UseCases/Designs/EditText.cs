@@ -32,8 +32,8 @@ public sealed class LockContentHandler(IContentApi content) : ICommandHandler<Lo
 /// <summary>
 /// Saves the text through Content, which decides who may (the stage's editors for a content; the owner, the reviewer or
 /// Desk for the post's own values) and keeps the revision history. Only DynamicFields Text values, single and in one line,
-/// are edited here: rich text, lists and other kinds are refused (they are edited in Content). The post's working
-/// document is always in its own language, so the studio's culture does not change what is saved.
+/// are edited here: rich text, lists and other kinds are refused (they are edited in Content). When the studio shows a
+/// language the post has a translation for, the text is saved to that translation and the original stays as it is.
 /// </summary>
 public sealed class EditTextHandler(IContentApi content, DesignWorkbench workbench, ISender sender) : ICommandHandler<EditTextCommand, Result<WorkspaceDto>>
 {
@@ -55,6 +55,9 @@ public sealed class EditTextHandler(IContentApi content, DesignWorkbench workben
         {
             if (await content.GetPostAsync(c.PostId, ct) is not { } post)
                 return Result<WorkspaceDto>.NotFound(DesignResults.NoPost(c.PostId));
+
+            if (PostLanguages.Chain(post, workbench.CultureOf(c.Culture)) is { Count: > 0 } chain)
+                return await TranslateAsync(c, post, chain, key!, text, isProp, ct);
 
             if (isProp)
             {
@@ -84,6 +87,37 @@ public sealed class EditTextHandler(IContentApi content, DesignWorkbench workben
             }
             return await sender.Send(new GetWorkspaceQuery(c.PostId, c.Culture), ct);
         });
+    }
+
+    private async Task<Result<WorkspaceDto>> TranslateAsync(EditTextCommand c, ContentPost post, IReadOnlyList<PostOverlay> chain,
+        string key, string text, bool isProp, CancellationToken ct)
+    {
+        var nodeId = PostLanguages.RootId;
+        FieldVersionInfo? field;
+        if (isProp)
+        {
+            if (post.HasLegacyRoot) return Invalid(nameof(c.Part), Texts.T("This post has no values of its kind yet: edit it in Content."));
+            field = (await workbench.FieldsAsync(post.DocumentField, RootOf(post).FieldVersion, [], ct)).Kind;
+        }
+        else
+        {
+            var contentId = c.Part[ContentPrefix.Length..];
+            if (post.Contents.FirstOrDefault(x => string.Equals(x.ContentId, contentId, StringComparison.OrdinalIgnoreCase)) is not { } held)
+                return Invalid(nameof(c.Part), Texts.T("That content is not in this post."));
+            nodeId = held.NodeId;
+            field = (await workbench.FieldsAsync(post.DocumentField, post.KindVersion, [(held.FieldKey, held.FieldVersion)], ct))
+                .Block(held.FieldKey, held.FieldVersion);
+        }
+        if (Refused(field, key, text) is { } why) return Invalid(isProp ? nameof(c.Part) : nameof(c.Key), why);
+        var source = PostLanguages.Source(post.Document, nodeId);
+        if (Changed(PostLanguages.Values(source, nodeId, chain), key, c.Expected)) return Conflict(key);
+        if (source.ValueKind != JsonValueKind.Object || !source.TryGetProperty(key, out var from) || !PostLanguages.HasText(from))
+            return Invalid(nameof(c.Part), Texts.T("Write this text in the post's own language first: there is nothing to translate yet."));
+
+        OverlayText? translated = text.Length == 0 ? null : new OverlayText(JsonSerializer.SerializeToElement(text), PostLanguages.SourceHash(from));
+        var nodes = PostLanguages.With(chain[0], nodeId, new Dictionary<string, OverlayText?> { [key] = translated });
+        await content.SetPostTranslationAsync(post.Id, post.Version, chain[0].Language, nodes, ct);
+        return await sender.Send(new GetWorkspaceQuery(c.PostId, c.Culture), ct);
     }
 
     /// <summary>

@@ -12,10 +12,9 @@
 
 <div class="cd-panel cd-problems">
   <div class="cd-toolbar" role="toolbar" aria-label="@L["Problems"]">
-    <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small"
-            disabled="@(Session?.Views is null || Session.Checking)" @onclick="CheckAsync">
-      @(Session?.Checking == true ? L["Checking…"] : L["Check"])
-    </button>
+    <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small cd-icon-button"
+            title="@(Session?.Checking == true ? L["Checking…"] : L["Check"])" aria-label="@(Session?.Checking == true ? L["Checking…"] : L["Check"])"
+            disabled="@(Session?.Views is null || Session.Checking)" @onclick="CheckAsync">@((MarkupString)LucideIcons.Svg("circle-check", 18))</button>
     @if (Session?.Report is { } report)
     {
       <span class="@(report.Valid ? "cd-ok" : "cd-error")" role="status">
@@ -43,8 +42,9 @@
       {
         var label = key.Length == 0 ? L["All"].Value : Views.Label(key);
         <button type="button" role="radio" aria-checked="@(_filter == key)"
-                class="mud-button-root mud-button-small @(_filter == key ? "mud-button-filled mud-button-primary" : "mud-button-text")"
-                @onclick="() => _filter = key">@label (@Count(key))</button>
+                class="mud-button-root mud-button-small cd-filter__btn @(_filter == key ? "mud-button-filled mud-button-primary" : "mud-button-text")"
+                title="@label" aria-label="@($"{label} ({Count(key)})")" data-view="@key"
+                @onclick="() => _filter = key">@((MarkupString)LucideIcons.Svg(key.Length == 0 ? "layers" : ViewTabs.DeviceIcon(key), 16))<span aria-hidden="true">@Count(key)</span></button>
       }
     </span>
   </div>

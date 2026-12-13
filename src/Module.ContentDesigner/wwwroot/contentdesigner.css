@@ -162,8 +162,20 @@
   max-width: calc(100% - 8px); padding: 3px 4px; border-radius: var(--mud-default-borderradius, 8px);
   background: var(--mud-palette-surface); border: 1px solid var(--mud-palette-lines-default);
   box-shadow: 0 2px 8px rgb(0 0 0 / .18); font-size: .8125rem; }
-.cd-ctb__target { display: inline-flex; align-items: center; gap: 2px; padding: 0 6px; margin-inline-end: 2px; border-radius: 10px;
-  background: var(--mud-palette-action-default-hover); max-width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-ctb__target { display: inline-flex; align-items: center; gap: 2px; height: 26px; padding: 0 6px; margin-inline-end: 2px; border-radius: 10px;
+  background: var(--mud-palette-action-default-hover); }
+.cd-ctb__target > span { display: inline-flex; }
+/* A choice: its icon, with the platform's select laid over it (clear, but still the control for mouse, keyboard and screen reader). */
+.cd-ctb__pick { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; border-radius: 4px; }
+.cd-ctb__pick > span:first-child { display: inline-flex; }
+.cd-ctb__pick > select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font: inherit;
+  background: var(--mud-palette-surface); color: var(--mud-palette-text-primary); }
+.cd-ctb__pick > select:disabled { cursor: default; }
+.cd-ctb__pick:has(> select:disabled) { opacity: .4; }
+.cd-ctb__pick:has(> select:not(:disabled)):hover, .cd-ctb__pick:focus-within { background: var(--mud-palette-action-default-hover); }
+.cd-ctb__pick:focus-within { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
+.cd-ctb__pick.is-set { color: var(--mud-palette-primary); }
+.cd-ctb__swatch { position: absolute; inset-inline: 5px; inset-block-end: 2px; height: 3px; border-radius: 2px; pointer-events: none; }
 .cd-ctb__btn { min-width: 26px; height: 26px; padding: 0 4px; border: 0; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
 .cd-ctb__btn--small { min-width: 18px; height: 18px; }
 .cd-ctb__btn svg { display: block; margin: auto; }
@@ -172,7 +184,6 @@
 .cd-ctb__btn:disabled { opacity: .4; cursor: default; }
 .cd-ctb__select { height: 26px; max-width: 8.5em; border: 1px solid var(--mud-palette-lines-default); border-radius: 4px;
   background: var(--mud-palette-surface); color: inherit; font: inherit; }
-.cd-ctb__all { display: inline-flex; align-items: center; gap: 2px; padding: 0 4px; white-space: nowrap; }
 .cd-ctb__sep { width: 1px; align-self: stretch; margin: 0 4px; background: var(--mud-palette-lines-default); }
 .cd-ctb__label, .cd-ctb__note { color: var(--mud-palette-text-secondary); padding: 0 4px; }
 .cd-ctb__note { font-size: .75rem; }
@@ -237,6 +248,7 @@ body.mud-canvas-dragging .cd-palette { cursor: grabbing; }
 
 /* Problems and Output: the view filter and AMP's CSS budget */
 .cd-filter { display: inline-flex; flex-wrap: wrap; gap: 2px; }
+.cd-filter__btn { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
 .cd-budget { display: inline-flex; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--mud-palette-text-secondary); padding: 2px 8px; }
 .cd-budget__bar { inline-size: 120px; block-size: 8px; }
 .cd-budget.is-near .cd-budget__label { color: var(--mud-palette-warning); }
@@ -679,11 +691,6 @@ button.cd-tpl__crumb:hover { color: var(--mud-palette-primary); text-decoration:
 .cd-tb__group--window { margin-inline-start: auto; }
 .cd-tb__group + .cd-tb__group { padding-inline-start: 10px; border-inline-start: 1px solid var(--mud-palette-lines-default, rgba(128,128,128,.25)); }
 .cd-tb__btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; }
-.cd-tb--labels .cd-tb__btn--labeled { width: auto; padding: 0 10px; }
-.cd-tb__label { font-size: .85rem; white-space: nowrap; }
-.cd-tb__layout { width: auto; padding: 0 10px; }
-.cd-tb__layout .cd-tb__label--layout { display: none; }
-.cd-tb--labels .cd-tb__layout .cd-tb__label--layout { display: inline; }
 .cd-tb__opts { position: relative; display: inline-flex; }
 .cd-pop { position: absolute; inset-block-start: calc(100% + 4px); inset-inline-end: 0; z-index: 1300; min-width: 220px; padding: 4px; display: flex; flex-direction: column;
   background: var(--mud-palette-surface, #fff); color: var(--mud-palette-text-primary, inherit); border: 1px solid var(--mud-palette-lines-default, rgba(128,128,128,.3));
@@ -822,11 +829,11 @@ button.cd-tpl__crumb:hover { color: var(--mud-palette-primary); text-decoration:
 .cd-seg__btn:hover { background: var(--mud-palette-action-default-hover); }
 .cd-seg__btn.is-on { background: var(--mud-palette-primary); color: var(--mud-palette-primary-contrast, #fff); }
 .cd-seg__btn:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -3px; }
+.cd-lang__btn { min-width: 34px; padding: 0 8px; font-weight: 600; }
 .cd-seg--wide { display: flex; margin: 8px 8px 2px; }
 .cd-seg--wide .cd-seg__btn { flex: 1; }
 
 /* The grouped, labelled toolbar. */
-.cd-studio--new .cd-tb__glabel { font-size: 10px; color: var(--mud-palette-text-secondary); white-space: nowrap; margin-inline-end: 4px; }
 .cd-tb__count { display: inline-block; min-inline-size: 16px; padding: 0 4px; border-radius: 999px; background: var(--mud-palette-error); color: var(--mud-palette-error-text, #fff); font-size: 10px; line-height: 16px; text-align: center; }
 .cd-studio--new .cd-tb .cd-icon-button:has(.cd-tb__count) { width: auto; padding: 0 8px; gap: 4px; }
 .cd-studio--new .cd-views__device { display: inline-flex; }

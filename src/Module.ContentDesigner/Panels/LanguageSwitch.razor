@@ -1,0 +1,25 @@
+@*
+  The canvas's language, one click: the post in Arabic or in English (its translation, which is also where a text typed
+  on the canvas then goes). The culture box in the view options still takes any other culture.
+*@
+@using soft.square.net.Module.ContentDesigner.Studio
+
+<span class="cd-seg cd-lang" role="group" aria-label="@L["Language"]">
+  @foreach (var (culture, mark, name) in new[] { ("ar", "ع", L["Show in Arabic"].Value), ("en", "EN", L["Show in English"].Value) })
+  {
+    var on = IsShown(culture);
+    <button type="button" class="cd-seg__btn cd-lang__btn @(on ? "is-on" : "")" data-culture="@culture" aria-pressed="@(on ? "true" : "false")"
+            aria-label="@name" title="@name" disabled="@(Session?.Document is null)" @onclick="() => ShowAsync(culture)">
+      <span aria-hidden="true">@mark</span>
+    </button>
+  }
+</span>
+
+@code {
+  [Parameter, EditorRequired] public StudioSession? Session { get; set; }
+
+  private bool IsShown(string culture) =>
+    Session?.Culture is { } shown && (shown.Equals(culture, StringComparison.OrdinalIgnoreCase) || shown.StartsWith(culture + "-", StringComparison.OrdinalIgnoreCase));
+
+  private Task ShowAsync(string culture) => Session is null || IsShown(culture) ? Task.CompletedTask : Session.SetCultureAsync(culture);
+}

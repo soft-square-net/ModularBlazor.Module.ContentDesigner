@@ -48,15 +48,61 @@ public sealed class EditContentValuesHandler(IContentApi content, DesignWorkbenc
             if (c.Values.EnumerateObject().Select(p => p.Name).FirstOrDefault(name => !keys.Contains(name)) is { } unknown)
                 return Invalid(nameof(c.Values), Texts.T("'{0}' is not a value of '{1}'.", unknown, field.Key));
 
-            if (c.Before is { } before && Changed(now, before))
+            // What the studio showed: Content's values, in the language it reads the post in.
+            var chain = PostLanguages.Chain(post, workbench.CultureOf(c.Culture));
+            var nodeId = post.Contents.First(x => string.Equals(x.ContentId, c.ContentId, StringComparison.OrdinalIgnoreCase)).NodeId;
+            var shown = PostLanguages.Values(now, nodeId, chain);
+
+            if (c.Before is { } before && Changed(shown, before))
                 return Result<WorkspaceDto>.Conflict(Texts.T("The content changed in Content since the studio showed it; the post is reloaded. Edit it again."));
 
+            var values = JsonNode.Parse(c.Values.GetRawText())!.AsObject();
+            var translated = chain.Count > 0 ? Split(field, values, now, shown) : [];
+
             var node = JsonNode.Parse(detail.Node.GetRawText())!.AsObject();
-            node["content"] = JsonNode.Parse(c.Values.GetRawText());
+            node["content"] = values;
             if (c.Style is { ValueKind: JsonValueKind.Object } style) node["style"] = JsonNode.Parse(style.GetRawText());
-            await content.EditContentAsync(c.ContentId, detail.Version, JsonSerializer.SerializeToElement(node), ct);
+            if (chain.Count == 0 || !JsonNode.DeepEquals(node, JsonNode.Parse(detail.Node.GetRawText())))
+                await content.EditContentAsync(c.ContentId, detail.Version, JsonSerializer.SerializeToElement(node), ct);
+            if (translated.Count > 0)
+            {
+                // Read again: saving the content above moves the post on.
+                if (await content.GetPostAsync(c.PostId, ct) is not { } saved)
+                    return Result<WorkspaceDto>.NotFound(DesignResults.NoPost(c.PostId));
+                var overlay = PostLanguages.Chain(saved, chain[0].Language) is [var current, ..] ? current : chain[0] with
+                {
+                    Nodes = new Dictionary<string, IReadOnlyDictionary<string, OverlayText>>()
+                };
+                await content.SetPostTranslationAsync(saved.Id, saved.Version, overlay.Language, PostLanguages.With(overlay, nodeId, translated), ct);
+            }
             return await sender.Send(new GetWorkspaceQuery(c.PostId, c.Culture), ct);
         });
+    }
+
+    /// <summary>
+    /// In a translated language, the texts that changed go to the translation: they are taken out of
+    /// <paramref name="values"/> (which gets the originals back) and returned, null for a text emptied (the original shows
+    /// again). Everything else, and a text the original does not have yet, is saved to the content itself.
+    /// </summary>
+    private static Dictionary<string, OverlayText?> Split(FieldVersionInfo field, JsonObject values, JsonElement now, JsonElement shown)
+    {
+        var translated = new Dictionary<string, OverlayText?>(StringComparer.Ordinal);
+        if (now.ValueKind != JsonValueKind.Object) return translated;
+        foreach (var value in field.Values.Where(x => x.Kind is "Text" or "RichText"))
+        {
+            if (!now.TryGetProperty(value.Key, out var source) || !PostLanguages.HasText(source)) continue;
+            var edited = values[value.Key] is { } typed ? JsonSerializer.SerializeToElement(typed) : default;
+            var had = shown.GetProperty(value.Key);
+            var unchanged = edited.ValueKind != JsonValueKind.Undefined && JsonNode.DeepEquals(JsonNode.Parse(edited.GetRawText()), JsonNode.Parse(had.GetRawText()));
+            if (!unchanged)
+            {
+                if (!PostLanguages.HasText(edited)) translated[value.Key] = null;
+                else if (edited.ValueKind == source.ValueKind) translated[value.Key] = new OverlayText(edited, PostLanguages.SourceHash(source));
+                else continue;
+            }
+            values[value.Key] = JsonNode.Parse(source.GetRawText());
+        }
+        return translated;
     }
 
     /// <summary>Whether Content's values differ from the ones the studio showed (an absent object counts as empty).</summary>

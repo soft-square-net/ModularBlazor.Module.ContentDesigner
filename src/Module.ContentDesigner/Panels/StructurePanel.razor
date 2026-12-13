@@ -47,11 +47,12 @@
     <p class="cd-tree__view">@Views.Label(Session.View): <strong>@(Session.IsLinked(Session.View) && Session.BaseOf(Session.View) is { } of ? L["linked to {0}", Views.Label(of)] : L["own design"])</strong></p>
     var selectedRegion = Session.Selected is { } s && DesignEditor.IsRegion(s) ? DesignEditor.RegionId(s) : null;
     <div class="cd-toolbar" role="toolbar" aria-label="@L["Structure"]">
-      <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick='() => Add("Section", null)'>@L["+ Section"]</button>
-      <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@(selectedRegion is null)"
-              title="@L["In the selected region"]" @onclick='() => Add("Row", selectedRegion)'>@L["+ Row"]</button>
-      <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@(selectedRegion is null)"
-              title="@L["In the selected region"]" @onclick='() => Add("Column", selectedRegion)'>@L["+ Column"]</button>
+      <button type="button" class="mud-button-root mud-button-text mud-button-small cd-icon-button" title="@L["+ Section"]" aria-label="@L["+ Section"]"
+              @onclick='() => Add("Section", null)'>@((MarkupString)LucideIcons.Svg("layout-template", 18))</button>
+      <button type="button" class="mud-button-root mud-button-text mud-button-small cd-icon-button" disabled="@(selectedRegion is null)" aria-label="@L["+ Row"]"
+              title="@($"{L["+ Row"]} — {L["In the selected region"]}")" @onclick='() => Add("Row", selectedRegion)'>@((MarkupString)LucideIcons.Svg("rows-2", 18))</button>
+      <button type="button" class="mud-button-root mud-button-text mud-button-small cd-icon-button" disabled="@(selectedRegion is null)" aria-label="@L["+ Column"]"
+              title="@($"{L["+ Column"]} — {L["In the selected region"]}")" @onclick='() => Add("Column", selectedRegion)'>@((MarkupString)LucideIcons.Svg("columns-2", 18))</button>
     </div>
     @if (Views.IsWeb(Session.View))
     {
