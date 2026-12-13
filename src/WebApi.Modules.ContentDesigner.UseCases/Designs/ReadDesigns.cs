@@ -117,7 +117,7 @@ public sealed class PreviewDesignHandler(IReadRepository<PostDesign> designs, IC
                 return await content.RenderPostAsync(query.PostId, format, query.Amp, query.Culture, ct) is { } formatted
                     ? new PreviewDto(formatted, query.Amp, 0, [])
                     : Result<PreviewDto>.NotFound(DesignResults.NoPost(query.PostId));
-            var page = await workbench.RenderDraftAsync(views, post, query.Amp, query.Culture, ct);
+            var page = await workbench.RenderDraftAsync(views, post.In(workbench.CultureOf(query.Culture)), query.Amp, query.Culture, ct);
             return new PreviewDto(page.Html, page.Amp, page.CssBytes, page.AmpIssues);
         });
 }

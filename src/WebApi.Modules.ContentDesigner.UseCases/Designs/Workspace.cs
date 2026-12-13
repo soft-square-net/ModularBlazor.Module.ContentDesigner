@@ -91,8 +91,10 @@ public sealed class GetWorkspaceHandler(IReadRepository<PostDesign> designs, ICo
     public async ValueTask<Result<WorkspaceDto>> Handle(GetWorkspaceQuery query, CancellationToken ct) =>
         await DesignResults.Calling<WorkspaceDto>(async () =>
         {
-            if (await content.GetPostAsync(query.PostId, ct) is not { } post)
+            if (await content.GetPostAsync(query.PostId, ct) is not { } original)
                 return Result<WorkspaceDto>.NotFound(DesignResults.NoPost(query.PostId));
+            // In the language shown: its translation over the original, so an Arabic studio reads the Arabic text.
+            var post = original.In(workbench.CultureOf(query.Culture));
 
             var postFields = await workbench.FieldsAsync(post.DocumentField, post.KindVersion,
                 DesignWorkbench.BlockFields(post.Document).Concat(post.Contents.Select(c => (c.FieldKey, c.FieldVersion))), ct);

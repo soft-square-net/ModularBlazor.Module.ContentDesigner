@@ -26,7 +26,7 @@ public sealed class ContentApi(Gateway gateway) : IContentApi
         List<string>? Categories = null, Guid? UnitId = null, string? UnitPath = null, string? UrlPrefix = null, string? CanonicalPath = null,
         Dictionary<string, string>? Slugs = null, List<TranslationWire>? Translations = null, Dictionary<string, string>? PlannedPaths = null);
 
-    private sealed record TranslationWire(string? Language);
+    private sealed record TranslationWire(string? Language, Dictionary<string, Dictionary<string, OverlayText>>? Nodes = null);
 
     private sealed record PublishedWire(int Id, string PublicId, string? Permalink, string Title, DateTimeOffset PublishedAt,
         string SchemaId, int SchemaVersion, JsonElement Document, List<string>? ServedLanguages, string? PostKind = null,
@@ -60,7 +60,9 @@ public sealed class ContentApi(Gateway gateway) : IContentApi
             post.PressId, Categories(post.CategoryId, post.Categories), post.UnitId, post.UnitPath, post.UrlPrefix, schema.Id, post.CanonicalPath,
             post.Slugs, [.. (post.Translations ?? []).Select(t => t.Language).OfType<string>()])
         {
-            PlannedPaths = post.PlannedPaths is { Count: > 0 } planned ? planned : null
+            PlannedPaths = post.PlannedPaths is { Count: > 0 } planned ? planned : null,
+            Overlays = [.. (post.Translations ?? []).Where(t => t is { Language.Length: > 0, Nodes.Count: > 0 }).Select(t => new PostOverlay(t.Language!,
+                t.Nodes!.ToDictionary(n => n.Key, n => (IReadOnlyDictionary<string, OverlayText>)n.Value, StringComparer.Ordinal)))]
         };
     }
 
@@ -240,6 +242,16 @@ public sealed class ContentApi(Gateway gateway) : IContentApi
     {
         using var response = await gateway.SendAsync(Service, HttpMethod.Put, $"/api/content/posts/{postId}/root",
             new { version, fieldVersion, content, style }, ct);
+        if (!response.IsSuccessStatusCode) throw await Gateway.FailureAsync(Service, response, ct);
+    }
+
+    public async Task SetPostTranslationAsync(int postId, int version, string language,
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, OverlayText>> nodes, CancellationToken ct)
+    {
+        var path = $"/api/content/posts/{postId}/translations/{Uri.EscapeDataString(language)}";
+        using var response = nodes.Count == 0
+            ? await gateway.SendAsync(Service, HttpMethod.Delete, $"{path}?version={version}", null, ct)
+            : await gateway.SendAsync(Service, HttpMethod.Put, path, new { version, nodes }, ct);
         if (!response.IsSuccessStatusCode) throw await Gateway.FailureAsync(Service, response, ct);
     }
 

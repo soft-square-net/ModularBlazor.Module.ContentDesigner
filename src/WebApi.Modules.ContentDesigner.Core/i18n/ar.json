@@ -42,6 +42,7 @@
   "The design of post {0}": "تصميم المنشور {0}",
   "The text is longer than {0} characters.": "النص أطول من {0} حرفاً.",
   "Name a value: {0}, or {1} with a key.": "سمِّ قيمة: {0}، أو {1} مع مفتاح.",
+  "Write this text in the post's own language first: there is nothing to translate yet.": "اكتب هذا النص بلغة المنشور الأصلية أولا: لا يوجد ما يترجم بعد.",
   "This post has no values of its kind yet: edit it in Content.": "ليست لهذا المنشور قيم لنوعه بعد: عدّله في وحدة المحتويات.",
   "That content is not in this post.": "هذا المحتوى ليس في هذا المنشور.",
   "Content {0} does not exist, or you may not see it.": "المحتوى {0} غير موجود، أو لا يحق لك رؤيته.",
