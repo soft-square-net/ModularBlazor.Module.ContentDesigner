@@ -14,7 +14,6 @@
       <button type="button" class="cd-seg__btn @(on ? "is-on" : "")" data-view="@view" aria-pressed="@(on ? "true" : "false")"
               aria-label="@Views.Label(view)" title="@Views.Label(view)" disabled="@(Session?.Views is null)" @onclick="() => Session!.SelectView(view)">
         <span class="cd-wa__device" aria-hidden="true">@Icon(ViewTabs.DeviceIcon(view))</span>
-        @if (ViewNames) { <span>@Views.Label(view)</span> }
       </button>
     }
   </span>
@@ -23,12 +22,10 @@
     if (Commands.FirstOrDefault(c => c.Id == id) is not { } command) continue;
     // Publishing is the desk's: a writer without the right has no button for it, not a greyed one.
     if (id is "publish" or "unpublish" && !command.Enabled && Session?.CanPublish != true) continue;
-    var labeled = id == "send-desk" || !Compact && id is "save" or "publish" or "check";
     <button type="button" data-command="@command.Id"
-            class="mud-button-root mud-button-small cd-wa__btn @(labeled ? "" : "cd-icon-button") @(command.Primary || id == "send-desk" ? "mud-button-filled mud-button-primary" : id == "publish" ? "mud-button-outlined mud-button-primary" : "mud-button-text")"
+            class="mud-button-root mud-button-small cd-wa__btn cd-icon-button @(command.Primary || id == "send-desk" ? "mud-button-filled mud-button-primary" : id == "publish" ? "mud-button-outlined mud-button-primary" : "mud-button-text")"
             aria-label="@command.Label" title="@command.Tip" disabled="@(!command.Enabled)" @onclick="() => Run(command)">
       @Icon(command.Icon)
-      @if (labeled) { <span class="cd-wa__label">@command.Label</span> }
       @if (command.Dot) { <span class="cd-dirty" aria-hidden="true">●</span> }
       @if (id == "check" && Session?.Problems.Count > 0) { <span class="cd-tb__count" data-problem-count>@StudioDigits.Of(Session!.Problems.Count)</span> }
     </button>
@@ -79,11 +76,9 @@
   [Parameter, EditorRequired] public IReadOnlyList<StudioCommand> Commands { get; set; } = [];
   [Parameter] public IReadOnlyList<string> Workspaces { get; set; } = [];
 
-  /// <summary>Little room: only "Send to desk" keeps its words.</summary>
+  /// <summary>Little room: the buttons sit closer.</summary>
   [Parameter] public bool Compact { get; set; }
 
-  /// <summary>The views carry their names beside the device icons (design v1); with less room, the icon alone.</summary>
-  [Parameter] public bool ViewNames { get; set; } = true;
   [Parameter] public EventCallback<string> OnWorkspace { get; set; }
   [Parameter] public EventCallback OnSwitchClassic { get; set; }
 

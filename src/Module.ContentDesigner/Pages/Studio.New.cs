@@ -35,6 +35,7 @@ public partial class Studio
     private bool _hostReady;
     private bool _paletteOpen;
     private int _toolbarWidth = 1440;
+    private const int CompactBelow = 1280; // the Writer's bar sits closer below this
     private HashSet<string>? _knownPanes; // D7: the pane ids the layout was saved with
     private bool _widthKnown;
     private bool _mobile;
@@ -408,17 +409,17 @@ public partial class Studio
             new("revert", ToolbarFolding.Edit, "rotate-ccw", L["Revert"], () => { s!.Revert(); return Task.CompletedTask; }, null,
                 Locked() ?? (s?.Dirty == true ? null : L["No changes since the last save"]), L["Back to the saved design"]),
             new("library", ToolbarFolding.Insert, "library", L["Insert from the library"], () => { s!.ShowLibrary(true); return Task.CompletedTask; }, null,
-                Locked() ?? (s?.Views is null ? L["Opening the post…"] : null), L["Templates"], Labeled: true),
+                Locked() ?? (s?.Views is null ? L["Opening the post…"] : null), L["Templates"]),
             new("hidden", ToolbarFolding.View, "eye", L["Hidden"], () => { s!.SetShowHidden(s.ShowHidden == false); return Task.CompletedTask; }, null,
                 s is null ? L["Opening the post…"] : null, null, s?.ShowHidden ?? true, OnToolbar: false),
             new("check", ToolbarFolding.Check, "circle-check", L["Check"], () => s!.CheckAsync(), null,
-                s?.Views is null ? L["Opening the post…"] : s.Checking ? L["Checking…"] : null, L["Problems"], Labeled: true),
+                s?.Views is null ? L["Opening the post…"] : s.Checking ? L["Checking…"] : null, L["Problems"]),
         };
         // Insert (design v1): a block or an ad slot comes from its own pane, so the button shows that pane. Not offered, no button.
         foreach (var (local, id, icon, label) in new[] { ("adslots", "insert-adslot", "megaphone", L["Ad slot"].Value), ("toolbox", "insert-block", "square-plus", L["Block"].Value) })
             if (PaneOf(local) is { } insert)
                 list.Insert(list.FindIndex(c => c.Id == "library"), new(id, ToolbarFolding.Insert, icon, label, () => ShowPaneAsync(insert.Pane.Id), null,
-                    Locked(), null, Labeled: true));
+                    Locked(), null));
         foreach (var (local, group, label) in new[] { ("output", ToolbarFolding.Check, L["Output"].Value), ("jsonld", ToolbarFolding.Check, L["JSON-LD"].Value), ("history", ToolbarFolding.Publish, L["History"].Value) })
             if (PaneOf(local) is { } placed)
                 list.Add(new(placed.Pane.Id, group, placed.Pane.Icon, label, () => ShowPaneAsync(placed.Pane.Id)));
@@ -426,16 +427,16 @@ public partial class Studio
             s?.Dirty == true ? (s.Busy ? L["Saving…"] : null) : L["Nothing to save"], null, false, s?.Dirty == true, true, true));
         if (s?.Design?.Published is null)
             list.Add(new("publish", ToolbarFolding.Publish, "send", L["Publish"], () => s!.PublishAsync(), null,
-                s?.Design is null || s.Busy || !s.CanPublishNow ? (PublishHint ?? RightHint ?? L["Opening the post…"]) : null, Labeled: true));
+                s?.Design is null || s.Busy || !s.CanPublishNow ? (PublishHint ?? RightHint ?? L["Opening the post…"]) : null));
         else
         {
             list.Add(new("publish", ToolbarFolding.Publish, "refresh-cw", L["Publish again"], () => s.PublishAsync(), null,
-                s.Busy || !s.CanPublishNow ? (PublishHint ?? RightHint) : null, Labeled: true));
+                s.Busy || !s.CanPublishNow ? (PublishHint ?? RightHint) : null));
             list.Add(new("unpublish", ToolbarFolding.Publish, "eye-off", L["Unpublish"], () => s.UnpublishAsync(), null, s.Busy || !s.CanPublish ? RightHint : null));
         }
         if (_writerShell && _desk is { CanSubmit: true })
             list.Add(new("send-desk", ToolbarFolding.Publish, "send", L["Send to desk"], SendToDeskAsync, null,
-                _sending || s?.Busy == true ? L["Sending…"] : null, null, Labeled: true));
+                _sending || s?.Busy == true ? L["Sending…"] : null, null));
         if (_viewer is not null)
             list.Add(new("workflow-run", ToolbarFolding.Publish, "workflow", L["Workflow"], ShowWorkflowAsync, null, null, L["Where the post's workflow run is now (read only)"]));
         list.Add(new("focus", ToolbarFolding.Window, "focus", _focus ? L["Exit focus"] : L["Fill the window"], () => SetFocusAsync(!_focus),
@@ -561,17 +562,16 @@ public partial class Studio
     private ToolbarFit FitFor(IReadOnlyList<StudioCommand> commands)
     {
         int Count(string group) => commands.Count(c => c.Group == group && c.OnToolbar);
-        int Labeled(string group) => commands.Count(c => c.Group == group && c.OnToolbar && c.Labeled);
-        // The Navigate group carries the title and tags, View the view tabs (they scroll, so the estimate is their minimum) and the options button, Window the Layout menu.
+        // The Navigate group carries the title and tags, View the view tabs and the options button, Window the Layout menu.
         var groups = new List<ToolbarGroup>
         {
             new(ToolbarFolding.Navigate, Count(ToolbarFolding.Navigate)),
             new(ToolbarFolding.Edit, Count(ToolbarFolding.Edit)),
-            new(ToolbarFolding.Insert, Count(ToolbarFolding.Insert), 0, Labeled(ToolbarFolding.Insert)),
-            new(ToolbarFolding.View, Count(ToolbarFolding.View) + 1, _toolbarWidth >= ToolbarFolding.GroupLabelsFrom ? 360 : 250), // the view tabs: named when there is room, else icons; the strip scrolls if still short
-            new(ToolbarFolding.Check, Count(ToolbarFolding.Check), 0, Labeled(ToolbarFolding.Check)),
-            new(ToolbarFolding.Publish, Count(ToolbarFolding.Publish), 0, Labeled(ToolbarFolding.Publish)),
-            new(ToolbarFolding.Window, Count(ToolbarFolding.Window) + 1, 0, 1), // the Layout menu names the workspace
+            new(ToolbarFolding.Insert, Count(ToolbarFolding.Insert)),
+            new(ToolbarFolding.View, Count(ToolbarFolding.View) + 1, 180), // the view tabs (icons; the strip scrolls if short) and the options button
+            new(ToolbarFolding.Check, Count(ToolbarFolding.Check)),
+            new(ToolbarFolding.Publish, Count(ToolbarFolding.Publish)),
+            new(ToolbarFolding.Window, Count(ToolbarFolding.Window) + 1), // the Layout menu
         };
         return ToolbarFolding.Fit(groups.Where(g => g.Buttons > 0).ToList(), _toolbarWidth);
     }

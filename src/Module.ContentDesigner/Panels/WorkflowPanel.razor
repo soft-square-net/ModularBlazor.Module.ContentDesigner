@@ -122,8 +122,8 @@
           }
           @if (timeline.Diagram && _viewer is not null)
           {
-            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small"
-                    title="@L["Elsa's diagram of this run, read only"]" @onclick="ShowDiagramAsync">@L["Diagram"]</button>
+            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small cd-icon-button" aria-label="@L["Diagram"]"
+                    title="@($"{L["Diagram"]} — {L["Elsa's diagram of this run, read only"]}")" @onclick="ShowDiagramAsync">@((MarkupString)LucideIcons.Svg("workflow", 18))</button>
           }
         </div>
         <p class="cd-hint">
@@ -180,7 +180,8 @@
     </section>
 
     <div class="cd-toolbar">
-      <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" disabled="@_reading" @onclick="RefreshAsync">@L["Reload"]</button>
+      <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small cd-icon-button" title="@L["Reload"]" aria-label="@L["Reload"]"
+              disabled="@_reading" @onclick="RefreshAsync">@((MarkupString)LucideIcons.Svg("refresh-cw", 18))</button>
     </div>
   }
 </div>

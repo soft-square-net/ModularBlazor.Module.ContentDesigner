@@ -1,13 +1,17 @@
+@inject IModuleDialogs Dialogs
+
 @*
   The canvas toolbar (SEO rollout wave 7a): a small floating bar above the selected item (below it near the canvas's
   top edge; wwwroot/js/module.js places it), like a WYSIWYG editor's. It acts on the selection as a whole or on the one
-  node inside its display the pointer picked (the chip says which; × goes back to the block), and sets the placement's
-  overrides in the current view, or in every view with "All views": the tone, the theme's text color and background
-  (DynamicFields v2 typed style: a swatch, the select and "…" for the platform's color picker; colors are theme tokens
-  only, never a raw color), weight, size, alignment, width, spacing and "hide in this
-  view", which a title, lead image, byline or date never offers (SEO). "Clear" takes the target's overrides off; "⋯" opens
-  Properties. A rich text value's words are formatted in Properties, in the platform's rich text editor (MudTail): the
-  toolbar has no marks of its own. The buttons keep the canvas's text selection (mousedown does not take the focus).
+  node inside its display the pointer picked (the icon says which; × goes back to the block), and sets the placement's
+  overrides in the current view, or in every view with "All views". Every control is an icon whose tooltip is its name:
+  a choice is the platform's select laid over its icon (it stays the keyboard's and the screen reader's control).
+  The controls follow what is picked: words get the tone, the theme's text color, weight and size; a picture or a video
+  has none of those and gets "Edit content" instead. Background (DynamicFields v2 typed style: theme tokens only, never a
+  raw color), alignment, width, spacing and "hide in this view" are every item's; a title, lead image, byline or date is
+  never offered "hide" (SEO). "Clear" takes the target's overrides off; "⋯" opens Properties. A rich text value's words
+  are formatted in Properties, in the platform's rich text editor (MudTail). The buttons keep the canvas's text selection
+  (mousedown does not take the focus).
 *@
 
 @if (Session?.Target is { } target && Session.Current is { } design && Session.ToolbarShows(target))
@@ -16,9 +20,11 @@
   var hidden = DesignEditor.HiddenIn(design, target);
   var role = target.Role is { } r && DesignEditor.SeoRoles.Contains(r);
   var locked = Session.Locked;
+  var media = Session.IsMediaTarget(target);
+  var part = target.Node is null ? StudioText.Title(Session, target.Part) : target.Property ?? target.Node;
   <div class="cd-ctb" role="toolbar" aria-label="@L["Style toolbar"]" data-cd-toolbar aria-orientation="horizontal">
-    <span class="cd-ctb__target" title="@(target.Node is null ? L["The whole block"] : L["One part of the block's display: {0}", target.Node])">
-      @(target.Node is null ? L["Block"] : (target.Property ?? target.Node))
+    <span class="cd-ctb__target" title="@($"{(target.Node is null ? L["The whole block"] : L["One part of the block's display: {0}", target.Node])} — {part}")">
+      <span role="img" aria-label="@part">@Icon(media ? "image" : target.Node is null ? "square-dashed" : "type")</span>
       @if (target.Node is not null)
       {
         <button type="button" class="cd-ctb__btn cd-ctb__btn--small" title="@L["Back to the whole block"]" aria-label="@L["Back to the whole block"]"
@@ -26,35 +32,25 @@
       }
     </span>
 
-    @* Tone *@
-    <select class="cd-ctb__select" title="@L["Tone"]" aria-label="@L["Tone"]" disabled="@locked"
-            value="@(tokens.GetValueOrDefault("tone") ?? "")" @onchange="SetTone">
-      <option value="">@L["(default)"]</option>
-      @foreach (var tone in Session.OverrideValues(target, "tone"))
-      {
-        <option value="@tone">@StudioText.Token(tone)</option>
-      }
-    </select>
-
-    @* Theme colors (DynamicFields v2 typed style): text color and background, with the platform's color picker. *@
-    @foreach (var token in new[] { "foreground", "background" })
+    @if (media)
     {
-      var t = token;
-      var values = Session.OverrideValues(target, t);
-      if (values.Count > 0)
+      @if (target.Node is null && DesignEditor.IsContent(target.Part) && Session.EditorButtonOf(Dialogs, target.Part["content:".Length..]) is { } editor)
       {
-        <ThemeTokenSelect Token="@t" Values="values" Value="@tokens.GetValueOrDefault(t)" Label="@StudioText.Token(t)" Disabled="locked"
-                          EmptyText="@StudioText.Token(t)" InputClass="cd-ctb__select" ButtonClass="cd-ctb__btn"
-                          ValueChanged="v => Set(t, v)" />
+        <button type="button" class="cd-ctb__btn" data-command="edit-content" title="@editor.Label" aria-label="@editor.Label" disabled="@editor.Disabled"
+                @onclick='() => Session.OpenValueEditorAsync(Dialogs, target.Part["content:".Length..])'>@Icon("pencil")</button>
+        <span class="cd-ctb__sep" aria-hidden="true"></span>
       }
     }
-
-    @* Weight *@
-    <button type="button" class="cd-ctb__btn" aria-pressed="@(tokens.GetValueOrDefault(Tokens.Weight) == "bold" ? "true" : "false")"
-            title="@L["Bold (the whole item)"]" aria-label="@L["Bold (the whole item)"]" disabled="@locked"
-            @onclick="@(() => Set(Tokens.Weight, tokens.GetValueOrDefault(Tokens.Weight) == "bold" ? null : "bold"))">@Icon("bold")</button>
-
-    @Choice(target, tokens, "size", L["Text size"], locked)
+    else
+    {
+      @Choice(target, tokens, "tone", "paintbrush", L["Tone"], locked)
+      @Choice(target, tokens, "foreground", "baseline", StudioText.Token("foreground"), locked)
+      <button type="button" class="cd-ctb__btn" aria-pressed="@(tokens.GetValueOrDefault(Tokens.Weight) == "bold" ? "true" : "false")"
+              title="@L["Bold (the whole item)"]" aria-label="@L["Bold (the whole item)"]" disabled="@locked"
+              @onclick="@(() => Set(Tokens.Weight, tokens.GetValueOrDefault(Tokens.Weight) == "bold" ? null : "bold"))">@Icon("bold")</button>
+      @Choice(target, tokens, "size", "a-large-small", L["Text size"], locked)
+      <span class="cd-ctb__sep" aria-hidden="true"></span>
+    }
 
     @* Alignment *@
     @foreach (var (value, name) in Aligns)
@@ -64,19 +60,20 @@
               disabled="@(locked || !Session.OverrideValues(target, "align").Contains(value))"
               @onclick="@(() => Set("align", on ? null : value))">@Icon(LucideIcons.Align(value, rtl))</button>
     }
+    <span class="cd-ctb__sep" aria-hidden="true"></span>
 
-    @Choice(target, tokens, "width", L["Width"], locked)
-    @Choice(target, tokens, "spacing", L["Spacing"], locked)
+    @Choice(target, tokens, "width", "move-horizontal", L["Width"], locked)
+    @Choice(target, tokens, "spacing", "move-vertical", L["Spacing"], locked)
+    @Choice(target, tokens, "background", "paint-bucket", StudioText.Token("background"), locked)
+    <span class="cd-ctb__sep" aria-hidden="true"></span>
 
     @* Hide in this view *@
     <button type="button" class="cd-ctb__btn" aria-pressed="@(hidden ? "true" : "false")" disabled="@(locked || (role && !hidden))"
             title="@(role ? L["Part of the page's SEO: it can't be hidden"] : L["Hide in this view"])"
             aria-label="@L["Hide in this view"]" @onclick="() => Session.SetTargetHidden(!hidden)">@Icon(hidden ? "eye-off" : "eye")</button>
 
-    <label class="cd-ctb__all" title="@L["Set it in every view, not only {0}", Views.Label(Session.View)]">
-      <input type="checkbox" checked="@Session.AllViews" @onchange="e => Session.SetAllViews(e.Value is true)" />
-      @L["All views"]
-    </label>
+    <button type="button" class="cd-ctb__btn" data-command="all-views" aria-pressed="@(Session.AllViews ? "true" : "false")"
+            title="@L["All views"]" aria-label="@L["All views"]" @onclick="() => Session.SetAllViews(!Session.AllViews)">@Icon("layers")</button>
 
     <button type="button" class="cd-ctb__btn" title="@L["Clear this item's overrides"]" aria-label="@L["Clear this item's overrides"]"
             disabled="@(locked || (tokens.Count == 0 && !hidden))" @onclick="() => Session.ClearOverrides()">@Icon("eraser")</button>
@@ -97,19 +94,26 @@
 
   private void Set(string token, string? value) => Session?.SetOverride(token, value);
 
-  private void SetTone(ChangeEventArgs e) => Set("tone", e.Value as string is { Length: > 0 } tone ? tone : null);
-
-  private RenderFragment Choice(OverrideTarget target, IReadOnlyDictionary<string, string> tokens, string token, string name, bool locked) => __builder =>
+  private RenderFragment Choice(OverrideTarget target, IReadOnlyDictionary<string, string> tokens, string token, string icon, string name, bool locked) => __builder =>
   {
     var values = Session!.OverrideValues(target, token);
     if (values.Count == 0) return;
-    <select class="cd-ctb__select" title="@name" aria-label="@name" disabled="@locked" value="@(tokens.GetValueOrDefault(token) ?? "")"
-            @onchange="e => Set(token, string.IsNullOrEmpty(e.Value as string) ? null : (string)e.Value!)">
-      <option value="">@name</option>
-      @foreach (var value in values)
+    var value = tokens.GetValueOrDefault(token);
+    var tip = string.IsNullOrEmpty(value) ? name : $"{name}: {StudioText.Token(value)}";
+    <span class="cd-ctb__pick @(string.IsNullOrEmpty(value) ? "" : "is-set")" data-token="@token" title="@tip">
+      <span aria-hidden="true">@Icon(icon)</span>
+      @if (Tokens.TypeOf(token) == "color" && !string.IsNullOrEmpty(value))
       {
-        <option value="@value">@StudioText.Token(value)</option>
+        <span class="cd-ctb__swatch" aria-hidden="true" style="@($"background:{ThemePickers.Swatch(value)}")"></span>
       }
-    </select>
+      <select aria-label="@name" title="@tip" disabled="@locked" value="@(value ?? "")"
+              @onchange="e => Set(token, string.IsNullOrEmpty(e.Value as string) ? null : (string)e.Value!)">
+        <option value="">@($"{name} {L["(default)"]}")</option>
+        @foreach (var option in values)
+        {
+          <option value="@option">@StudioText.Token(option)</option>
+        }
+      </select>
+    </span>
   };
 }
