@@ -383,7 +383,7 @@ public partial class Studio
     private static readonly string[] CommandIcons =
     [
         "arrow-left", "undo-2", "redo-2", "rotate-ccw", "library", "circle-check", "file-code-2", "braces", "history", "save", "send",
-        "refresh-cw", "eye-off", "workflow", "layout-dashboard", "focus", "maximize", "minimize", "search", "settings-2", "ellipsis",
+        "refresh-cw", "eye-off", "workflow", "layout-dashboard", "maximize", "minimize", "search", "settings-2", "ellipsis",
         "square-dashed", "trash-2", "megaphone", "square-plus", "pencil", "pen-tool",
         "images", "sparkles", "search-check", "message-square", "lock", "plus"
     ];
@@ -439,10 +439,8 @@ public partial class Studio
                 _sending || s?.Busy == true ? L["Sending…"] : null, null));
         if (_viewer is not null)
             list.Add(new("workflow-run", ToolbarFolding.Publish, "workflow", L["Workflow"], ShowWorkflowAsync, null, null, L["Where the post's workflow run is now (read only)"]));
-        list.Add(new("focus", ToolbarFolding.Window, "focus", _focus ? L["Exit focus"] : L["Fill the window"], () => SetFocusAsync(!_focus),
-            "Ctrl+Shift+F", null, null, _focus));
-        list.Add(new("fullscreen", ToolbarFolding.Window, _fullscreen ? "minimize" : "maximize", _fullscreen ? L["Exit full screen"] : L["Full screen"],
-            ToggleFullscreenAsync, "F11", null, null, _fullscreen));
+        list.Add(new("fullscreen", ToolbarFolding.Window, Full ? "minimize" : "maximize", Full ? L["Exit full screen"] : L["Full screen"],
+            ToggleFullAsync, "Ctrl+Shift+F", null, null, Full));
         list.Add(new("search", ToolbarFolding.Window, "search", L["Commands"], () => { OpenPalette(); return Task.CompletedTask; }, "Ctrl+K"));
         return list;
     }
@@ -568,7 +566,7 @@ public partial class Studio
             new(ToolbarFolding.Navigate, Count(ToolbarFolding.Navigate)),
             new(ToolbarFolding.Edit, Count(ToolbarFolding.Edit)),
             new(ToolbarFolding.Insert, Count(ToolbarFolding.Insert)),
-            new(ToolbarFolding.View, Count(ToolbarFolding.View) + 1, 180), // the view tabs (icons; the strip scrolls if short) and the options button
+            new(ToolbarFolding.View, Count(ToolbarFolding.View) + 1, 256), // the view tabs (icons; the strip scrolls if short), ع / EN and the options button
             new(ToolbarFolding.Check, Count(ToolbarFolding.Check)),
             new(ToolbarFolding.Publish, Count(ToolbarFolding.Publish)),
             new(ToolbarFolding.Window, Count(ToolbarFolding.Window) + 1), // the Layout menu

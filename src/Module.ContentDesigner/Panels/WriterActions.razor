@@ -17,6 +17,7 @@
       </button>
     }
   </span>
+  <LanguageSwitch Session="Session" />
   @foreach (var id in new[] { "undo", "redo", "check", "save", "publish", "unpublish", "send-desk" })
   {
     if (Commands.FirstOrDefault(c => c.Id == id) is not { } command) continue;
@@ -39,7 +40,7 @@
       <div class="cd-pop cd-wa__menu" role="dialog" aria-label="@L["More commands"]">
         <ViewOptionsFields Session="Session" />
         <hr class="cd-pop__sep" />
-        @foreach (var id in new[] { "revert", "workflow-run", "focus", "fullscreen", "search" })
+        @foreach (var id in new[] { "revert", "workflow-run", "fullscreen", "search" })
         {
           if (Commands.FirstOrDefault(c => c.Id == id) is not { } command) continue;
           <button type="button" class="cd-pop__item" data-command="@command.Id" disabled="@(!command.Enabled)" title="@command.Tip" @onclick="() => Run(command)">

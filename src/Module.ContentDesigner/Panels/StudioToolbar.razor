@@ -21,6 +21,7 @@
       @if (group == ToolbarFolding.View)
       {
         <ViewTabs Session="Session" IconsOnly="true" Devices="true" />
+        <LanguageSwitch Session="Session" />
         @ViewOptions()
       }
       @if (group == ToolbarFolding.Publish && Workspace == StudioWorkspaces.Writer)

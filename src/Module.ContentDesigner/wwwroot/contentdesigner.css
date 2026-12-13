@@ -829,6 +829,7 @@ button.cd-tpl__crumb:hover { color: var(--mud-palette-primary); text-decoration:
 .cd-seg__btn:hover { background: var(--mud-palette-action-default-hover); }
 .cd-seg__btn.is-on { background: var(--mud-palette-primary); color: var(--mud-palette-primary-contrast, #fff); }
 .cd-seg__btn:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -3px; }
+.cd-lang__btn { min-width: 34px; padding: 0 8px; font-weight: 600; }
 .cd-seg--wide { display: flex; margin: 8px 8px 2px; }
 .cd-seg--wide .cd-seg__btn { flex: 1; }
 
