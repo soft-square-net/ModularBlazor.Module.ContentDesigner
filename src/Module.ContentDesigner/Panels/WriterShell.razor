@@ -1,0 +1,143 @@
+@inherits StudioPanelBase
+@*
+  The Writer screen (studio design v1): no dock. A slim icon rail (Write, Add, Media, AI, SEO, Notes), the writing page
+  (the same canvas, under the same rules: the desk's layout and ads show read only) and one side column for the rail's tab.
+  A tab is offered only while its pane is (the user's rights and the tenant's hidden panes); AI and SEO are other modules'
+  panels, mounted the first time their tab opens and kept after that.
+*@
+@using soft.square.net.Share.All
+@using soft.square.net.Module.ContentDesigner.Studio
+
+<div class="cd-writer" data-writer-shell>
+  <nav class="cd-writer__rail" aria-label="@L["Writer tools"]">
+    @foreach (var (tab, icon, label) in Tabs)
+    {
+      var on = tab == Current;
+      <button type="button" class="cd-writer__tool @(on ? "is-on" : "")" data-writer-tab="@tab" aria-pressed="@(on ? "true" : "false")"
+              @onclick="() => OnTab.InvokeAsync(tab)">
+        @Icon(icon)<span>@label</span>
+      </button>
+    }
+  </nav>
+  <div class="cd-writer__page">
+    <CanvasPanel />
+  </div>
+  <aside class="cd-writer__side" data-writer-side="@Current" aria-label="@Tabs.First(t => t.Id == Current).Label">
+    @if (Current == WriterTabs.Write)
+    {
+      @if (Session?.Document is not null)
+      {
+        @* The tenant may switch either of these panes off (the Layout manager). *@
+        var tasks = WriterUi.TasksOf(Session).Where(t => t.Id != WriterTasks.Ready).ToList();
+        <div class="cd-writer__card">
+          <div class="cd-writer__cardhead">
+            <h3>@L["Ready to send"]</h3>
+            <span class="cd-muted" data-ready-count>@L["{0} of {1}", StudioDigits.Of(tasks.Count(t => t.State is WriterTaskState.Done or WriterTaskState.Optional)), StudioDigits.Of(tasks.Count)]</span>
+          </div>
+          @if (Has(WriterPanes.TaskRail))
+          {
+            <WriterTaskRailPanel />
+          }
+          @if (Has(WriterPanes.Checklist))
+          {
+            <WriterChecklistPanel />
+          }
+        </div>
+      }
+      else
+      {
+        <p class="cd-empty" role="status">@L["Opening the post…"]</p>
+      }
+      @if (Session?.Selected is not null && Has("properties"))
+      {
+        <div class="cd-writer__card" data-writer-selection>
+          <PropertiesPanel />
+        </div>
+      }
+      @if (Session?.LayoutLocked == true)
+      {
+        <p class="cd-writer__lock" data-writer-lock>@Icon("lock")<span>@L["Layout, ads and views are set by the desk design. Ask an editor to change them."]</span></p>
+      }
+    }
+    else if (Current == WriterTabs.Add)
+    {
+      <h3>@L["Add block"]</h3>
+      <WriterAddBlock Session="Session" Listed="true" />
+    }
+    else if (Current == WriterTabs.Media)
+    {
+      <ContentsPanel />
+    }
+    else if (Current == WriterTabs.Notes)
+    {
+      @if (Has("activity"))
+      {
+        <h3>@L["Activity"]</h3>
+        <ActivityPanel />
+      }
+      @if (Has("history"))
+      {
+        <h3>@L["History"]</h3>
+        <HistoryPanel />
+      }
+      @if (Has("workflow"))
+      {
+        <h3>@L["Workflow"]</h3>
+        <WorkflowPanel />
+      }
+    }
+
+    @* Other modules' panels stay mounted once opened, so what was typed or suggested there is not lost on a tab change. *@
+    @foreach (var (tab, pane) in ModulePanes.Where(p => _opened.Contains(p.Tab)))
+    {
+      <div class="cd-writer__modulewrap" hidden="@(tab != Current)" @key="pane.Id">
+        <ModulePaneMount Contribution="@pane.Id" />
+      </div>
+    }
+  </aside>
+</div>
+
+@code {
+  /// <summary>The panes the Writer is offered (rights and the tenant's choice already applied).</summary>
+  [Parameter, EditorRequired] public IReadOnlyList<PlacedPane> Panes { get; set; } = [];
+  [Parameter] public string Tab { get; set; } = WriterTabs.Write;
+  [Parameter] public EventCallback<string> OnTab { get; set; }
+
+  private readonly HashSet<string> _opened = [];
+
+  private string Current => Tabs.Any(t => t.Id == Tab) ? Tab : WriterTabs.Write;
+
+  private bool Has(string local) => Panes.Any(p => StudioWorkspaces.LocalId(p.Pane.Id) == local);
+
+  private IEnumerable<(string Tab, ShellContribution Pane)> ModulePanes
+  {
+    get
+    {
+      foreach (var placed in Panes)
+        if (WriterTabs.Of(placed.Pane.Id) is { } tab && tab is WriterTabs.Ai or WriterTabs.Seo)
+          yield return (tab, placed.Pane);
+    }
+  }
+
+  private IReadOnlyList<(string Id, string Icon, string Label)> Tabs
+  {
+    get
+    {
+      var tabs = new List<(string, string, string)> { (WriterTabs.Write, "pencil", L["Write"].Value) };
+      if (Session?.Locked != true) tabs.Add((WriterTabs.Add, "square-plus", L["Add"].Value));
+      if (Has("contents")) tabs.Add((WriterTabs.Media, "images", L["Media"].Value));
+      if (ModulePanes.Any(p => p.Tab == WriterTabs.Ai)) tabs.Add((WriterTabs.Ai, "sparkles", L["AI"].Value));
+      if (ModulePanes.Any(p => p.Tab == WriterTabs.Seo)) tabs.Add((WriterTabs.Seo, "search-check", L["SEO"].Value));
+      if (Has("activity") || Has("history") || Has("workflow")) tabs.Add((WriterTabs.Notes, "message-square", L["Notes"].Value));
+      return tabs;
+    }
+  }
+
+  protected override void OnParametersSet()
+  {
+    base.OnParametersSet();
+    _opened.Add(Current);
+  }
+
+  private static MarkupString Icon(string name) => (MarkupString)LucideIcons.Svg(name, 18);
+}

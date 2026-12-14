@@ -1,0 +1,41 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@using soft.square.net.Module.ContentDesigner.Studio
+
+@* Another module's dock panel (AI, SEO) shown outside a dock: the host's mb-module-panel, mounted into this element. *@
+<div class="cd-writer__module" data-module-pane="@Contribution" @ref="_mount"></div>
+@if (_failed)
+{
+  <p class="cd-error" role="alert">@L["This panel could not be opened."]</p>
+}
+
+@code {
+  [Parameter, EditorRequired] public string Contribution { get; set; } = "";
+
+  private ElementReference _mount;
+  private IJSObjectReference? _panel;
+  private bool _failed;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    try { _panel = await JS.InvokeAsync<IJSObjectReference>("contentDesigner.mountPanel", _mount, Contribution, StudioKeys.Post); }
+    catch (Exception e) when (e is JSException or InvalidOperationException)
+    {
+      _failed = true;
+      StateHasChanged();
+    }
+  }
+
+  public async ValueTask DisposeAsync()
+  {
+    if (_panel is null) return;
+    try
+    {
+      await _panel.InvokeVoidAsync("dispose");
+      await _panel.DisposeAsync();
+    }
+    catch (Exception e) when (e is JSException or JSDisconnectedException or ObjectDisposedException) { }
+    _panel = null;
+  }
+}
