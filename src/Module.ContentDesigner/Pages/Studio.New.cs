@@ -26,6 +26,7 @@ public partial class Studio
     private static string StorageKey(string workspace) => $"contentdesigner.studio.layout/{workspace}";
 
     private string _workspace = StudioWorkspaces.Editor;
+    private string? _lastDesign; // the Workbench workspace the Designer side of the switch goes back to
     private string? _workspaceChoice;
     private StudioGrants _grants = new(false, true, true, true, false);
     private IReadOnlyList<PlacedPane> _placed = [];
@@ -247,10 +248,17 @@ public partial class Studio
 
     // ───────────── workspaces and layout ─────────────
 
+    /// <summary>Where the switch's Designer side goes: the Workbench workspace in use, or the last one, else the highest the user has.</summary>
+    private string DesignWorkspace =>
+        _workspace != StudioWorkspaces.Writer ? _workspace
+        : _lastDesign is { } last && StudioWorkspaces.Offered(_grants).Contains(last) ? last
+        : StudioWorkspaces.Highest(_grants);
+
     private async Task SetWorkspaceAsync(string workspace)
     {
         if (!StudioWorkspaces.Offered(_grants).Contains(workspace) || workspace == _workspace) return;
         if (_layouts is not null) await _layouts.FlushAsync(); // the layout of the one we leave is kept first
+        if (_workspace != StudioWorkspaces.Writer) _lastDesign = _workspace;
         _workspaceChoice = workspace;
         await WriteWorkspaceAsync(workspace);
         await MountNewDockAsync();
@@ -296,7 +304,7 @@ public partial class Studio
     [
         "arrow-left", "undo-2", "redo-2", "rotate-ccw", "library", "circle-check", "file-code-2", "braces", "history", "save", "send",
         "refresh-cw", "eye-off", "workflow", "layout-dashboard", "focus", "maximize", "minimize", "search", "settings-2", "ellipsis",
-        "square-dashed", "trash-2"
+        "square-dashed", "trash-2", "megaphone", "square-plus", "pencil", "pen-tool"
     ];
 
     private PlacedPane? PaneOf(string local) => _placed.FirstOrDefault(p => StudioWorkspaces.LocalId(p.Pane.Id) == local);
@@ -312,7 +320,7 @@ public partial class Studio
         string? Locked() => locked ? L["You may not change this post now."] : null;
         var list = new List<StudioCommand>
         {
-            new("designs", ToolbarFolding.Navigate, "arrow-left", L["Designs"], () => { Navigation.NavigateTo("contentdesigner"); return Task.CompletedTask; }),
+            new("designs", ToolbarFolding.Navigate, "arrow-left", L["Designs"], () => { Navigation.NavigateTo("contentdesigner"); return Task.CompletedTask; }, OnToolbar: false),
             new("undo", ToolbarFolding.Edit, "undo-2", L["Undo"], () => { s!.Undo(); return Task.CompletedTask; }, "Ctrl+Z",
                 Locked() ?? (s?.CanUndo == true ? null : L["Nothing to undo"])),
             new("redo", ToolbarFolding.Edit, "redo-2", L["Redo"], () => { s!.Redo(); return Task.CompletedTask; }, "Ctrl+Y",
@@ -326,6 +334,11 @@ public partial class Studio
             new("check", ToolbarFolding.Check, "circle-check", L["Check"], () => s!.CheckAsync(), null,
                 s?.Views is null ? L["Opening the post…"] : s.Checking ? L["Checking…"] : null, L["Problems"], Labeled: true),
         };
+        // Insert (design v1): a block or an ad slot comes from its own pane, so the button shows that pane. Not offered, no button.
+        foreach (var (local, id, icon, label) in new[] { ("adslots", "insert-adslot", "megaphone", L["Ad slot"].Value), ("toolbox", "insert-block", "square-plus", L["Block"].Value) })
+            if (PaneOf(local) is { } insert)
+                list.Insert(list.FindIndex(c => c.Id == "library"), new(id, ToolbarFolding.Insert, icon, label, () => ShowPaneAsync(insert.Pane.Id), null,
+                    Locked(), null, Labeled: true));
         foreach (var (local, group, label) in new[] { ("output", ToolbarFolding.Check, L["Output"].Value), ("jsonld", ToolbarFolding.Check, L["JSON-LD"].Value), ("history", ToolbarFolding.Publish, L["History"].Value) })
             if (PaneOf(local) is { } placed)
                 list.Add(new(placed.Pane.Id, group, placed.Pane.Icon, label, () => ShowPaneAsync(placed.Pane.Id)));
@@ -468,10 +481,10 @@ public partial class Studio
         // The Navigate group carries the title and tags, View the view tabs (they scroll, so the estimate is their minimum) and the options button, Window the Layout menu.
         var groups = new List<ToolbarGroup>
         {
-            new(ToolbarFolding.Navigate, Count(ToolbarFolding.Navigate), 180),
+            new(ToolbarFolding.Navigate, Count(ToolbarFolding.Navigate)),
             new(ToolbarFolding.Edit, Count(ToolbarFolding.Edit)),
             new(ToolbarFolding.Insert, Count(ToolbarFolding.Insert), 0, Labeled(ToolbarFolding.Insert)),
-            new(ToolbarFolding.View, Count(ToolbarFolding.View) + 1, 250), // the icon tabs (four of ~58 px): the strip scrolls if still short
+            new(ToolbarFolding.View, Count(ToolbarFolding.View) + 1, _toolbarWidth >= ToolbarFolding.LabelsFrom ? 360 : 250), // the view tabs: named when there is room, else icons; the strip scrolls if still short
             new(ToolbarFolding.Check, Count(ToolbarFolding.Check), 0, Labeled(ToolbarFolding.Check)),
             new(ToolbarFolding.Publish, Count(ToolbarFolding.Publish), 0, Labeled(ToolbarFolding.Publish)),
             new(ToolbarFolding.Window, Count(ToolbarFolding.Window) + 1, 0, 1), // the Layout menu names the workspace

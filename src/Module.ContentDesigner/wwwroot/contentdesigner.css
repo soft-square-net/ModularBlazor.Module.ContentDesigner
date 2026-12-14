@@ -807,3 +807,55 @@ button.cd-tpl__crumb:hover { color: var(--mud-palette-primary); text-decoration:
 .cd-open-error { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; padding: 1.5rem; max-width: 40rem; margin: 2rem auto; }
 .cd-open-error__title { margin: 0; font-size: 1.25rem; }
 .cd-open-error__text { margin: 0; }
+
+/* ───────────── Studio design v1 (docs/research/studio-ux/design-v1): the new studio's look, scoped to .cd-studio--new ─────────────
+   Theme tokens only; the classic studio is untouched. */
+.cd-studio--new { gap: 6px; }
+.cd-titlebar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 46px; padding: 4px 12px; background: var(--mud-palette-surface);
+  border: 1px solid var(--mud-palette-lines-default); border-radius: var(--mud-default-borderradius, 8px); }
+.cd-titlebar .cd-studio__title { font-size: 14px; min-width: 0; flex: 0 1 auto; }
+.cd-titlebar .cd-tag { white-space: nowrap; }
+.cd-titlebar > .cd-icon-button { display: inline-flex; align-items: center; }
+.cd-seg { display: inline-flex; flex: none; overflow: hidden; border: 1px solid var(--mud-palette-lines-default); border-radius: 7px; background: var(--mud-palette-surface); }
+.cd-seg__btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; padding: 0 12px; border: 0; background: transparent; color: inherit; font: inherit; font-size: .85rem; cursor: pointer; white-space: nowrap; }
+.cd-seg__btn + .cd-seg__btn { border-inline-start: 1px solid var(--mud-palette-lines-default); }
+.cd-seg__btn:hover { background: var(--mud-palette-action-default-hover); }
+.cd-seg__btn.is-on { background: var(--mud-palette-primary); color: var(--mud-palette-primary-text); }
+.cd-seg__btn:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -3px; }
+.cd-seg--wide { display: flex; margin: 8px 8px 2px; }
+.cd-seg--wide .cd-seg__btn { flex: 1; }
+
+/* The grouped, labelled toolbar. */
+.cd-studio--new .cd-tb__glabel { font-size: 10px; color: var(--mud-palette-text-secondary); white-space: nowrap; margin-inline-end: 4px; }
+.cd-tb__count { display: inline-block; min-inline-size: 16px; padding: 0 4px; border-radius: 999px; background: var(--mud-palette-error); color: var(--mud-palette-error-text, #fff); font-size: 10px; line-height: 16px; text-align: center; }
+.cd-studio--new .cd-tb .cd-icon-button:has(.cd-tb__count) { width: auto; padding: 0 8px; gap: 4px; }
+.cd-studio--new .cd-views__device { display: inline-flex; }
+.cd-studio--new .cd-views__mark { display: inline-flex; opacity: .7; }
+
+/* Clean pane headers: tabs as pills, only the pane's own buttons (the dock's "add a block" pair is not the studio's). */
+.cd-studio--new .mud-dock { --dock-radius: 8px; --dock-header-h: 36px; --dock-header: color-mix(in srgb, var(--mud-palette-surface) 97%, var(--mud-palette-text-primary)); }
+.cd-studio--new .mud-dock-btn:is([data-dock-action="add-right"], [data-dock-action="add-below"]) { display: none; }
+.cd-studio--new .mud-dock-tabs { align-items: center; gap: 2px; padding-inline: 4px; overflow-clip-margin: 0; }
+.cd-studio--new .mud-dock-tab { height: 28px; border: 0; border-radius: 6px; padding-inline: 8px 4px; gap: 5px; font-size: 12px; }
+.cd-studio--new .mud-dock-tab.is-active { margin-block: 0; border-radius: 6px; background: var(--mud-palette-surface); box-shadow: 0 0 0 1px var(--mud-palette-lines-default); font-weight: 600; }
+.cd-studio--new .mud-dock-tab.is-active::after { display: none; }
+.cd-studio--new .mud-dock-tab.is-active:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
+.cd-studio--new .mud-dock-tab__close { visibility: hidden; inline-size: 14px; }
+.cd-studio--new .mud-dock-tab:hover .mud-dock-tab__close, .cd-studio--new .mud-dock-tab:focus-within .mud-dock-tab__close { visibility: visible; }
+.cd-studio--new .mud-dock-group.is-focused .mud-dock-tab.is-active { box-shadow: 0 0 0 1px var(--mud-palette-primary); }
+
+/* The structure tree: an icon, the name, what it is at the end; ad slots stand apart. */
+.cd-studio--new .cd-tree__view { margin: 4px 6px; font-size: .75rem; color: var(--mud-palette-text-secondary); }
+.cd-studio--new .cd-tree__view strong { color: var(--mud-palette-primary); }
+.cd-studio--new .cd-tree__label { align-items: center; min-height: 26px; }
+.cd-studio--new .cd-tree__icon { display: inline-flex; flex: none; color: var(--mud-palette-text-secondary); }
+.cd-studio--new .cd-tree__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-studio--new .cd-tree__kind { min-width: 0; flex: none; font-size: .7rem; }
+.cd-studio--new .cd-tree__item.is-ad > .cd-tree__row :is(.cd-tree__icon, .cd-tree__name) { color: var(--mud-palette-warning); }
+.cd-studio--new .cd-tree__item.is-selected > .cd-tree__row > .cd-tree__label { outline: 0; background: var(--mud-palette-primary-hover); color: var(--mud-palette-primary); font-weight: 600; }
+
+/* The status bar. */
+.cd-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 24px; padding: 0 10px; border-radius: 6px; font-size: 11px;
+  background: var(--mud-palette-primary); color: var(--mud-palette-primary-text); }
+.cd-studio--new .cd-studio__post { font-size: .78rem; }
+.cd-studio--mobile .cd-status { display: none; }

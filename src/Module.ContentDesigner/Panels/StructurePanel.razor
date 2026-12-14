@@ -1,4 +1,5 @@
 @inherits StudioPanelBase
+@using soft.square.net.ContentDesigner.Rendering.Model
 @*
   The current view as a tree: regions (section, row, column; four deep at most) and the parts placed in them, in display
   order. Add a region at the top or in the selected one; the parts not placed yet can be placed in the selected region.
@@ -43,6 +44,7 @@
   }
   else
   {
+    <p class="cd-tree__view">@Views.Label(Session.View): <strong>@(Session.IsLinked(Session.View) && Session.BaseOf(Session.View) is { } of ? L["linked to {0}", Views.Label(of)] : L["own design"])</strong></p>
     var selectedRegion = Session.Selected is { } s && DesignEditor.IsRegion(s) ? DesignEditor.RegionId(s) : null;
     <div class="cd-toolbar" role="toolbar" aria-label="@L["Structure"]">
       <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick='() => Add("Section", null)'>@L["+ Section"]</button>
@@ -91,7 +93,8 @@
       var placement = isRegion ? null : DesignEditor.FindPlacement(design, id);
       var hidden = region?.Hidden ?? placement?.Hidden ?? false;
       var selected = Session!.Selected == id;
-      <li class="cd-tree__item @(selected ? "is-selected" : "") @(hidden ? "is-hidden" : "") @(_over == id ? "is-drop-" + _where : "")" role="treeitem"
+      var (icon, ad) = Look(design, id, region, placement);
+      <li class="cd-tree__item @(selected ? "is-selected" : "") @(hidden ? "is-hidden" : "") @(ad is not null ? "is-ad" : "") @(_over == id ? "is-drop-" + _where : "")" role="treeitem"
           aria-level="@level" aria-selected="@selected">
         <div class="cd-tree__row">
         <button type="button" class="cd-tree__label" draggable="@((!Session.Locked).ToString().ToLowerInvariant())"
@@ -100,10 +103,11 @@
                 @ondragover="e => Over(id, isRegion, e)" @ondragover:preventDefault="true"
                 @ondragleave="() => { if (_over == id) _over = null; }"
                 @ondrop="() => Drop(id, isRegion)" @ondrop:preventDefault="true">
-          <span class="cd-tree__kind">@(isRegion ? StudioText.RegionKind(region!.Kind) : StudioText.PartKind(id))</span>
-          @StudioText.Title(Session, id)
+          <span class="cd-tree__icon" aria-hidden="true">@((MarkupString)LucideIcons.Svg(hidden ? "eye-off" : icon, 14))</span>
+          <span class="cd-tree__name">@StudioText.Title(Session, id)</span>
           @if (hidden) { <span class="cd-tag">@L["hidden"]</span> }
           @if ((region?.Span ?? placement?.Span) is { } span) { <span class="cd-tag">@L["span {0}", StudioText.Token(span)]</span> }
+          <span class="cd-tree__kind">@(ad is { Length: > 0 } ? ad : isRegion ? StudioText.RegionKind(region!.Kind) : StudioText.PartKind(id))</span>
         </button>
         @if (selected && !Session.Locked)
         {
@@ -126,6 +130,25 @@
       </li>
     }
   };
+
+  /// <summary>A row's icon; for an ad slot also where it goes (never null for one), so the tree shows the ads apart.</summary>
+  private (string Icon, string? Ad) Look(DView design, string id, DRegion? region, DPlacement? placement)
+  {
+    if (region is not null) return (region.Kind.ToString() switch { "Row" => "columns-2", "Column" => "panel-right", _ => "layout-template" }, null);
+    if (placement?.Block is { } block)
+    {
+      if (block.Template != BlockCatalog.AdSlot) return ("link", null);
+      return ("megaphone", AdSlot.Read(block.Data) is { } slot ? AdPreviews.KindLabel(slot.Kind) : L["Ad slot"].Value);
+    }
+    if (id == DesignEditor.Body) return ("text", null);
+    if (id.StartsWith("prop:", StringComparison.Ordinal)) return (id == "prop:headline" ? "heading" : "type", null);
+    var field = DesignEditor.IsContent(id) ? Session!.FieldOf(id[8..]) : null;
+    return ((field?.Split('.').Last()) switch
+    {
+      "image" => "image", "gallery" => "images", "video" => "monitor", "heading" => "heading", "quote" => "quote",
+      "factbox" or "correction" => "info", "embed" => "code", "posts" => "link", _ => "text"
+    }, null);
+  }
 
   /// <summary>
   /// The body tree under the body part (Displays D2): the contents it shows, nested as Content holds them. Content owns

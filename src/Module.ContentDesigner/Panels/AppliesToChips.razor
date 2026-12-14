@@ -6,7 +6,8 @@
 
 @if (Session?.Views is not null)
 {
-  var reach = Session.ReachOf();
+  var all = Session.PropertiesForAllViews;
+  var reach = all ? Session.OfferedViews : Session.ReachOf();
   <div class="cd-applies" role="group" aria-label="@L["Applies to"]">
     <span class="cd-applies__label">@L["Applies to"]</span>
     <ul class="cd-chips">
@@ -15,7 +16,7 @@
         var current = view == Session.View;
         <li @key="view">
           <button type="button" class="cd-chip @(current ? "is-selected" : "")" data-view="@view" aria-pressed="@(current ? "true" : "false")"
-                  title="@(current ? L["The view you are editing"].Value : L["Linked to the {0} view: show it", Views.Label(Session.View)].Value)"
+                  title="@(current ? L["The view you are editing"].Value : all ? L["Show the {0} view", Views.Label(view)].Value : L["Linked to the {0} view: show it", Views.Label(Session.View)].Value)"
                   @onclick="() => Session.SelectView(view)">
             <span aria-hidden="true">@((MarkupString)LucideIcons.Svg(current ? (Session.IsLinked(view) ? "link" : "git-fork") : "link", 12))</span>
             <span class="cd-chip__label">@Views.Label(view)</span>
@@ -23,7 +24,7 @@
         </li>
       }
     </ul>
-    @if (Session.IsLinked(Session.View) && Session.BaseOf(Session.View) is { } followed)
+    @if (!all && Session.IsLinked(Session.View) && Session.BaseOf(Session.View) is { } followed)
     {
       <p class="cd-applies__note">@L["An edit here gives the {0} view its own copy: the {1} view does not change.", Views.Label(Session.View), Views.Label(followed)]</p>
     }

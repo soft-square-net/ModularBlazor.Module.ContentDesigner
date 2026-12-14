@@ -23,6 +23,15 @@
     var view = Session.View;
     var selected = Session.Selected;
     <PropertyGrid Title="@(selected is null ? L["{0} view", Views.Label(view)].Value : Title(selected))" Kind="@Kind(selected)">
+      @if (selected is not null)
+      {
+        <div class="cd-seg cd-seg--wide" role="group" aria-label="@L["Where a change applies"]" data-scope>
+          <button type="button" class="cd-seg__btn @(Session.PropertiesForAllViews ? "" : "is-on")" data-scope-value="this"
+                  aria-pressed="@(Session.PropertiesForAllViews ? "false" : "true")" @onclick="() => Session.SetPropertiesScope(false)">@L["This view"]</button>
+          <button type="button" class="cd-seg__btn @(Session.PropertiesForAllViews ? "is-on" : "")" data-scope-value="all"
+                  aria-pressed="@(Session.PropertiesForAllViews ? "true" : "false")" @onclick="() => Session.SetPropertiesScope(true)">@L["All views"]</button>
+        </div>
+      }
       <AppliesToChips Session="Session" />
       @if (selected is { } id && DesignEditor.Exists(design, id))
       {
@@ -69,7 +78,7 @@
             </span>
           </PropRow>
           <PropRow Name="@L["Span"]" For="cd-span" Description="@L["How many of the 12 columns it takes, in this view."]">
-            <select id="cd-span" class="cd-pg__input" value="@(span ?? "")" @onchange="e => Session.Edit(v => DesignEditor.SetSpan(v, view, id, Empty(e.Value as string)))">
+            <select id="cd-span" class="cd-pg__input" value="@(span ?? "")" @onchange="e => Change(id, (v, w) => DesignEditor.SetSpan(v, w, id, Empty(e.Value as string)))">
               <option value="">@L["(auto)"]</option>
               @foreach (var s in Tokens.Spans)
               {
@@ -79,7 +88,7 @@
           </PropRow>
           <PropRow Name="@L["Hidden"]" For="cd-hidden" Description="@L["Hidden in this view"]">
             <input id="cd-hidden" type="checkbox" class="cd-pg__check" checked="@hidden"
-                   @onchange="e => Session.Edit(v => DesignEditor.SetHidden(v, view, id, e.Value is true))" />
+                   @onchange="e => Change(id, (v, w) => DesignEditor.SetHidden(v, w, id, e.Value is true))" />
           </PropRow>
         </PropCategory>
 
@@ -89,7 +98,7 @@
             var current = tokens.GetValueOrDefault(token);
             <PropRow Name="@StudioText.Token(token)" For="@($"cd-token-{token}")">
               <ThemeTokenSelect Id="@($"cd-token-{token}")" Token="@token" Values="values" Value="@current" Label="@StudioText.Token(token)"
-                                EmptyText="@L["(default)"]" ValueChanged="v => Session.Edit(c => DesignEditor.SetToken(c, view, id, token, v))" />
+                                EmptyText="@L["(default)"]" ValueChanged="v => Change(id, (c, w) => DesignEditor.SetToken(c, w, id, token, v))" />
             </PropRow>
           }
         </PropCategory>
@@ -116,7 +125,7 @@
             <PropRow Name="@L["Display"]" For="cd-display"
                      Description="@L["The display of {0} it shows through in this view. The field's default display when none is chosen; the studio shows the drafts.", StudioText.Field(field)].Value">
               <select id="cd-display" class="cd-pg__input" value="@(shown ?? "")" disabled="@Session.Locked"
-                      @onchange="e => Session.Edit(v => DesignEditor.SetDisplay(v, view, id, Empty(e.Value as string)))">
+                      @onchange="e => Change(id, (v, w) => DesignEditor.SetDisplay(v, w, id, Empty(e.Value as string)))">
                 <option value="">@L["(the field's default)"]</option>
                 @foreach (var option in options.Where(o => o.Key != BlockDisplayChoice.DefaultDisplay))
                 {
@@ -252,6 +261,13 @@
   }
 
   private static string? Empty(string? value) => string.IsNullOrEmpty(value) ? null : value;
+
+  /// <summary>A layout or style change, in the scope chosen: this view, or every view with its own design.</summary>
+  private void Change(string id, Func<DViews, string, DViews> change)
+  {
+    var view = Session!.View;
+    Session.Edit(v => Session.PropertiesForAllViews ? DesignEditor.InEveryView(v, id, change) : change(v, view));
+  }
 
   /// <summary>«القالب»: the Templates pane scoped to the content, or DynamicFields' display picker when the pane is closed.</summary>
   private async Task OpenTemplatesAsync(string id)
