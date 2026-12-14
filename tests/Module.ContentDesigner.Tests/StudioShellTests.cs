@@ -154,7 +154,7 @@ public class StudioShellTests
         var placed = StudioWorkspaces.Catalog(StudioWorkspaces.Designer, [.. Catalog, ai, other], Arranger);
 
         placed.Single(p => p.Pane.Id == "elsa:status").Place.ShouldBe(PanePlace.Bottom);
-        placed.Single(p => p.Pane.Id == "cd:ai").Place.ShouldBe(PanePlace.StripRight); // ○ for the Designer
+        placed.Single(p => p.Pane.Id == "cd:ai").Place.ShouldBe(PanePlace.Right); // design v1: a tab beside Properties
     }
 
     private static string SavedLayout(params string[] keys) => JsonSerializer.Serialize(new
@@ -308,17 +308,21 @@ public class StudioShellTests
 
     private static readonly IReadOnlyList<ToolbarGroup> Groups =
     [
-        new(ToolbarFolding.Navigate, 1, 180), new(ToolbarFolding.Edit, 3), new(ToolbarFolding.Insert, 1, 0, 1), new(ToolbarFolding.View, 1, 280),
-        new(ToolbarFolding.Check, 3, 0, 1), new(ToolbarFolding.Publish, 4, 0, 2), new(ToolbarFolding.Window, 4, 0, 1),
+        new(ToolbarFolding.Navigate, 1, 180), new(ToolbarFolding.Edit, 3), new(ToolbarFolding.Insert, 1), new(ToolbarFolding.View, 1, 280),
+        new(ToolbarFolding.Check, 3), new(ToolbarFolding.Publish, 4), new(ToolbarFolding.Window, 4),
     ];
 
     [Fact]
-    public void Labels_show_from_1280_px_and_icons_only_below()
+    public void Each_group_of_the_built_in_layout_opens_on_the_pane_the_design_shows_first()
     {
-        ToolbarFolding.Fit(Groups, 1280).Labels.ShouldBeTrue();
-        ToolbarFolding.Fit(Groups, 1920).Labels.ShouldBeTrue();
-        ToolbarFolding.Fit(Groups, 1279).Labels.ShouldBeFalse();
-        ToolbarFolding.Fit(Groups, 1024).Labels.ShouldBeFalse();
+        // The catalog lists Output before the canvas and Templates before the structure; the workspace's spec decides.
+        var placed = StudioWorkspaces.Catalog(StudioWorkspaces.Designer, [.. Catalog.Reverse(), Pane("assistant")], Arranger);
+        string FirstAt(PanePlace place) => StudioWorkspaces.LocalId(placed.First(p => p.Place == place).Pane.Id);
+
+        FirstAt(PanePlace.Document).ShouldBe("canvas");
+        FirstAt(PanePlace.Left).ShouldBe("structure");
+        FirstAt(PanePlace.Right).ShouldBe("properties");
+        placed.Single(p => p.Pane.Id == "cd:assistant").Place.ShouldBe(PanePlace.Right); // Module.Ai's pane, "ai" in the specs
     }
 
     [Fact]

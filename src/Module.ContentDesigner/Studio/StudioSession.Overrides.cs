@@ -51,6 +51,24 @@ public sealed partial class StudioSession
     public bool ToolbarShows(OverrideTarget target) =>
         Current is { } design && DesignEditor.FindPlacement(design, target.Part) is not null;
 
+    /// <summary>
+    /// Whether the target is a picture or a video, not words: the toolbar offers it no tone, text color, weight or size.
+    /// A node of a display says so by its role or property; a post value by its kind (Asset); a content by its field.
+    /// </summary>
+    public bool IsMediaTarget(OverrideTarget target)
+    {
+        var media = DesignEditor.IsContent(target.Part)
+            && FieldOf(target.Part["content:".Length..])?.Split('.').Last() is "image" or "gallery" or "video";
+        if (target.Node is not null)
+            return target.Role is "image" or "lead-image"
+                || target.Property is "image" or "images" or "video"
+                || (media && target.Property is not ("caption" or "credit" or "alt" or "title" or "text"));
+        if (media) return true;
+        if (!target.Part.StartsWith("prop:", StringComparison.Ordinal)) return false;
+        var key = target.Part["prop:".Length..];
+        return Document?.Values?.GetValueOrDefault(key) is { } value ? value.Kind == "Asset" : key == "image";
+    }
+
     // ───────────── overrides ─────────────
 
     public bool SetOverride(string token, string? value) =>

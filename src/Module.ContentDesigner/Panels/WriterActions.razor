@@ -6,24 +6,27 @@
 *@
 @using soft.square.net.Module.ContentDesigner.Studio
 
-<span class="cd-wa" role="toolbar" aria-label="@L["Studio"]">
+<span class="cd-wa @(Compact ? "cd-wa--compact" : "")" role="toolbar" aria-label="@L["Studio"]">
   <span class="cd-seg cd-wa__views" role="group" aria-label="@L["Views"]">
     @foreach (var view in Session?.OfferedViews ?? Views.All)
     {
       var on = Session?.View == view;
       <button type="button" class="cd-seg__btn @(on ? "is-on" : "")" data-view="@view" aria-pressed="@(on ? "true" : "false")"
-              disabled="@(Session?.Views is null)" @onclick="() => Session!.SelectView(view)">@Views.Label(view)</button>
+              aria-label="@Views.Label(view)" title="@Views.Label(view)" disabled="@(Session?.Views is null)" @onclick="() => Session!.SelectView(view)">
+        <span class="cd-wa__device" aria-hidden="true">@Icon(ViewTabs.DeviceIcon(view))</span>
+      </button>
     }
   </span>
-  @foreach (var id in new[] { "undo", "redo", "check", "save", "publish", "unpublish" })
+  <LanguageSwitch Session="Session" />
+  @foreach (var id in new[] { "undo", "redo", "check", "save", "publish", "unpublish", "send-desk" })
   {
     if (Commands.FirstOrDefault(c => c.Id == id) is not { } command) continue;
-    var labeled = id is "save" or "publish" or "check";
+    // Publishing is the desk's: a writer without the right has no button for it, not a greyed one.
+    if (id is "publish" or "unpublish" && !command.Enabled && Session?.CanPublish != true) continue;
     <button type="button" data-command="@command.Id"
-            class="mud-button-root mud-button-small cd-wa__btn @(labeled ? "" : "cd-icon-button") @(command.Primary ? "mud-button-filled mud-button-primary" : id == "publish" ? "mud-button-outlined mud-button-primary" : "mud-button-text")"
+            class="mud-button-root mud-button-small cd-wa__btn cd-icon-button @(command.Primary || id == "send-desk" ? "mud-button-filled mud-button-primary" : id == "publish" ? "mud-button-outlined mud-button-primary" : "mud-button-text")"
             aria-label="@command.Label" title="@command.Tip" disabled="@(!command.Enabled)" @onclick="() => Run(command)">
       @Icon(command.Icon)
-      @if (labeled) { <span class="cd-wa__label">@command.Label</span> }
       @if (command.Dot) { <span class="cd-dirty" aria-hidden="true">●</span> }
       @if (id == "check" && Session?.Problems.Count > 0) { <span class="cd-tb__count" data-problem-count>@StudioDigits.Of(Session!.Problems.Count)</span> }
     </button>
@@ -37,7 +40,7 @@
       <div class="cd-pop cd-wa__menu" role="dialog" aria-label="@L["More commands"]">
         <ViewOptionsFields Session="Session" />
         <hr class="cd-pop__sep" />
-        @foreach (var id in new[] { "revert", "workflow-run", "focus", "fullscreen", "search" })
+        @foreach (var id in new[] { "revert", "workflow-run", "fullscreen", "search" })
         {
           if (Commands.FirstOrDefault(c => c.Id == id) is not { } command) continue;
           <button type="button" class="cd-pop__item" data-command="@command.Id" disabled="@(!command.Enabled)" title="@command.Tip" @onclick="() => Run(command)">
@@ -73,6 +76,10 @@
   [Parameter, EditorRequired] public StudioSession? Session { get; set; }
   [Parameter, EditorRequired] public IReadOnlyList<StudioCommand> Commands { get; set; } = [];
   [Parameter] public IReadOnlyList<string> Workspaces { get; set; } = [];
+
+  /// <summary>Little room: the buttons sit closer.</summary>
+  [Parameter] public bool Compact { get; set; }
+
   [Parameter] public EventCallback<string> OnWorkspace { get; set; }
   [Parameter] public EventCallback OnSwitchClassic { get; set; }
 

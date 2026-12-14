@@ -47,6 +47,80 @@ public class EditTextHandlerTests
 
     private EditTextHandler Handler() => new(_content, Bench.Workbench(), _sender);
 
+    /// <summary>The post with an Arabic translation of its headline and of the heading content.</summary>
+    private async Task TranslatedAsync()
+    {
+        var post = (await _content.GetPostAsync(7, Ct))!;
+        var document = JsonSerializer.SerializeToElement(new
+        {
+            schemaId = "post.news", schemaVersion = 2,
+            content = new { headline = "Old headline", author = "Mona" },
+            style = new { align = "start" },
+            children = new[] { new { nodeId = "n-h", schemaId = "block.heading", schemaVersion = 1, content = new { text = "Old heading" } } }
+        });
+        var arabic = new PostOverlay("ar", new Dictionary<string, IReadOnlyDictionary<string, OverlayText>>
+        {
+            [PostLanguages.RootId] = new Dictionary<string, OverlayText> { ["headline"] = new(JsonSerializer.SerializeToElement("عنوان قديم"), "h") },
+            ["n-h"] = new Dictionary<string, OverlayText> { ["text"] = new(JsonSerializer.SerializeToElement("رأس قديم"), "h") }
+        });
+        _content.GetPostAsync(7, Arg.Any<CancellationToken>()).Returns(post with { Document = document, Overlays = [arabic] });
+    }
+
+    [Fact]
+    public async Task InATranslatedLanguageTheTextIsSavedToTheTranslationAndTheOriginalStays()
+    {
+        await TranslatedAsync();
+
+        var result = await Handler().Handle(new EditTextCommand(7, "prop:headline", null, "عنوان جديد", "عنوان قديم", "ar-EG"), Ct);
+
+        result.IsSuccess.ShouldBeTrue(string.Join("; ", result.Errors));
+        await _content.Received().SetPostTranslationAsync(7, 4, "ar",
+            Arg.Is<IReadOnlyDictionary<string, IReadOnlyDictionary<string, OverlayText>>>(n =>
+                n[PostLanguages.RootId]["headline"].Value.GetString() == "عنوان جديد"
+                && n[PostLanguages.RootId]["headline"].SourceHash == PostLanguages.SourceHash(JsonSerializer.SerializeToElement("Old headline"))
+                && n["n-h"]["text"].Value.GetString() == "رأس قديم"), Arg.Any<CancellationToken>());
+        await _content.DidNotReceiveWithAnyArgs().SetPostRootAsync(default, default, default, default, default, default);
+    }
+
+    [Fact]
+    public async Task EmptyingATranslatedContentTextShowsTheOriginalAgain()
+    {
+        await TranslatedAsync();
+
+        var result = await Handler().Handle(new EditTextCommand(7, "content:" + Heading, "note", "", "kept", "ar"), Ct);
+
+        // "note" has no original in the post's document here: there is nothing to translate yet.
+        result.IsSuccess.ShouldBeFalse();
+        await _content.DidNotReceiveWithAnyArgs().EditContentAsync(default!, default, default, default);
+    }
+
+    [Fact]
+    public async Task InTheOriginalLanguageTheTextIsStillSavedToTheContent()
+    {
+        await TranslatedAsync();
+
+        var result = await Handler().Handle(new EditTextCommand(7, "content:" + Heading, "text", "New heading", "Old heading", "en"), Ct);
+
+        result.IsSuccess.ShouldBeTrue(string.Join("; ", result.Errors));
+        await _content.Received().EditContentAsync(Heading, 9, Arg.Any<JsonElement>(), Arg.Any<CancellationToken>());
+        await _content.DidNotReceiveWithAnyArgs().SetPostTranslationAsync(default, default, default!, default!, default);
+    }
+
+    [Fact]
+    public async Task ThePostReadsInTheAskedLanguage()
+    {
+        await TranslatedAsync();
+        var post = (await _content.GetPostAsync(7, Ct))!;
+
+        var arabic = post.In("ar");
+
+        arabic.Title.ShouldBe("عنوان قديم");
+        arabic.Document.GetProperty("content").GetProperty("headline").GetString().ShouldBe("عنوان قديم");
+        arabic.Document.GetProperty("content").GetProperty("author").GetString().ShouldBe("Mona"); // no translation: the original
+        arabic.Document.GetProperty("children")[0].GetProperty("content").GetProperty("text").GetString().ShouldBe("رأس قديم");
+        post.In("en").ShouldBeSameAs(post);
+    }
+
     [Fact]
     public async Task AContentsTextIsSavedAsANewRevisionWithItsOtherValuesKept()
     {

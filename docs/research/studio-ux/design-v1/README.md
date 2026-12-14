@@ -20,3 +20,16 @@ Kept different from the prototype:
   heading, list); the prototype's underline, image, quote and rewrite are not offered.
 - A Writer has no dock layout: Reset layout and named layouts are not offered there, and a tenant's default layout
   applies only through the panes it switches off.
+
+## Send to desk and the AI card (stage 3)
+
+- **Send to desk** is Content's own submit (`POST api/content/posts/{id}/submit`, `Studio/DeskSubmit.cs`). The button
+  shows only when Content answers `actions.submit`. It saves unsaved changes first. A post that a live workflow run owns is
+  refused by Content while the workflow commands are on, and the writer reads that reason: advancing such a post from the
+  Studio needs a decision (which pending workflow answer "Send to desk" stands for) and a contract Elsa does not offer
+  to this module yet.
+- Errors in "Ready to send" do not block sending: Content has no such rule, and this stage adds none.
+- **The AI suggestion card is not built.** Module.Ai offers only its own panel. A card that suggests on its own needs a
+  contract to ask for one suggestion, and a decision to send a writer's text to a model without being asked (and to pay
+  for it). The card in its place opens the assistant.
+

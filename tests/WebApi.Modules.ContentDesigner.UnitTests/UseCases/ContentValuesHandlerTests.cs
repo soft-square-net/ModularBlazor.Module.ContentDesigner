@@ -55,6 +55,28 @@ public class ContentValuesHandlerTests
     }
 
     [Fact]
+    public async Task In_a_translated_language_a_changed_text_goes_to_the_translation_only()
+    {
+        var post = (await _content.GetPostAsync(7, Ct))!;
+        _content.GetPostAsync(7, Arg.Any<CancellationToken>()).Returns(post with
+        {
+            Overlays = [new PostOverlay("ar", new Dictionary<string, IReadOnlyDictionary<string, OverlayText>>
+            {
+                ["n-h"] = new Dictionary<string, OverlayText> { ["text"] = new(Json("قديم"), "h") }
+            })]
+        });
+
+        var result = await Edit().Handle(new EditContentValuesCommand(7, Heading, Json(new { text = "جديد", note = "kept" }),
+            Json(new { text = "قديم", note = "kept" }), "ar"), Ct);
+
+        result.IsSuccess.ShouldBeTrue(string.Join("; ", result.Errors));
+        await _content.DidNotReceiveWithAnyArgs().EditContentAsync(default!, default, default, default);
+        await _content.Received(1).SetPostTranslationAsync(7, 4, "ar",
+            Arg.Is<IReadOnlyDictionary<string, IReadOnlyDictionary<string, OverlayText>>>(n => n["n-h"]["text"].Value.GetString() == "جديد"),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task The_editors_style_replaces_the_nodes_when_sent()
     {
         var result = await Edit().Handle(new EditContentValuesCommand(7, Heading, Json(new { text = "Old", note = "kept" }), null, null, Json(new { level = "h4" })), Ct);

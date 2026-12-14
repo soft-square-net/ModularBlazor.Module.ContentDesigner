@@ -28,10 +28,11 @@
   or a gap. Without a live channel, while it is not connected, or when the topic is refused, it polls the feed every 4 s
   while the page is visible.
 
-  Focus mode (the Focus button, Ctrl+Shift+F; Esc leaves it): the studio fills the window over the layout's chrome, as a
-  fixed frame, so it works whatever layout the page has (no layout fills the "blank" role yet). It is a toggle on this
-  page: the session, the unsaved edits and undo are untouched. ?focus=1 opens the page in focus mode, and the toggle keeps
-  the address in step without navigating.
+  Full screen (one button, Ctrl+Shift+F; Esc leaves it): the studio fills the window over the layout's chrome, as a fixed
+  frame, so it works whatever layout the page has (focus mode: no layout fills the "blank" role yet), and the page goes to
+  the browser's full screen (wwwroot/js/module.js), so menus and dialogs stay visible. It is a toggle on this page: the
+  session, the unsaved edits and undo are untouched. ?focus=1 opens the page filling the window (full screen needs a
+  click), and the toggle keeps the address in step without navigating. F11 is the browser's own, which pages cannot see.
 
   Two routes, one page (new studio layout plan, S1, S3): /contentdesigner/studio/{postId} is the classic studio and
   /contentdesigner/studio-new/{postId} the new one, whose shell is in Studio.New.cs: one dock level, a workspace picked from
@@ -40,9 +41,6 @@
   fallback, panes added or dropped on load by DockLayouts.Merge instead of a layout key bump) and a link back to the classic studio.
   The tenant's «الاستوديو الجديد» setting (off / on / new-users) and the user's toggle (StudioChoice) decide which one the
   Designs list opens; "off" sends the new route back to the classic studio. The classic route works as it did.
-
-  Full screen (the button beside Focus): the browser's full screen for the whole page (wwwroot/js/module.js), so menus and
-  dialogs stay visible; Esc or the button leaves it. F11 is the browser's own full screen, which pages cannot see.
 *@
 
 <PageHeader Title="@Title" />
@@ -57,25 +55,37 @@
     <header class="cd-titlebar">
       <a class="mud-button-root mud-button-text mud-button-small cd-icon-button" href="contentdesigner"
          aria-label="@L["Designs"]" title="@L["Designs"]"><span class="cd-flip">@Icon("arrow-left")</span></a>
-      <strong class="cd-studio__title" title="@_session?.Workspace?.Post.PublicId">@Title</strong>
+      @* The app's header already names the post; only focus mode, which covers that header, names it here. *@
+      @if (_focus)
+      {
+        <strong class="cd-studio__title" title="@_session?.Workspace?.Post.PublicId">@Title</strong>
+      }
       @if (_session?.Workspace is { } kindOf)
       {
-        <span class="cd-tag"><bdi>@kindOf.Post.Kind</bdi></span>
+        if (!_writerShell)
+        {
+          <span class="cd-tag"><bdi>@kindOf.Post.Kind</bdi></span>
+        }
         @if (_session.Design?.Published is not null)
         {
           <span class="cd-tag cd-tag--ok">@L["published"]</span>
         }
         <span class="cd-tag cd-titlebar__state @(_session.Dirty ? "cd-tag--warn" : "cd-tag--ok")" data-save-state="@(_session.Dirty ? "unsaved" : "saved")">@(_session.Dirty ? L["Unsaved changes"] : L["Saved"])</span>
       }
+      @if (_writerShell && _desk is { } stands)
+      {
+        <span class="cd-tag" data-desk-state="@stands.State">@(stands.Writing ? L["Writing"] : L["At the desk"])</span>
+      }
       <span class="cd-studio__spacer"></span>
-      @if (_reload is { } live)
+      @* The Writer is kept to what a writer needs: only the fallback is worth saying there (the app's header already says live). *@
+      @if (_reload is { } live && !(_writerShell && live.Mode == StudioSync.Live))
       {
         <span class="cd-tag @(live.Mode == StudioSync.Live ? "cd-tag--ok" : "")">@(live.Mode == StudioSync.Live ? L["live"] : L["polling"])</span>
       }
       @if (_writerShell)
       {
         <WriterActions Session="_session" Commands="commands" Workspaces="StudioWorkspaces.Offered(_grants)" OnWorkspace="SetWorkspaceAsync"
-                       OnSwitchClassic="SwitchToClassicAsync" />
+                       OnSwitchClassic="SwitchToClassicAsync" Compact="_toolbarWidth < CompactBelow" />
       }
       <WorkspaceSwitch Workspace="@_workspace" Workspaces="StudioWorkspaces.Offered(_grants)" DesignWorkspace="@DesignWorkspace" OnWorkspace="SetWorkspaceAsync" />
     </header>
@@ -109,7 +119,8 @@
     }
 
     @* The view tabs: each view's mode (Linked or Own), its base, and its menu of view commands (independent views, V4). *@
-    <ViewTabs Session="_session" />
+    <ViewTabs Session="_session" IconsOnly="true" Devices="true" />
+    <LanguageSwitch Session="_session" />
 
     <label class="cd-check"><input type="checkbox" checked="@(_session?.ShowHidden ?? true)" disabled="@(_session is null)"
                                    @onchange="e => _session!.SetShowHidden(e.Value is true)" /> @L["Hidden"]</label>
@@ -177,32 +188,11 @@
     <button type="button" class="mud-button-root mud-button-text mud-button-small cd-icon-button" aria-label="@L["Reset layout"]"
             title="@Tip(L["Reset layout"], L["The panes back where they started"])"
             disabled="@(_dock is null)" @onclick="ResetLayoutAsync">@Icon("layout-dashboard")</button>
-    @* Icon buttons (Lucide "focus", "maximize", "minimize"): their names are in aria-label and the tooltip. *@
-    <button type="button" class="mud-button-root mud-button-small cd-icon-button @(_focus ? "mud-button-filled mud-button-primary" : "mud-button-text")"
-            aria-pressed="@(_focus ? "true" : "false")" aria-label="@(_focus ? L["Exit focus"] : L["Fill the window"])"
-            title="@(_focus ? L["Exit focus (Esc)"] : L["Fill the window (Ctrl+Shift+F)"])" @onclick="() => SetFocusAsync(!_focus)">
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-           stroke-linejoin="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="3" /><path d="M3 7V5a2 2 0 0 1 2-2h2" /><path d="M17 3h2a2 2 0 0 1 2 2v2" />
-        <path d="M21 17v2a2 2 0 0 1-2 2h-2" /><path d="M7 21H5a2 2 0 0 1-2-2v-2" />
-      </svg>
-    </button>
-    <button type="button" class="mud-button-root mud-button-small cd-icon-button @(_fullscreen ? "mud-button-filled mud-button-primary" : "mud-button-text")"
-            aria-pressed="@(_fullscreen ? "true" : "false")" aria-label="@(_fullscreen ? L["Exit full screen"] : L["Full screen"])"
-            title="@(_fullscreen ? L["Exit full screen (Esc)"] : L["Full screen (F11)"])" @onclick="ToggleFullscreenAsync">
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-           stroke-linejoin="round" aria-hidden="true">
-        @if (_fullscreen)
-        {
-          <path d="M8 3v3a2 2 0 0 1-2 2H3" /><path d="M21 8h-3a2 2 0 0 1-2-2V3" /><path d="M3 16h3a2 2 0 0 1 2 2v3" />
-          <path d="M16 21v-3a2 2 0 0 1 2-2h3" />
-        }
-        else
-        {
-          <path d="M8 3H5a2 2 0 0 0-2 2v3" /><path d="M21 8V5a2 2 0 0 0-2-2h-3" /><path d="M3 16v3a2 2 0 0 0 2 2h3" />
-          <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
-        }
-      </svg>
+    @* One button (Lucide "maximize", "minimize"): the studio fills the window and the screen; its name is in aria-label and the tooltip. *@
+    <button type="button" class="mud-button-root mud-button-small cd-icon-button @(Full ? "mud-button-filled mud-button-primary" : "mud-button-text")"
+            data-command="fullscreen" aria-pressed="@(Full ? "true" : "false")" aria-label="@(Full ? L["Exit full screen"] : L["Full screen"])"
+            title="@(Full ? L["Exit full screen (Esc)"] : L["Full screen (Ctrl+Shift+F)"])" @onclick="ToggleFullAsync">
+      @Icon(Full ? "minimize" : "maximize")
     </button>
   </div>
   }
@@ -411,6 +401,7 @@
     _mountedKey = null; // the other studio's dock is made again
     _writerShell = false;
     _writerTab = WriterTabs.Write;
+    _desk = null;
     _dockPanels = "";
     await CloseAsync();
     DesignerPanel.OuterShow = openNew ? ShowPaneAsync : null; // the new studio has no Designer dock: its one dock shows the pane
@@ -577,26 +568,39 @@
 
   private Task OnKeyAsync(KeyboardEventArgs e)
   {
-    if (e.Key == "Escape" && _focus && _session?.LibraryOpen != true) return SetFocusAsync(false);
-    if (e.CtrlKey && e.ShiftKey && e.Key is "F" or "f") return SetFocusAsync(!_focus);
+    if (e.Key == "Escape" && Full && _session?.LibraryOpen != true) return SetFullAsync(false);
+    if (e.CtrlKey && e.ShiftKey && e.Key is "F" or "f") return ToggleFullAsync();
     return Task.CompletedTask;
   }
 
   // ───────────── full screen ─────────────
 
-  /// <summary>Puts the whole page in the browser's full screen, or takes it out (wwwroot/js/module.js).</summary>
-  private async Task ToggleFullscreenAsync()
+  /// <summary>On when the studio fills the window (focus mode) or the screen: the one button does both.</summary>
+  private bool Full => _focus || _fullscreen;
+
+  private Task ToggleFullAsync() => SetFullAsync(!Full);
+
+  /// <summary>
+  /// The studio over the layout's chrome and the page in the browser's full screen (wwwroot/js/module.js), or both left.
+  /// The window is filled first: a browser that refuses full screen, or never answers (an embedded one), still gets it.
+  /// The request still has the click: the address update before it takes no time.
+  /// </summary>
+  private async Task SetFullAsync(bool on)
   {
-    try { _fullscreen = await JS.InvokeAsync<bool>("contentDesigner.fullscreen.toggle"); }
-    catch (JSException) { await MudTail.ToastAsync(L["The browser did not allow full screen."], "warning"); }
+    await SetFocusAsync(on);
+    if (_fullscreen != on)
+      try { _fullscreen = await JS.InvokeAsync<bool>("contentDesigner.fullscreen.toggle"); }
+      catch (JSException) { await MudTail.ToastAsync(L["The browser did not allow full screen."], "warning"); }
+    StateHasChanged();
   }
 
-  /// <summary>The page entered or left full screen, by the button, Esc or the browser's own controls.</summary>
+  /// <summary>The page entered or left full screen, by the button, Esc or the browser's own controls; leaving it leaves focus too.</summary>
   [JSInvokable]
-  public void OnFullscreenChanged(bool on)
+  public async Task OnFullscreenChanged(bool on)
   {
     if (_fullscreen == on) return;
     _fullscreen = on;
+    if (!on) await SetFocusAsync(false);
     StateHasChanged();
   }
 

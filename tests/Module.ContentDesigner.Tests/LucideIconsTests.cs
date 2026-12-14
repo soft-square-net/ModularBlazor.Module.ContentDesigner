@@ -110,7 +110,7 @@ public sealed class LucideIconsTests : BunitContext
 
     private const int PostId = 9417;
 
-    private IRenderedComponent<CanvasToolbar> Toolbar(string culture)
+    private IRenderedComponent<CanvasToolbar> Toolbar(string culture, string part = "prop:headline")
     {
         CultureInfo.CurrentUICulture = new CultureInfo(culture);
         JSInterop.Mode = JSRuntimeMode.Loose;
@@ -118,10 +118,28 @@ public sealed class LucideIconsTests : BunitContext
         Services.AddSingleton(sp => new MudTailRuntime(sp.GetRequiredService<IJSRuntime>()));
         var client = new ContentDesignerClient(new HttpClient(new NoApi()) { BaseAddress = new Uri("http://localhost/") });
         var session = new StudioSession(PostId, () => client, e => e.Message, (_, _) => ValueTask.CompletedTask);
-        var view = new DView([new DRegion("body", "Section")], [new DPlacement("prop:headline", "body", 0)]);
+        var view = new DView([new DRegion("body", "Section")], [new DPlacement(part, "body", 0)]);
         session.TakeDesign(new PostDesignDto { PostId = PostId, Version = 1, Draft = StudioJson.ToApi(new DViews(view, DView.Inherit(Views.Mobile), DView.Inherit(Views.Mobile), DView.Inherit(Views.Mobile))) }, clearHistory: true);
-        session.Select("prop:headline");
+        session.Select(part);
         return Render<CanvasToolbar>(p => p.Add(t => t.Session, session));
+    }
+
+    [Fact]
+    public void Words_get_the_text_choices_and_a_picture_does_not()
+    {
+        var words = Toolbar("en");
+        words.FindAll("[data-token]").Select(e => e.GetAttribute("data-token")!).ShouldContain("size");
+        words.FindAll("[aria-label='Bold (the whole item)']").ShouldNotBeEmpty();
+    }
+
+    [Fact]
+    public void A_picture_is_offered_only_what_fits_a_picture_and_every_control_is_named()
+    {
+        var picture = Toolbar("en", "prop:image");
+
+        picture.FindAll("[data-token]").Select(e => e.GetAttribute("data-token")!).ShouldBe(["width", "spacing", "background"]);
+        picture.FindAll("[aria-label='Bold (the whole item)']").ShouldBeEmpty();
+        picture.FindAll(".cd-ctb button").ShouldAllBe(b => !string.IsNullOrWhiteSpace(b.GetAttribute("title")) && b.TextContent.Trim().Length == 0);
     }
 
     private sealed class NoDialogs : IModuleDialogs

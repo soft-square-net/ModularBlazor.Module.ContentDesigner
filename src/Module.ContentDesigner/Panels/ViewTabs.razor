@@ -135,7 +135,7 @@
   /// <summary>The new studio's tabs: the device's icon and the view's name, a small mark for a Linked view.</summary>
   [Parameter] public bool Devices { get; set; }
 
-  private static string DeviceIcon(string view) => view switch
+  internal static string DeviceIcon(string view) => view switch
   {
     Views.Mobile => "smartphone",
     Views.Tablet => "tablet",
@@ -262,7 +262,9 @@
         ? L["{0}: its own design, copied from {1}.", Views.Label(view), Views.Label(@base)].Value
         : L["{0}: its own design; the other views start from it.", Views.Label(view)].Value;
     if (stale) mode += " " + L["Its base changed since: re-sync to take its changes."];
-    return IconsOnly ? Views.Label(view) + " — " + mode : mode;
+    // Icons only: the tooltip is the view's name (with the re-sync note when its base changed).
+    if (IconsOnly) return stale ? Views.Label(view) + ": " + L["Its base changed since: re-sync to take its changes."] : Views.Label(view);
+    return mode;
   }
 
   private string ConfirmText(Command command) => command.Kind == CommandKind.Link
