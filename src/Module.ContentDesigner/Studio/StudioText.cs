@@ -33,6 +33,7 @@ public static class StudioText
     {
         BlockCatalog.RelatedLinks => L["Related links"],
         BlockCatalog.AdSlot => L["Ad slot"],
+        BlockCatalog.WidgetArea => L["Widget area"],
         _ => template
     };
 

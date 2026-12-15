@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <Sdk Name="soft.square.net.ModularBlazor.Module.Sdk" />
+
+  <!--
+    The authoring side of Widgets for the Content Designer studio (Widgets W3): the "Widgets" pane (a DockPanel for
+    "contentdesigner", post context, right area) that shows and saves the open post's widget overrides, the Properties editor of
+    the widget-area block and its toolbox entry. A client module of its own, loaded when the studio first shows the pane, so a
+    Widgets module that is down or not installed never touches the studio: every call here fails into a message in the pane.
+
+    It reads the post's public id through the Content Designer API client (hidden client module
+    WebApi.Modules.ContentDesigner.Client, in Dependencies; referenced to compile, never copied: Private=false) and talks to the
+    Widgets API (/api/widgets/...) over the gateway with a small client of its own (WidgetsApi). It references no Content
+    Designer studio code: it talks to the open studio only through the platform's IStudioHandles and the names in Contracts/.
+
+    Translations: i18n/{culture}.json (ar.json first, en.json rewords English). Keys are the English texts.
+  -->
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.*" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.Localization.Abstractions" Version="10.0.*" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" Version="10.0.*" PrivateAssets="all" />
+    <ProjectReference Include="..\WebApi.Modules.ContentDesigner.Client\WebApi.Modules.ContentDesigner.Client.csproj" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="soft.square.net.Module.ContentDesigner.WidgetsDesigner.Tests" />
+  </ItemGroup>
+
+</Project>

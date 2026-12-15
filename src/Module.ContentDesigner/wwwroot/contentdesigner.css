@@ -925,3 +925,9 @@ button.cd-tpl__crumb:hover { color: var(--mud-palette-primary); text-decoration:
 .cd-wa--compact .cd-seg__btn { padding-inline: 7px; font-size: 12px; }
 .cd-wa__device { display: inline-flex; }
 .cd-wa--compact .cd-wa__views .cd-seg__btn { gap: 4px; min-width: 32px; }
+
+/* A widget-area marker in the studio canvas (Widgets W3): the marker is an empty div, so the studio draws a dashed box that
+   names the area (the site fills it with the tenant's widgets). Logical properties only. */
+.cd-canvas .mud-widget-area { box-sizing: border-box; inline-size: 100%; min-block-size: 56px; display: flex; align-items: center; justify-content: center;
+  border: 1px dashed var(--mud-palette-lines-inputs, #888); border-radius: 6px; background: var(--mud-palette-background-gray, #f3f3f3); }
+.cd-canvas .mud-widget-area::before { content: attr(data-widget-area); padding-inline: 8px; font-size: 12px; direction: ltr; color: var(--mud-palette-text-secondary, #666); }

@@ -1,0 +1,326 @@
+@inherits DesignerComponentBase
+@implements IDisposable
+@using soft.square.net.WebApi.Modules.ContentDesigner.Client
+@inject IStudioHandles Studios
+
+@*
+  "Widgets" in the Content Designer studio (dock panel, context content.post, widgets.place): the open post's widget overrides
+  (two area switches and a hide switch for each of the tenant's widgets), saved through GET/PUT/DELETE /api/widgets/posts/{id}/overrides,
+  and the "insert area block" button (one layout operation through the studio's handle, one Undo step). The overrides are
+  keyed by the post's public id, which the pane reads from the Content Designer API. Every failure is a message here: designing is never blocked.
+*@
+
+<div class="wgz-panel" data-wgz="panel">
+  <header class="wgz-head">
+    <h3 class="wgz-title">@L["Widgets"]</h3>
+  </header>
+
+  <section aria-label="@L["Hide on this post"]">
+    <h4>@L["Hide on this post"]</h4>
+    @if (_state == State.Loading)
+    {
+      <p class="wgz-muted" role="status" data-wgz="loading">@L["Loading…"]</p>
+    }
+    else if (_state == State.Failed)
+    {
+      <p class="wgz-warning" role="alert" data-wgz="failed">@_failure</p>
+      <button type="button" class="wgz-btn" data-wgz="retry" @onclick="LoadAsync">@L["Try again"]</button>
+    }
+    else
+    {
+      @if (_message is not null)
+      {
+        <p class="@(_messageIsError ? "wgz-error" : "wgz-note")" role="@(_messageIsError ? "alert" : "status")" data-wgz="message">@_message</p>
+      }
+      <ul class="wgz-list" aria-label="@L["Areas"]">
+        @foreach (var area in WidgetsDesignerKeys.Areas)
+        {
+          <li>
+            <label class="wgz-switch">
+              <input type="checkbox" data-wgz-area="@area" checked="@_hideAreas.Contains(area)" disabled="@_busy"
+                     @onchange="e => ToggleArea(area, (bool)(e.Value ?? false))" />
+              <span>@L["Hide: {0}", AreaName(area)]</span>
+            </label>
+          </li>
+        }
+      </ul>
+
+      <h4>@L["Widgets of this site"]</h4>
+      @if (_widgetsNote is not null)
+      {
+        <p class="wgz-muted" data-wgz="widgets-note">@_widgetsNote</p>
+      }
+      @if (WidgetRows.Count == 0)
+      {
+        <p class="wgz-muted" data-wgz="no-widgets">@L["This site has no widgets."]</p>
+      }
+      else
+      {
+        <ul class="wgz-list" aria-label="@L["Widgets of this site"]">
+          @foreach (var row in WidgetRows)
+          {
+            <li @key="row.Id">
+              <label class="wgz-switch">
+                <input type="checkbox" data-wgz-widget="@row.Id" checked="@_hideWidgets.Contains(row.Id)" disabled="@_busy"
+                       @onchange="e => ToggleWidget(row.Id, (bool)(e.Value ?? false))" />
+                <span>@L["Hide: {0}", row.Title]</span>
+                @if (row.Area is { Length: > 0 }) { <small class="wgz-tag" dir="ltr">@row.Area</small> }
+              </label>
+            </li>
+          }
+        </ul>
+      }
+
+      <footer class="wgz-actions">
+        <button type="button" class="wgz-btn wgz-btn--primary" data-wgz="save" disabled="@(_busy || !Dirty)" @onclick="SaveAsync">@L["Save"]</button>
+        <button type="button" class="wgz-btn wgz-btn--danger" data-wgz="reset" disabled="@(_busy || _saved.Version == 0)" @onclick="ResetAsync">@L["Show all widgets again"]</button>
+      </footer>
+    }
+  </section>
+
+  <section class="wgz-insert" aria-label="@L["Insert area block"]">
+    <h4>@L["Insert area block"]</h4>
+    @if (_design is null)
+    {
+      <p class="wgz-muted" data-wgz="no-design">@L["The design is not open yet."]</p>
+    }
+    else
+    {
+      @if (_design.Linked)
+      {
+        <p class="wgz-note" data-wgz="linked">@L["This view is linked to {0}. Copy it first to change its blocks.", _design.LinkedTo ?? ""]</p>
+      }
+      @if (_insertError is not null)
+      {
+        <p class="wgz-error" role="alert" data-wgz="insert-error">@_insertError</p>
+      }
+      <div class="wgz-add">
+        <select class="wgz-input" aria-label="@L["Area"]" data-wgz="new-area" disabled="@(_busy || !CanInsert)" @bind="_newArea">
+          @foreach (var area in WidgetsDesignerKeys.Areas)
+          {
+            <option value="@area">@AreaName(area)</option>
+          }
+        </select>
+        <button type="button" class="wgz-btn wgz-btn--primary" data-wgz="insert"
+                disabled="@(_busy || !CanInsert || Placed(_newArea))" @onclick="InsertAsync">@L["Insert area block"]</button>
+      </div>
+      @if (Placed(_newArea))
+      {
+        <p class="wgz-muted" data-wgz="placed">@L["This design already has a block for this area."]</p>
+      }
+    }
+  </section>
+</div>
+
+@code {
+  private enum State { Loading, Ready, Failed }
+
+  [Parameter] public ContributionContext? Context { get; set; }
+
+  private IStudioHandle? _handle;
+  private IStudioDesignView? _design;
+  private State _state = State.Loading;
+  private string? _failure;
+  private string? _message;
+  private bool _messageIsError;
+  private string? _widgetsNote;
+  private string? _loadedFor;
+  private string? _insertError;
+  private string _newArea = WidgetsDesignerKeys.Sidebar;
+  private bool _busy;
+  private string? _postPublicId;
+  private PostOverrides _saved = PostOverrides.None("");
+  private HashSet<string> _hideAreas = [];
+  private HashSet<string> _hideWidgets = [];
+  private IReadOnlyList<WidgetInfo> _widgets = [];
+
+  private sealed record Row(string Id, string Title, string Area);
+
+  private bool CanInsert => _design is { Linked: false } d && d.HoldsPermission(WidgetsDesignerKeys.PlacePermission) && d.Regions.Count > 0;
+
+  private bool Dirty => !_hideAreas.SetEquals(_saved.HideAreas) || !_hideWidgets.SetEquals(_saved.HideWidgets);
+
+  /// <summary>The tenant's widgets, then the ids the override hides that the tenant no longer has (shown so they can be switched on again; the server drops them on save).</summary>
+  private List<Row> WidgetRows => [.. _widgets.Select(w => new Row(w.Id, w.TitleIn(Language), w.Area)),
+    .. _hideWidgets.Where(id => _widgets.All(w => w.Id != id)).Order(StringComparer.Ordinal).Select(id => new Row(id, id, ""))];
+
+  protected override void OnInitialized() => Studios.Changed += Rebind;
+
+  protected override async Task OnParametersSetAsync()
+  {
+    Bind();
+    if (_loadedFor != Context?.ContextValue)
+    {
+      _loadedFor = Context?.ContextValue;
+      await LoadAsync();
+    }
+  }
+
+  private void Rebind() => _ = InvokeAsync(() => { Bind(); StateHasChanged(); });
+
+  private void Bind()
+  {
+    var handle = Context?.ContextValue is { } value ? Studios.Find(WidgetsDesignerKeys.Studio, value) : null;
+    if (!ReferenceEquals(handle, _handle))
+    {
+      if (_handle is not null) _handle.Changed -= OnHandleChanged;
+      _handle = handle;
+      if (_handle is not null) _handle.Changed += OnHandleChanged;
+    }
+    _design = _handle as IStudioDesignView;
+  }
+
+  private void OnHandleChanged() => _ = InvokeAsync(() => { Bind(); StateHasChanged(); });
+
+  private bool Placed(string area) => _design?.Blocks(WidgetsDesignerKeys.Template)
+    .Any(b => b.Data.ValueKind == System.Text.Json.JsonValueKind.Object && b.Data.TryGetProperty("area", out var a) && a.GetString() == area) == true;
+
+  private async Task LoadAsync()
+  {
+    _state = State.Loading;
+    _message = null;
+    StateHasChanged();
+    _postPublicId = await PublicIdAsync();
+    if (_postPublicId is null)
+    {
+      _failure = L["The post could not be read, so its widget overrides cannot be shown. You can keep designing."];
+      _state = State.Failed;
+      return;
+    }
+    var api = Api;
+    var overrides = await api.GetOverridesAsync(_postPublicId);
+    if (!overrides.Ok)
+    {
+      _failure = Failure(overrides.Status);
+      _state = State.Failed;
+      return;
+    }
+    Accept(overrides.Value!);
+    var widgets = await api.GetWidgetsAsync();
+    _widgets = widgets.Ok ? widgets.Value! : [];
+    _widgetsNote = widgets.Ok ? null : widgets.Status == ApiStatus.Forbidden
+      ? L["Your account may not read the list of widgets (widgets.read), so only the areas can be chosen."]
+      : L["The list of widgets could not be read. Try again later."];
+    _state = State.Ready;
+  }
+
+  private async Task<string?> PublicIdAsync()
+  {
+    if (!int.TryParse(Context?.ContextValue, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var postId)) return null;
+    try
+    {
+      var workspace = await new ContentDesignerClient(HttpClients.CreateClient(HttpClientNames.WebApi)).GetWorkspaceAsync(postId);
+      return string.IsNullOrEmpty(workspace.Post.PublicId) ? null : workspace.Post.PublicId;
+    }
+    catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or System.Text.Json.JsonException
+                                   or ContentDesignerApiException
+                                   or Microsoft.AspNetCore.Components.WebAssembly.Authentication.AccessTokenNotAvailableException)
+    {
+      return null;
+    }
+  }
+
+  private string Failure(ApiStatus status) => status switch
+  {
+    ApiStatus.Forbidden => L["Your account may not change widgets on a post (widgets.place)."],
+    ApiStatus.NotFound => L["The Widgets module is not installed on this site. You can keep designing."],
+    _ => L["The widget overrides could not be read. Try again later. You can keep designing."],
+  };
+
+  private void Accept(PostOverrides value)
+  {
+    _saved = value;
+    _hideAreas = [.. value.HideAreas];
+    _hideWidgets = [.. value.HideWidgets];
+  }
+
+  private void ToggleArea(string area, bool hide)
+  {
+    if (hide) _hideAreas.Add(area); else _hideAreas.Remove(area);
+    _message = null;
+  }
+
+  private void ToggleWidget(string id, bool hide)
+  {
+    if (hide) _hideWidgets.Add(id); else _hideWidgets.Remove(id);
+    _message = null;
+  }
+
+  private async Task SaveAsync()
+  {
+    if (_postPublicId is null) return;
+    _busy = true;
+    try
+    {
+      // Both lists empty means no override: the server deletes the row, so a plain PUT of empty lists is right too.
+      var result = await Api.PutOverridesAsync(_postPublicId, _saved.Version, WidgetsDesignerKeys.Areas.Where(_hideAreas.Contains), _hideWidgets.Order(StringComparer.Ordinal));
+      switch (result.Status)
+      {
+        case ApiStatus.Ok:
+          Accept(result.Value!);
+          Say(L["Saved."], false);
+          break;
+        case ApiStatus.Conflict:
+          Say(L["Someone else changed this post's widgets. The saved state was reloaded; make your change again."], true);
+          var fresh = await Api.GetOverridesAsync(_postPublicId);
+          if (fresh.Ok) Accept(fresh.Value!);
+          break;
+        case ApiStatus.Invalid:
+          Say(result.Detail ?? L["The widget overrides were refused."], true);
+          break;
+        default:
+          Say(Failure(result.Status), true);
+          break;
+      }
+    }
+    finally { _busy = false; }
+  }
+
+  private async Task ResetAsync()
+  {
+    if (_postPublicId is null) return;
+    _busy = true;
+    try
+    {
+      var result = await Api.DeleteOverridesAsync(_postPublicId);
+      if (result.Ok)
+      {
+        Accept(PostOverrides.None(_postPublicId));
+        Say(L["All widgets show on this post again."], false);
+      }
+      else Say(Failure(result.Status), true);
+    }
+    finally { _busy = false; }
+  }
+
+  private void Say(string message, bool error)
+  {
+    _message = message;
+    _messageIsError = error;
+  }
+
+  private async Task InsertAsync()
+  {
+    _insertError = null;
+    if (_handle is null || _design is null || !CanInsert || Placed(_newArea)) return;
+    if (WidgetAreaOps.Place(_newArea, _design.Regions, _design.SelectedRegion) is not var (region, index)) return;
+    _busy = true;
+    try
+    {
+      var result = await _handle.ApplyLayoutAsync(_handle.View, [WidgetAreaOps.Add(region, index, _newArea)],
+        new StudioLayoutOptions { Label = L["Insert area block"], Source = "Module.ContentDesigner.WidgetsDesigner", BaseRevision = _handle.Revision });
+      if (!result.Applied) _insertError = result.Reason ?? L["The studio did not accept the change."];
+    }
+    finally
+    {
+      _busy = false;
+      Bind();
+    }
+  }
+
+  public void Dispose()
+  {
+    Studios.Changed -= Rebind;
+    if (_handle is not null) _handle.Changed -= OnHandleChanged;
+  }
+}

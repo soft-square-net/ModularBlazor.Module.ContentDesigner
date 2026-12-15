@@ -18,6 +18,9 @@ public static class BlockCatalog
     /// <summary>The template of an ad slot: a marker the site turns into an ad (<see cref="Model.AdSlot"/>).</summary>
     public const string AdSlot = "ad-slot";
 
+    /// <summary>The template of a widget area: a marker the site fills with the tenant's widgets (<see cref="Model.WidgetArea"/>).</summary>
+    public const string WidgetArea = "widget-area";
+
     /// <summary>The ids of the registered templates (the built-in ones, and the ones a client module added).</summary>
     public static IReadOnlyList<string> Templates => [.. BlockRegistry.Templates.Select(t => t.Id)];
 

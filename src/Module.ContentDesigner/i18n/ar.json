@@ -1173,5 +1173,7 @@
   "At the desk": "في المكتب",
   "AI assistant": "مساعد الذكاء الاصطناعي",
   "Select text on the page, then ask the assistant to write or rephrase it.": "حدد نصًا في الصفحة ثم اطلب من المساعد كتابته أو إعادة صياغته.",
-  "Open the assistant": "افتح المساعد"
+  "Open the assistant": "افتح المساعد",
+  "Widget area": "منطقة ودجات",
+  "You need the right to place widgets (widgets.place) to add, change, move or remove a widget area.": "تحتاج إلى صلاحية وضع الودجات (widgets.place) لإضافة منطقة ودجات أو تغييرها أو نقلها أو حذفها."
 }
