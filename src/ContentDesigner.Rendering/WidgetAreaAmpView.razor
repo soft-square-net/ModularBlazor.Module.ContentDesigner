@@ -1,0 +1,12 @@
+@namespace soft.square.net.ContentDesigner.Rendering
+@using soft.square.net.ContentDesigner.Rendering.Model
+@* The AMP side of the widget area: the marker for post.after-body only. The sidebar never shows on AMP, so post.sidebar writes nothing. *@
+@if (WidgetArea.Read(Node.Data) == WidgetArea.AfterBody)
+{
+    <div class="mud-widget-area" data-widget-area="@WidgetArea.AfterBody"></div>
+}
+
+@code {
+    [Parameter, EditorRequired] public TemplateNode Node { get; set; } = default!;
+    [Parameter] public string Culture { get; set; } = "en";
+}

@@ -1,0 +1,14 @@
+@namespace soft.square.net.ContentDesigner.Rendering
+@using soft.square.net.ContentDesigner.Rendering.Model
+@* The widget area's marker (Widgets W3 contract, section 1): one empty div, no script, no style attribute, nothing else. The site
+   fills it with the tenant's widgets of that area, or removes it when there are none. A data that does not name a post area
+   writes nothing. *@
+@if (WidgetArea.Read(Node.Data) is { } area)
+{
+    <div class="mud-widget-area" data-widget-area="@area"></div>
+}
+
+@code {
+    [Parameter, EditorRequired] public TemplateNode Node { get; set; } = default!;
+    [Parameter] public string Culture { get; set; } = "en";
+}

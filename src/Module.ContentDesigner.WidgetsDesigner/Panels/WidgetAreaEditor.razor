@@ -1,0 +1,56 @@
+@inherits DesignerComponentBase
+@using System.Text.Json
+
+@*
+  The Properties editor of the widget-area block (studio contribution): the area select. It writes the whole new data through
+  DataChanged; the studio applies it as one Undo step. Data that does not name a post area is shown as an error and fixed by choosing one.
+*@
+
+<div class="wgz-editor" data-wgz="editor">
+  @if (!_known && _area is not null)
+  {
+    <p class="wgz-error" role="alert" data-wgz="bad-area">@L["The area {0} is not an area of a post. The page will show nothing here.", _area]</p>
+  }
+  <div class="wgz-field">
+    <label for="wgz-area">@L["Area"]</label>
+    <select id="wgz-area" class="wgz-input" disabled="@ReadOnly" @onchange="e => ChooseAsync(e.Value?.ToString())">
+      @if (!_known)
+      {
+        <option value="@(_area ?? "")" selected disabled>@(_area ?? "")</option>
+      }
+      @foreach (var area in WidgetsDesignerKeys.Areas)
+      {
+        <option value="@area" selected="@(area == _area)">@AreaName(area)</option>
+      }
+    </select>
+  </div>
+  @if (_area == WidgetsDesignerKeys.Sidebar)
+  {
+    <p class="wgz-muted">@L["The sidebar shows on the web page only, not on AMP."]</p>
+  }
+</div>
+
+@code {
+  [Parameter] public JsonElement? Data { get; set; }
+  [Parameter] public bool ReadOnly { get; set; }
+  [Parameter] public string? View { get; set; }
+  [Parameter] public EventCallback<JsonElement> DataChanged { get; set; }
+
+  private string? _area;
+  private bool _known;
+
+  protected override void OnParametersSet()
+  {
+    _area = Data is { ValueKind: JsonValueKind.Object } data && data.TryGetProperty("area", out var area) && area.ValueKind == JsonValueKind.String
+      ? area.GetString() : null;
+    _known = WidgetAreaOps.IsArea(_area);
+  }
+
+  private async Task ChooseAsync(string? area)
+  {
+    if (!WidgetAreaOps.IsArea(area) || area == _area) return;
+    _area = area;
+    _known = true;
+    await DataChanged.InvokeAsync(WidgetAreaOps.Data(area!));
+  }
+}

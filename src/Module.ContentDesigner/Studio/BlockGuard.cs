@@ -29,6 +29,8 @@ public static class BlockGuard
     /// <summary>Why the caller may not touch a block of a template that asks for <paramref name="permission"/>, in the UI's language.</summary>
     public static string Reason(string permission) => permission == AdSlot.RequiredPermission
         ? L["You need the right to place ads (ads.place) to add, change, move or remove an ad slot."]
+        : permission == WidgetArea.RequiredPermission
+        ? L["You need the right to place widgets (widgets.place) to add, change, move or remove a widget area."]
         : L["You need the right «{0}» to add, change, move or remove this block.", permission];
 
     private static Dictionary<string, (string Permission, string Json)> Gated(DViews views)

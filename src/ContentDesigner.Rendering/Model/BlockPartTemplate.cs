@@ -28,6 +28,9 @@ public static class BlockCategories
 {
     /// <summary>Ad slots: <c>ads=none</c> on a render route leaves them out.</summary>
     public const string Ads = "ads";
+
+    /// <summary>Widget areas (Widgets W3): not an ad, so <c>ads=none</c> keeps them.</summary>
+    public const string Widgets = "widgets";
 }
 
 /// <summary>
@@ -46,6 +49,8 @@ internal static class BlockRegistry
         Register(new BlockPartTemplate(BlockCatalog.RelatedLinks, BlockCatalog.CheckLinksData, typeof(RelatedLinksView), typeof(RelatedLinksView)));
         Register(new BlockPartTemplate(BlockCatalog.AdSlot, AdSlot.Check, typeof(AdSlotView), null, AdSlot.RequiredPermission, BlockCategories.Ads,
             """{ "slot": "top-banner", "kind": "top-banner" }"""));
+        Register(new BlockPartTemplate(BlockCatalog.WidgetArea, WidgetArea.Check, typeof(WidgetAreaView), typeof(WidgetAreaAmpView), WidgetArea.RequiredPermission,
+            BlockCategories.Widgets, """{ "area": "post.sidebar" }"""));
     }
 
     public static IReadOnlyList<BlockPartTemplate> Templates { get { lock (Gate) return [.. All]; } }
