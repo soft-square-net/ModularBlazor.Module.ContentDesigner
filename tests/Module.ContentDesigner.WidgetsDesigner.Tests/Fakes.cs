@@ -65,7 +65,8 @@ public sealed class FakeGateway : HttpMessageHandler
     public const string Settings = """
         { "version": 3, "areas": {
             "post.sidebar": [ { "id": "latest-home", "type": "latest", "enabled": true, "title": { "ar": "آخر الأخبار", "en": "Latest" }, "options": {} } ],
-            "post.after-body": [ { "id": "related-1", "type": "related", "enabled": true, "title": { "en": "Related" }, "options": {} } ] } }
+            "post.after-body": [ { "id": "related-1", "type": "related", "enabled": true, "title": { "en": "Related" }, "options": {} } ],
+            "home.sidebar": [ { "id": "home-latest", "type": "latest", "enabled": true, "title": { "en": "Home latest" }, "options": {} } ] } }
         """;
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

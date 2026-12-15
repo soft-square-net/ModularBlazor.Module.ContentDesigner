@@ -15,6 +15,9 @@ public static class WidgetsDesignerKeys
     /// <summary>Declared by the Widgets module: place the widget-area block and edit a post's overrides. Not implied by widgets.manage or widgets.read.</summary>
     public const string PlacePermission = "widgets.place";
 
+    /// <summary>Declared by the Widgets module: read the tenant's widget list (the pane's switches).</summary>
+    public const string ReadPermission = "widgets.read";
+
     public const string Sidebar = "post.sidebar";
     public const string AfterBody = "post.after-body";
 

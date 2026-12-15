@@ -8,7 +8,12 @@
 .wgz-warning { color: var(--mud-palette-warning); }
 .wgz-error { color: var(--mud-palette-error); }
 .wgz-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
-.wgz-switch { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-inline-size: 0; }
+.wgz-switch { display: flex; gap: 6px; align-items: flex-start; min-inline-size: 0; }
+.wgz-switch input { flex: none; margin-block-start: 0.2em; }
+.wgz-switch span { flex: 1 1 0; min-inline-size: 0; }
+.wgz-switch .wgz-tag { flex: none; }
+.wgz-status { min-block-size: 2.6em; }
+.wgz-status p { margin: 0 0 6px; }
 .wgz-tag { padding-inline: 6px; border-radius: 4px; background: var(--mud-palette-background-gray); font-size: 0.8rem; }
 .wgz-field { display: grid; gap: 2px; margin-block-end: 8px; }
 .wgz-input { font: inherit; padding: 4px 6px; min-inline-size: 0; max-inline-size: 100%; color: var(--mud-palette-text-primary); background: var(--mud-palette-surface); border: 1px solid var(--mud-palette-lines-inputs); border-radius: 4px; color-scheme: light dark; }

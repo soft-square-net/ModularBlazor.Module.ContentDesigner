@@ -931,3 +931,8 @@ button.cd-tpl__crumb:hover { color: var(--mud-palette-primary); text-decoration:
 .cd-canvas .mud-widget-area { box-sizing: border-box; inline-size: 100%; min-block-size: 56px; display: flex; align-items: center; justify-content: center;
   border: 1px dashed var(--mud-palette-lines-inputs, #888); border-radius: 6px; background: var(--mud-palette-background-gray, #f3f3f3); }
 .cd-canvas .mud-widget-area::before { content: attr(data-widget-area); padding-inline: 8px; font-size: 12px; direction: ltr; color: var(--mud-palette-text-secondary, #666); }
+/* A friendly name instead of the area id (Arabic when the page is Arabic). */
+.cd-canvas .mud-widget-area[data-widget-area="post.sidebar"]::before { content: "Sidebar of the post"; direction: inherit; }
+.cd-canvas .mud-widget-area[data-widget-area="post.after-body"]::before { content: "After the post body (related list)"; direction: inherit; }
+.cd-canvas:lang(ar) .mud-widget-area[data-widget-area="post.sidebar"]::before, :lang(ar) .cd-canvas .mud-widget-area[data-widget-area="post.sidebar"]::before { content: "الشريط الجانبي للمقال"; }
+.cd-canvas:lang(ar) .mud-widget-area[data-widget-area="post.after-body"]::before, :lang(ar) .cd-canvas .mud-widget-area[data-widget-area="post.after-body"]::before { content: "بعد نص المقال (قائمة المقالات المرتبطة)"; }

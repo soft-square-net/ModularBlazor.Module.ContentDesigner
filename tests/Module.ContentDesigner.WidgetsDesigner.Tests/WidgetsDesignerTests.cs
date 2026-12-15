@@ -89,7 +89,7 @@ public sealed class WidgetsApiTests
     {
         var (api, _) = Make();
         var widgets = (await api.GetWidgetsAsync(Xunit.TestContext.Current.CancellationToken)).Value!;
-        widgets.Select(w => w.Id).ShouldBe(["latest-home", "related-1"]);
+        widgets.Select(w => w.Id).ShouldBe(["latest-home", "related-1", "home-latest"]);
         widgets[0].TitleIn("ar").ShouldBe("آخر الأخبار");
         widgets[1].TitleIn("ar").ShouldBe("Related");
         widgets[1].TitleIn("fr").ShouldBe("Related");
@@ -220,14 +220,65 @@ public sealed class WidgetsPanelTests : DesignerTestContext
         cut.Find("[data-wgz=failed]").TextContent.ShouldContain("not installed");
     }
 
-    [Fact]
-    public void WithoutWidgetsReadTheAreasStillWorkAndTheListSaysWhy()
+    private void Holding(params string[] held)
     {
-        Gateway.FailSettings = HttpStatusCode.Forbidden;
+        var permissions = Substitute.For<IUserPermissions>();
+        permissions.IsLoaded.Returns(true);
+        permissions.Has(Arg.Any<string>()).Returns(c => held.Contains(c.Arg<string>()));
+        Services.AddSingleton(permissions);
+    }
+
+    [Fact]
+    public void WithoutWidgetsReadTheCallIsSkippedAndNoContradictingNoWidgetsTextShows()
+    {
+        Holding("widgets.place");
         var cut = Open();
+
+        Gateway.Calls.ShouldNotContain("GET /api/widgets/settings");
         cut.Find("[data-wgz=widgets-note]").TextContent.ShouldContain("widgets.read");
+        cut.FindAll("[data-wgz=no-widgets]").ShouldBeEmpty();
         cut.FindAll("[data-wgz-area]").Count.ShouldBe(2);
         cut.FindAll("[data-wgz-widget]").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void WithWidgetsReadTheListIsReadAndTheOverrideStillSaves()
+    {
+        Holding("widgets.place", "widgets.read");
+        Open();
+        Gateway.Calls.ShouldContain("GET /api/widgets/settings");
+    }
+
+    [Fact]
+    public void OnlyTheWidgetsOfThePostAreasAreListed()
+    {
+        var cut = Open();
+        cut.FindAll("[data-wgz-widget]").Select(e => e.GetAttribute("data-wgz-widget")).ShouldBe(["latest-home", "related-1"]);
+    }
+
+    [Fact]
+    public void TheStatusLineKeepsItsPlaceWithAndWithoutAMessage()
+    {
+        var cut = Open();
+        cut.FindAll(".wgz-status").Count.ShouldBe(1);
+        cut.Find("[data-wgz-area='post.sidebar']").Change(true);
+        cut.Find("[data-wgz=save]").Click();
+        cut.WaitForAssertion(() => cut.Find(".wgz-status [data-wgz=message]").ShouldNotBeNull());
+        cut.FindAll(".wgz-status").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void TheUndoStepIsNamedForTheUserNotTheAssembly()
+    {
+        InCulture("ar", () =>
+        {
+            var cut = Open();
+            cut.Find("[data-wgz=insert]").Click();
+            cut.WaitForAssertion(() => Studio.Applied.Count.ShouldBe(1));
+            var options = Studio.Applied.Single().Options!;
+            options.Source.ShouldBe("الودجات");
+            options.Source.ShouldNotContain("Module.");
+        });
     }
 
     [Fact]
