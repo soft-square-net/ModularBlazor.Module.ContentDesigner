@@ -2,6 +2,7 @@
 @implements IDisposable
 @using soft.square.net.WebApi.Modules.ContentDesigner.Client
 @inject IStudioHandles Studios
+@inject IServiceProvider Services
 
 @*
   "Widgets" in the Content Designer studio (dock panel, context content.post, widgets.place): the open post's widget overrides
@@ -28,10 +29,13 @@
     }
     else
     {
-      @if (_message is not null)
-      {
-        <p class="@(_messageIsError ? "wgz-error" : "wgz-note")" role="@(_messageIsError ? "alert" : "status")" data-wgz="message">@_message</p>
-      }
+      @* The status line always takes its place, so a message never pushes the switches down under the pointer. *@
+      <div class="wgz-status" aria-live="polite">
+        @if (_message is not null)
+        {
+          <p class="@(_messageIsError ? "wgz-error" : "wgz-note")" role="@(_messageIsError ? "alert" : "status")" data-wgz="message">@_message</p>
+        }
+      </div>
       <ul class="wgz-list" aria-label="@L["Areas"]">
         @foreach (var area in WidgetsDesignerKeys.Areas)
         {
@@ -50,7 +54,7 @@
       {
         <p class="wgz-muted" data-wgz="widgets-note">@_widgetsNote</p>
       }
-      @if (WidgetRows.Count == 0)
+      @if (WidgetRows.Count == 0 && _widgetsReadable)
       {
         <p class="wgz-muted" data-wgz="no-widgets">@L["This site has no widgets."]</p>
       }
@@ -133,6 +137,7 @@
   private HashSet<string> _hideAreas = [];
   private HashSet<string> _hideWidgets = [];
   private IReadOnlyList<WidgetInfo> _widgets = [];
+  private bool _widgetsReadable = true;
 
   private sealed record Row(string Id, string Title, string Area);
 
@@ -196,13 +201,28 @@
       return;
     }
     Accept(overrides.Value!);
+    // Without widgets.read the call would only answer 403: skip it and say why, instead of "no widgets".
+    if (!Holds(WidgetsDesignerKeys.ReadPermission))
+    {
+      _widgets = [];
+      _widgetsReadable = false;
+      _widgetsNote = L["Your account may not read the list of widgets (widgets.read), so only the areas can be chosen."];
+      _state = State.Ready;
+      return;
+    }
     var widgets = await api.GetWidgetsAsync();
-    _widgets = widgets.Ok ? widgets.Value! : [];
+    // Only the widgets of the post's own areas: hiding a home.sidebar widget on a post has no effect.
+    _widgets = widgets.Ok ? [.. widgets.Value!.Where(w => WidgetsDesignerKeys.Areas.Contains(w.Area))] : [];
+    _widgetsReadable = widgets.Ok;
     _widgetsNote = widgets.Ok ? null : widgets.Status == ApiStatus.Forbidden
       ? L["Your account may not read the list of widgets (widgets.read), so only the areas can be chosen."]
       : L["The list of widgets could not be read. Try again later."];
     _state = State.Ready;
   }
+
+  /// <summary>Whether the signed-in user holds <paramref name="permission"/> as far as the client knows (the server checks again); unknown: true.</summary>
+  private bool Holds(string permission) =>
+    Services.GetService(typeof(IUserPermissions)) is not IUserPermissions { IsLoaded: true } permissions || permissions.Has(permission);
 
   private async Task<string?> PublicIdAsync()
   {
@@ -308,7 +328,7 @@
     try
     {
       var result = await _handle.ApplyLayoutAsync(_handle.View, [WidgetAreaOps.Add(region, index, _newArea)],
-        new StudioLayoutOptions { Label = L["Insert area block"], Source = "Module.ContentDesigner.WidgetsDesigner", BaseRevision = _handle.Revision });
+        new StudioLayoutOptions { Label = L["Insert area block"], Source = L["Widgets"].Value, BaseRevision = _handle.Revision });
       if (!result.Applied) _insertError = result.Reason ?? L["The studio did not accept the change."];
     }
     finally

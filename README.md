@@ -982,7 +982,8 @@ under `/api/contentdesigner`.
 The client parts are uploaded on the client's Client Modules page (`/client-modules`), the API client first:
 `soft.square.net.WebApi.Modules.ContentDesigner.Client.dll` (hidden; other client modules may depend on it), then the UI
 as a .zip of `soft.square.net.Module.ContentDesigner.dll` (the Designs page and the studio) and its private assembly
-`soft.square.net.ContentDesigner.Rendering.dll` (the canvas's renderers). The playground builds them for you:
+`soft.square.net.ContentDesigner.Rendering.dll` (the canvas's renderers), and also `soft.square.net.DynamicFields.Rendering.dll` (the canvas shows a
+block through its field's display; without it the page fails with "Could not load file or assembly 'soft.square.net.DynamicFields.Rendering'"). The playground builds them for you:
 `playground/out/contentdesigner.zip` and `playground/out/client/` (`Module.ContentDesigner.zip`).
 
 ## Developing
