@@ -1178,5 +1178,22 @@
   "Select text on the page, then ask the assistant to write or rephrase it.": "حدد نصًا في الصفحة ثم اطلب من المساعد كتابته أو إعادة صياغته.",
   "Open the assistant": "افتح المساعد",
   "Widget area": "منطقة ودجات",
-  "You need the right to place widgets (widgets.place) to add, change, move or remove a widget area.": "تحتاج إلى صلاحية وضع الودجات (widgets.place) لإضافة منطقة ودجات أو تغييرها أو نقلها أو حذفها."
+  "You need the right to place widgets (widgets.place) to add, change, move or remove a widget area.": "تحتاج إلى صلاحية وضع الودجات (widgets.place) لإضافة منطقة ودجات أو تغييرها أو نقلها أو حذفها.",
+  "Values the field no longer has": "قيم لم تعد في الحقل",
+  "Content does not send this content for review, or publish its post, while it holds a value its field no longer has. Saving the values keeps them.": "لا يرسل المحتوى هذا المحتوى للمراجعة، ولا ينشر منشوره، ما دام يحمل قيمة لم تعد في حقله. حفظ القيم يُبقيها.",
+  "Remove the value…": "إزالة القيمة…",
+  "Remove the value “{0}”?": "إزالة القيمة «{0}»؟",
+  "Remove the value": "إزالة القيمة",
+  "It holds": "ما فيها",
+  "Translation ({0})": "الترجمة ({0})",
+  "(empty)": "(فارغة)",
+  "It is taken out of the content, in every post that uses the content.": "تُزال من المحتوى، في كل منشور يستخدمه.",
+  "It is taken out of the content with its translations, in every post that uses the content.": "تُزال من المحتوى مع ترجماتها، في كل منشور يستخدمه.",
+  "The content goes back to the Desk: it has to be accepted again.": "يعود المحتوى إلى مكتب التحرير: يلزم قبوله من جديد.",
+  "A published page keeps it until its post is published again. Content keeps it in the content's earlier revisions.": "تبقى في الصفحة المنشورة حتى يُنشر منشورها من جديد. ويحتفظ بها المحتوى في المراجعات السابقة لهذا المحتوى.",
+  "Apply or cancel your changes to this content's values first.": "طبّق تعديلاتك على قيم هذا المحتوى أو ألغها أولاً.",
+  "This value is not there any more.": "لم تعد هذه القيمة موجودة.",
+  "Someone changed this content in Content meanwhile; it is reloaded. Look at the value again.": "غيّر شخص ما هذا المحتوى في المحتوى في هذه الأثناء؛ أُعيد تحميله. راجع القيمة من جديد.",
+  "Content refused to remove the value: see Problems.": "رفض المحتوى إزالة القيمة: راجع المشكلات.",
+  "The value is removed.": "أُزيلت القيمة."
 }

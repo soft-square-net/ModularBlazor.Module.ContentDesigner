@@ -1,0 +1,28 @@
+@*
+  Properties, under a content's values: the values the content holds that its field no longer has, each with what it
+  holds and its removal. Nothing shows for a content without one.
+*@
+
+@if (Session.DroppedValuesOf(ContentId) is { Count: > 0 } dropped)
+{
+  <PropCategory Id="dropped" Title="@L["Values the field no longer has"]">
+    <p class="cd-pg__notice">@L["Content does not send this content for review, or publish its post, while it holds a value its field no longer has. Saving the values keeps them."]</p>
+    <ul class="cd-dropped">
+      @foreach (var value in dropped)
+      {
+        <li class="cd-dropped__value" @key="value.Key" data-cd="dropped-value" data-key="@value.Key">
+          <bdi class="cd-dropped__name" dir="ltr">@value.Key</bdi>
+          <span class="cd-dropped__holds" dir="auto">@DroppedValueText.Of(value.Value)</span>
+          <DroppedValueRemove Session="Session" ContentId="@ContentId" ValueKey="@value.Key" />
+        </li>
+      }
+    </ul>
+  </PropCategory>
+}
+
+@code {
+  [Parameter, EditorRequired] public StudioSession Session { get; set; } = default!;
+
+  /// <summary>The content (its id, without "content:").</summary>
+  [Parameter, EditorRequired] public string ContentId { get; set; } = "";
+}

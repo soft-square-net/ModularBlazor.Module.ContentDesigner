@@ -39,6 +39,7 @@ public sealed partial class StudioSession
     public async Task CheckValuesAsync(string contentId, JsonElement values, JsonElement? style = null, bool now = false)
     {
         StopChecking(contentId);
+        if (!now) NoteTyping(contentId, values);
         if (_checkRefused || values.ValueKind != JsonValueKind.Object || ContentOf(contentId) is not { } content) return;
         var saved = SavedValues(contentId);
         if (_checked.TryGetValue(contentId, out var known) && Holds(contentId, known) && JsonElement.DeepEquals(known.Draft, values)) return;
@@ -86,6 +87,7 @@ public sealed partial class StudioSession
     public void DropDraftCheck(string contentId)
     {
         StopChecking(contentId);
+        SetTyping(contentId, false);
         if (_checked.TryGetValue(contentId, out var check) && (!Holds(contentId, check) || Unsaved(contentId, check))) ForgetCheck(contentId);
     }
 
@@ -113,6 +115,7 @@ public sealed partial class StudioSession
     private void CheckSaved(string contentId, JsonElement submitted)
     {
         StopChecking(contentId);
+        SetTyping(contentId, false);
         if (!_checked.TryGetValue(contentId, out var check)) return;
         if (!JsonElement.DeepEquals(check.Draft, submitted))
         {

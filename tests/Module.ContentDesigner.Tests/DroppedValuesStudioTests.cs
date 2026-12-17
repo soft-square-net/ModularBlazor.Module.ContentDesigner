@@ -1,0 +1,557 @@
+using System.Globalization;
+using System.Net;
+using Bunit;
+using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
+using soft.square.net.Module.ContentDesigner.Panels;
+using soft.square.net.ModularBlazor.Abstractions;
+using soft.square.net.ModularBlazor.Abstractions.Shell;
+using soft.square.net.Share.All;
+using soft.square.net.WebApi.Modules.ContentDesigner.Client;
+using StudioProblem = soft.square.net.Module.ContentDesigner.Studio.StudioProblem;
+
+namespace soft.square.net.Module.ContentDesigner.Tests;
+
+/// <summary>
+/// The module's API with one note: its field has only Text, and Content also holds a kicker (translated into Arabic)
+/// and a byline for it. The checks find each of those, and a removal takes one out.
+/// </summary>
+internal sealed class NoteWithDroppedValues : HttpMessageHandler
+{
+    public const int Post = 7431; // not the post other tests' panels look up: the open sessions are shared
+    public const string Note = "11111111-1111-1111-1111-111111111111";
+    public const string Node = "n-1";
+
+    public Dictionary<string, object> Values { get; } = new() { ["text"] = "Body", ["kicker"] = "Old kicker", ["byline"] = "Mona" };
+    public int Revision { get; set; } = 3;
+    public string Stage { get; set; } = "draft";
+    public object? Lock { get; set; }
+    public HttpStatusCode RemoveAnswer { get; set; } = HttpStatusCode.OK;
+    public object[] RemoveProblems { get; set; } = [];
+    public List<JsonElement> Removals { get; } = [];
+    public List<string> Calls { get; } = [];
+
+    public static string NoValue(string key) => $"'block.note' has no value '{key}'.";
+
+    public async Task<StudioSession> OpenAsync()
+    {
+        var client = new ContentDesignerClient(new HttpClient(this) { BaseAddress = new Uri("http://localhost/") });
+        var session = new StudioSession(Post, () => client, e => e.Message, (_, _) => ValueTask.CompletedTask, new NoDrafts(), "editor-1")
+        {
+            CheckDelay = TimeSpan.Zero
+        };
+        (await session.OpenAsync()).ShouldBeTrue(session.Error);
+        Calls.Clear();
+        return session;
+    }
+
+    private sealed class NoDrafts : IDraftStore
+    {
+        public Task<bool> SaveAsync(string key, StoredDraft draft) => Task.FromResult(true);
+        public Task<StoredDraft?> LoadAsync(string key) => Task.FromResult<StoredDraft?>(null);
+        public Task RemoveAsync(string key) => Task.CompletedTask;
+    }
+
+    private IEnumerable<string> Dropped => Values.Keys.Where(k => k != "text");
+
+    private object Workspace()
+    {
+        object[] dropped = [.. Dropped.Select(key => new
+        {
+            key, value = Values[key],
+            translations = key == "kicker" ? new[] { new { language = "ar", value = "العنوان القديم" } } : null
+        })];
+        return new
+        {
+            post = new { id = Post, publicId = "pub", title = "A post", kind = "post.news", kindVersion = 1, version = 1 },
+            contents = new[]
+            {
+                new
+                {
+                    contentId = Note, nodeId = Node, fieldKey = "block.note", fieldVersion = 2, stage = Stage, revision = Revision,
+                    @lock = Lock, dropped = dropped.Length == 0 ? null : dropped
+                }
+            },
+            document = new
+            {
+                kind = "post.news", title = "A post", culture = "en", direction = "ltr", root = new { headline = "A post" },
+                contents = new[] { new { id = Note, nodeId = Node, fieldKey = "block.note", fieldVersion = 2, content = Values, style = new { } } }
+            },
+            kindValues = Array.Empty<object>(),
+            blockFields = new Dictionary<string, object[]> { ["block.note"] = [new { key = "text", label = "Text", kind = "Text" }] },
+            fieldStyles = new { },
+            design = new
+            {
+                postId = Post, publicId = "pub", kind = "post.news", version = 1,
+                draft = StudioJson.ToApi(new DViews(new DView([new DRegion("body", "Section")], [new DPlacement("content:" + Note, "body", 0)]),
+                    DView.Inherit(Views.Mobile), DView.Inherit(Views.Mobile), DView.Inherit(Views.Mobile)))
+            },
+            rights = new { postId = Post, canArrange = true, canPublish = true }
+        };
+    }
+
+    private static object Finding(string path, string key) =>
+        new { severity = "Error", code = "content", issueCode = "unknown-value", path, message = NoValue(key), nodeId = Node };
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        var path = request.RequestUri!.AbsolutePath;
+        async Task<JsonElement> Body() => JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct)).RootElement.Clone();
+        if (path.EndsWith($"/contents/{Note}/values/remove", StringComparison.Ordinal))
+        {
+            Calls.Add("remove");
+            var sent = await Body();
+            Removals.Add(sent);
+            if (RemoveAnswer != HttpStatusCode.OK) return Json(new { status = (int)RemoveAnswer, detail = "No.", problems = RemoveProblems }, RemoveAnswer);
+            Values.Remove(sent.GetProperty("key").GetString()!);
+            Revision++;
+            return Json(Workspace());
+        }
+        if (path.EndsWith("/values", StringComparison.Ordinal))
+        {
+            Calls.Add("save");
+            return Json(Workspace());
+        }
+        if (path.EndsWith("/check-node", StringComparison.Ordinal))
+        {
+            Calls.Add("check");
+            var sent = await Body();
+            var held = sent.GetProperty("content").EnumerateObject().Select(p => p.Name).Where(k => k != "text");
+            return Json(new { problems = held.Select(k => Finding("/content/" + k, k)).ToArray() });
+        }
+        if (path.EndsWith("/design/check", StringComparison.Ordinal))
+            return Json(new
+            {
+                valid = false, errors = 3, warnings = 0, ampCssLimit = 75000,
+                problems = Dropped.Select(k => Finding("/children/0/content/" + k, k))
+                    .Append(new { severity = "Error", code = "content", issueCode = "unknown-value", path = "/children/0/content/text", message = "About a value the field has.", nodeId = Node })
+                    .ToArray()
+            });
+        if (path.EndsWith("/lock", StringComparison.Ordinal))
+            return Json(new { applies = true, @lock = new { holderId = "me", expiresAt = DateTimeOffset.UtcNow.AddMinutes(30), mine = true } });
+        if (path.EndsWith("/workspace", StringComparison.Ordinal))
+        {
+            Calls.Add("workspace");
+            return Json(Workspace());
+        }
+        if (path.EndsWith("/rights", StringComparison.Ordinal)) return Json(new { postId = Post, canArrange = true, canPublish = true });
+        if (path.EndsWith("/events", StringComparison.Ordinal)) return Json(new { events = Array.Empty<object>(), last = 0, more = false });
+        return Json(Array.Empty<object>());
+    }
+
+    private static HttpResponseMessage Json(object value, HttpStatusCode status = HttpStatusCode.OK) =>
+        new(status) { Content = new StringContent(JsonSerializer.Serialize(value, StudioJson.Options), System.Text.Encoding.UTF8, "application/json") };
+}
+
+/// <summary>
+/// A value Content holds for a content while the content's field no longer has it: Content refuses review and publishing
+/// while it is there, and a values save keeps it. The studio takes it out with a request of its own.
+/// </summary>
+public sealed class DroppedValueSessionTests
+{
+    private const string Note = NoteWithDroppedValues.Note;
+    private const string Node = NoteWithDroppedValues.Node;
+
+    private readonly NoteWithDroppedValues _api = new();
+
+    private static string[] Keys(StudioSession session) => [.. session.DroppedValuesOf(Note).Select(d => d.Key)];
+
+    private static string[] Messages(StudioSession session) => [.. session.Problems.Select(p => p.Message).Order(StringComparer.Ordinal)];
+
+    private static JsonElement Json(object value) => JsonSerializer.SerializeToElement(value);
+
+    [Fact]
+    public async Task The_studio_names_the_values_a_contents_field_no_longer_has()
+    {
+        var session = await _api.OpenAsync();
+
+        Keys(session).ShouldBe(["kicker", "byline"]);
+        session.RemovalBlockedReason(Note).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_value_is_removed_by_a_request_of_its_own()
+    {
+        var session = await _api.OpenAsync();
+        var saved = 0;
+        session.PageSaved += () => saved++;
+
+        (await session.RemoveDroppedValueAsync(Note, "kicker", 3)).ShouldBeTrue(session.Error);
+
+        var sent = _api.Removals.ShouldHaveSingleItem();
+        sent.GetProperty("key").GetString().ShouldBe("kicker");
+        sent.GetProperty("revision").GetInt32().ShouldBe(3);
+        sent.GetProperty("culture").GetString().ShouldBe("en");
+        JsonElement.DeepEquals(sent.GetProperty("before"), Json(new { text = "Body", kicker = "Old kicker", byline = "Mona" })).ShouldBeTrue(sent.GetRawText());
+        _api.Calls.ShouldNotContain("save");
+        Keys(session).ShouldBe(["byline"]);
+        saved.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task The_values_finding_of_the_last_Check_goes_and_the_other_ones_stay()
+    {
+        var session = await _api.OpenAsync();
+        await session.CheckAsync();
+        Messages(session).ShouldContain(NoteWithDroppedValues.NoValue("kicker"));
+
+        (await session.RemoveDroppedValueAsync(Note, "kicker", 3)).ShouldBeTrue(session.Error);
+
+        Messages(session).ShouldBe([NoteWithDroppedValues.NoValue("byline")]);
+    }
+
+    [Fact]
+    public async Task What_Content_refused_about_the_value_goes_with_it()
+    {
+        var session = await _api.OpenAsync();
+        session.Refusals.Add(null,
+        [
+            new ContentRefusal(null, Node, "publish", "/children/0/content/kicker", "The post holds a kicker.", "unknown-value"),
+            new ContentRefusal(null, Node, "publish", "/children/0/content/byline", "The post holds a byline.", "unknown-value")
+        ]);
+
+        (await session.RemoveDroppedValueAsync(Note, "kicker", 3)).ShouldBeTrue(session.Error);
+
+        session.Refusals.All.Select(r => r.Message).ShouldBe(["The post holds a byline."]);
+    }
+
+    [Fact]
+    public async Task A_content_changed_meanwhile_is_read_again_and_nothing_is_removed()
+    {
+        var session = await _api.OpenAsync();
+        _api.RemoveAnswer = HttpStatusCode.Conflict;
+
+        (await session.RemoveDroppedValueAsync(Note, "kicker", 3)).ShouldBeFalse();
+
+        session.Error.ShouldBe("Someone changed this content in Content meanwhile; it is reloaded. Look at the value again.");
+        _api.Calls.ShouldContain("workspace");
+        Keys(session).ShouldBe(["kicker", "byline"]);
+    }
+
+    [Fact]
+    public async Task What_Content_refused_the_removal_for_shows_in_Problems()
+    {
+        var session = await _api.OpenAsync();
+        _api.RemoveAnswer = HttpStatusCode.UnprocessableEntity;
+        _api.RemoveProblems = [new { path = "/content/text", message = "Text is required.", nodeId = Node }];
+
+        (await session.RemoveDroppedValueAsync(Note, "kicker", 3)).ShouldBeFalse();
+
+        session.Error.ShouldBe("Content refused to remove the value: see Problems.");
+        session.Refusals.Of(Note).Select(r => r.Message).ShouldBe(["Text is required."]);
+    }
+
+    [Fact]
+    public async Task A_content_Content_does_not_let_the_caller_change_is_read_only_from_then_on()
+    {
+        var session = await _api.OpenAsync();
+        _api.RemoveAnswer = HttpStatusCode.Forbidden;
+
+        (await session.RemoveDroppedValueAsync(Note, "kicker", 3)).ShouldBeFalse();
+
+        session.CanEditValues(Note).ShouldBeFalse();
+        session.RemovalBlockedReason(Note).ShouldBe("Content does not let you change this content.");
+        (await session.RemoveDroppedValueAsync(Note, "kicker", 3)).ShouldBeFalse();
+        _api.Removals.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Nothing_is_asked_for_while_someone_else_holds_the_content()
+    {
+        _api.Lock = new { holderId = "w2", holderName = "Sara", expiresAt = DateTimeOffset.UtcNow.AddMinutes(30), mine = false };
+        var session = await _api.OpenAsync();
+
+        session.RemovalBlockedReason(Note).ShouldNotBeNull().ShouldContain("Sara");
+        (await session.RemoveDroppedValueAsync(Note, "kicker", 3)).ShouldBeFalse();
+
+        _api.Removals.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("colour")] // Content does not hold it
+    [InlineData("text")] // the field has it
+    public async Task Nothing_is_asked_for_a_value_that_is_not_one_of_them(string key)
+    {
+        var session = await _api.OpenAsync();
+
+        (await session.RemoveDroppedValueAsync(Note, key, 3)).ShouldBeFalse();
+
+        session.Error.ShouldBe("This value is not there any more.");
+        _api.Removals.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Values_typed_and_not_applied_come_first()
+    {
+        var session = await _api.OpenAsync();
+        await session.CheckValuesAsync(Note, Json(new { text = "Body, still typing", kicker = "Old kicker", byline = "Mona" }));
+
+        session.RemovalBlockedReason(Note).ShouldBe("Apply or cancel your changes to this content's values first.");
+        (await session.RemoveDroppedValueAsync(Note, "kicker", 3)).ShouldBeFalse();
+        _api.Removals.ShouldBeEmpty();
+
+        session.DropDraftCheck(Note);
+        session.RemovalBlockedReason(Note).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Typing_back_to_the_saved_values_is_not_typing()
+    {
+        var session = await _api.OpenAsync();
+        await session.CheckValuesAsync(Note, Json(new { text = "Body, still typing", kicker = "Old kicker", byline = "Mona" }));
+
+        await session.CheckValuesAsync(Note, Json(new { text = "Body", kicker = "Old kicker", byline = "Mona" }));
+
+        session.RemovalBlockedReason(Note).ShouldBeNull();
+    }
+
+    /// <summary>DynamicFields' editor builds its values from the field's, so what it sends leaves these values out.</summary>
+    [Fact]
+    public async Task An_editors_values_that_only_leave_those_out_are_not_typing()
+    {
+        var session = await _api.OpenAsync();
+
+        await session.CheckValuesAsync(Note, Json(new { text = "Body" }));
+
+        session.RemovalBlockedReason(Note).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task The_check_before_a_save_is_not_typing()
+    {
+        var session = await _api.OpenAsync();
+
+        await session.CheckValuesAsync(Note, Json(new { text = "Applied" }), now: true);
+
+        session.RemovalBlockedReason(Note).ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("unknown-value", Node, "/children/0/content/kicker", "kicker")] // the Check, and a refused publish
+    [InlineData("unknown-value", Node, "/content/byline", "byline")] // the check of the content alone
+    [InlineData(null, Node, "/content/kicker", "kicker")] // Content's feed names no code
+    [InlineData("unknown-value", Node, "/content/text", null)] // a value the field has
+    [InlineData("unknown-value", Node, "/content/colour", null)] // not one Content holds
+    [InlineData("unknown-value", "n-other", "/children/0/content/kicker", null)] // another node
+    [InlineData("unknown-value", null, "/children/0/content/kicker", null)] // no node known
+    [InlineData("required", Node, "/content/kicker", null)] // another problem
+    [InlineData("unknown-value", Node, "/content/kicker/0", null)] // inside a value
+    [InlineData("unknown-value", Node, "/children/0", null)] // the node itself
+    public async Task A_problem_about_such_a_value_offers_its_removal(string? code, string? node, string path, string? offered)
+    {
+        var session = await _api.OpenAsync();
+        var finding = new StudioProblem(new DesignProblem { Code = "content", IssueCode = code, Path = path, Message = "m", NodeId = node }, null, node, "m");
+        var refusal = new StudioProblem(null, new ContentRefusal(null, node, "publish", path, "m", code), node, "m");
+
+        session.DroppedValueOf(finding)?.Key.ShouldBe(offered);
+        (session.DroppedValueOf(finding) is null).ShouldBe(offered is null);
+        session.DroppedValueOf(refusal)?.Key.ShouldBe(offered);
+        (session.DroppedValueOf(refusal) is null).ShouldBe(offered is null);
+    }
+
+    [Theory]
+    [InlineData("a/b", "/content/a~1b")]
+    [InlineData("a~b", "/content/a~0b")]
+    [InlineData("a~1b", "/content/a~01b")]
+    public async Task A_key_is_found_by_its_escaped_path(string key, string path)
+    {
+        _api.Values[key] = "odd";
+        var session = await _api.OpenAsync();
+
+        session.DroppedValueOf(new StudioProblem(null, new ContentRefusal(null, Node, "publish", path, "m"), Node, "m"))
+            .ShouldBe((Note, key));
+    }
+}
+
+/// <summary>What the editor sees of it: the values in Properties, the button on the Problems row, and the confirmation.</summary>
+public sealed class DroppedValueUiTests : BunitContext
+{
+    private const string Note = NoteWithDroppedValues.Note;
+
+    private readonly CultureInfo _culture = CultureInfo.CurrentUICulture;
+    private readonly NoteWithDroppedValues _api = new();
+
+    public DroppedValueUiTests()
+    {
+        CultureInfo.CurrentUICulture = new CultureInfo("en");
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        Services.AddSingleton(Substitute.For<IPageContext>());
+        Services.AddSingleton(Substitute.For<IModuleDialogs>());
+    }
+
+    protected override ValueTask DisposeAsyncCore()
+    {
+        CultureInfo.CurrentUICulture = _culture;
+        return base.DisposeAsyncCore();
+    }
+
+    private IRenderedComponent<DroppedValuesSection> Section(StudioSession session) =>
+        Render<DroppedValuesSection>(p => p.Add(s => s.Session, session).Add(s => s.ContentId, Note));
+
+    private static string?[] Listed(IRenderedComponent<DroppedValuesSection> cut) =>
+        [.. cut.FindAll("[data-cd='dropped-value']").Select(e => e.GetAttribute("data-key"))];
+
+    private static void Ask(IRenderedComponent<DroppedValuesSection> cut, string key) =>
+        cut.Find($"[data-cd='dropped-value'][data-key='{key}'] [data-cd='remove-value']").Click();
+
+    [Fact]
+    public async Task Properties_names_each_value_and_what_it_holds()
+    {
+        var cut = Section(await _api.OpenAsync());
+
+        Listed(cut).ShouldBe(["kicker", "byline"]);
+        cut.Find("[data-cd='dropped-value'][data-key='kicker']").TextContent.ShouldContain("Old kicker");
+        cut.Find("[data-cd='dropped-value'][data-key='byline']").TextContent.ShouldContain("Mona");
+        cut.Markup.ShouldContain("Values the field no longer has");
+    }
+
+    [Fact]
+    public async Task A_content_that_holds_only_its_fields_values_shows_nothing()
+    {
+        _api.Values.Remove("kicker");
+        _api.Values.Remove("byline");
+
+        Section(await _api.OpenAsync()).Markup.Trim().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Remove_asks_first_with_what_the_value_holds_and_its_translations()
+    {
+        var cut = Section(await _api.OpenAsync());
+
+        Ask(cut, "kicker");
+
+        var ask = cut.Find("[data-cd='remove-value-ask']").TextContent;
+        ask.ShouldContain("Remove the value “kicker”?");
+        ask.ShouldContain("Old kicker");
+        ask.ShouldContain("العنوان القديم");
+        ask.ShouldContain("It is taken out of the content with its translations, in every post that uses the content.");
+        _api.Removals.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_value_without_translations_does_not_speak_of_them()
+    {
+        var cut = Section(await _api.OpenAsync());
+
+        Ask(cut, "byline");
+
+        var ask = cut.Find("[data-cd='remove-value-ask']").TextContent;
+        ask.ShouldContain("It is taken out of the content, in every post that uses the content.");
+        ask.ShouldNotContain("translations");
+    }
+
+    [Theory]
+    [InlineData("accepted", true)]
+    [InlineData("draft", false)]
+    public async Task An_accepted_content_is_said_to_go_back_to_the_desk(string stage, bool said)
+    {
+        _api.Stage = stage;
+        var cut = Section(await _api.OpenAsync());
+
+        Ask(cut, "kicker");
+
+        cut.Find("[data-cd='remove-value-ask']").TextContent.Contains("The content goes back to the Desk: it has to be accepted again.").ShouldBe(said);
+    }
+
+    [Fact]
+    public async Task Cancel_removes_nothing()
+    {
+        var cut = Section(await _api.OpenAsync());
+        Ask(cut, "kicker");
+
+        cut.Find("[data-cd='remove-value-cancel']").Click();
+
+        cut.FindAll("[data-cd='remove-value-ask']").ShouldBeEmpty();
+        _api.Removals.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Confirming_takes_that_value_out()
+    {
+        var session = await _api.OpenAsync();
+        var cut = Section(session);
+        Ask(cut, "kicker");
+
+        cut.Find("[data-cd='remove-value-confirm']").Click();
+
+        cut.WaitForAssertion(() => _api.Removals.ShouldHaveSingleItem().GetProperty("key").GetString().ShouldBe("kicker"));
+        cut.WaitForAssertion(() => session.DroppedValuesOf(Note).Select(d => d.Key).ShouldBe(["byline"]));
+        cut.Render(p => p.Add(s => s.ContentId, Note));
+        Listed(cut).ShouldBe(["byline"]);
+    }
+
+    [Fact]
+    public async Task The_revision_sent_is_the_one_the_question_was_asked_about()
+    {
+        var session = await _api.OpenAsync();
+        var cut = Section(session);
+        Ask(cut, "kicker");
+        _api.Revision = 4;
+        await cut.InvokeAsync(() => session.ReloadPostAsync());
+
+        cut.Find("[data-cd='remove-value-confirm']").Click();
+
+        cut.WaitForAssertion(() => _api.Removals.ShouldHaveSingleItem().GetProperty("revision").GetInt32().ShouldBe(3));
+    }
+
+    [Fact]
+    public async Task While_the_values_may_not_be_changed_the_button_is_disabled_and_says_why()
+    {
+        _api.Lock = new { holderId = "w2", holderName = "Sara", expiresAt = DateTimeOffset.UtcNow.AddMinutes(30), mine = false };
+        var cut = Section(await _api.OpenAsync());
+
+        var row = cut.Find("[data-cd='dropped-value'][data-key='kicker']");
+        row.QuerySelector("[data-cd='remove-value']")!.HasAttribute("disabled").ShouldBeTrue();
+        row.QuerySelector("[data-cd='remove-value-why']")!.TextContent.ShouldContain("Sara");
+    }
+
+    [Fact]
+    public async Task The_texts_are_in_Arabic_too()
+    {
+        CultureInfo.CurrentUICulture = new CultureInfo("ar");
+        string[] texts =
+        [
+            "Values the field no longer has",
+            "Content does not send this content for review, or publish its post, while it holds a value its field no longer has. Saving the values keeps them.",
+            "Remove the value…", "Remove the value “{0}”?", "Remove the value", "It holds", "Translation ({0})", "(empty)",
+            "It is taken out of the content, in every post that uses the content.",
+            "It is taken out of the content with its translations, in every post that uses the content.",
+            "The content goes back to the Desk: it has to be accepted again.",
+            "A published page keeps it until its post is published again. Content keeps it in the content's earlier revisions.",
+            "Apply or cancel your changes to this content's values first.",
+            "This value is not there any more.",
+            "Someone changed this content in Content meanwhile; it is reloaded. Look at the value again.",
+            "Content refused to remove the value: see Problems.",
+            "The value is removed."
+        ];
+        texts.Where(t => ModuleTexts.L[t].ResourceNotFound).ShouldBeEmpty();
+
+        var cut = Section(await _api.OpenAsync());
+        cut.Markup.ShouldContain("قيم لم تعد في الحقل");
+    }
+
+    [Fact]
+    public async Task Problems_offers_it_on_the_rows_about_such_values_and_the_click_does_not_select_the_content()
+    {
+        var session = await _api.OpenAsync();
+        (await session.CheckAsync()).ShouldBeTrue(session.Error);
+        StudioSessions.Add(session);
+        try
+        {
+            var cut = Render<ProblemsPanel>(p => p.Add(t => t.Context,
+                new ContributionContext("contentdesigner.pane", StudioKeys.Post, NoteWithDroppedValues.Post.ToString(CultureInfo.InvariantCulture))));
+            cut.FindAll(".cd-problem").Count.ShouldBe(3);
+            var about = cut.FindAll(".cd-problem").Single(row => row.TextContent.Contains("About a value the field has."));
+            about.QuerySelectorAll("[data-cd='remove-value']").ShouldBeEmpty();
+            cut.FindAll("[data-cd='remove-value']").Count.ShouldBe(2);
+
+            cut.FindAll(".cd-problem").Single(row => row.TextContent.Contains(NoteWithDroppedValues.NoValue("kicker")))
+                .QuerySelector("[data-cd='remove-value']")!.Click();
+
+            session.Selected.ShouldBeNull();
+            cut.Find("[data-cd='remove-value-ask']").TextContent.ShouldContain("Old kicker");
+        }
+        finally { StudioSessions.Remove(session); }
+    }
+}
