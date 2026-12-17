@@ -66,6 +66,7 @@ else
   private ValueEditorRequest? _request;
   private string? _requestFor;
   private string[] _dropped = [];
+  private string[] _droppedStyles = [];
   private string? _lockedFor;
   private long _handled = -1;
   private string? _draft;
@@ -93,16 +94,17 @@ else
 
   /// <summary>
   /// Sets the request in the page context when it changed (the panel re-renders with it). On a new token the panel drops
-  /// what is typed, so the token stays when somebody only took out values the content's field no longer has: the request
-  /// carries the values left, which Apply is compared with.
+  /// what is typed, so the token stays when somebody only took out values or styles the content's field no longer has:
+  /// the request carries what is left, and Apply is compared with the values left.
   /// </summary>
   private void Send()
   {
     var request = ValueEditing.For(Session, ContentId, _focus, _saving);
-    if (request is not null && _request is { } shown && _requestFor == ContentId && ValueEditing.SameButRemoved(shown, request, _dropped))
+    if (request is not null && _request is { } shown && _requestFor == ContentId && ValueEditing.SameButRemoved(shown, request, _dropped, _droppedStyles))
       request = request with { Token = shown.Token };
     (_request, _requestFor) = (request, ContentId);
     _dropped = [.. Session.DroppedValuesOf(ContentId).Select(d => d.Key)];
+    _droppedStyles = [.. Session.DroppedStylesOf(ContentId).Select(d => d.Key)];
     _field = _request?.Field;
     var json = _request?.ToJson();
     if (json == _sent) return;
