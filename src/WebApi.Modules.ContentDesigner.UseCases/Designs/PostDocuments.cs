@@ -63,6 +63,27 @@ public static class PostDocuments
         return Node(document, 1);
     }
 
+    /// <summary>
+    /// The document with another tree's values: <paramref name="stored"/> is the document's own <see cref="RenderTree"/> and
+    /// <paramref name="shown"/> the same tree with some nodes' values changed (their fields' value rules applied). Only the
+    /// nodes' <c>content</c> is written; ids, styles and the order of the nodes stay.
+    /// </summary>
+    public static JsonElement WithValues(JsonElement document, soft.square.net.DynamicFields.Rendering.Model.RenderContent stored,
+        soft.square.net.DynamicFields.Rendering.Model.RenderContent shown)
+    {
+        void Write(JsonNode? node, soft.square.net.DynamicFields.Rendering.Model.RenderContent from,
+            soft.square.net.DynamicFields.Rendering.Model.RenderContent to)
+        {
+            if (ReferenceEquals(from, to) || node is not JsonObject target) return;
+            if (to.Content.ValueKind != JsonValueKind.Undefined) target["content"] = JsonNode.Parse(to.Content.GetRawText());
+            if (target["children"] is not JsonArray children || from.Children is not { } before || to.Children is not { } after) return;
+            for (var i = 0; i < children.Count && i < before.Count && i < after.Count; i++) Write(children[i], before[i], after[i]);
+        }
+        var result = JsonNode.Parse(document.GetRawText());
+        Write(result, stored, shown);
+        return JsonSerializer.SerializeToElement(result);
+    }
+
     public static IEnumerable<JsonElement> Children(JsonElement node) =>
         node.ValueKind == JsonValueKind.Object && node.TryGetProperty("children", out var children) && children.ValueKind == JsonValueKind.Array
             ? children.EnumerateArray()
