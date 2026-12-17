@@ -829,8 +829,10 @@ through Content (`PUT /posts/{postId}/contents/{contentId}/values`, one revision
     leaves them, so ticking a box and typing what it unlocks is one Apply.
   - A hidden value (`visibleWhen`) is not set. It may be left out, as DynamicFields' editor leaves it out; its
     translation stays.
-  - A calculated value (`formula`) is not the only thing a save changes. With another change, or in a translation, a new
-    result is taken as the editor's recalculation: formulas are not worked out here.
+  - A calculated value (`formula`) changes only to what its formula gives for the values sent, worked out with
+    DynamicFields' own engine (`DynamicFields.Rendering`), so a typed result is refused whatever else the save changes. A
+    result sent back as it was shown is not checked. For a formula the engine cannot read (a DynamicFields newer than the
+    package), a new result is taken when the save changes something else.
 - Without DynamicFields' panel (an older DynamicFields), the studio's own values form shows instead.
 - The contract is described in DynamicFields' `docs/hosting-the-editor.md`.
 

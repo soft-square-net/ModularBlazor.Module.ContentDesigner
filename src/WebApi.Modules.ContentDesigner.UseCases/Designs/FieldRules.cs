@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Text;
+using soft.square.net.DynamicFields.Rendering.Logic;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core;
 using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Ports;
 
@@ -24,8 +25,8 @@ public enum RuleLock
 /// is for what the studio is asked to save: text edited in place on the canvas, which never meets that form, and a
 /// content's whole values, which may not come from it. Conditions mean what they mean in DynamicFields (its
 /// <c>docs/field-rules.md</c> and <c>ValueLogic</c>): a hidden value reads as empty to them and a yes/no nobody ticked is
-/// no. Formulas are not worked out here: a condition on a calculated value reads the result DynamicFields' editor saved
-/// with the values.
+/// no. A condition on a calculated value reads the result DynamicFields' editor saved with the values; formulas are
+/// worked out, with DynamicFields' own engine, to check a result that comes back changed (<see cref="Refused"/>).
 /// </summary>
 public static class FieldRules
 {
@@ -62,9 +63,9 @@ public static class FieldRules
     /// save that meets its condition.
     /// <para>
     /// A locked value stays as it is. A hidden one is not set, but may be left out: DynamicFields' editor leaves it out.
-    /// A calculated one comes back from that editor recalculated, which cannot be told from a typed result without
-    /// working the formula out, so it is refused only when there is nothing it could have been recalculated from: no
-    /// other value changed, and none is shown translated.
+    /// A calculated one changes only to what its formula gives for the values sent, which is what that editor answers (in
+    /// a translation, worked out from the translated texts). Sent back as it was shown it has not changed, even when it
+    /// is out of date.
     /// </para>
     /// </summary>
     public static IReadOnlyList<(FieldValueInfo Value, RuleLock Why)> Refused(FieldVersionInfo field, JsonElement own,
@@ -74,18 +75,54 @@ public static class FieldRules
         var changed = field.Values.Where(v => Differs(v, Raw(shown, v.Key), Raw(sent, v.Key))).ToList();
         if (changed.Count == 0) return [];
 
-        var recalculated = field.Values.Any(v => v.Rules?.Formula is null
-            && (changed.Contains(v) || Differs(v, Raw(own, v.Key), Raw(shown, v.Key))));
+        var calculation = changed.Any(v => v.Rules?.Formula is not null) ? Calculation(field, sent) : null;
+        bool Recalculated(FieldValueInfo value) => calculation is not null
+            ? !Differs(value, calculation.Get(value.Key), Raw(sent, value.Key))
+            // With no result to compare with, a new one is taken when there is something it can have been worked out from.
+            : field.Values.Any(v => v.Rules?.Formula is null && (changed.Contains(v) || Differs(v, Raw(own, v.Key), Raw(shown, v.Key))));
+
         var read = new Reading(ByKey(field), after);
         var refused = new List<(FieldValueInfo, RuleLock)>();
         foreach (var value in changed)
         {
             if (LockOf(value, read) is not { } why) continue;
-            if (why == RuleLock.Calculated && recalculated) continue;
+            if (why == RuleLock.Calculated && Recalculated(value)) continue;
             if (why == RuleLock.Hidden && Raw(sent, value.Key) is null) continue;
             refused.Add((value, why));
         }
         return refused;
+    }
+
+    /// <summary>
+    /// What <paramref name="field"/>'s formulas give for <paramref name="values"/>, hidden values read as empty; null when
+    /// DynamicFields' engine as this module has it cannot read one of the formulas or the conditions that hide what they
+    /// read (a DynamicFields newer than the package).
+    /// </summary>
+    private static LogicState? Calculation(FieldVersionInfo field, JsonElement values)
+    {
+        var logic = new List<LogicValue>(field.Values.Count);
+        foreach (var value in field.Values)
+        {
+            var formula = value.Rules?.Formula;
+            if (formula is not null && ValueLogic.FormulaOf(formula) is null) return null;
+            ValueCondition? shows = null;
+            if (value.Rules?.VisibleWhen is { } when && (shows = Condition(when)) is null) return null;
+            logic.Add(new LogicValue(value.Key, value.Label, value.Kind, value.Multiple, value.Required,
+                value.Rules is null ? null : new ValueRules(formula, shows)));
+        }
+        return ValueLogic.Evaluate(logic, values);
+    }
+
+    /// <summary>A condition as DynamicFields' engine reads it; null when it asks a question the engine does not have.</summary>
+    private static ValueCondition? Condition(FieldCondition condition)
+    {
+        var tests = new List<ValueTest>();
+        foreach (var test in condition.Tests ?? [])
+        {
+            if (test?.Key is null || !Enum.TryParse<TestOperator>(test.Op, ignoreCase: true, out var op)) return null;
+            tests.Add(new ValueTest(test.Key, op, test.To));
+        }
+        return new ValueCondition(tests, string.Equals(condition.Match, "Any", StringComparison.OrdinalIgnoreCase) ? ConditionMatch.Any : ConditionMatch.All);
     }
 
     /// <summary>Why <paramref name="value"/> is not saved, in the caller's language.</summary>

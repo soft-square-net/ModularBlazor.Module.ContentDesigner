@@ -51,12 +51,19 @@ public class FieldRulesValuesSaveTests
           {"key":"place","label":"Place","kind":"Lookup","rules":{"enabledWhen":ON_BREAKING}},
           {"key":"desks","label":"Desks","kind":"Text","multiple":true,"rules":{"enabledWhen":ON_BREAKING}},
           {"key":"dateline","label":"Dateline","kind":"Text","rules":{"visibleWhen":ON_BREAKING}},
-          {"key":"flash","label":"Flash","kind":"Text","rules":{"formula":"upper(name)","visibleWhen":ON_BREAKING}}
+          {"key":"flash","label":"Flash","kind":"Text","rules":{"formula":"upper(name)","visibleWhen":ON_BREAKING}},
+          {"key":"origin","label":"Origin","kind":"Text","rules":{"formula":"coalesce(dateline, name)"}},
+          {"key":"letters","label":"Letters","kind":"Integer","rules":{"formula":"len(name)"}},
+          {"key":"price","label":"Price","kind":"Decimal"},
+          {"key":"total","label":"Total","kind":"Decimal","rules":{"formula":"price * 1.5"}},
+          {"key":"paid","label":"Paid","kind":"Boolean","rules":{"formula":"price > 0"}},
+          {"key":"starts","label":"Starts","kind":"Date"},
+          {"key":"ends","label":"Ends","kind":"Date","rules":{"formula":"addDays(starts, 2)"}}
         ]}}
         """.Replace("ON_BREAKING", """{"match":"All","tests":[{"key":"breaking","op":"Is","to":["true"]}]}""");
 
     /// <summary>DynamicFields' <c>GET /fields/{key}/versions/{n}</c>, answering with the fields above.</summary>
-    private sealed class DynamicFields : HttpMessageHandler, IHttpClientFactory
+    private sealed class DynamicFields(string story) : HttpMessageHandler, IHttpClientFactory
     {
         public HttpClient CreateClient(string name) => new(this, disposeHandler: false);
 
@@ -65,7 +72,7 @@ public class FieldRulesValuesSaveTests
             var body = request.RequestUri!.AbsolutePath switch
             {
                 "/api/dynamicfields/fields/post.news/versions/2" => NewsKind,
-                "/api/dynamicfields/fields/block.story/versions/1" => StoryBlock,
+                "/api/dynamicfields/fields/block.story/versions/1" => story,
                 _ => null
             };
             return Task.FromResult(body is null
@@ -75,6 +82,9 @@ public class FieldRulesValuesSaveTests
     }
 
     private const string Ordinary = """{"name":"Mona","note":"old","byline":"By Mona","breaking":false,"kicker":"Old kicker"}""";
+
+    /// <summary>The story's field as DynamicFields answers it.</summary>
+    private string _field = StoryBlock;
 
     private readonly IContentApi _content = Substitute.For<IContentApi>();
     private readonly ISender _sender = Substitute.For<ISender>();
@@ -131,7 +141,7 @@ public class FieldRulesValuesSaveTests
     /// <summary>The studio saves these as the content's values, over DynamicFields' real client.</summary>
     private async Task<Result<WorkspaceDto>> Save(string values, string? culture = null)
     {
-        var fields = new DynamicFields();
+        var fields = new DynamicFields(_field);
         var options = Options.Create(new ContentDesignerOptions { ApiBaseUrl = "http://gateway" });
         var gateway = new Gateway(fields.CreateClient("gateway"), new HttpContextAccessor { HttpContext = new DefaultHttpContext() },
             Substitute.For<ITenantContext>(), new ServiceTokenSource(fields, options), options);
@@ -285,6 +295,98 @@ public class FieldRulesValuesSaveTests
     }
 
     [Fact]
+    public async Task A_result_that_was_out_of_date_is_saved_on_its_own()
+    {
+        Holds("""{"name":"Omar","note":"old","byline":"By Mona"}""");
+
+        var result = await Save("""{"name":"Omar","note":"old","byline":"By Omar"}""");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved!.Value.GetProperty("byline").GetString().ShouldBe("By Omar");
+    }
+
+    [Fact]
+    public async Task A_result_sent_back_as_it_was_shown_does_not_stop_the_save()
+    {
+        // Out of date, and from something that works no formula out: nobody typed it.
+        Holds("""{"name":"Omar","note":"old","byline":"By Mona"}""");
+
+        var result = await Save("""{"name":"Omar","note":"new","byline":"By Mona"}""");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+    }
+
+    [Theory]
+    [InlineData("""{"name":"Mona","note":"new","byline":"By somebody else","breaking":false,"kicker":"Old kicker"}""")] // with a value it does not read
+    [InlineData("""{"name":"Omar","note":"old","byline":"By somebody else","breaking":false,"kicker":"Old kicker"}""")] // with the value it reads
+    [InlineData("""{"name":"Omar","note":"old","byline":"By Mona Ali","breaking":false,"kicker":"Old kicker"}""")] // close to a result
+    [InlineData("""{"name":"Mona","note":"new","breaking":false,"kicker":"Old kicker"}""")] // cleared
+    public async Task Another_change_in_the_save_does_not_carry_a_typed_result_with_it(string values) =>
+        Refused(await Save(values), "'Byline' is calculated from other values: it cannot be typed.");
+
+    [Theory]
+    [InlineData(""" "price":10,"total":15 """, """ "price":20,"total":30.0 """)]
+    [InlineData(""" "price":10,"total":15 """, """ "note":"the price is gone, and its total with it" """)]
+    [InlineData(""" "price":0,"paid":false """, """ "price":20,"paid":true """)]
+    [InlineData(""" "price":20,"paid":true """, """ "price":0,"paid":false """)]
+    [InlineData(""" "name":"Mona","letters":4 """, """ "name":"Omar Ali","letters":8 """)]
+    [InlineData(""" "starts":"2026-12-20","ends":"2026-12-22" """, """ "starts":"2026-12-30","ends":"2027-01-01" """)]
+    [InlineData(""" "breaking":true,"dateline":"Cairo","name":"Mona","origin":"Cairo" """, """ "breaking":false,"name":"Mona","origin":"Mona" """)] // what hides is read as empty
+    [InlineData(""" "breaking":false,"dateline":"Cairo","name":"Mona","origin":"Giza" """, """ "breaking":false,"dateline":"Cairo","name":"Mona","origin":"Mona" """)] // and so is what is hidden but sent
+    public async Task What_the_formula_gives_for_the_values_sent_is_saved(string held, string sent)
+    {
+        Holds("{" + held + "}");
+
+        var result = await Save("{" + sent + "}");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved.ShouldNotBeNull();
+    }
+
+    [Theory]
+    [InlineData(""" "price":10,"total":15 """, """ "price":20,"total":31 """, "Total")]
+    [InlineData(""" "price":10,"total":15 """, """ "total":99 """, "Total")] // with no price there is no total
+    [InlineData(""" "price":0,"paid":false """, """ "price":0,"note":"new","paid":true """, "Paid")]
+    [InlineData(""" "name":"Mona","letters":4 """, """ "name":"Mona","note":"new","letters":99 """, "Letters")]
+    [InlineData(""" "starts":"2026-12-20","ends":"2026-12-22" """, """ "starts":"2026-12-24","ends":"2026-12-31" """, "Ends")]
+    [InlineData(""" "breaking":true,"dateline":"Cairo","name":"Mona","origin":"Cairo" """, """ "breaking":false,"name":"Mona","origin":"Giza" """, "Origin")]
+    public async Task What_the_formula_does_not_give_is_refused(string held, string sent, string label)
+    {
+        Holds("{" + held + "}");
+
+        Refused(await Save("{" + sent + "}"), $"'{label}' is calculated from other values: it cannot be typed.");
+    }
+
+    [Fact]
+    public async Task A_typed_result_is_not_saved_as_a_translation()
+    {
+        Holds(Ordinary, new() { ["name"] = "منى" });
+
+        Refused(await Save("""{"name":"منى","note":"old","byline":"كتبه شخص آخر","breaking":false,"kicker":"Old kicker"}""", "ar"),
+            "'Byline' is calculated from other values: it cannot be typed.");
+    }
+
+    [Fact]
+    public async Task A_formula_of_a_newer_DynamicFields_takes_a_result_that_comes_with_another_change()
+    {
+        _field = StoryBlock.Replace("concat(", "soundex(");
+
+        var result = await Save("""{"name":"Mona","note":"new","byline":"M500","breaking":false,"kicker":"Old kicker"}""");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved!.Value.GetProperty("byline").GetString().ShouldBe("M500");
+    }
+
+    [Fact]
+    public async Task A_formula_of_a_newer_DynamicFields_is_still_not_typed_over_on_its_own()
+    {
+        _field = StoryBlock.Replace("concat(", "soundex(");
+
+        Refused(await Save("""{"name":"Mona","note":"old","byline":"M500","breaking":false,"kicker":"Old kicker"}"""),
+            "'Byline' is calculated from other values: it cannot be typed.");
+    }
+
+    [Fact]
     public async Task A_save_that_changes_nothing_is_not_refused()
     {
         var result = await Save(Ordinary);
@@ -345,6 +447,7 @@ public class FieldRulesValuesSaveTests
 
     [Theory]
     [InlineData("""{"name":"Mona","note":"old","byline":"x","breaking":false,"kicker":"Old kicker"}""", "«Byline» تُحسب من قيم أخرى: لا يمكن كتابتها.")]
+    [InlineData("""{"name":"Mona","note":"new","byline":"x","breaking":false,"kicker":"Old kicker"}""", "«Byline» تُحسب من قيم أخرى: لا يمكن كتابتها.")]
     [InlineData("""{"name":"Mona","note":"old","byline":"By Mona","breaking":false,"kicker":"x"}""", "«Kicker» مقفلة حتى يتحقق شرطها.")]
     [InlineData("""{"name":"Mona","note":"old","byline":"By Mona","breaking":false,"kicker":"Old kicker","dateline":"x"}""", "«Dateline» مخفية بقاعدة من قواعد حقلها.")]
     public async Task The_refusal_is_in_the_callers_language(string values, string message)
