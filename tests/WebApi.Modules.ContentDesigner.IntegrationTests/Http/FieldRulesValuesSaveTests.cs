@@ -937,4 +937,97 @@ public class FieldRulesValuesSaveTests
         _saved!.Value.TryGetProperty("city", out _).ShouldBeFalse();
         _saved.Value.TryGetProperty("district", out _).ShouldBeFalse();
     }
+
+    // ───────────── dropped from the field since ─────────────
+    //
+    // Content can hold a value the content's field version does not define. DynamicFields' editor builds its answer from
+    // the field's values, so it leaves that value out, and the studio's own form sends it back as it was shown.
+
+    [Theory]
+    [InlineData("\"keep me\"")]
+    [InlineData("\"\"")]
+    [InlineData("null")]
+    [InlineData("12.5")]
+    [InlineData("false")]
+    [InlineData("""["news","sport"]""")]
+    [InlineData("""{"key":"eg","text":"Egypt","url":"/eg"}""")]
+    public async Task A_value_the_field_dropped_is_not_deleted_by_a_save(string held)
+    {
+        Holds("""{"note":"old","legacy":HELD}""".Replace("HELD", held));
+
+        var result = await Save("""{"note":"new"}""");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved!.Value.GetProperty("note").GetString().ShouldBe("new");
+        _saved.Value.TryGetProperty("legacy", out var kept).ShouldBeTrue();
+        JsonElement.DeepEquals(kept, Json(held)).ShouldBeTrue(kept.GetRawText());
+    }
+
+    [Theory]
+    [InlineData("""{"note":"new","legacy":"keep me"}""")]
+    [InlineData("""{"note":"new","legacy":"something else"}""")]
+    [InlineData("""{"note":"new","legacy":""}""")]
+    [InlineData("""{"note":"new","legacy":null}""")]
+    public async Task A_value_the_field_dropped_stays_as_Content_has_it_whatever_is_sent_for_it(string sent)
+    {
+        Holds("""{"note":"old","legacy":"keep me"}""");
+
+        var result = await Save(sent);
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved!.Value.GetProperty("note").GetString().ShouldBe("new");
+        _saved.Value.GetProperty("legacy").GetString().ShouldBe("keep me");
+    }
+
+    [Fact]
+    public async Task A_value_the_field_still_has_is_cleared_by_leaving_it_out_beside_one_it_dropped()
+    {
+        Holds("""{"note":"old","legacy":"keep me"}""");
+
+        var result = await Save("{}");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved!.Value.TryGetProperty("note", out _).ShouldBeFalse();
+        _saved.Value.GetProperty("legacy").GetString().ShouldBe("keep me");
+    }
+
+    [Fact]
+    public async Task A_key_that_neither_the_field_nor_Content_has_is_still_refused()
+    {
+        Holds("""{"note":"old","legacy":"keep me"}""");
+
+        Refused(await Save("""{"note":"new","colour":"red"}"""), "'colour' is not a value of 'block.story'.");
+    }
+
+    [Theory]
+    [InlineData("""{"note":"جديد"}""")] // DynamicFields' editor
+    [InlineData("""{"note":"جديد","legacy":"أبقني"}""")] // the studio's form, which was shown the translation
+    public async Task A_save_in_a_translation_that_only_translates_leaves_a_value_the_field_dropped_alone(string sent)
+    {
+        Holds("""{"note":"old","legacy":"keep me"}""", new() { ["note"] = "قديم", ["legacy"] = "أبقني" });
+
+        var result = await Save(sent, "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        // Nothing of the post's own changed, so Content is not asked to save the content.
+        _saved.ShouldBeNull();
+        _arabic!["note"].Value.GetString().ShouldBe("جديد");
+        _arabic["legacy"].Value.GetString().ShouldBe("أبقني");
+    }
+
+    [Theory]
+    [InlineData("""{"note":"قديم","breaking":true}""")] // DynamicFields' editor
+    [InlineData("""{"note":"قديم","breaking":true,"legacy":"أبقني"}""")] // the studio's form, which was shown the translation
+    public async Task A_save_in_a_translation_that_changes_the_content_keeps_a_value_the_field_dropped_as_it_is(string sent)
+    {
+        Holds("""{"note":"old","breaking":false,"legacy":"keep me"}""", new() { ["note"] = "قديم", ["legacy"] = "أبقني" });
+
+        var result = await Save(sent, "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved!.Value.GetProperty("breaking").GetBoolean().ShouldBeTrue();
+        _saved.Value.GetProperty("note").GetString().ShouldBe("old");
+        _saved.Value.GetProperty("legacy").GetString().ShouldBe("keep me");
+        _arabic.ShouldBeNull();
+    }
 }
