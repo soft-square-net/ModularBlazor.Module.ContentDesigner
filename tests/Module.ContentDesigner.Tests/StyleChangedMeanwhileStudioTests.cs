@@ -29,8 +29,17 @@ internal sealed class NoteWithAStyle : HttpMessageHandler
     public int Revision { get; private set; } = 3;
     public List<JsonElement> Saves { get; } = [];
 
+    /// <summary>A value Content holds that the note's field no longer has. Null for none.</summary>
+    public string? Kicker { get; set; }
+
+    /// <summary>Something to happen as a values save arrives.</summary>
+    public Action Saving { get; set; } = () => { };
+
     /// <summary>The note's text as the post is read now.</summary>
     public string Text => Culture == "ar" ? Arabic : Original;
+
+    private Dictionary<string, string> Values =>
+        Kicker is null ? new() { ["text"] = Text } : new() { ["text"] = Text, ["kicker"] = Kicker };
 
     /// <summary>What the studio says, in its language, when nothing was saved because the content had changed.</summary>
     public string SomeoneChanged => Culture == "ar"
@@ -46,6 +55,13 @@ internal sealed class NoteWithAStyle : HttpMessageHandler
     public void SomebodyRemoves(string style)
     {
         Style.Remove(style).ShouldBeTrue();
+        Revision++;
+    }
+
+    public void SomebodyRemovesTheKicker()
+    {
+        Kicker.ShouldNotBeNull();
+        Kicker = null;
         Revision++;
     }
 
@@ -74,6 +90,12 @@ internal sealed class NoteWithAStyle : HttpMessageHandler
     private object Workspace()
     {
         object[] dropped = [.. Style.Where(s => s.Key != "tone").Select(s => new { key = s.Key, value = s.Value })];
+        object[] droppedValues = Kicker is null ? [] : [new { key = "kicker", value = Kicker }];
+        var note = new Dictionary<string, object?>
+        {
+            ["id"] = Note, ["nodeId"] = Node, ["fieldKey"] = "block.note", ["fieldVersion"] = 2, ["content"] = Values,
+            ["style"] = Style.Count > 0 ? Style : null // null: a content with no style
+        };
         return new
         {
             post = new { id = Post, publicId = "pub", title = "A post", kind = "post.news", kindVersion = 1, version = 1 },
@@ -82,13 +104,14 @@ internal sealed class NoteWithAStyle : HttpMessageHandler
                 new
                 {
                     contentId = Note, nodeId = Node, fieldKey = "block.note", fieldVersion = 2, stage = "draft", revision = Revision,
+                    dropped = droppedValues.Length == 0 ? null : droppedValues,
                     droppedStyles = dropped.Length == 0 ? null : dropped
                 }
             },
             document = new
             {
                 kind = "post.news", title = "A post", culture = Culture, direction = Culture == "ar" ? "rtl" : "ltr", root = new { headline = "A post" },
-                contents = new[] { new { id = Note, nodeId = Node, fieldKey = "block.note", fieldVersion = 2, content = new { text = Text }, style = Style } }
+                contents = new[] { note }
             },
             kindValues = Array.Empty<object>(),
             blockFields = new Dictionary<string, object[]> { ["block.note"] = [new { key = "text", label = "Text", kind = "Text" }] },
@@ -105,7 +128,8 @@ internal sealed class NoteWithAStyle : HttpMessageHandler
 
     private bool Conflicts(JsonElement sent)
     {
-        if (sent.TryGetProperty("before", out var before) && before.ValueKind == JsonValueKind.Object && before.GetProperty("text").GetString() != Text)
+        if (sent.TryGetProperty("before", out var before) && before.ValueKind == JsonValueKind.Object
+            && !JsonElement.DeepEquals(before, JsonSerializer.SerializeToElement(Values)))
             return true;
         if (!sent.TryGetProperty("style", out var style) || style.ValueKind != JsonValueKind.Object) return false;
         if (!sent.TryGetProperty("styleBefore", out var shown) || shown.ValueKind != JsonValueKind.Object) return false;
@@ -120,6 +144,7 @@ internal sealed class NoteWithAStyle : HttpMessageHandler
         {
             var sent = await Body();
             Saves.Add(sent);
+            Saving();
             if (Conflicts(sent)) return Json(new { status = 409, detail = "The content changed in Content." }, HttpStatusCode.Conflict);
             var text = sent.GetProperty("values").GetProperty("text").GetString()!;
             if (Culture == "ar") Arabic = text;
@@ -211,7 +236,8 @@ public sealed class StyleChangedMeanwhileInlineEditorTests : BunitContext
         /// <summary>What is typed and not applied; null when the editor shows the request's text.</summary>
         public string? Typed { get; private set; }
 
-        private object Answered => new { tone = Style.GetProperty("tone").GetString() };
+        private object Answered =>
+            Style.ValueKind == JsonValueKind.Object && Style.TryGetProperty("tone", out var tone) ? (object)new { tone = tone.GetString() } : new { };
 
         private void Read()
         {
@@ -302,6 +328,25 @@ public sealed class StyleChangedMeanwhileInlineEditorTests : BunitContext
         var sent = _api.Saves.ShouldHaveSingleItem();
         NoteWithAStyle.Same(sent.GetProperty("style"), new { tone = "calm" });
         NoteWithAStyle.Same(sent.GetProperty("styleBefore"), new { tone = "calm", bleed = "full" });
+    }
+
+    /// <summary>A content with no style is shown as one with an empty style, not as one whose style is unknown.</summary>
+    [Theory]
+    [InlineData("en", "New body", "Body")]
+    [InlineData("ar", "نص جديد", "النص")]
+    public async Task Nor_over_a_style_somebody_else_set_on_a_content_that_had_none(string culture, string typed, string shown)
+    {
+        In(culture);
+        _api.Style.Clear();
+        await TypeAsync(typed);
+
+        _api.SomebodySets("tone", "loud");
+        await ApplyAsync();
+
+        _session.Error.ShouldBe(_api.SomeoneChanged);
+        _api.Style["tone"].ShouldBe("loud");
+        _api.Text.ShouldBe(shown);
+        NoteWithAStyle.Same(_api.Saves.ShouldHaveSingleItem().GetProperty("styleBefore"), new { });
     }
 
     /// <summary>The studio read the post again after the 409: the request comes with another token, and the style there is now.</summary>
@@ -429,6 +474,51 @@ public sealed class StyleChangedMeanwhileEditorDialogTests : IDisposable
         _api.Style["tone"].ShouldBe("loud");
         _api.Text.ShouldBe(shown);
         NoteWithAStyle.Same(_api.Saves.ShouldHaveSingleItem().GetProperty("styleBefore"), new { tone = "calm", bleed = "full" });
+    }
+
+    [Theory]
+    [InlineData("en", "New body", "Body")]
+    [InlineData("ar", "نص جديد", "النص")]
+    public async Task Nor_over_a_style_somebody_else_set_on_a_content_that_had_none(string culture, string typed, string shown)
+    {
+        In(culture);
+        _api.Style.Clear();
+        await OpenAsync();
+        _api.SomebodySets("tone", "loud");
+
+        (await AnswerAsync(typed, "calm")).ShouldBeFalse();
+
+        _session.Error.ShouldBe(_api.SomeoneChanged);
+        _api.Style["tone"].ShouldBe("loud");
+        _api.Text.ShouldBe(shown);
+        NoteWithAStyle.Same(_api.Saves.ShouldHaveSingleItem().GetProperty("styleBefore"), new { });
+    }
+
+    /// <summary>
+    /// After somebody removed a value the field no longer has, the studio sends the dialog's answer again by itself, compared
+    /// with the values left. It is still compared with the style the dialog opened on, not with the one there is by then.
+    /// </summary>
+    [Theory]
+    [InlineData("en", "New body", "Body")]
+    [InlineData("ar", "نص جديد", "النص")]
+    public async Task Nor_when_the_answer_is_sent_again_after_a_value_was_removed(string culture, string typed, string shown)
+    {
+        In(culture);
+        _api.Kicker = "Old kicker";
+        await OpenAsync();
+        _api.SomebodyRemovesTheKicker();
+        _api.Saving = () =>
+        {
+            if (_api.Saves.Count == 2) _api.SomebodySets("tone", "loud"); // after the studio read the removal
+        };
+
+        (await AnswerAsync(typed, "calm")).ShouldBeFalse();
+
+        _session.Error.ShouldBe(_api.SomeoneChanged);
+        _api.Style["tone"].ShouldBe("loud");
+        _api.Text.ShouldBe(shown);
+        _api.Saves.Count.ShouldBe(2);
+        foreach (var save in _api.Saves) NoteWithAStyle.Same(save.GetProperty("styleBefore"), new { tone = "calm", bleed = "full" });
     }
 
     [Theory]
