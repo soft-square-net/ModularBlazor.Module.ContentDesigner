@@ -151,6 +151,19 @@ public sealed partial class StudioSession
             .Where(p => dropped.All(d => d.Key != p.Name)).ToDictionary(p => p.Name, p => p.Value));
     }
 
+    /// <summary>
+    /// Values an editor sent, as a values save stores them: with the values the field no longer has, as Content holds them
+    /// whatever came for them. In a translated language the studio's form sends back their translation.
+    /// </summary>
+    private JsonElement WithDroppedValues(string contentId, JsonElement values)
+    {
+        var dropped = DroppedValuesOf(contentId);
+        if (dropped.Count == 0 || values.ValueKind != JsonValueKind.Object) return values;
+        var stored = values.EnumerateObject().ToDictionary(p => p.Name, p => p.Value);
+        foreach (var held in dropped) stored[held.Key] = held.Value;
+        return JsonSerializer.SerializeToElement(stored);
+    }
+
     /// <summary>A style an editor sent, as a values save stores it: with the styles the field no longer has, as Content holds them.</summary>
     private JsonElement WithDroppedStyles(string contentId, JsonElement style)
     {
