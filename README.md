@@ -845,6 +845,10 @@ through Content (`PUT /posts/{postId}/contents/{contentId}/values`, one revision
     leaves them, so ticking a box and typing what it unlocks is one Apply.
   - A hidden value (`visibleWhen`) is not set. It may be left out, as DynamicFields' editor leaves it out; its
     translation stays.
+  - In a translation, that editor reads the conditions on the translated texts, so it also leaves out a value that only
+    the translation hides. That value stays as the post has it, locked or not, and the post's own conditions and formulas
+    read it. Two are still removed: a value other than text that the post's own language hides as well, as in a save made
+    in that language, and a lookup under a parent the save changes, which that editor clears.
   - A calculated value (`formula`) changes only to what its formula gives for the values sent, worked out with
     DynamicFields' own engine (`DynamicFields.Rendering`), so a typed result is refused whatever else the save changes. A
     result sent back as it was shown is not checked. For a formula the engine cannot read (a DynamicFields newer than the
