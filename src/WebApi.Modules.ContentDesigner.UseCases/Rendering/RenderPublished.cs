@@ -62,7 +62,8 @@ public sealed class RenderPublishedHandler(
                 : null;
             // A design that was deleted and made anew counts its versions again: the publication time tells them apart.
             var key = string.Join('|', "contentdesigner-render", tenant.TenantId, query.PublicId, post.PublishedAt.UtcTicks,
-                published.DesignVersion, published.PublishedAt.UtcTicks, culture, query.Amp ? "amp" : "web", view ?? "", query.WithoutAds ? "no-ads" : "", published.Views.Format ?? "", Fingerprint(post), Fingerprint(lists));
+                published.DesignVersion, published.PublishedAt.UtcTicks, culture, query.Amp ? "amp" : "web", view ?? "", query.WithoutAds ? "no-ads" : "", published.Views.Format ?? "", Fingerprint(post), Fingerprint(lists),
+                Fingerprint(design.PublishedFields));
             if (cache.TryGetValue(key, out RenderedHtml? hit) && hit is not null) return hit;
 
             // A design that names a format is the post rendered through that page display (Content renders displays);
@@ -99,6 +100,10 @@ public sealed class RenderPublishedHandler(
         lists is not { Count: > 0 }
             ? ""
             : Convert.ToHexString(SHA256.HashData(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(lists)));
+
+    /// <summary>The field versions whose rules the page is made with: a backfill adds them without a new publication.</summary>
+    private static string Fingerprint(IReadOnlyList<JsonElement>? fields) =>
+        fields is null ? "" : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', fields.Select(f => f.GetRawText())))));
 
     private static string Fingerprint(PublishedPost post) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
         string.Join('\n', post.Title, post.Permalink, post.CanonicalPath,

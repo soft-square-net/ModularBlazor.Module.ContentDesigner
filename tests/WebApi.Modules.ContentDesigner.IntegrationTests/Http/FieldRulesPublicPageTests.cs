@@ -30,7 +30,7 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.IntegrationTests.Http;
 /// editor published the design while DynamicFields answered. Over the real clients; DynamicFields and the identity
 /// server are a fake HTTP handler, and Content serves the values as they are stored.
 /// </summary>
-public class FieldRulesPublicPageTests
+public partial class FieldRulesPublicPageTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

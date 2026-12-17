@@ -966,9 +966,11 @@ public sealed class DesignWorkbench(
             if (version.Field == ContentPost.LegacyRoot) continue;
             try
             {
-                kept[version] = await fields.GetRenderFieldAsync(version.Field, version.Version, ct)
-                    ?? await fields.ReadRenderFieldAsync(version.Field, version.Version, ct)
-                    ?? new RenderField(version.Field, version.Version, "", "", []);
+                var read = await fields.GetRenderFieldAsync(version.Field, version.Version, ct)
+                    ?? await fields.ReadRenderFieldAsync(version.Field, version.Version, ct);
+                if (read is not null) kept[version] = read;
+                // DynamicFields says it has no such version (or is switched off): what was kept of it stays.
+                else kept.TryAdd(version, new RenderField(version.Field, version.Version, "", "", []));
             }
             catch (Exception e) when (e is ExternalApiException or JsonException)
             {
@@ -976,6 +978,44 @@ public sealed class DesignWorkbench(
             }
         }
         return [.. kept.Values.Select(f => JsonSerializer.SerializeToElement(f, RenderJson.Options))];
+    }
+
+    /// <summary>
+    /// What the field rules backfill keeps with a design that is published already: the versions kept
+    /// <paramref name="before"/>, those of the post as readers get it (<paramref name="needed"/>) and those of
+    /// <paramref name="also"/> that can be read now. Unlike <see cref="FieldsToKeepAsync"/> it keeps nothing as a field
+    /// without rules when DynamicFields says it has no such version: nobody is looking at the page, and a switched-off
+    /// DynamicFields answers the same. <c>Problem</c> says why a version of <paramref name="needed"/> has no rules to
+    /// keep; null when they all have. A call DynamicFields does not answer at all is thrown.
+    /// </summary>
+    public async Task<(IReadOnlyList<JsonElement> Fields, string? Problem)> FieldsToBackfillAsync(IReadOnlyList<JsonElement>? before,
+        JsonElement needed, JsonElement also, CancellationToken ct)
+    {
+        var kept = Kept(before);
+        var served = FieldVersionsOf(needed);
+        string? problem = null;
+        foreach (var version in served.Union(FieldVersionsOf(also)))
+        {
+            if (version.Field == ContentPost.LegacyRoot) continue;
+            string trouble;
+            try
+            {
+                if (await fields.ReadRenderFieldAsync(version.Field, version.Version, ct) is { } read)
+                {
+                    kept[version] = read;
+                    continue;
+                }
+                trouble = Texts.T("DynamicFields has no version {1} of the field «{0}».", version.Field, version.Version);
+            }
+            catch (Exception e) when (e is ExternalApiException { Status: not null } or JsonException)
+            {
+                trouble = Texts.T("The rules of its fields could not be read.");
+            }
+            // What was kept of it before stands, unless that is a publication's note that there was no such version.
+            var stands = kept.TryGetValue(version, out var had) && had is not { Title: "", SchemaType: "", Properties.Count: 0 };
+            if (!stands && served.Contains(version)) problem ??= trouble;
+        }
+        return ([.. kept.Values.Select(f => JsonSerializer.SerializeToElement(f, RenderJson.Options))], problem);
     }
 
     private static Dictionary<(string Field, int Version), RenderField> Kept(IReadOnlyList<JsonElement>? versions)

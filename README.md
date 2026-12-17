@@ -441,8 +441,15 @@ and there is no service client): publishing a design keeps the field versions th
 applies their rules from those. A design is not published while they cannot be read (503). Fields without rules show as
 they are. If the post has moved on to a field version the design does not know, and DynamicFields cannot be read, a
 content of that version is left out of the page, and a post whose own kind version is unknown answers 503 until
-DynamicFields answers or the design is published again. A design published before the versions were kept shows its
-stored values then: publish it again.
+DynamicFields answers or the design is published again.
+
+A design published before the versions were kept shows its stored values then, hidden ones included. After upgrading,
+run `POST /designs/backfill-field-rules` once per tenant (`?dryRun=true` first): it keeps the versions with the designs
+that are already published, and changes nothing else (nothing is published again, no revision, no new design version).
+It takes `limit` designs a call (100; at most 500) and answers with `updated`, `upToDate`, `skipped` and `next`: call
+again with `?after={next}` until `next` is null. It runs as the caller, who needs `contentdesigner.publish` on the posts
+and `dynamicfields.read`. A design it cannot cover is in `skipped` with the reason and stays as it was (publishing it
+again covers it too), it answers 503 when Content or DynamicFields cannot be reached, and it is safe to run again.
 
 **Tenants.** `{tenant}` in `SiteBaseUrl`, `AmpUrlTemplate` and `AssetUrlTemplate` is the id of the tenant the server
 resolved for the request, URL-escaped; nothing the caller sends is put there. So `https://{tenant}.news.example` works.

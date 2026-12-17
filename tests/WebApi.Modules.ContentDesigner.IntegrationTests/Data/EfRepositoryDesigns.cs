@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Data;
+using soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.Designs;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate.Specifications;
@@ -85,6 +86,117 @@ public sealed class EfRepositoryDesigns : IDisposable
             if (fields is null) loaded!.PublishedFields.ShouldBeNull();
             else Json(loaded!.PublishedFields.ShouldHaveSingleItem()).ShouldBe(Json(kept));
         }
+    }
+
+    [Fact]
+    public async Task TheFieldRulesBackfillReadsThisTenantsPublishedDesignsInBatchesAndAddsOnlyTheFields()
+    {
+        foreach (var (post, tenant, published) in new[] { (7, "acme", true), (8, "acme", false), (7, "globex", true), (9, "acme", true) })
+        {
+            await AddAsync(post, tenant);
+            if (!published) continue;
+            await using var publishing = _database.For(tenant);
+            var designs = new EfRepository<PostDesign>(publishing);
+            var design = await designs.FirstOrDefaultAsync(new DesignByPostSpec(post), Ct);
+            design!.Publish(new Dictionary<string, int>(), new Dictionary<string, string>(), "desk", Now);
+            await designs.UpdateAsync(design, Ct);
+        }
+
+        var kept = System.Text.Json.JsonSerializer.SerializeToElement(new { key = "post.news", version = 2 });
+        int version;
+        await using (var context = _database.For("acme"))
+        {
+            var repository = new EfRepository<PostDesign>(context);
+            var first = (await repository.ListAsync(new PublishedDesignsAfterSpec(0, 1), Ct)).ShouldHaveSingleItem();
+            first.PostId.ShouldBe(7);
+            (await repository.ListAsync(new PublishedDesignsAfterSpec(first.Id, 10), Ct)).ShouldHaveSingleItem().PostId.ShouldBe(9);
+
+            var design = await repository.FirstOrDefaultAsync(new DesignByPostSpec(7), Ct);
+            version = design!.Version;
+            design.KeepFields([kept]);
+            await repository.UpdateAsync(design, Ct);
+        }
+
+        await using var read = _database.For("acme");
+        var loaded = await new EfRepository<PostDesign>(read).FirstOrDefaultAsync(new DesignByPublicIdSpec("pub-7"), Ct);
+        Json(loaded!.PublishedFields.ShouldHaveSingleItem()).ShouldBe(Json(kept));
+        loaded.Version.ShouldBe(version);
+        loaded.PublishedVersion.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task ASaveThatBeganBeforeTheBackfillDoesNotTakeTheFieldVersionsAway()
+    {
+        await AddAsync(7);
+        await using (var context = _database.For("acme"))
+        {
+            var designs = new EfRepository<PostDesign>(context);
+            var published = await designs.FirstOrDefaultAsync(new DesignByPostSpec(7), Ct);
+            published!.Publish(new Dictionary<string, int>(), new Dictionary<string, string>(), "desk", Now);
+            await designs.UpdateAsync(published, Ct);
+        }
+
+        // An autosave has read the design and is waiting for Content to say the editor may save it.
+        await using var editing = _database.For("acme");
+        var editors = new EfRepository<PostDesign>(editing);
+        var draft = await editors.FirstOrDefaultAsync(new DesignByPostSpec(7), Ct);
+
+        var kept = System.Text.Json.JsonSerializer.SerializeToElement(new { key = "post.news", version = 2 });
+        await using (var context = _database.For("acme"))
+        {
+            var designs = new EfRepository<PostDesign>(context);
+            var backfilled = await designs.FirstOrDefaultAsync(new DesignByPostSpec(7), Ct);
+            backfilled!.KeepFields([kept]);
+            await designs.UpdateAsync(backfilled, Ct);
+        }
+
+        draft!.Arrange(ViewKind.Desktop, ViewDesign.Starter, "u2", Now);
+        await editors.UpdateAsync(draft, Ct);
+
+        await using var read = _database.For("acme");
+        var loaded = await new EfRepository<PostDesign>(read).FirstOrDefaultAsync(new DesignByPublicIdSpec("pub-7"), Ct);
+        loaded!.UpdatedBy.ShouldBe("u2");
+        Json(loaded.PublishedFields.ShouldNotBeNull().ShouldHaveSingleItem()).ShouldBe(Json(kept));
+    }
+
+    [Fact]
+    public async Task TheBackfillsWriteLosesARaceToASaveWithoutFailingTheDesignsAfterIt()
+    {
+        var first = await AddAsync(7);
+        var second = await AddAsync(9);
+        foreach (var post in new[] { 7, 9 })
+        {
+            await using var publishing = _database.For("acme");
+            var designs = new EfRepository<PostDesign>(publishing);
+            var published = await designs.FirstOrDefaultAsync(new DesignByPostSpec(post), Ct);
+            published!.Publish(new Dictionary<string, int>(), new Dictionary<string, string>(), "desk", Now);
+            await designs.UpdateAsync(published, Ct);
+        }
+
+        var kept = System.Text.Json.JsonSerializer.SerializeToElement(new { key = "post.news", version = 2 });
+        await using var context = _database.For("acme");
+        var store = new PublishedFieldsStore(context);
+        // Read here, then saved by an editor elsewhere: the write below is made on a version that is gone.
+        _ = await context.PostDesigns.SingleAsync(d => d.Id == first.Id, Ct);
+        await using (var editing = _database.For("acme"))
+        {
+            var designs = new EfRepository<PostDesign>(editing);
+            var draft = await designs.FirstOrDefaultAsync(new DesignByPostSpec(7), Ct);
+            draft!.Arrange(ViewKind.Desktop, ViewDesign.Starter, "u2", Now);
+            await designs.UpdateAsync(draft, Ct);
+        }
+
+        (await store.TryKeepAsync(first.Id, 1, [kept], Ct)).ShouldBeFalse();
+        (await store.TryKeepAsync(second.Id, 2, [kept], Ct)).ShouldBeFalse();
+        (await store.TryKeepAsync(second.Id, 1, [kept], Ct)).ShouldBeTrue();
+        (await store.TryKeepAsync(first.Id, 1, [kept], Ct)).ShouldBeTrue();
+        (await store.TryKeepAsync(9999, 1, [kept], Ct)).ShouldBeFalse();
+
+        await using var read = _database.For("acme");
+        var all = await read.PostDesigns.AsNoTracking().OrderBy(d => d.PostId).ToListAsync(Ct);
+        all.ShouldAllBe(d => d.PublishedFields != null);
+        all[0].UpdatedBy.ShouldBe("u2");
+        all[1].UpdatedBy.ShouldBe("desk");
     }
 
     [Fact]

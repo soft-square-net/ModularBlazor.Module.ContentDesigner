@@ -250,6 +250,16 @@ public sealed class PostDesign : AggregateRoot<int>, ITenantOwned
         Record(DesignRevisionKinds.Published, by, now, publishedVersion: PublishedVersion);
     }
 
+    /// <summary>
+    /// Keeps the field versions (<see cref="PublishedFields"/>) with a design that is published already, without
+    /// publishing it again. Nobody's work changes: the design's version stays and no revision is recorded.
+    /// </summary>
+    public void KeepFields(IReadOnlyList<JsonElement> fields)
+    {
+        if (Published is null) throw new DomainException(Texts.T("The design is not published."));
+        PublishedFields = fields;
+    }
+
     public void Unpublish(string by, DateTimeOffset now)
     {
         if (Published is null) throw new DomainException(Texts.T("The design is not published."));

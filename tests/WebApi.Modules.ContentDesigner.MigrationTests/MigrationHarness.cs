@@ -147,6 +147,11 @@ public abstract class MigrationHarness
         {
             var design = await context.PostDesigns.AsNoTracking().SingleAsync(Ct);
             design.PublishedFields.ShouldHaveSingleItem().GetProperty("title").GetString().ShouldBe(title);
+            // The backfill's batch query: a null test on the published design's JSON column, on every provider.
+            (await context.PostDesigns.AsNoTracking().Where(d => d.Published != null && d.Id > 0).OrderBy(d => d.Id).Take(100).ToListAsync(Ct))
+                .ShouldHaveSingleItem().Id.ShouldBe(design.Id);
+            (await context.PostDesigns.AsNoTracking().Where(d => d.Published != null && d.Id > design.Id).OrderBy(d => d.Id).Take(100).ToListAsync(Ct))
+                .ShouldBeEmpty();
         }
 
         // 5. Every Down, then every Up again.
