@@ -40,6 +40,7 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<IFieldsApi, FieldsApi>();
         services.AddScoped<IDisplaysApi, DisplaysApi>();
         services.AddScoped<ITransferTransaction, TransferTransaction>();
+        services.AddScoped<IPublishedFieldsStore, PublishedFieldsStore>();
         services.AddScoped<INewsRoomApi, NewsRoomApi>();
         services.AddScoped<ITermsApi, TermsApi>();
         services.AddScoped<IBrandingApi, BrandingApi>();

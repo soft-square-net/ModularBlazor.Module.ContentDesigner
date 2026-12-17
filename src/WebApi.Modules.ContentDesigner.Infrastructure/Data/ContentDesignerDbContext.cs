@@ -30,6 +30,34 @@ public sealed class ContentDesignerDbContext(DbContextOptions<ContentDesignerDbC
     public DbSet<StudioSettings> StudioSettings => Set<StudioSettings>();
     public DbSet<StudioLayoutDefault> StudioLayoutDefaults => Set<StudioLayoutDefault>();
 
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        LeaveKeptFieldsAlone();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        LeaveKeptFieldsAlone();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    /// <summary>
+    /// A repository saves a design with all its columns. The field versions kept with it are also written by the field
+    /// rules backfill, which leaves the design's version alone, so a save that did not change them leaves their column
+    /// out: it would write back what it read, which may be from before the backfill.
+    /// </summary>
+    private void LeaveKeptFieldsAlone()
+    {
+        foreach (var design in ChangeTracker.Entries<PostDesign>())
+        {
+            if (design.State != EntityState.Modified) continue;
+            var fields = design.Property(d => d.PublishedFields);
+            if (fields.IsModified && fields.Metadata.GetValueComparer().Equals(fields.OriginalValue, fields.CurrentValue))
+                fields.IsModified = false;
+        }
+    }
+
     protected override void ConfigureModel(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

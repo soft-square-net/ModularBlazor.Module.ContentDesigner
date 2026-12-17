@@ -229,6 +229,23 @@ internal static class Problems
         TypedResults.Problem($"'{view}' is not a view (mobile, tablet, desktop, amp).", statusCode: StatusCodes.Status400BadRequest);
 }
 
+/// <summary>POST /designs/backfill-field-rules: keeps the field rules of designs that were published before they were kept.</summary>
+public sealed class BackfillFieldRules : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
+        app.MapPost("/designs/backfill-field-rules", HandleAsync)
+            .RequirePermission(ContentDesignerPermissions.Publish)
+            .WithName("ContentDesigner_BackfillFieldRules")
+            .WithSummary("Keep the field rules with designs that are already published, so their public pages hide what a show-when rule hides also while DynamicFields cannot be read, without publishing them again.")
+            .WithDescription("Takes 'limit' published designs (1 to 500) after the design id 'after'; call again with after = next until next is null. "
+                + "Covers the posts the caller may publish and reads DynamicFields as the caller (dynamicfields.read); a design that could not be covered is listed in 'skipped' and left as it was. "
+                + "Changes nothing else of a design and can be run again. dryRun=true only reports. 503 when Content or DynamicFields cannot be reached.");
+
+    private static async Task<Results<Ok<FieldRulesBackfillReport>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct,
+        bool dryRun = false, int after = 0, int limit = 100) =>
+        (await sender.Send(new BackfillFieldRulesCommand(dryRun, after, limit), ct)).ToOkResult();
+}
+
 /// <summary>POST /designs/migrate-page-colors: the one-time move of raw page colors to theme tokens.</summary>
 public sealed class MigratePageColors : IEndpoint
 {
