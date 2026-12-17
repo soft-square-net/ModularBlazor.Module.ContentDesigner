@@ -4,10 +4,11 @@
 @*
   One root value of the post (prop:{key}): the headline is the page's h1; an asset an image; a date a <time>; an
   address a link; keywords and terms their names (a link each where the site has a page for it; an id without a name
-  is left out); a post reference a card of the post (ReferenceCard); anything else its text. The value's kind comes
-  from the document's Values (DynamicFields), else from the value itself.
+  is left out); a post reference a card of the post (ReferenceCard); a yes-or-no value its answer in the page's
+  language; anything else its text. The value's kind comes from the document's Values (DynamicFields), else from the
+  value itself.
 *@
-@{ var texts = BlockContext.ValueTexts(Page.Document.Root, Node.Key); }
+@{ var texts = BlockContext.ValueTexts(Page.Document.Root, Node.Key, Page.Document.Culture); }
 @foreach (var value in Withdrawn.Of(Page.Document.Root, Node.Key))
 {
     <figure @attributes="Node.Attributes">
