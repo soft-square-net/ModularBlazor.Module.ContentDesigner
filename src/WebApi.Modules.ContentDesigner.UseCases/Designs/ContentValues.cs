@@ -95,9 +95,9 @@ public sealed class EditContentValuesHandler(IContentApi content, DesignWorkbenc
     /// again). Everything else, and a text the original does not have yet, is saved to the content itself.
     /// <para>
     /// A calculated value is not typed: what the editor <paramref name="sent"/> for it is the translation's result.
-    /// <paramref name="values"/> gets the original's, worked out from the values left in it
-    /// (<see cref="FieldRules.OwnResults"/>), and a text worked out anew is a translation only where it comes out
-    /// different: where both languages get the same, the original shows.
+    /// <paramref name="values"/> gets the original's, worked out from the values left in it, those the editor left out
+    /// because the translation hides them included (<see cref="FieldRules.OwnValues"/>), and a text worked out anew is a
+    /// translation only where it comes out different: where both languages get the same, the original shows.
     /// </para>
     /// </summary>
     private static Dictionary<string, OverlayText?> Split(FieldVersionInfo field, JsonObject values, JsonElement now, JsonElement shown,
@@ -120,10 +120,8 @@ public sealed class EditContentValuesHandler(IContentApi content, DesignWorkbenc
             values[value.Key] = JsonNode.Parse(source.GetRawText());
         }
 
-        foreach (var (value, result) in FieldRules.OwnResults(field, now, shown, sent, JsonSerializer.SerializeToElement(values)))
+        foreach (var (value, result) in FieldRules.OwnValues(field, now, shown, sent, values))
         {
-            if (result is { } stored) values[value.Key] = JsonNode.Parse(stored.GetRawText());
-            else values.Remove(value.Key);
             if (value.Kind is not ("Text" or "RichText") || FieldRules.Same(value, shown, sent)) continue;
 
             var answer = sent.TryGetProperty(value.Key, out var a) ? a : default;

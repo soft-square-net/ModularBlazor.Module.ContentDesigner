@@ -122,6 +122,14 @@ public class FieldRulesValuesSaveTests
         _field = field.ToJsonString();
     }
 
+    /// <summary>Gives the story one more value, as DynamicFields describes it.</summary>
+    private void Adds(string value)
+    {
+        var field = JsonNode.Parse(_field)!;
+        field["field"]!["properties"]!.AsArray().Add(JsonNode.Parse(value));
+        _field = field.ToJsonString();
+    }
+
     /// <summary>What Content has: the story with these values, and their Arabic texts when given.</summary>
     private void Holds(string values, Dictionary<string, string>? arabic = null)
     {
@@ -669,5 +677,264 @@ public class FieldRulesValuesSaveTests
             Refused(await Save(values), message);
         }
         finally { CultureInfo.CurrentUICulture = before; }
+    }
+
+    // ───────────── hidden only in the translation ─────────────
+    //
+    // DynamicFields' editor leaves out what the field's conditions hide, and reads them on the texts it was given. So a
+    // value the Arabic texts hide is missing from a save in Arabic, and nobody cleared it.
+
+    /// <summary>Holds on the English name, and not on the Arabic one.</summary>
+    private const string WhileMona = """{"match":"All","tests":[{"key":"name","op":"Is","to":["Mona"]}]}""";
+
+    private const string WhileBreaking = """{"match":"All","tests":[{"key":"breaking","op":"Is","to":["true"]}]}""";
+
+    private static Dictionary<string, string> Arabic => new() { ["name"] = "منى", ["note"] = "قديم" };
+
+    [Fact]
+    public async Task A_value_hidden_only_in_the_translation_is_not_deleted_by_a_save_in_it()
+    {
+        Rules("price", $$"""{"visibleWhen":{{WhileMona}}}""");
+        Holds("""{"name":"Mona","note":"old","price":10}""", Arabic);
+
+        var result = await Save("""{"name":"منى","note":"جديد"}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        // Nothing of the post's own changed, the price included, so Content is not asked to save the content.
+        _saved.ShouldBeNull();
+        _arabic!["note"].Value.GetString().ShouldBe("جديد");
+    }
+
+    [Theory]
+    [InlineData("Decimal", false, "10")]
+    [InlineData("Boolean", false, "true")]
+    [InlineData("Date", false, "\"2026-12-20\"")]
+    [InlineData("DateTime", false, "\"2026-12-20T08:30:15Z\"")]
+    [InlineData("Url", false, "\"https://example.com/story\"")]
+    [InlineData("Choice", false, "\"online\"")]
+    [InlineData("Asset", false, "\"6d4f0a57-6a0e-4a43-9a43-0f3a7a1c2b10\"")]
+    [InlineData("Integer", true, "[3,5]")]
+    [InlineData("Choice", true, """["online","in person"]""")]
+    [InlineData("Text", true, """["news","sport"]""")]
+    [InlineData("Lookup", false, """{"key":"eg","text":"Egypt","url":"/eg"}""")]
+    [InlineData("Lookup", false, """{"key":"giza","text":"Giza","path":[{"key":"eg","text":"Egypt"}]}""")]
+    [InlineData("Lookup", true, """[{"key":"eg","text":"Egypt"},{"key":"jo","text":"Jordan"}]""")]
+    public async Task A_value_of_any_kind_hidden_only_in_the_translation_stays_as_it_is(string kind, bool multiple, string held)
+    {
+        Adds(JsonSerializer.Serialize(new { key = "extra", label = "Extra", kind, multiple, rules = new { visibleWhen = Json(WhileMona) } }));
+        Holds("""{"name":"Mona","note":"old","extra":HELD}""".Replace("HELD", held), Arabic);
+
+        var result = await Save("""{"name":"منى","note":"جديد"}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved.ShouldBeNull();
+        _arabic!["note"].Value.GetString().ShouldBe("جديد");
+    }
+
+    [Fact]
+    public async Task What_the_save_changes_is_saved_with_the_value_it_could_not_see()
+    {
+        Rules("price", $$"""{"visibleWhen":{{WhileMona}}}""");
+        Holds("""{"name":"Mona","price":10}""", Arabic);
+
+        var result = await Save("""{"name":"منى","starts":"2026-12-20","ends":"2026-12-22"}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved!.Value.GetProperty("starts").GetString().ShouldBe("2026-12-20");
+        _saved.Value.GetProperty("price").GetDecimal().ShouldBe(10);
+        _saved.Value.GetProperty("total").GetDecimal().ShouldBe(15);
+    }
+
+    [Fact]
+    public async Task The_originals_results_are_worked_out_from_the_value_hidden_only_in_the_translation()
+    {
+        Rules("price", $$"""{"visibleWhen":{{WhileMona}}}""");
+        Holds("""{"name":"Mona","note":"old","byline":"By Mona","origin":"Mona","letters":4,"price":10,"total":15,"paid":true,"tag":"10 EGP"}""",
+            new() { ["name"] = "منى", ["note"] = "قديم", ["byline"] = "By منى", ["origin"] = "منى" });
+
+        // With no price to read, the editor answers no total, no tag, and not paid.
+        var result = await Save("""{"name":"منى","note":"جديد","byline":"By منى","origin":"منى","letters":3,"paid":false}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved.ShouldBeNull();
+        _arabic!["note"].Value.GetString().ShouldBe("جديد");
+    }
+
+    [Fact]
+    public async Task A_value_hidden_only_by_the_translations_calculated_result_stays()
+    {
+        // Four letters show it: Mona has them, منى has three.
+        Rules("price", """{"visibleWhen":{"match":"All","tests":[{"key":"letters","op":"GreaterThan","to":["3"]}]}}""");
+        Holds("""{"name":"Mona","note":"old","letters":4,"price":10}""", Arabic);
+
+        var result = await Save("""{"name":"منى","note":"جديد","letters":3}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_value_that_shows_with_another_one_hidden_only_in_the_translation_stays_too()
+    {
+        Rules("price", $$"""{"visibleWhen":{{WhileMona}}}""");
+        Adds("""{"key":"fee","label":"Fee","kind":"Integer","rules":{"visibleWhen":{"match":"All","tests":[{"key":"price","op":"IsSet"}]}}}""");
+        Holds("""{"name":"Mona","note":"old","price":10,"fee":3}""", Arabic);
+
+        var result = await Save("""{"name":"منى","note":"جديد"}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_value_hidden_by_a_text_that_is_first_translated_in_the_save_stays()
+    {
+        Rules("price", $$"""{"visibleWhen":{{WhileMona}}}""");
+        Holds("""{"name":"Mona","note":"old","price":10}""", new() { ["note"] = "قديم" });
+
+        var result = await Save("""{"name":"منى","note":"قديم"}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved.ShouldBeNull();
+        _arabic!["name"].Value.GetString().ShouldBe("منى");
+    }
+
+    [Fact]
+    public async Task A_value_that_unticking_a_box_hides_only_in_the_translation_stays()
+    {
+        Rules("price", """{"visibleWhen":{"match":"Any","tests":[{"key":"breaking","op":"Is","to":["true"]},{"key":"name","op":"Is","to":["Mona"]}]}}""");
+        Holds("""{"name":"Mona","breaking":true,"price":10}""", Arabic);
+
+        var result = await Save("""{"name":"منى","breaking":false}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved!.Value.GetProperty("breaking").GetBoolean().ShouldBeFalse();
+        _saved.Value.GetProperty("price").GetDecimal().ShouldBe(10);
+    }
+
+    [Theory]
+    [InlineData("true")] // the box is unticked in this save
+    [InlineData("false")] // it was hidden already
+    public async Task A_value_hidden_in_both_languages_is_left_out_as_in_a_save_in_the_posts_own(string ticked)
+    {
+        Rules("price", $$"""{"visibleWhen":{{WhileBreaking}}}""");
+        Holds("""{"name":"Mona","note":"old","breaking":TICKED,"price":10}""".Replace("TICKED", ticked), Arabic);
+
+        var result = await Save("""{"name":"منى","note":"جديد","breaking":false}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved!.Value.TryGetProperty("price", out _).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task A_value_that_shows_in_the_translation_is_still_cleared_by_leaving_it_out()
+    {
+        Rules("price", """{"visibleWhen":{"match":"All","tests":[{"key":"name","op":"IsSet"}]}}""");
+        Holds("""{"name":"Mona","price":10}""", Arabic);
+
+        var result = await Save("""{"name":"منى"}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved!.Value.TryGetProperty("price", out _).ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("urgent", "true")]
+    [InlineData("seats", "12.5")]
+    [InlineData("embargo", "\"2026-12-20T08:30:15Z\"")]
+    [InlineData("place", """{"key":"eg","text":"Egypt","url":"/eg"}""")]
+    [InlineData("desks", """["news","sport"]""")]
+    [InlineData("kicker", "\"Old kicker\"")]
+    public async Task A_locked_value_hidden_only_in_the_translation_stays_and_does_not_stop_the_save(string key, string held)
+    {
+        Rules(key, $$"""{"visibleWhen":{{WhileMona}},"enabledWhen":{{WhileBreaking}}}""");
+        Holds("""{"name":"Mona","note":"old","KEY":HELD}""".Replace("KEY", key).Replace("HELD", held), Arabic);
+
+        var result = await Save("""{"name":"منى","note":"جديد"}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved.ShouldBeNull();
+        _arabic!["note"].Value.GetString().ShouldBe("جديد");
+    }
+
+    [Fact]
+    public async Task The_translation_of_a_locked_text_hidden_only_in_the_translation_stays()
+    {
+        Rules("kicker", $$"""{"visibleWhen":{{WhileMona}},"enabledWhen":{{WhileBreaking}}}""");
+        Holds("""{"name":"Mona","note":"old","kicker":"Old kicker"}""", new() { ["name"] = "منى", ["note"] = "قديم", ["kicker"] = "عاجل" });
+
+        var result = await Save("""{"name":"منى","note":"جديد"}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _arabic!["kicker"].Value.GetString().ShouldBe("عاجل");
+    }
+
+    [Fact]
+    public async Task A_locked_value_hidden_only_in_the_translation_is_still_not_changed()
+    {
+        Rules("seats", $$"""{"visibleWhen":{{WhileMona}},"enabledWhen":{{WhileBreaking}}}""");
+        Holds("""{"name":"Mona","seats":12.5}""", Arabic);
+
+        Refused(await Save("""{"name":"منى","seats":13}""", "ar"), "'Seats' is locked until its condition is met.");
+    }
+
+    [Fact]
+    public async Task A_locked_value_that_shows_in_the_translation_is_still_not_cleared_in_it()
+    {
+        Holds("""{"name":"Mona","seats":12.5}""", Arabic);
+
+        Refused(await Save("""{"name":"منى"}""", "ar"), "'Seats' is locked until its condition is met.");
+    }
+
+    [Fact]
+    public async Task A_condition_on_a_value_hidden_only_in_the_translation_reads_that_value()
+    {
+        // Seats are changed only while there is no price. The Arabic editor sees none, but there is one.
+        Rules("price", $$"""{"visibleWhen":{{WhileMona}}}""");
+        Rules("seats", """{"enabledWhen":{"match":"All","tests":[{"key":"price","op":"IsEmpty"}]}}""");
+        Holds("""{"name":"Mona","price":10,"seats":5}""", Arabic);
+
+        Refused(await Save("""{"name":"منى","seats":7}""", "ar"), "'Seats' is locked until its condition is met.");
+    }
+
+    /// <summary>A country, a city of it and a district of the city; the city and the district show on the English name.</summary>
+    private void AddsAddress(string countryRules)
+    {
+        Adds("""{"key":"country","label":"Country","kind":"Lookup","lookup":{"key":"geo.countries"},"rules":RULES}""".Replace("RULES", countryRules));
+        Adds("""{"key":"district","label":"District","kind":"Lookup","lookup":{"key":"geo.districts","parentProperty":"city"},"rules":{"visibleWhen":WHILE}}""".Replace("WHILE", WhileMona));
+        Adds("""{"key":"city","label":"City","kind":"Lookup","lookup":{"key":"geo.cities","parentProperty":"country"},"rules":{"visibleWhen":WHILE}}""".Replace("WHILE", WhileMona));
+        Holds("""
+            {"name":"Mona","note":"old","country":{"key":"eg","text":"Egypt"},
+             "city":{"key":"cairo","text":"Cairo"},"district":{"key":"maadi","text":"Maadi"}}
+            """, Arabic);
+    }
+
+    [Fact]
+    public async Task A_lookup_hidden_only_in_the_translation_stays_under_the_same_parent()
+    {
+        AddsAddress("{}");
+
+        var result = await Save("""{"name":"منى","note":"جديد","country":{"key":"eg","text":"Egypt"}}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved.ShouldBeNull();
+    }
+
+    [Theory]
+    // Another country is picked: DynamicFields' editor clears the city of the old one, and that city's district.
+    [InlineData("{}", """{"name":"منى","note":"قديم","country":{"key":"jo","text":"Jordan"}}""")]
+    // So does picking none.
+    [InlineData("{}", """{"name":"منى","note":"قديم"}""")]
+    // A country hidden in both languages goes, and there is no keeping a city of no country.
+    [InlineData("""{"visibleWhen":{"match":"All","tests":[{"key":"breaking","op":"Is","to":["true"]}]}}""", """{"name":"منى","note":"قديم"}""")]
+    public async Task A_lookup_hidden_only_in_the_translation_goes_with_the_parent_it_depended_on(string countryRules, string sent)
+    {
+        AddsAddress(countryRules);
+
+        var result = await Save(sent, "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved!.Value.TryGetProperty("city", out _).ShouldBeFalse();
+        _saved.Value.TryGetProperty("district", out _).ShouldBeFalse();
     }
 }

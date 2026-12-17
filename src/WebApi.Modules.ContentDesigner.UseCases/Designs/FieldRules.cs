@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Text;
+using System.Text.Json.Nodes;
 using soft.square.net.DynamicFields.Rendering.Logic;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core;
 using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Ports;
@@ -27,7 +28,7 @@ public enum RuleLock
 /// <c>docs/field-rules.md</c> and <c>ValueLogic</c>): a hidden value reads as empty to them and a yes/no nobody ticked is
 /// no. A condition on a calculated value reads the result saved with the values; formulas are worked out, with
 /// DynamicFields' own engine, to check a result that comes back changed (<see cref="Refused"/>) and for the post's own
-/// results when the values are saved in a translation (<see cref="OwnResults"/>).
+/// results when the values are saved in a translation (<see cref="OwnValues"/>).
 /// </summary>
 public static class FieldRules
 {
@@ -64,9 +65,10 @@ public static class FieldRules
     /// save that meets its condition.
     /// <para>
     /// A locked value stays as it is. A hidden one is not set, but may be left out: DynamicFields' editor leaves it out.
-    /// A calculated one changes only to what its formula gives for the values sent, which is what that editor answers (in
-    /// a translation, worked out from the translated texts, so it may be one that shows only there). Sent back as it was
-    /// shown it has not changed, even when it is out of date.
+    /// So may a locked one that only the translation hides, when the save leaves it as Content has it
+    /// (<see cref="OwnValues"/>). A calculated one changes only to what its formula gives for the values sent, which is
+    /// what that editor answers (in a translation, worked out from the translated texts, so it may be one that shows only
+    /// there). Sent back as it was shown it has not changed, even when it is out of date.
     /// </para>
     /// </summary>
     public static IReadOnlyList<(FieldValueInfo Value, RuleLock Why)> Refused(FieldVersionInfo field, JsonElement own,
@@ -92,9 +94,73 @@ public static class FieldRules
             if (why == RuleLock.Calculated && Recalculated(value)) continue;
             if (why == RuleLock.Hidden && (Raw(sent, value.Key) is null
                 || (LockOf(value, answered) == RuleLock.Calculated && Recalculated(value)))) continue;
+            if (why == RuleLock.Locked && Raw(sent, value.Key) is null && LockOf(value, answered) == RuleLock.Hidden
+                && !Differs(value, Raw(own, value.Key), Raw(after, value.Key))) continue;
             refused.Add((value, why));
         }
         return refused;
+    }
+
+    /// <summary>
+    /// Completes <paramref name="values"/>, what a save made in a translation leaves of the post's own values once its
+    /// texts are split off, and returns the calculated values put in them (<see cref="OwnResults"/>).
+    /// <paramref name="own"/>, <paramref name="shown"/> and <paramref name="sent"/> are as for <see cref="Refused"/>.
+    /// <para>
+    /// DynamicFields' editor leaves out what the field's conditions hide, and reads them on the texts it was given, so a
+    /// value can be missing from <paramref name="sent"/> only because the translation hides it. Nobody cleared that one:
+    /// it stays as Content has it, and the post's own conditions and formulas read it. Two kinds still go: a value the
+    /// post's own language hides as well, as in a save made in that language, and a lookup under a parent that does not
+    /// stay as it is, which that editor clears and DynamicFields would refuse.
+    /// </para>
+    /// </summary>
+    internal static IReadOnlyList<(FieldValueInfo Value, JsonElement? Result)> OwnValues(FieldVersionInfo field,
+        JsonElement own, JsonElement shown, JsonElement sent, JsonObject values)
+    {
+        var byKey = ByKey(field);
+        var answered = new Reading(byKey, sent);
+        var split = JsonSerializer.SerializeToElement(values);
+        var kept = field.Values.Where(v => v.Rules?.Formula is null && Stored(own, v.Key) is not null && Raw(split, v.Key) is null
+            && LockOf(v, answered) == RuleLock.Hidden).ToList();
+        foreach (var value in kept) values[value.Key] = JsonNode.Parse(Stored(own, value.Key)!.Value.GetRawText());
+
+        DropOrphans();
+        var results = Calculate();
+        // Which of them the post's own language hides is known once its results are in: a condition can read one.
+        var left = new Reading(byKey, JsonSerializer.SerializeToElement(values));
+        var hidden = kept.Where(v => LockOf(v, left) == RuleLock.Hidden).ToList();
+        if (hidden.Count == 0) return results;
+
+        foreach (var value in hidden) Drop(value);
+        DropOrphans();
+        return Calculate();
+
+        IReadOnlyList<(FieldValueInfo Value, JsonElement? Result)> Calculate()
+        {
+            var calculated = OwnResults(field, own, shown, sent, JsonSerializer.SerializeToElement(values));
+            foreach (var (value, result) in calculated)
+                if (result is { } stored) values[value.Key] = JsonNode.Parse(stored.GetRawText());
+                else values.Remove(value.Key);
+            return calculated;
+        }
+
+        void Drop(FieldValueInfo value)
+        {
+            values.Remove(value.Key);
+            kept.Remove(value);
+        }
+
+        // One at a time: what hangs under a lookup that goes, goes after it.
+        void DropOrphans()
+        {
+            while (kept.FirstOrDefault(v => ParentOf(v) is { } parent && !Same(parent, own, JsonSerializer.SerializeToElement(values))) is { } orphan)
+                Drop(orphan);
+        }
+
+        FieldValueInfo? ParentOf(FieldValueInfo value) =>
+            value.Form?.Lookup is { ValueKind: JsonValueKind.Object } lookup
+            && lookup.TryGetProperty("parentProperty", out var key) && key.ValueKind == JsonValueKind.String
+                ? byKey.GetValueOrDefault(key.GetString()!)
+                : null;
     }
 
     /// <summary>
@@ -109,7 +175,7 @@ public static class FieldRules
     /// here and the editor read a translated text.
     /// </para>
     /// </summary>
-    internal static IReadOnlyList<(FieldValueInfo Value, JsonElement? Result)> OwnResults(FieldVersionInfo field,
+    private static IReadOnlyList<(FieldValueInfo Value, JsonElement? Result)> OwnResults(FieldVersionInfo field,
         JsonElement own, JsonElement shown, JsonElement sent, JsonElement values)
     {
         var calculated = field.Values.Where(v => v.Rules?.Formula is not null).ToList();
