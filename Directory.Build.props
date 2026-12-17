@@ -21,7 +21,7 @@
     <!-- The Organization service's contracts (IUnitDirectory / HttpUnitDirectory, UnitScopes). -->
     <OrganizationPackagesVersion>1.0.0-preview.1</OrganizationPackagesVersion>
     <!-- DynamicFields' display renderer (<FieldDisplay>): the studio's canvas shows blocks through their field's default display. -->
-    <DynamicFieldsRenderingVersion>1.0.0-preview.15</DynamicFieldsRenderingVersion>
+    <DynamicFieldsRenderingVersion>1.0.0-preview.16</DynamicFieldsRenderingVersion>
     <!--
       DynamicFields' wire types (validate, JSON-LD, displays): what Infrastructure/Http/FieldsApi and DisplaysApi send and
       read. First published in 1.0.0-preview.5 (DynamicFields PR #55).

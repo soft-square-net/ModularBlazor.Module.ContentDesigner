@@ -227,15 +227,17 @@ public sealed class DesignWorkbench(
                         Texts.T("The JSON-LD has no '{0}'; search results show the post without it. The SEO policy says whether a post needs one.", missing))
                     : new(null, ProblemSeverity.Error, Codes.JsonLd, "/" + missing, Texts.T("The JSON-LD has no '{0}'; search engines need it.", missing)));
 
-        // Every distinct web page the design publishes (independent views V2): each is rendered and carries the JSON-LD
-        // in its head. The responsive page is one; views with their own tree are one each, and a problem names its view.
+        // Every distinct web page the design publishes (independent views V2): each is rendered, as readers get it, and
+        // carries the JSON-LD in its head. The responsive page is one; views with their own tree are one each, and a
+        // problem names its view.
+        var shown = post with { Document = await ShownAsync(post.Document, ct) };
         if (only is not { Count: > 0 } || only.Any(v => v != ViewKind.Amp))
-            problems.AddRange(await OutputProblemsAsync(views, Document(post, postFields, culture, jsonLd?.JsonLd, postTerms), jsonLd is not null, only, ct));
+            problems.AddRange(await OutputProblemsAsync(views, Document(shown, postFields, culture, jsonLd?.JsonLd, postTerms), jsonLd is not null, only, ct));
 
         int? cssBytes = null;
         if (only is not { Count: > 0 } || only.Contains(ViewKind.Amp))
         {
-            var amp = await RenderAmpCheckedAsync(views, Document(post, postFields, culture, null, postTerms), ct);
+            var amp = await RenderAmpCheckedAsync(views, Document(shown, postFields, culture, null, postTerms), ct);
             cssBytes = amp.CssBytes;
             problems.AddRange(AmpProblems(views, amp));
         }
@@ -791,6 +793,7 @@ public sealed class DesignWorkbench(
     public async Task<RenderedPage> RenderDraftAsync(DesignViews views, ContentPost post, bool amp, string? culture, CancellationToken ct,
         string? view = null)
     {
+        post = post with { Document = await ShownAsync(post.Document, ct) };
         var postFields = await FieldsAsync(post.DocumentField, post.KindVersion, BlockFields(post.Document), ct);
         var postTerms = await TermsAsync(post.Document, postFields, culture, ct);
         // A working copy is never indexed and has no other languages yet.
@@ -827,6 +830,7 @@ public sealed class DesignWorkbench(
         // The page is in the language its values are in (Content's own render does the same): its lang, Content-Language
         // and og:locale never claim a translation the post does not have.
         var language = post.ValuesLanguage(culture);
+        post = post with { Document = await ShownAsync(post.Document, ct) };
         PostFields? postFields = null;
         PostTerms? postTerms = null;
         JsonLdResult? jsonLd = null;
@@ -870,17 +874,26 @@ public sealed class DesignWorkbench(
     }
 
     /// <summary>
-    /// The page's head through DynamicFields' <see cref="PageHead"/>, as on Content's pages: the title (the kind's
-    /// defaults where the post has none), description, robots, canonical, hreflang, amphtml, Open Graph, X and the
-    /// JSON-LD. Files are given by their public addresses, keyword and term values by their names. Null when DynamicFields
-    /// gives no field for the post's root (an anonymous caller without the service client): the page then has the
-    /// minimal head.
+    /// A post's document as readers get it: each node's values with its field's value rules applied (DynamicFields'
+    /// <c>docs/field-rules.md</c>), so a value its "show when" rule hides is not there and a calculated value is computed
+    /// from the others, whatever was stored for it. DynamicFields applies them to the head and the JSON-LD itself; a
+    /// designed page's body is drawn here, from these values. The stored document when no rule changes it, or when
+    /// DynamicFields does not answer for its fields.
     /// </summary>
-    public async Task<PageHeadResult?> HeadAsync(JsonElement document, PostFields postFields, PostTerms terms, string language,
-        PageAddresses addresses, IReadOnlyDictionary<string, string>? translations, string? originalLanguage, bool indexable, bool amp,
-        CancellationToken ct, IReadOnlyDictionary<string, ReferencedPost>? referenced = null)
+    public async Task<JsonElement> ShownAsync(JsonElement document, CancellationToken ct)
     {
-        var root = PostDocuments.RenderTree(document);
+        if (document.ValueKind != JsonValueKind.Object) return document;
+        var stored = PostDocuments.RenderTree(document);
+        RenderCatalog catalog;
+        try { catalog = await RenderCatalogAsync(stored, ct); }
+        catch (Exception e) when (e is ExternalApiException or JsonException) { return document; }
+        var shown = soft.square.net.DynamicFields.Rendering.Logic.RenderLogic.Apply(stored, catalog);
+        return ReferenceEquals(shown, stored) ? document : PostDocuments.WithValues(document, stored, shown);
+    }
+
+    /// <summary>The field versions of a tree's nodes as DynamicFields' renderer reads them; one DynamicFields does not give is left out.</summary>
+    private async Task<RenderCatalog> RenderCatalogAsync(RenderContent root, CancellationToken ct)
+    {
         var catalog = new RenderCatalog();
         var wanted = new HashSet<(string, int)>();
         void Want(RenderContent node, int depth)
@@ -892,6 +905,22 @@ public sealed class DesignWorkbench(
         Want(root, 1);
         foreach (var (key, version) in wanted)
             if (await fields.GetRenderFieldAsync(key, version, ct) is { } field) catalog.Add(field);
+        return catalog;
+    }
+
+    /// <summary>
+    /// The page's head through DynamicFields' <see cref="PageHead"/>, as on Content's pages: the title (the kind's
+    /// defaults where the post has none), description, robots, canonical, hreflang, amphtml, Open Graph, X and the
+    /// JSON-LD. Files are given by their public addresses, keyword and term values by their names. Null when DynamicFields
+    /// gives no field for the post's root (an anonymous caller without the service client): the page then has the
+    /// minimal head.
+    /// </summary>
+    public async Task<PageHeadResult?> HeadAsync(JsonElement document, PostFields postFields, PostTerms terms, string language,
+        PageAddresses addresses, IReadOnlyDictionary<string, string>? translations, string? originalLanguage, bool indexable, bool amp,
+        CancellationToken ct, IReadOnlyDictionary<string, ReferencedPost>? referenced = null)
+    {
+        var root = PostDocuments.RenderTree(document);
+        var catalog = await RenderCatalogAsync(root, ct);
         if (catalog.Field(root.Field, root.FieldVersion) is null) return null;
 
         var site = SiteBaseUrl;
