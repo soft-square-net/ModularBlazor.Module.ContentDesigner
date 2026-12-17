@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using soft.square.net.Module.ContentDesigner.Panels;
@@ -21,20 +20,15 @@ public sealed class DroppedValueRemovedEditorDialogTests : IDisposable
     private const string Note = NoteWithDroppedValues.Note;
     private const string SomeoneChanged = "Someone changed this content in Content meanwhile; it is reloaded. Edit it again.";
 
-    /// <summary>The note's API, with a style for the note and something to happen as a values save arrives.</summary>
+    /// <summary>The note's API, with something to happen as a values save arrives.</summary>
     private sealed class Api(NoteWithDroppedValues note) : DelegatingHandler(note)
     {
-        public object Style { get; set; } = new { };
         public Action Saving { get; set; } = () => { };
 
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             if (request.RequestUri!.AbsolutePath.EndsWith("/values", StringComparison.Ordinal)) Saving();
-            var response = await base.SendAsync(request, ct);
-            var json = await response.Content.ReadAsStringAsync(ct);
-            response.Content = new StringContent(json.Replace("\"style\":{}", "\"style\":" + JsonSerializer.Serialize(Style)),
-                Encoding.UTF8, "application/json");
-            return response;
+            return base.SendAsync(request, ct);
         }
     }
 
@@ -185,17 +179,20 @@ public sealed class DroppedValueRemovedEditorDialogTests : IDisposable
             case "a value of the field was emptied": _note.Values.Remove("text"); break;
             case "another value the field no longer has was changed": _note.Values["byline"] = "Somebody else's"; break;
             case "another value the field no longer has came": _note.Values["colour"] = "red"; break;
-            case "the style changed": _api.Style = new { tone = "dark" }; break;
+            case "the style changed":
+                _note.DefinedStyles.Add("tone");
+                _note.Style["tone"] = "dark";
+                break;
             case "the content moved to another version of its field": _note.FieldVersion = 3; break;
             default: throw new ArgumentOutOfRangeException(nameof(change));
         }
-        var theirs = JsonSerializer.Serialize(_note.Values);
+        var theirs = JsonSerializer.Serialize(new { _note.Values, _note.Style });
         await ReadAgainAsync(heard);
 
         (await AnswerAsync(new { text = "New body" })).ShouldBeFalse();
 
         _session.Error.ShouldBe(SomeoneChanged);
-        JsonSerializer.Serialize(_note.Values).ShouldBe(theirs);
+        JsonSerializer.Serialize(new { _note.Values, _note.Style }).ShouldBe(theirs);
         _note.Saves.ShouldHaveSingleItem(); // refused, and not sent again
     }
 
