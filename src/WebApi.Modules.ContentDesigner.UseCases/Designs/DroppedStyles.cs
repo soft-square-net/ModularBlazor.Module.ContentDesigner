@@ -27,14 +27,16 @@ public static class DroppedStyles
     internal static bool Defines(FieldVersionInfo field, string key) => field.Styles.Any(x => x.Key == key);
 
     /// <summary>
-    /// The style a values save stores for <paramref name="node"/>: the one that came, with every style the node holds that
-    /// the field dropped since as Content has it, whatever came for it. DynamicFields' editor answers with the field's own
-    /// styles only. Without the field's list of styles, the node's own style.
+    /// The style a values save stores for <paramref name="node"/>: of the one that came the styles the field has, and the
+    /// styles the field dropped since as Content has them, whatever came for them. DynamicFields' editor answers with the
+    /// field's own styles only, but a field's own dialog may answer with all it was given: one that somebody removed
+    /// meanwhile stays removed. Without the field's list of styles, the node's own style.
     /// </summary>
     internal static JsonNode? ToSave(JsonElement sent, JsonElement node, FieldVersionInfo field)
     {
         if (!field.ListsStyles) return JsonNode.Parse(StyleOf(node) is { ValueKind: not JsonValueKind.Undefined } own ? own.GetRawText() : "{}");
         var style = JsonNode.Parse(sent.GetRawText())!.AsObject();
+        foreach (var key in style.Select(p => p.Key).Where(key => !Defines(field, key)).ToList()) style.Remove(key);
         foreach (var dropped in Held(node).Where(p => !Defines(field, p.Name)))
             style[dropped.Name] = JsonNode.Parse(dropped.Value.GetRawText());
         return style;

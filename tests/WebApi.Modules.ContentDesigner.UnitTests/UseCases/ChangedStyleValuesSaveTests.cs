@@ -202,6 +202,17 @@ public class ChangedStyleValuesSaveTests
         await IsSavedWith(held, Save(Answered, Shown));
     }
 
+    /// <summary>A field's own dialog may answer with the whole style it was given, the styles the field no longer has included.</summary>
+    [Theory]
+    [InlineData("""{"tone":"calm"}""")]
+    [InlineData("""{"tone":"calm","shadow":"deep"}""")] // another one it no longer has is still held
+    public async Task Nor_does_one_that_somebody_removed_come_back_with_an_answer_that_still_carries_it(string held)
+    {
+        Holds(held);
+
+        await IsSavedWith(held, Save(Shown, Shown));
+    }
+
     [Fact]
     public async Task The_order_a_style_is_written_in_is_no_change()
     {

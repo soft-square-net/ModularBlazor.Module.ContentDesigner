@@ -889,7 +889,8 @@ through Content (`PUT /posts/{postId}/contents/{contentId}/values`, one revision
   - A published page keeps the value until its post is published again, and Content keeps it in the content's earlier
     revisions.
 - A style Content holds that the field version no longer defines stays as it is too. DynamicFields' editor, as the dialog
-  and in Properties, answers with the field's own styles only: a save takes those as sent and keeps the others. If
+  and in Properties, answers with the field's own styles only: a save takes those as sent and keeps the others as Content
+  holds them, so one that somebody removed stays removed, also when a field's own dialog answers with it. If
   DynamicFields answers without the field's list of styles, a save leaves the whole style as Content has it. A value and
   a style of the same name have nothing to do with each other. DynamicFields reports such a style (`unknown-style`), and
   Content refuses to send the content for review or to publish the post until the style is removed.
