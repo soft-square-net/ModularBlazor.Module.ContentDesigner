@@ -1,0 +1,86 @@
+@*
+  Taking out one value a content holds that its field no longer has, from Properties and from the Problems row about it.
+  It asks first: what the value holds, its translations, and what taking it out does. The request carries the content's
+  revision the question was asked about, so a content changed meanwhile is read again instead.
+*@
+
+@if (Value is { } value)
+{
+  var blocked = Session.RemovalBlockedReason(ContentId);
+  <div class="cd-dropped-remove" @onclick:stopPropagation="true">
+    @if (_asked is { } revision)
+    {
+      <div class="cd-dropped-ask" role="alertdialog" aria-labelledby="@_id" data-cd="remove-value-ask">
+        <strong id="@_id">@L["Remove the value “{0}”?", ValueKey]</strong>
+        <dl class="cd-dropped-ask__holds">
+          <dt>@L["It holds"]</dt>
+          <dd dir="auto">@DroppedValueText.Of(value.Value)</dd>
+          @foreach (var text in value.Translations ?? [])
+          {
+            <dt>@L["Translation ({0})", text.Language]</dt>
+            <dd dir="auto" lang="@text.Language">@DroppedValueText.Of(text.Value)</dd>
+          }
+        </dl>
+        <ul class="cd-dropped-ask__effects">
+          <li>@(value.Translations is { Count: > 0 }
+            ? L["It is taken out of the content with its translations, in every post that uses the content."]
+            : L["It is taken out of the content, in every post that uses the content."])</li>
+          @if (Accepted)
+          {
+            <li>@L["The content goes back to the Desk: it has to be accepted again."]</li>
+          }
+          <li>@L["A published page keeps it until its post is published again. Content keeps it in the content's earlier revisions."]</li>
+        </ul>
+        @if (blocked is not null)
+        {
+          <p class="cd-muted" data-cd="remove-value-why">@blocked</p>
+        }
+        <div class="cd-buttons">
+          <button type="button" class="mud-button-root mud-button-filled mud-button-error mud-button-small" data-cd="remove-value-confirm"
+                  disabled="@(blocked is not null || Session.Busy)" @onclick="() => RemoveAsync(revision)">@L["Remove the value"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-small" data-cd="remove-value-cancel"
+                  @onclick="() => _asked = null">@L["Cancel"]</button>
+        </div>
+      </div>
+    }
+    else
+    {
+      <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" data-cd="remove-value"
+              disabled="@(blocked is not null || Session.Busy)" aria-describedby="@(blocked is null ? null : _id + "-why")"
+              @onclick="Ask">@L["Remove the value…"]</button>
+      @if (blocked is not null)
+      {
+        <p id="@(_id + "-why")" class="cd-muted cd-dropped-remove__why" data-cd="remove-value-why">@blocked</p>
+      }
+    }
+  </div>
+}
+
+@code {
+  [Parameter, EditorRequired] public StudioSession Session { get; set; } = default!;
+
+  /// <summary>The content (its id, without "content:").</summary>
+  [Parameter, EditorRequired] public string ContentId { get; set; } = "";
+
+  /// <summary>The value's key, as Content holds it.</summary>
+  [Parameter, EditorRequired] public string ValueKey { get; set; } = "";
+
+  private readonly string _id = "cd-dropped-" + Guid.NewGuid().ToString("N")[..8];
+
+  /// <summary>The content's revision the question was asked about; null while nothing is asked.</summary>
+  private int? _asked;
+
+  private WorkspaceContent? Content => Session.Workspace?.Contents.FirstOrDefault(c => c.ContentId == ContentId);
+
+  private WorkspaceDroppedValue? Value => Session.DroppedValuesOf(ContentId).FirstOrDefault(d => d.Key == ValueKey);
+
+  private bool Accepted => string.Equals(Content?.Stage, "accepted", StringComparison.OrdinalIgnoreCase);
+
+  private void Ask() => _asked = Content?.Revision;
+
+  private async Task RemoveAsync(int revision)
+  {
+    _asked = null;
+    await Session.RemoveDroppedValueAsync(ContentId, ValueKey, revision);
+  }
+}

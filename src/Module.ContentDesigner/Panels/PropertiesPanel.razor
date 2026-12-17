@@ -45,6 +45,7 @@
         @if (DesignEditor.IsContent(id))
         {
           <ValueEditorHost Session="Session" ContentId="@id[8..]" />
+          <DroppedValuesSection Session="Session" ContentId="@id[8..]" />
         }
 
         @if (placement?.Block is { } blockOfModule && BlockContributions.For(Services.GetService(typeof(IStudioBlocks)) as IStudioBlocks, blockOfModule.Template) is not null)
@@ -189,6 +190,7 @@
       {
         var holder = NestedBlocks.TopPart(Session.Document, inner);
         <ValueEditorHost Session="Session" ContentId="@inner[8..]" />
+        <DroppedValuesSection Session="Session" ContentId="@inner[8..]" />
         <PropCategory Id="layout" Title="@L["Layout"]" Note="@Views.Label(view)">
           <p class="cd-pg__notice">@L["Inside {0}: it is laid out with it, and Content sets its order.", Title(holder)]</p>
           <div class="cd-pg__actions">
@@ -202,6 +204,7 @@
         @if (content)
         {
           <ValueEditorHost Session="Session" ContentId="@missing[8..]" />
+          <DroppedValuesSection Session="Session" ContentId="@missing[8..]" />
         }
         <PropCategory Id="layout" Title="@L["Layout"]" Note="@Views.Label(view)">
           <p class="cd-pg__notice">@(missing.StartsWith("content:", StringComparison.Ordinal) ? L["Not placed in the {0} view; it shows in the body if that is placed.", Views.Label(view)] : L["Not placed in the {0} view.", Views.Label(view)])</p>

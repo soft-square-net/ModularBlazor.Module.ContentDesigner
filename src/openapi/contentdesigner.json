@@ -1353,6 +1353,77 @@
         }
       }
     },
+    "/api/contentdesigner/posts/{postId}/contents/{contentId}/values/remove": {
+      "post": {
+        "tags": [
+          "Designs"
+        ],
+        "summary": "Remove a value that a content of the post holds and its field version no longer defines, through Content, as one revision (409 when the content changed meanwhile). Returns the workspace.",
+        "operationId": "ContentDesigner_RemoveContentValue",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "contentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentValueRemoval"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/contentdesigner/posts/{postId}/contents/{contentId}/lock": {
       "post": {
         "tags": [
@@ -2948,6 +3019,32 @@
           },
           "mine": {
             "type": "boolean"
+          }
+        }
+      },
+      "ContentValueRemoval": {
+        "required": [
+          "key",
+          "revision",
+          "before"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "before": {
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "culture": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -6406,6 +6503,54 @@
               "null",
               "string"
             ]
+          },
+          "dropped": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceDroppedValue"
+            }
+          }
+        }
+      },
+      "WorkspaceDroppedText": {
+        "required": [
+          "language",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string"
+          },
+          "value": {
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        }
+      },
+      "WorkspaceDroppedValue": {
+        "required": [
+          "key",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "translations": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceDroppedText"
+            }
           }
         }
       },

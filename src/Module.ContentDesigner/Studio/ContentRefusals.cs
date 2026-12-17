@@ -55,6 +55,27 @@ public sealed partial class ContentRefusals
     /// <summary>One content's open refusals.</summary>
     public IReadOnlyList<ContentRefusal> Of(string contentId) => _open.TryGetValue(contentId, out var list) ? list : [];
 
+    /// <summary>Forgets what was refused about one value of a node (the value was removed), by the post's check as by the content's.</summary>
+    public void ClearValue(string nodeId, string key, RenderDocument? document)
+    {
+        foreach (var (owner, list) in _open.ToList())
+        {
+            list.RemoveAll(r => ValueAt(r.Path) == key && (r.NodeId ?? NodeOf(document, r)) == nodeId);
+            if (list.Count == 0) _open.Remove(owner);
+        }
+    }
+
+    /// <summary>The value a problem's path is at: the key of <c>/content/{key}</c> in its node, the way to the node left off. Null for a path elsewhere.</summary>
+    public static string? ValueAt(string? path)
+    {
+        const string values = "/content/";
+        var inNode = WayToNode().Replace(path ?? "", "");
+        if (!inNode.StartsWith(values, StringComparison.Ordinal)) return null;
+        var pointer = inNode[values.Length..];
+        return pointer.Length == 0 || pointer.Contains('/') ? null
+            : pointer.Replace("~1", "/", StringComparison.Ordinal).Replace("~0", "~", StringComparison.Ordinal);
+    }
+
     /// <summary>
     /// Takes one feed row, in the feed's order. True when it is a new refusal. <paramref name="nodeOf"/> gives a
     /// content's node id (for the refusals of the post's check that a change of that content answers).

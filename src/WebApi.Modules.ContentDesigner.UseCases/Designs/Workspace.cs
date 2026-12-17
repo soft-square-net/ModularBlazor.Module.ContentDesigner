@@ -32,6 +32,8 @@ public sealed record WorkspaceBlockValue(string Key, string Label, string Kind =
 /// revisions; unit and member names from Organization's directory, null when it does not know them),
 /// and the label of its block field (the field's title, or a label made from its key when the snapshot has none).
 /// <see cref="EditorDialog"/>: the dialog the field names to edit its values (P28), null for DynamicFields' own.
+/// <see cref="Dropped"/>: the values Content holds for it that its field version no longer defines, null for none
+/// (and when the field version is not known).
 /// </summary>
 public sealed record WorkspaceContent(
     string ContentId,
@@ -54,7 +56,17 @@ public sealed record WorkspaceContent(
     string? UnitNameAr = null,
     string? AssigneeName = null,
     WorkspaceLock? Lock = null,
-    string? EditorDialog = null);
+    string? EditorDialog = null,
+    IReadOnlyList<WorkspaceDroppedValue>? Dropped = null);
+
+/// <summary>
+/// A value a content holds that its field version no longer defines (<see cref="DroppedValues"/>): its key, what the post
+/// holds in its own language, and the post's translations of it (null for none).
+/// </summary>
+public sealed record WorkspaceDroppedValue(string Key, System.Text.Json.JsonElement Value, IReadOnlyList<WorkspaceDroppedText>? Translations = null);
+
+/// <summary>One language's translation of a value.</summary>
+public sealed record WorkspaceDroppedText(string Language, System.Text.Json.JsonElement Value);
 
 /// <summary>
 /// Who holds a content's lock (their name from Organization, null when it does not know it), until when without more
@@ -136,7 +148,8 @@ public sealed class GetWorkspaceHandler(IReadRepository<PostDesign> designs, ICo
                     c.Order, c.Required, c.Stage, c.SectionId, c.AssigneeId, c.Revision, c.AcceptedRevision, c.PinnedRevision,
                     c.ReviewNote, c.Drift, c.UnitId, names.Unit(c.UnitId)?.NameEn, names.Unit(c.UnitId)?.NameAr, names.Member(c.AssigneeId),
                     c.Lock is { } held ? new WorkspaceLock(held.HolderId, names.Member(held.HolderId), held.ExpiresAt, held.Mine) : null,
-                    postFields.Block(c.FieldKey, c.FieldVersion)?.EditorDialog))],
+                    postFields.Block(c.FieldKey, c.FieldVersion)?.EditorDialog,
+                    postFields.Block(c.FieldKey, c.FieldVersion) is { } defined ? DroppedValues.Of(original, c.NodeId, defined) : null))],
                 document,
                 [.. (postFields.Kind?.Values ?? []).Select(v => new WorkspaceValue(v.Key, v.Label, v.Kind, v.Required, v.SchemaProperty))],
                 styles,
