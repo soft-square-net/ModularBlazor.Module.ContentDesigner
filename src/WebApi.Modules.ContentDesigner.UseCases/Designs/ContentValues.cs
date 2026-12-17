@@ -18,9 +18,9 @@ public sealed record EditContentValuesCommand(int PostId, string ContentId, Json
 /// <summary>
 /// Saves the values through Content (<c>PUT /contents/{id}</c>, a new revision), which decides who may (the stage's
 /// editors) and checks them against the field (a 422 names the values it refused). Only the field's own values are
-/// taken, with the style when sent; the node's id and children stay as Content has them. A change the field's value
-/// rules do not allow (<see cref="FieldRules.Refused"/>) is refused here: DynamicFields checks neither a locked nor a
-/// hidden value, so Content would take it.
+/// taken, with the style when sent; the node's id and children stay as Content has them, and so does a value it holds
+/// that the field dropped since. A change the field's value rules do not allow (<see cref="FieldRules.Refused"/>) is
+/// refused here: DynamicFields checks neither a locked nor a hidden value, so Content would take it.
 /// </summary>
 public sealed class EditContentValuesHandler(IContentApi content, DesignWorkbench workbench, ISender sender)
     : ICommandHandler<EditContentValuesCommand, Result<WorkspaceDto>>
@@ -43,7 +43,7 @@ public sealed class EditContentValuesHandler(IContentApi content, DesignWorkbenc
             var field = (await workbench.FieldsAsync(post.DocumentField, post.KindVersion,
                 [(detail.Content.FieldKey, detail.Content.FieldVersion)], ct)).Block(detail.Content.FieldKey, detail.Content.FieldVersion);
             if (field is null) return Invalid(nameof(c.ContentId), Texts.T("The field of this content is not known: edit it in Content."));
-            // The field's values, and what Content holds already (a value the field dropped since is kept as it is).
+            // The field's values, and what Content holds already: the studio's form sends back a value the field dropped since.
             var now = detail.Node.ValueKind == JsonValueKind.Object && detail.Node.TryGetProperty("content", out var v) ? v : default;
             var keys = field.Values.Select(x => x.Key).ToHashSet(StringComparer.Ordinal);
             if (now.ValueKind == JsonValueKind.Object) keys.UnionWith(now.EnumerateObject().Select(p => p.Name));
@@ -59,6 +59,11 @@ public sealed class EditContentValuesHandler(IContentApi content, DesignWorkbenc
                 return Result<WorkspaceDto>.Conflict(Texts.T("The content changed in Content since the studio showed it; the post is reloaded. Edit it again."));
 
             var values = JsonNode.Parse(c.Values.GetRawText())!.AsObject();
+            // A value the field dropped since stays as Content has it, whatever came for it: DynamicFields' editor leaves
+            // it out, and the studio's form sends it back as shown, which in a translation is the translated text.
+            if (now.ValueKind == JsonValueKind.Object)
+                foreach (var dropped in now.EnumerateObject().Where(p => field.Values.All(x => x.Key != p.Name)))
+                    values[dropped.Name] = JsonNode.Parse(dropped.Value.GetRawText());
             var translated = chain.Count > 0 ? Split(field, values, now, shown, c.Values, chain[0], nodeId) : [];
             var after = JsonSerializer.SerializeToElement(values);
             if (FieldRules.Refused(field, now, shown, c.Values, after) is { Count: > 0 } refused)

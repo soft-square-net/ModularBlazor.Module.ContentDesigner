@@ -857,6 +857,10 @@ through Content (`PUT /posts/{postId}/contents/{contentId}/values`, one revision
     results are worked out again from its own values as the save leaves them, and conditions on a calculated value are
     read on those. A calculated text that comes out different in the translation is saved as its translation. For a
     formula the engine cannot read, the post's own result stays as it is while the editor read a translated text.
+- A value Content holds that the content's field version no longer defines stays as it is: a save neither changes nor
+  removes it. DynamicFields' editor leaves such a value out, and the studio's own form sends back what it was shown,
+  which in a translation is the translated text. DynamicFields still reports the value (`unknown-value`): **Check** lists
+  it, and Content refuses to send the content for review or to publish the post until the value is removed.
 - Without DynamicFields' panel (an older DynamicFields), the studio's own values form shows instead.
 - The contract is described in DynamicFields' `docs/hosting-the-editor.md`.
 
