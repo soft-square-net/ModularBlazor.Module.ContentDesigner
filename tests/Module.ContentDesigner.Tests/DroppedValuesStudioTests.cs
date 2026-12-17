@@ -118,6 +118,19 @@ internal sealed class NoteWithDroppedValues : HttpMessageHandler
     private static object Finding(string path, string key) =>
         new { severity = "Error", code = "content", issueCode = "unknown-value", path, message = NoValue(key), nodeId = Node };
 
+    /// <summary>
+    /// A values save the server does not take: a conflict when the values sent as shown are not what the post shows now,
+    /// and after that a value that neither the field nor Content has.
+    /// </summary>
+    private HttpResponseMessage? Refused(JsonElement sent)
+    {
+        if (sent.TryGetProperty("before", out var before) && before.ValueKind == JsonValueKind.Object
+            && !JsonElement.DeepEquals(before, JsonSerializer.SerializeToElement(Shown)))
+            return Json(new { status = 409, detail = "The content changed in Content." }, HttpStatusCode.Conflict);
+        var unknown = sent.GetProperty("values").EnumerateObject().Select(p => p.Name).FirstOrDefault(k => !Defined.Contains(k) && !Values.ContainsKey(k));
+        return unknown is null ? null : Json(new { status = 400, detail = $"'{unknown}' is not a value of 'block.note'." }, HttpStatusCode.BadRequest);
+    }
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         var path = request.RequestUri!.AbsolutePath;
@@ -137,6 +150,7 @@ internal sealed class NoteWithDroppedValues : HttpMessageHandler
             Calls.Add("save");
             var sent = await Body();
             Saves.Add(sent);
+            if (Refused(sent) is { } refused) return refused;
             // As the server stores it: the field's value (in Arabic, as its translation), and what the field dropped as it was held.
             if (sent.GetProperty("values").TryGetProperty("text", out var text)) (Culture == "ar" ? Arabic : Values)["text"] = text.GetString()!;
             Revision++;
@@ -631,7 +645,7 @@ public sealed class DroppedValueSessionTests
         Messages(session).ShouldBe([NoteWithDroppedValues.NoValue("byline"), NoteWithDroppedValues.NoValue("colour")]);
     }
 
-    /// <summary>The studio's form keeps what it loaded while it is being changed, so its Apply would send the value again.</summary>
+    /// <summary>The studio's form keeps what it loaded when somebody changed more than that value, so its Apply would send the value again.</summary>
     [Fact]
     public async Task Values_that_still_carry_it_are_checked_again()
     {
@@ -771,6 +785,179 @@ public sealed class DroppedValueInlineEditorTests : BunitContext
         JsonElement.DeepEquals(sent, JsonSerializer.SerializeToElement(new { text = "From Properties" })).ShouldBeTrue(sent.GetRawText());
         session.DroppedValuesOf(Note).Select(d => d.Key).ShouldBe(["kicker", "byline"]);
         ShowsTheValuesThatStay(session);
+    }
+}
+
+/// <summary>
+/// The studio's own values form (what Properties shows without DynamicFields' editor), with a value typed and not applied
+/// while somebody else takes out a value the content's field no longer has. The form loaded that value and sends back what
+/// it loaded, so it has to let go of it too, or no Apply goes through and only Cancel gets out, without the typing.
+/// </summary>
+public sealed class DroppedValueRemovedWhileTypingTests : BunitContext
+{
+    private const string Note = NoteWithDroppedValues.Note;
+    private const string SomeoneChanged = "Someone changed this content in Content meanwhile; it is reloaded. Edit it again.";
+
+    private readonly CultureInfo _culture = CultureInfo.CurrentUICulture;
+    private readonly IModuleDialogs _dialogs = Substitute.For<IModuleDialogs>();
+    private readonly NoteWithDroppedValues _api = new();
+    private StudioSession _session = null!;
+    private IRenderedComponent<ContentValuesForm> _form = null!;
+
+    public DroppedValueRemovedWhileTypingTests()
+    {
+        CultureInfo.CurrentUICulture = new CultureInfo("en");
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        Services.AddSingleton(Substitute.For<IPageContext>());
+        Services.AddSingleton(_dialogs);
+    }
+
+    protected override ValueTask DisposeAsyncCore()
+    {
+        CultureInfo.CurrentUICulture = _culture;
+        return base.DisposeAsyncCore();
+    }
+
+    private async Task TypeAsync(string text, string culture = "en")
+    {
+        _api.Culture = culture;
+        _session = await _api.OpenAsync();
+        _form = Render<ContentValuesForm>(p => p.Add(f => f.Session, _session).Add(f => f.ContentId, Note));
+        _form.Find("input[id$='-text']").Input(text);
+    }
+
+    private string? Typed => _form.Find("input[id$='-text']").GetAttribute("value");
+
+    /// <summary>Properties renders the form again whenever the session changed.</summary>
+    private void RenderAgain() => _form.Render(p => p.Add(f => f.ContentId, Note));
+
+    /// <summary>The studio hears that the content changed.</summary>
+    private async Task ReadAgainAsync()
+    {
+        await _form.InvokeAsync(() => _session.ReloadPostAsync());
+        _session.Error.ShouldBeNull();
+        RenderAgain();
+    }
+
+    private void SomebodyRemovesTheKicker()
+    {
+        _api.Values.Remove("kicker");
+        _api.Arabic.Remove("kicker"); // Content drops its translations with it
+        _api.Revision++;
+    }
+
+    private async Task ApplyAsync()
+    {
+        await _form.Find(".cd-pg__actions .mud-button-filled").ClickAsync(new());
+        RenderAgain();
+    }
+
+    private static void Same(JsonElement actual, object expected) =>
+        JsonElement.DeepEquals(actual, JsonSerializer.SerializeToElement(expected)).ShouldBeTrue(actual.GetRawText());
+
+    [Theory]
+    [InlineData("en", "New body", "Body")]
+    [InlineData("ar", "نص جديد", "النص")]
+    public async Task What_is_typed_is_applied_without_the_value_somebody_else_removed(string culture, string typed, string shown)
+    {
+        await TypeAsync(typed, culture);
+        SomebodyRemovesTheKicker();
+        await ReadAgainAsync();
+        Typed.ShouldBe(typed);
+
+        await ApplyAsync();
+
+        _session.Error.ShouldBeNull();
+        var sent = _api.Saves.ShouldHaveSingleItem();
+        Same(sent.GetProperty("values"), new { text = typed, byline = "Mona" });
+        Same(sent.GetProperty("before"), new { text = shown, byline = "Mona" });
+    }
+
+    /// <summary>The server answers that the content changed, the studio reads the post again, and the typing is still there.</summary>
+    [Theory]
+    [InlineData("en", "New body")]
+    [InlineData("ar", "نص جديد")]
+    public async Task An_Apply_before_the_studio_heard_of_the_removal_is_saved_by_the_next_one(string culture, string typed)
+    {
+        await TypeAsync(typed, culture);
+        SomebodyRemovesTheKicker();
+
+        await ApplyAsync();
+        _session.Error.ShouldBe(SomeoneChanged);
+        Typed.ShouldBe(typed);
+
+        await ApplyAsync();
+
+        _session.Error.ShouldBeNull();
+        _api.Saves.Count.ShouldBe(2);
+        (culture == "ar" ? _api.Arabic : _api.Values)["text"].ShouldBe(typed);
+        _api.Values.ContainsKey("kicker").ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task So_is_the_answer_of_an_editor_dialog_that_was_open_meanwhile()
+    {
+        var answer = new TaskCompletionSource<DialogResult>();
+        _dialogs.IsAvailable(ContentValuesForm.EditorDialog).Returns(true);
+        _dialogs.ShowAsync(default!, default, default, default).ReturnsForAnyArgs(answer.Task);
+        await TypeAsync("Typed in the form");
+
+        var editing = _form.Find(".cd-pg__wide-button").ClickAsync(new());
+        SomebodyRemovesTheKicker();
+        await ReadAgainAsync();
+        answer.SetResult(DialogResult.Ok(new { content = new { text = "From the dialog" }, style = new { } }));
+        await editing;
+
+        _session.Error.ShouldBeNull();
+        _api.Values["text"].ShouldBe("From the dialog");
+    }
+
+    [Fact]
+    public async Task Cancel_still_drops_the_typing()
+    {
+        await TypeAsync("New body");
+        SomebodyRemovesTheKicker();
+        await ReadAgainAsync();
+
+        _form.Find(".cd-pg__actions .mud-button-text").Click();
+
+        Typed.ShouldBe("Body");
+        _form.Find(".cd-pg__actions .mud-button-filled").HasAttribute("disabled").ShouldBeTrue();
+    }
+
+    /// <summary>Only the removal is taken over: what somebody changed besides is theirs, and an Apply does not save over it.</summary>
+    [Theory]
+    [InlineData("text")] // a value the field has
+    [InlineData("byline")] // another value it no longer has
+    public async Task Nothing_is_saved_over_what_somebody_changed_besides(string key)
+    {
+        await TypeAsync("New body");
+        SomebodyRemovesTheKicker();
+        _api.Values[key] = "Somebody else's";
+        await ReadAgainAsync();
+
+        await ApplyAsync();
+        _session.Error.ShouldBe(SomeoneChanged);
+        await ApplyAsync();
+
+        _session.Error.ShouldBe(SomeoneChanged);
+        _api.Values[key].ShouldBe("Somebody else's");
+        Typed.ShouldBe("New body");
+    }
+
+    /// <summary>On another version of its field, what the content's field no longer has is another question.</summary>
+    [Fact]
+    public async Task Nor_when_the_content_moved_to_another_version_of_its_field()
+    {
+        await TypeAsync("New body");
+        SomebodyRemovesTheKicker();
+        _api.FieldVersion = 3;
+        await ReadAgainAsync();
+
+        await ApplyAsync();
+
+        _session.Error.ShouldBe(SomeoneChanged);
+        _api.Values["text"].ShouldBe("Body");
     }
 }
 

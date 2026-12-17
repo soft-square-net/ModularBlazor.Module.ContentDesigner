@@ -871,6 +871,9 @@ through Content (`PUT /posts/{postId}/contents/{contentId}/values`, one revision
   - Only a value the field version does not define goes this way, and only while the content is as the studio showed it.
     After a change in Content nothing is removed: the post is reloaded, to look at the value again.
   - While values typed in Properties are not applied, the button waits: Apply or Cancel them first.
+  - When somebody else removes a value while you type in the studio's own values form, Apply still saves what you typed,
+    without that value. An Apply that comes before the studio has read the post again gets a 409, and the next one saves.
+    If anything else in the content changed too, it is a conflict as always.
   - A published page keeps the value until its post is published again, and Content keeps it in the content's earlier
     revisions.
 - A style Content holds that the field version no longer defines stays as it is too. DynamicFields' editor, as the dialog
