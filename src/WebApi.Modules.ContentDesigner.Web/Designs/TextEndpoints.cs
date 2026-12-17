@@ -54,9 +54,13 @@ public sealed class LockContent : IEndpoint
 /// </summary>
 public sealed class EditContentValues : IEndpoint
 {
-    /// <summary>The content's whole values object, the values the studio showed before (others in Content are a conflict), and the culture the workspace is answered in.</summary>
+    /// <summary>
+    /// The content's whole values object, the values the studio showed before (others in Content are a conflict), the culture
+    /// the workspace is answered in, the content's style when it is saved too, and the style the studio showed (a style the
+    /// field has that Content holds another way is a conflict). A client that leaves out what was shown is not compared.
+    /// </summary>
     public sealed record ContentValuesEdit(System.Text.Json.JsonElement Values, System.Text.Json.JsonElement? Before = null, string? Culture = null,
-        System.Text.Json.JsonElement? Style = null);
+        System.Text.Json.JsonElement? Style = null, System.Text.Json.JsonElement? StyleBefore = null);
 
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
         app.MapPut("/posts/{postId:int}/contents/{contentId}/values", HandleAsync)
@@ -68,7 +72,7 @@ public sealed class EditContentValues : IEndpoint
 
     private static async Task<Results<Ok<WorkspaceDto>, ProblemHttpResult>> HandleAsync(int postId, string contentId, ContentValuesEdit r,
         ISender sender, CancellationToken ct) =>
-        (await sender.Send(new EditContentValuesCommand(postId, contentId, r.Values, r.Before, r.Culture, r.Style), ct)).ToOkResult();
+        (await sender.Send(new EditContentValuesCommand(postId, contentId, r.Values, r.Before, r.Culture, r.Style, r.StyleBefore), ct)).ToOkResult();
 }
 
 /// <summary>

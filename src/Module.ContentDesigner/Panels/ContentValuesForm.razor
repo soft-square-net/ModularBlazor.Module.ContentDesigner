@@ -253,13 +253,13 @@
     await SaveAsync(form, JsonSerializer.SerializeToElement(form.ToJson()));
   }
 
-  private async Task SaveAsync(ContentValues form, JsonElement values, JsonElement? style = null)
+  private async Task SaveAsync(ContentValues form, JsonElement values, JsonElement? style = null, JsonElement? styleBefore = null)
   {
     _saving = true;
     _message = null;
     try
     {
-      if (await Session.EditContentValuesAsync(ContentId, values, form.Before, style)) Load();
+      if (await Session.EditContentValuesAsync(ContentId, values, form.Before, style, styleBefore)) Load();
     }
     finally
     {
@@ -272,6 +272,8 @@
     if (_form is not { } form) return;
     var node = Session.Document is { } document ? StudioThumbs.Block(document, ContentId) : null;
     var nodeId = Session.Workspace?.Contents.FirstOrDefault(c => c.ContentId == ContentId)?.NodeId;
+    // The style the dialog opens on, which its answer is compared with: the post may be read again while it is open.
+    var styleBefore = node?.Style is { ValueKind: JsonValueKind.Object } shown ? shown.Clone() : JsonSerializer.SerializeToElement(new { });
     DialogResult result;
     try
     {
@@ -297,7 +299,7 @@
     }
     if (result.Canceled || result.Data is not { ValueKind: JsonValueKind.Object } data || !data.TryGetProperty("content", out var content)) return;
     var newStyle = data.TryGetProperty("style", out var s) && s.ValueKind == JsonValueKind.Object ? s.Clone() : (JsonElement?)null;
-    await SaveAsync(form, content.ValueKind == JsonValueKind.Object ? content.Clone() : JsonSerializer.SerializeToElement(new { }), newStyle);
+    await SaveAsync(form, content.ValueKind == JsonValueKind.Object ? content.Clone() : JsonSerializer.SerializeToElement(new { }), newStyle, styleBefore);
   }
 
   // ───────────── pickers ─────────────

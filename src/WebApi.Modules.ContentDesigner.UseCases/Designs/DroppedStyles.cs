@@ -40,6 +40,20 @@ public static class DroppedStyles
         return style;
     }
 
+    /// <summary>
+    /// Whether a style the field has is another one in <paramref name="node"/> now than in <paramref name="shown"/>, the style
+    /// the studio showed: <see cref="ToSave"/> takes those as they came, so a save would put the old one back. One that is
+    /// not set is the same absent or null. The styles the field dropped are not compared: a save keeps them as the node has
+    /// them, and goes on without one that somebody removed. Without the field's list of styles a save takes none.
+    /// </summary>
+    internal static bool Changed(JsonElement node, JsonElement shown, FieldVersionInfo field)
+    {
+        static JsonNode? Set(JsonElement style, string key) =>
+            style.ValueKind == JsonValueKind.Object && style.TryGetProperty(key, out var value) ? JsonNode.Parse(value.GetRawText()) : null;
+        var now = StyleOf(node);
+        return field.ListsStyles && field.Styles.Any(x => !JsonNode.DeepEquals(Set(now, x.Key), Set(shown, x.Key)));
+    }
+
     internal static JsonElement StyleOf(JsonElement node) =>
         node.ValueKind == JsonValueKind.Object && node.TryGetProperty("style", out var style) ? style : default;
 

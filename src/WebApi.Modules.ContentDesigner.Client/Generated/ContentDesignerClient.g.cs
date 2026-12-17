@@ -6594,6 +6594,9 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Client
         [System.Text.Json.Serialization.JsonPropertyName("style")]
         public System.Text.Json.JsonElement? Style { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("styleBefore")]
+        public System.Text.Json.JsonElement? StyleBefore { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]

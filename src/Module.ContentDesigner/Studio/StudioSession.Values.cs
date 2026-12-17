@@ -117,7 +117,7 @@ public sealed partial class StudioSession
             await _toast(request.Reason ?? L["You may not change this content now."], "info");
             return false;
         }
-        var before = ValueEditing.ValuesOf(Document, contentId);
+        var (before, styleBefore) = (ValueEditing.ValuesOf(Document, contentId), SavedStyle(contentId));
         DialogResult result;
         try
         {
@@ -133,7 +133,7 @@ public sealed partial class StudioSession
             return false;
         var style = data.TryGetProperty("style", out var s) && s.ValueKind == JsonValueKind.Object ? s.Clone() : (JsonElement?)null;
         var values = content.ValueKind == JsonValueKind.Object ? content.Clone() : JsonSerializer.SerializeToElement(new { });
-        var saved = await EditContentValuesAsync(contentId, values, before, style);
+        var saved = await EditContentValuesAsync(contentId, values, before, style, styleBefore);
         if (!saved) DropDraftCheck(contentId); // the dialog is closed: nothing holds those values now
         return saved;
     }
