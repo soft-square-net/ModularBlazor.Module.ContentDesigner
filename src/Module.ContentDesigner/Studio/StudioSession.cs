@@ -563,16 +563,16 @@ public sealed partial class StudioSession
         SaveValuesAsync(contentId, values, before, style, styleBefore, null);
 
     /// <summary>
-    /// <see cref="EditContentValuesAsync"/>. <paramref name="instead"/> gives other values to send and to compare with, or
-    /// null for none: it is asked before the save, and again when Content answers that the content changed. The style they
-    /// are sent with is compared with <paramref name="styleBefore"/> every time.
+    /// <see cref="EditContentValuesAsync"/>. <paramref name="instead"/> gives other values and another style to send and the
+    /// values to compare with, or null for none: it is asked before the save, and again when Content answers that the content
+    /// changed. The style they are sent with is compared with <paramref name="styleBefore"/> every time.
     /// </summary>
     private Task<bool> SaveValuesAsync(string contentId, System.Text.Json.JsonElement values, System.Text.Json.JsonElement? before,
         System.Text.Json.JsonElement? style, System.Text.Json.JsonElement? styleBefore,
-        Func<(System.Text.Json.JsonElement Values, System.Text.Json.JsonElement Before)?>? instead) => RunAsync(async api =>
+        Func<(System.Text.Json.JsonElement Values, System.Text.Json.JsonElement Before, System.Text.Json.JsonElement? Style)?>? instead) => RunAsync(async api =>
     {
         if (Workspace is null) return;
-        if (instead?.Invoke() is { } other) (values, before) = other;
+        if (instead?.Invoke() is { } other) (values, before, style) = other;
         await CheckValuesAsync(contentId, values, style, now: true); // E4: Problems and the canvas say it first
         try
         {
@@ -610,7 +610,7 @@ public sealed partial class StudioSession
     /// something else to compare with than what was just refused: that is sent instead.
     /// </summary>
     private async Task<WorkspaceDto> SendValuesAsync(ContentDesignerClient api, string contentId, ContentValuesEdit edit,
-        Func<(System.Text.Json.JsonElement Values, System.Text.Json.JsonElement Before)?>? instead)
+        Func<(System.Text.Json.JsonElement Values, System.Text.Json.JsonElement Before, System.Text.Json.JsonElement? Style)?>? instead)
     {
         while (true)
         {
@@ -623,7 +623,7 @@ public sealed partial class StudioSession
                 Accept(await api.GetWorkspaceAsync(PostId, Culture));
                 if (instead?.Invoke() is not { } other || (edit.Before is { } sent && System.Text.Json.JsonElement.DeepEquals(other.Before, sent)))
                     throw new InvalidOperationException(L["Someone changed this content in Content meanwhile; it is reloaded. Edit it again."]);
-                (edit.Values, edit.Before) = other;
+                (edit.Values, edit.Before, edit.Style) = other;
             }
         }
     }
