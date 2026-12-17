@@ -841,13 +841,14 @@ through Content (`PUT /posts/{postId}/contents/{contentId}/values`, one revision
   - after `validate-node`, the panel answers the checked values (`dynamicfields.node.apply`), and the studio saves
     them.
 - When the content changes in Content while you type, the editor shows the new values, without what you typed. When all
-  that changed is that somebody removed a value the field no longer has, the editor keeps what you typed, and Apply
-  saves it without that value. An Apply that comes before the studio has read the post again gets a 409, and the next
-  one saves.
-- The field's styles are compared as the values are. DynamicFields' editor answers with them as it was given them,
+  that changed is that somebody removed a value or a style the field no longer has, the editor keeps what you typed, and
+  Apply saves it without that value or style. If Apply comes before the studio has read the post again, it gets a 409
+  after a removed value, and the next one saves. After a removed style it saves at once: the styles the field no longer
+  has are not compared.
+- The field's own styles are compared as the values are. DynamicFields' editor answers with them as it was given them,
   chosen in it or not, so a save that carries a style also says which style the studio showed (`styleBefore`; for a
-  dialog, the style it opened on). When somebody else has changed one of the field's styles meanwhile, nothing is saved:
-  it is a 409, and the editor shows the style as it is now. A style the field no longer has is not compared.
+  dialog, the style it opened on). When somebody else has changed one of those styles meanwhile, nothing is saved: it is
+  a 409, and the editor shows the style as it is now.
 - Content's refusals show beside the values, and in Problems.
 - A save is refused, with the reason, when it changes a value the field's value rules do not leave to the author. This
   holds however the values come: DynamicFields checks neither a locked nor a hidden value, so Content would take them.
@@ -882,6 +883,9 @@ through Content (`PUT /posts/{postId}/contents/{contentId}/values`, one revision
   - When somebody else removes a value while you type in the studio's own values form, Apply still saves what you typed,
     without that value. An Apply that comes before the studio has read the post again gets a 409, and the next one saves.
     If anything else in the content changed too, it is a conflict as always.
+  - When somebody else removes a value while a content's editor dialog is open, what the dialog answers is still saved,
+    without that value. The dialog is closed by then, so if Content answers 409 for the removal, the studio reads the post
+    again and sends the answer again by itself. If anything else in the content changed too, it is a conflict as always.
   - A published page keeps the value until its post is published again, and Content keeps it in the content's earlier
     revisions.
 - A style Content holds that the field version no longer defines stays as it is too. DynamicFields' editor, as the dialog

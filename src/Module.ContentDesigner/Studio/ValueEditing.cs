@@ -146,19 +146,24 @@ public static class ValueEditing
 
     /// <summary>
     /// Whether two requests for one content, <paramref name="now"/> after <paramref name="shown"/>, differ at most in
-    /// that values the content's field no longer had then (<paramref name="dropped"/>) are gone. DynamicFields' editor
-    /// shows none of those, so for such a request there is nothing to show anew.
+    /// that values and styles the content's field no longer had then (<paramref name="droppedValues"/>,
+    /// <paramref name="droppedStyles"/>) are gone. DynamicFields' editor shows none of those, so for such a request there
+    /// is nothing to show anew.
     /// </summary>
-    internal static bool SameButRemoved(ValueEditorRequest shown, ValueEditorRequest now, IReadOnlyCollection<string> dropped)
+    internal static bool SameButRemoved(ValueEditorRequest shown, ValueEditorRequest now,
+        IReadOnlyCollection<string> droppedValues, IReadOnlyCollection<string> droppedStyles) =>
+        now.Field == shown.Field && now.Version == shown.Version && now.Culture == shown.Culture
+        && SameButRemoved(shown.Content, now.Content, droppedValues) && SameButRemoved(shown.Style, now.Style, droppedStyles);
+
+    /// <summary>The same for the values or for the style of the two: each has keys of its own. No object is an empty one.</summary>
+    private static bool SameButRemoved(JsonElement? shown, JsonElement? now, IReadOnlyCollection<string> dropped)
     {
-        if (now.Field != shown.Field || now.Version != shown.Version || now.Culture != shown.Culture || now.Style?.GetRawText() != shown.Style?.GetRawText())
-            return false;
         var none = JsonSerializer.SerializeToElement(new { });
-        var values = now.Content ?? none;
-        var left = (shown.Content ?? none).EnumerateObject()
-            .Where(p => values.TryGetProperty(p.Name, out _) || !dropped.Contains(p.Name))
+        var held = now ?? none;
+        var left = (shown ?? none).EnumerateObject()
+            .Where(p => held.TryGetProperty(p.Name, out _) || !dropped.Contains(p.Name))
             .ToDictionary(p => p.Name, p => p.Value);
-        return JsonElement.DeepEquals(values, JsonSerializer.SerializeToElement(left));
+        return JsonElement.DeepEquals(held, JsonSerializer.SerializeToElement(left));
     }
 
     /// <summary>A token that changes when what the editor shows changes (stable within the page).</summary>

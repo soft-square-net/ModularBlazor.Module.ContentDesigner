@@ -117,7 +117,7 @@ public sealed partial class StudioSession
             await _toast(request.Reason ?? L["You may not change this content now."], "info");
             return false;
         }
-        var (before, styleBefore) = (ValueEditing.ValuesOf(Document, contentId), SavedStyle(contentId));
+        var shown = DialogShownNow(contentId, request.Version, ValueEditing.ValuesOf(Document, contentId));
         DialogResult result;
         try
         {
@@ -133,9 +133,45 @@ public sealed partial class StudioSession
             return false;
         var style = data.TryGetProperty("style", out var s) && s.ValueKind == JsonValueKind.Object ? s.Clone() : (JsonElement?)null;
         var values = content.ValueKind == JsonValueKind.Object ? content.Clone() : JsonSerializer.SerializeToElement(new { });
-        var saved = await EditContentValuesAsync(contentId, values, before, style, styleBefore);
+        var saved = await SaveDialogValuesAsync(contentId, shown, values, style);
         if (!saved) DropDraftCheck(contentId); // the dialog is closed: nothing holds those values now
         return saved;
+    }
+
+    /// <summary>
+    /// What a content's editor dialog opens on: the values and the style its answer is compared with, and what tells later
+    /// whether anything but a removal happened to the content while it was open.
+    /// </summary>
+    internal sealed record DialogShown(JsonElement? Before, int? FieldVersion, string? Culture, JsonElement Style, IReadOnlyList<string> Dropped);
+
+    /// <summary>Taken before the dialog opens, with the field version it opens on and the values its answer will be compared with.</summary>
+    internal DialogShown DialogShownNow(string contentId, int? fieldVersion, JsonElement? before) =>
+        new(before, fieldVersion, Culture, SavedStyle(contentId), [.. DroppedValuesOf(contentId).Select(d => d.Key)]);
+
+    /// <summary>
+    /// Saves what a content's editor dialog answered, as <see cref="EditContentValuesAsync"/>. The dialog is closed by then,
+    /// so what was typed goes with a refused save, and a value the field no longer had is compared too, though no editor
+    /// shows it: when all that happened since <paramref name="shown"/> is that somebody took such values out, the answer is
+    /// compared with the values left. That is at once when the studio has read the post again, else when Content has
+    /// answered that the content changed.
+    /// </summary>
+    internal Task<bool> SaveDialogValuesAsync(string contentId, DialogShown shown, JsonElement values, JsonElement? style) =>
+        SaveValuesAsync(contentId, values, shown.Before, style, shown.Style, () => WithoutRemoved(contentId, shown, values));
+
+    /// <summary>
+    /// A dialog's answer and what to compare it with, without the values taken out of the content since the dialog opened
+    /// (a field's own dialog may send them back, and Content refuses a value it does not hold). Null when none was taken
+    /// out, or when anything else changed too.
+    /// </summary>
+    private (JsonElement Values, JsonElement Before)? WithoutRemoved(string contentId, DialogShown shown, JsonElement values)
+    {
+        if (shown.Before is not { } before || Culture != shown.Culture || ContentOf(contentId)?.FieldVersion != shown.FieldVersion
+            || !JsonElement.DeepEquals(SavedStyle(contentId), shown.Style)) return null;
+        var now = SavedValues(contentId);
+        string[] removed = [.. shown.Dropped.Where(key => !now.TryGetProperty(key, out _))];
+        if (removed.Length == 0 || !SameBut(now, before, removed)) return null;
+        var answer = values.EnumerateObject().Where(p => !removed.Contains(p.Name)).ToDictionary(p => p.Name, p => p.Value);
+        return (JsonSerializer.SerializeToElement(answer), now);
     }
 }
 

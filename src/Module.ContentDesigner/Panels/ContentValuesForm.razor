@@ -253,13 +253,16 @@
     await SaveAsync(form, JsonSerializer.SerializeToElement(form.ToJson()));
   }
 
-  private async Task SaveAsync(ContentValues form, JsonElement values, JsonElement? style = null, JsonElement? styleBefore = null)
+  private async Task SaveAsync(ContentValues form, JsonElement values, JsonElement? style = null, StudioSession.DialogShown? dialog = null)
   {
     _saving = true;
     _message = null;
     try
     {
-      if (await Session.EditContentValuesAsync(ContentId, values, form.Before, style, styleBefore)) Load();
+      var saved = dialog is null
+        ? await Session.EditContentValuesAsync(ContentId, values, form.Before, style)
+        : await Session.SaveDialogValuesAsync(ContentId, dialog, values, style);
+      if (saved) Load();
     }
     finally
     {
@@ -272,8 +275,7 @@
     if (_form is not { } form) return;
     var node = Session.Document is { } document ? StudioThumbs.Block(document, ContentId) : null;
     var nodeId = Session.Workspace?.Contents.FirstOrDefault(c => c.ContentId == ContentId)?.NodeId;
-    // The style the dialog opens on, which its answer is compared with: the post may be read again while it is open.
-    var styleBefore = node?.Style is { ValueKind: JsonValueKind.Object } shown ? shown.Clone() : JsonSerializer.SerializeToElement(new { });
+    var shown = Session.DialogShownNow(ContentId, form.FieldVersion, form.Before);
     DialogResult result;
     try
     {
@@ -299,7 +301,7 @@
     }
     if (result.Canceled || result.Data is not { ValueKind: JsonValueKind.Object } data || !data.TryGetProperty("content", out var content)) return;
     var newStyle = data.TryGetProperty("style", out var s) && s.ValueKind == JsonValueKind.Object ? s.Clone() : (JsonElement?)null;
-    await SaveAsync(form, content.ValueKind == JsonValueKind.Object ? content.Clone() : JsonSerializer.SerializeToElement(new { }), newStyle, styleBefore);
+    await SaveAsync(form, content.ValueKind == JsonValueKind.Object ? content.Clone() : JsonSerializer.SerializeToElement(new { }), newStyle, shown);
   }
 
   // ───────────── pickers ─────────────
