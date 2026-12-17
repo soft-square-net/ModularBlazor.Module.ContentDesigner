@@ -575,7 +575,7 @@ public sealed partial class StudioSession
                 case 409:
                     Accept(await api.GetWorkspaceAsync(PostId, Culture));
                     throw new InvalidOperationException(L["Someone changed this content in Content meanwhile; it is reloaded. Edit it again."]);
-                case 422 when ContentRefusals.FromAnswer(e.Response, contentId) is { Count: > 0 } problems:
+                case 422 when ContentRefusals.FromAnswer(AnswerOf(e), contentId) is { Count: > 0 } problems:
                     Refusals.Add(contentId, problems);
                     throw new InvalidOperationException(L["Content refused the values: see Problems."]);
                 case 403:
@@ -871,7 +871,7 @@ public sealed partial class StudioSession
             Error = _describe(e);
             _lastStatus = e is ContentDesignerApiException failed ? failed.StatusCode : 0;
             if (e is ContentDesignerApiException { StatusCode: 422 } refusal)
-                Refusals.Add(null, ContentRefusals.FromAnswer(refusal.Response));
+                Refusals.Add(null, ContentRefusals.FromAnswer(AnswerOf(refusal)));
             // Refused after the server allowed it: the rights may have ended.
             if (e is ContentDesignerApiException { StatusCode: 403 } && Rights?.CanArrange == true) await VerifyRightsAsync();
             if (toast) await _toast(Error, "error");
