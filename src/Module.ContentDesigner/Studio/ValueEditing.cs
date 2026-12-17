@@ -144,6 +144,23 @@ public static class ValueEditing
     public static JsonElement? ValuesOf(RenderDocument? document, string contentId) =>
         document is not null && StudioThumbs.Block(document, contentId)?.Content is { ValueKind: JsonValueKind.Object } values ? values.Clone() : null;
 
+    /// <summary>
+    /// Whether two requests for one content, <paramref name="now"/> after <paramref name="shown"/>, differ at most in
+    /// that values the content's field no longer had then (<paramref name="dropped"/>) are gone. DynamicFields' editor
+    /// shows none of those, so for such a request there is nothing to show anew.
+    /// </summary>
+    internal static bool SameButRemoved(ValueEditorRequest shown, ValueEditorRequest now, IReadOnlyCollection<string> dropped)
+    {
+        if (now.Field != shown.Field || now.Version != shown.Version || now.Culture != shown.Culture || now.Style?.GetRawText() != shown.Style?.GetRawText())
+            return false;
+        var none = JsonSerializer.SerializeToElement(new { });
+        var values = now.Content ?? none;
+        var left = (shown.Content ?? none).EnumerateObject()
+            .Where(p => values.TryGetProperty(p.Name, out _) || !dropped.Contains(p.Name))
+            .ToDictionary(p => p.Name, p => p.Value);
+        return JsonElement.DeepEquals(values, JsonSerializer.SerializeToElement(left));
+    }
+
     /// <summary>A token that changes when what the editor shows changes (stable within the page).</summary>
     internal static string Token(string contentId, string field, int version, JsonElement? values, JsonElement? style)
     {

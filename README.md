@@ -840,6 +840,10 @@ through Content (`PUT /posts/{postId}/contents/{contentId}/values`, one revision
     lock then;
   - after `validate-node`, the panel answers the checked values (`dynamicfields.node.apply`), and the studio saves
     them.
+- When the content changes in Content while you type, the editor shows the new values, without what you typed. When all
+  that changed is that somebody removed a value the field no longer has, the editor keeps what you typed, and Apply
+  saves it without that value. An Apply that comes before the studio has read the post again gets a 409, and the next
+  one saves.
 - Content's refusals show beside the values, and in Problems.
 - A save is refused, with the reason, when it changes a value the field's value rules do not leave to the author. This
   holds however the values come: DynamicFields checks neither a locked nor a hidden value, so Content would take them.

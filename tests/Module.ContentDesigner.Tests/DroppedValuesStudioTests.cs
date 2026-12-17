@@ -28,6 +28,12 @@ internal sealed class NoteWithDroppedValues : HttpMessageHandler
     /// <summary>The post's Arabic texts of the note. They show in place of the original ones while <see cref="Culture"/> is Arabic.</summary>
     public Dictionary<string, object> Arabic { get; } = new() { ["text"] = "النص", ["kicker"] = "العنوان القديم" };
 
+    public Dictionary<string, object> Style { get; } = [];
+
+    /// <summary>A second note in the post, on the same field, which holds its text and nothing else.</summary>
+    public bool Twin { get; set; }
+    public const string TwinNote = "22222222-2222-2222-2222-222222222222";
+
     public string Culture { get; set; } = "en";
     public int Revision { get; set; } = 3;
     public string Stage { get; set; } = "draft";
@@ -86,21 +92,23 @@ internal sealed class NoteWithDroppedValues : HttpMessageHandler
         })];
         var blockFields = new Dictionary<string, object[]>();
         if (FieldKnown) blockFields["block.note"] = [.. Defined.Select(key => new { key, label = key == "text" ? "Text" : key, kind = "Text" })];
+        object Held(string id, string node, object[]? without) => new
+        {
+            contentId = id, nodeId = node, fieldKey = "block.note", fieldVersion = FieldVersion, stage = Stage, revision = Revision,
+            @lock = Lock, dropped = without
+        };
+        object Block(string id, string node, object content) =>
+            new { id, nodeId = node, fieldKey = "block.note", fieldVersion = FieldVersion, content, style = Style };
+        var note = Held(Note, Node, dropped.Length == 0 ? null : dropped);
+        var block = Block(Note, Node, Shown);
         return new
         {
             post = new { id = Post, publicId = "pub", title = "A post", kind = "post.news", kindVersion = 1, version = 1 },
-            contents = new[]
-            {
-                new
-                {
-                    contentId = Note, nodeId = Node, fieldKey = "block.note", fieldVersion = FieldVersion, stage = Stage, revision = Revision,
-                    @lock = Lock, dropped = dropped.Length == 0 ? null : dropped
-                }
-            },
+            contents = Twin ? [note, Held(TwinNote, "n-2", null)] : new[] { note },
             document = new
             {
                 kind = "post.news", title = "A post", culture = Culture, direction = Culture == "ar" ? "rtl" : "ltr", root = new { headline = "A post" },
-                contents = new[] { new { id = Note, nodeId = Node, fieldKey = "block.note", fieldVersion = FieldVersion, content = Shown, style = new { } } }
+                contents = Twin ? [block, Block(TwinNote, "n-2", new { text = "Body" })] : new[] { block }
             },
             kindValues = Array.Empty<object>(),
             blockFields,
