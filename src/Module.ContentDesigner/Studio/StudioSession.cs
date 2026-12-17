@@ -682,9 +682,9 @@ public sealed partial class StudioSession
         {
             return await RunAsync(async api =>
             {
-                var styles = StylesNowByNode(); // before asking: the post may be read again, without a style, while the answer is on its way
+                var held = HeldNowByNode(); // before asking: the post may be read again, without a value or a style, while the answer is on its way
                 Report = await api.CheckDesignAsync(PostId, new CheckRequest { Design = StudioJson.ToApi(views), Culture = culture, Views = OfferedKinds });
-                _reportStyles = styles;
+                _reportHeld = held;
                 (_checkedViews, _checkedCulture) = (views, culture);
                 ForgetSavedChecks();
             }, toast: false);

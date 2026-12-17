@@ -32,6 +32,17 @@ internal sealed class NoteWithDroppedValues : HttpMessageHandler
     public int Revision { get; set; } = 3;
     public string Stage { get; set; } = "draft";
     public object? Lock { get; set; }
+
+    /// <summary>The version of its field the note is on, and the values that version has.</summary>
+    public int FieldVersion { get; set; } = 2;
+    public List<string> Defined { get; } = ["text"];
+
+    /// <summary>False: DynamicFields answered without the field, so the workspace names no value as dropped.</summary>
+    public bool FieldKnown { get; set; } = true;
+
+    /// <summary>Awaited by a check before it is answered, with the answer already made.</summary>
+    public Func<Task> BeforeAnswer { get; set; } = () => Task.CompletedTask;
+
     public HttpStatusCode RemoveAnswer { get; set; } = HttpStatusCode.OK;
     public object[] RemoveProblems { get; set; } = [];
     public List<JsonElement> Removals { get; } = [];
@@ -60,7 +71,7 @@ internal sealed class NoteWithDroppedValues : HttpMessageHandler
         public Task RemoveAsync(string key) => Task.CompletedTask;
     }
 
-    private IEnumerable<string> Dropped => Values.Keys.Where(k => k != "text");
+    private IEnumerable<string> Dropped => Values.Keys.Where(k => !Defined.Contains(k));
 
     /// <summary>The note's values as the post is read now.</summary>
     private Dictionary<string, object> Shown =>
@@ -68,11 +79,13 @@ internal sealed class NoteWithDroppedValues : HttpMessageHandler
 
     private object Workspace()
     {
-        object[] dropped = [.. Dropped.Select(key => new
+        object[] dropped = [.. Dropped.Where(_ => FieldKnown).Select(key => new
         {
             key, value = Values[key],
             translations = Arabic.TryGetValue(key, out var text) ? new[] { new { language = "ar", value = text } } : null
         })];
+        var blockFields = new Dictionary<string, object[]>();
+        if (FieldKnown) blockFields["block.note"] = [.. Defined.Select(key => new { key, label = key == "text" ? "Text" : key, kind = "Text" })];
         return new
         {
             post = new { id = Post, publicId = "pub", title = "A post", kind = "post.news", kindVersion = 1, version = 1 },
@@ -80,17 +93,17 @@ internal sealed class NoteWithDroppedValues : HttpMessageHandler
             {
                 new
                 {
-                    contentId = Note, nodeId = Node, fieldKey = "block.note", fieldVersion = 2, stage = Stage, revision = Revision,
+                    contentId = Note, nodeId = Node, fieldKey = "block.note", fieldVersion = FieldVersion, stage = Stage, revision = Revision,
                     @lock = Lock, dropped = dropped.Length == 0 ? null : dropped
                 }
             },
             document = new
             {
                 kind = "post.news", title = "A post", culture = Culture, direction = Culture == "ar" ? "rtl" : "ltr", root = new { headline = "A post" },
-                contents = new[] { new { id = Note, nodeId = Node, fieldKey = "block.note", fieldVersion = 2, content = Shown, style = new { } } }
+                contents = new[] { new { id = Note, nodeId = Node, fieldKey = "block.note", fieldVersion = FieldVersion, content = Shown, style = new { } } }
             },
             kindValues = Array.Empty<object>(),
-            blockFields = new Dictionary<string, object[]> { ["block.note"] = [new { key = "text", label = "Text", kind = "Text" }] },
+            blockFields,
             fieldStyles = new { },
             design = new
             {
@@ -135,16 +148,22 @@ internal sealed class NoteWithDroppedValues : HttpMessageHandler
             var sent = await Body();
             Checks.Add(sent);
             var held = sent.GetProperty("content").EnumerateObject().Select(p => p.Name).Where(k => k != "text");
-            return Json(new { problems = held.Select(k => Finding("/content/" + k, k)).ToArray() });
+            var answer = Json(new { problems = held.Select(k => Finding("/content/" + k, k)).ToArray() });
+            await BeforeAnswer();
+            return answer;
         }
         if (path.EndsWith("/design/check", StringComparison.Ordinal))
-            return Json(new
+        {
+            var answer = Json(new
             {
                 valid = false, errors = 3, warnings = 0, ampCssLimit = 75000,
                 problems = Dropped.Select(k => Finding("/children/0/content/" + k, k))
                     .Append(new { severity = "Error", code = "content", issueCode = "unknown-value", path = "/children/0/content/text", message = "About a value the field has.", nodeId = Node })
                     .ToArray()
             });
+            await BeforeAnswer();
+            return answer;
+        }
         if (path.EndsWith("/lock", StringComparison.Ordinal))
             return Json(new { applies = true, @lock = new { holderId = "me", expiresAt = DateTimeOffset.UtcNow.AddMinutes(30), mine = true } });
         if (path.EndsWith("/workspace", StringComparison.Ordinal))
@@ -474,6 +493,187 @@ public sealed class DroppedValueSessionTests
 
         Messages(session).ShouldBe([NoteWithDroppedValues.NoValue("byline")]);
         Offered(session).ShouldBe(["byline"]);
+    }
+
+    // ───────────── a value somebody else removes ─────────────
+
+    /// <summary>Somebody else takes the kicker out of the note and the studio reads the post again. The byline is still held.</summary>
+    private async Task SomebodyRemovesTheKickerAsync(StudioSession session)
+    {
+        _api.Values.Remove("kicker");
+        (await session.ReloadPostAsync()).ShouldBeTrue(session.Error);
+        Keys(session).ShouldBe(["byline"]);
+    }
+
+    /// <summary>The removal changes the note's values, which alone does not make the check an old one.</summary>
+    [Theory]
+    [InlineData("en", """{"text":"Body"}""")] // DynamicFields' editor leaves such values out
+    [InlineData("en", """{"text":"Body","kicker":"Old kicker","byline":"Mona"}""")] // the studio's form sends them back as shown
+    [InlineData("ar", """{"text":"النص"}""")]
+    [InlineData("ar", """{"text":"النص","kicker":"العنوان القديم","byline":"Mona"}""")] // shown as its translation
+    public async Task Only_the_problem_of_the_value_somebody_else_removed_goes(string culture, string values)
+    {
+        _api.Culture = culture;
+        var session = await _api.OpenAsync();
+        session.Culture.ShouldBe(culture);
+        await session.CheckValuesAsync(Note, JsonDocument.Parse(values).RootElement.Clone(), now: true);
+        Offered(session).ShouldBe(["byline", "kicker"]);
+
+        await SomebodyRemovesTheKickerAsync(session);
+
+        Messages(session).ShouldBe([NoteWithDroppedValues.NoValue("byline")]);
+        Offered(session).ShouldBe(["byline"]);
+    }
+
+    [Fact]
+    public async Task So_does_a_problem_the_last_Check_found()
+    {
+        var session = await _api.OpenAsync();
+        (await session.CheckAsync()).ShouldBeTrue(session.Error);
+        Messages(session).ShouldBe([NoteWithDroppedValues.NoValue("byline"), NoteWithDroppedValues.NoValue("kicker"), "About a value the field has."]);
+
+        await SomebodyRemovesTheKickerAsync(session);
+
+        Messages(session).ShouldBe([NoteWithDroppedValues.NoValue("byline"), "About a value the field has."]);
+    }
+
+    /// <summary>The check of the note stands in place of the last Check's findings of it, after the removal as before.</summary>
+    [Fact]
+    public async Task The_last_Check_does_not_bring_the_problem_back()
+    {
+        var session = await _api.OpenAsync();
+        (await session.CheckAsync()).ShouldBeTrue(session.Error);
+        await session.CheckValuesAsync(Note, Json(new { text = "Body" }), now: true);
+        Messages(session).ShouldBe([NoteWithDroppedValues.NoValue("byline"), NoteWithDroppedValues.NoValue("kicker")]);
+
+        await SomebodyRemovesTheKickerAsync(session);
+
+        Messages(session).ShouldBe([NoteWithDroppedValues.NoValue("byline")]);
+    }
+
+    /// <summary>A check of values that changed since stops holding, and the last Check's findings of the note show again.</summary>
+    [Fact]
+    public async Task Nor_when_somebody_changed_the_values_too()
+    {
+        var session = await _api.OpenAsync();
+        (await session.CheckAsync()).ShouldBeTrue(session.Error);
+        await session.CheckValuesAsync(Note, Json(new { text = "Body" }), now: true);
+        Messages(session).ShouldBe([NoteWithDroppedValues.NoValue("byline"), NoteWithDroppedValues.NoValue("kicker")]);
+
+        _api.Values["text"] = "Somebody else's";
+        await SomebodyRemovesTheKickerAsync(session);
+
+        Messages(session).ShouldBe([NoteWithDroppedValues.NoValue("byline"), "About a value the field has."]);
+    }
+
+    /// <summary>The check was asked for while Content still held the value, and is answered after the post was read without it.</summary>
+    [Theory]
+    [InlineData(false)] // a check of the note
+    [InlineData(true)] // a whole Check
+    public async Task Nor_does_an_answer_that_was_on_its_way(bool whole)
+    {
+        var session = await _api.OpenAsync();
+        var asked = new TaskCompletionSource();
+        var answer = new TaskCompletionSource();
+        _api.BeforeAnswer = () =>
+        {
+            asked.SetResult();
+            return answer.Task;
+        };
+        Task check = whole ? session.CheckAsync() : session.CheckValuesAsync(Note, Json(new { text = "Body" }), now: true);
+        await asked.Task.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
+
+        await SomebodyRemovesTheKickerAsync(session);
+        answer.SetResult();
+        await check;
+
+        Messages(session).ShouldNotContain(NoteWithDroppedValues.NoValue("kicker"));
+        Messages(session).ShouldContain(NoteWithDroppedValues.NoValue("byline"));
+    }
+
+    [Fact]
+    public async Task The_problem_that_stays_is_still_about_the_saved_values()
+    {
+        var session = await _api.OpenAsync();
+        (await session.EditContentValuesAsync(Note, Json(new { text = "New body" }), Json(new { text = "Body", kicker = "Old kicker", byline = "Mona" }))).ShouldBeTrue(session.Error);
+        session.Problems.Select(p => session.IsUnsaved(p)).ShouldBe([false, false]);
+
+        await SomebodyRemovesTheKickerAsync(session);
+
+        var problem = session.Problems.ShouldHaveSingleItem();
+        problem.Message.ShouldBe(NoteWithDroppedValues.NoValue("byline"));
+        session.IsUnsaved(problem).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task The_problem_that_stays_is_still_about_values_not_saved_yet()
+    {
+        var session = await _api.OpenAsync();
+        await session.CheckValuesAsync(Note, Json(new { text = "Body, still typing" }));
+        session.Problems.Select(p => session.IsUnsaved(p)).ShouldBe([true, true]);
+
+        await SomebodyRemovesTheKickerAsync(session);
+
+        var problem = session.Problems.ShouldHaveSingleItem();
+        problem.Message.ShouldBe(NoteWithDroppedValues.NoValue("byline"));
+        session.IsUnsaved(problem).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task The_problem_of_a_value_only_an_editor_sent_stays()
+    {
+        var session = await _api.OpenAsync();
+        await session.CheckValuesAsync(Note, Json(new { text = "Body", colour = "red" }));
+        Messages(session).ShouldBe([NoteWithDroppedValues.NoValue("byline"), NoteWithDroppedValues.NoValue("colour"), NoteWithDroppedValues.NoValue("kicker")]);
+
+        await SomebodyRemovesTheKickerAsync(session);
+
+        Messages(session).ShouldBe([NoteWithDroppedValues.NoValue("byline"), NoteWithDroppedValues.NoValue("colour")]);
+    }
+
+    /// <summary>The studio's form keeps what it loaded while it is being changed, so its Apply would send the value again.</summary>
+    [Fact]
+    public async Task Values_that_still_carry_it_are_checked_again()
+    {
+        var session = await _api.OpenAsync();
+        var typed = Json(new { text = "Body, still typing", kicker = "Old kicker", byline = "Mona" });
+        await session.CheckValuesAsync(Note, typed);
+
+        await SomebodyRemovesTheKickerAsync(session);
+        Messages(session).ShouldBe([NoteWithDroppedValues.NoValue("byline")]);
+        await session.CheckValuesAsync(Note, typed, now: true);
+
+        _api.Checks.Count.ShouldBe(2);
+        Messages(session).ShouldBe([NoteWithDroppedValues.NoValue("byline"), NoteWithDroppedValues.NoValue("kicker")]);
+    }
+
+    /// <summary>Without the field the workspace names none of them, which is not a removal.</summary>
+    [Fact]
+    public async Task The_problems_stay_while_Content_holds_the_values_even_when_they_are_not_named()
+    {
+        var session = await _api.OpenAsync();
+        await session.CheckValuesAsync(Note, Json(new { text = "Body" }), now: true);
+
+        _api.FieldKnown = false;
+        (await session.ReloadPostAsync()).ShouldBeTrue(session.Error);
+
+        Keys(session).ShouldBeEmpty();
+        Messages(session).ShouldBe([NoteWithDroppedValues.NoValue("byline"), NoteWithDroppedValues.NoValue("kicker")]);
+    }
+
+    /// <summary>The check was made against the version that did not have the value.</summary>
+    [Fact]
+    public async Task A_check_goes_when_the_content_moves_to_a_field_version_that_has_the_value_again()
+    {
+        var session = await _api.OpenAsync();
+        await session.CheckValuesAsync(Note, Json(new { text = "Body" }), now: true);
+
+        _api.FieldVersion = 3;
+        _api.Defined.Add("byline");
+        (await session.ReloadPostAsync()).ShouldBeTrue(session.Error);
+
+        Keys(session).ShouldBe(["kicker"]);
+        Messages(session).ShouldBeEmpty();
     }
 }
 
