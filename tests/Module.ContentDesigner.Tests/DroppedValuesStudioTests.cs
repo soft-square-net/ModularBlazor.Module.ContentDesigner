@@ -30,6 +30,9 @@ internal sealed class NoteWithDroppedValues : HttpMessageHandler
 
     public Dictionary<string, object> Style { get; } = [];
 
+    /// <summary>The styles the note's field has. Any other style the note holds is one the field no longer has.</summary>
+    public List<string> DefinedStyles { get; } = [];
+
     /// <summary>A second note in the post, on the same field, which holds its text and nothing else.</summary>
     public bool Twin { get; set; }
     public const string TwinNote = "22222222-2222-2222-2222-222222222222";
@@ -90,21 +93,22 @@ internal sealed class NoteWithDroppedValues : HttpMessageHandler
             key, value = Values[key],
             translations = Arabic.TryGetValue(key, out var text) ? new[] { new { language = "ar", value = text } } : null
         })];
+        object[] droppedStyles = [.. Style.Where(s => FieldKnown && !DefinedStyles.Contains(s.Key)).Select(s => new { key = s.Key, value = s.Value })];
         var blockFields = new Dictionary<string, object[]>();
         if (FieldKnown) blockFields["block.note"] = [.. Defined.Select(key => new { key, label = key == "text" ? "Text" : key, kind = "Text" })];
-        object Held(string id, string node, object[]? without) => new
+        object Held(string id, string node, object[]? without, object[]? withoutStyles) => new
         {
             contentId = id, nodeId = node, fieldKey = "block.note", fieldVersion = FieldVersion, stage = Stage, revision = Revision,
-            @lock = Lock, dropped = without
+            @lock = Lock, dropped = without, droppedStyles = withoutStyles
         };
         object Block(string id, string node, object content) =>
             new { id, nodeId = node, fieldKey = "block.note", fieldVersion = FieldVersion, content, style = Style };
-        var note = Held(Note, Node, dropped.Length == 0 ? null : dropped);
+        var note = Held(Note, Node, dropped.Length == 0 ? null : dropped, droppedStyles.Length == 0 ? null : droppedStyles);
         var block = Block(Note, Node, Shown);
         return new
         {
             post = new { id = Post, publicId = "pub", title = "A post", kind = "post.news", kindVersion = 1, version = 1 },
-            contents = Twin ? [note, Held(TwinNote, "n-2", null)] : new[] { note },
+            contents = Twin ? [note, Held(TwinNote, "n-2", null, null)] : new[] { note },
             document = new
             {
                 kind = "post.news", title = "A post", culture = Culture, direction = Culture == "ar" ? "rtl" : "ltr", root = new { headline = "A post" },
@@ -125,6 +129,15 @@ internal sealed class NoteWithDroppedValues : HttpMessageHandler
 
     private static object Finding(string path, string key) =>
         new { severity = "Error", code = "content", issueCode = "unknown-value", path, message = NoValue(key), nodeId = Node };
+
+    /// <summary>A style that came with a values save, as the server stores it: with the styles the field dropped as they are held.</summary>
+    private void StoreStyle(JsonElement sent)
+    {
+        var held = Style.Where(s => !DefinedStyles.Contains(s.Key)).ToList();
+        Style.Clear();
+        foreach (var came in sent.EnumerateObject()) Style[came.Name] = came.Value.Clone();
+        foreach (var kept in held) Style[kept.Key] = kept.Value;
+    }
 
     /// <summary>
     /// A values save the server does not take: a conflict when the values sent as shown are not what the post shows now,
@@ -161,6 +174,7 @@ internal sealed class NoteWithDroppedValues : HttpMessageHandler
             if (Refused(sent) is { } refused) return refused;
             // As the server stores it: the field's value (in Arabic, as its translation), and what the field dropped as it was held.
             if (sent.GetProperty("values").TryGetProperty("text", out var text)) (Culture == "ar" ? Arabic : Values)["text"] = text.GetString()!;
+            if (sent.TryGetProperty("style", out var style) && style.ValueKind == JsonValueKind.Object) StoreStyle(style);
             Revision++;
             return Json(Workspace());
         }
