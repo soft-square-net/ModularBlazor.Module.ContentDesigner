@@ -18,9 +18,9 @@ public sealed record EditContentValuesCommand(int PostId, string ContentId, Json
 /// <summary>
 /// Saves the values through Content (<c>PUT /contents/{id}</c>, a new revision), which decides who may (the stage's
 /// editors) and checks them against the field (a 422 names the values it refused). Only the field's own values are
-/// taken, with the style when sent; the node's id and children stay as Content has them, and so does a value it holds
-/// that the field dropped since. A change the field's value rules do not allow (<see cref="FieldRules.Refused"/>) is
-/// refused here: DynamicFields checks neither a locked nor a hidden value, so Content would take it.
+/// taken, with the style when sent; the node's id and children stay as Content has them, and so does a value or a style
+/// it holds that the field dropped since. A change the field's value rules do not allow (<see cref="FieldRules.Refused"/>)
+/// is refused here: DynamicFields checks neither a locked nor a hidden value, so Content would take it.
 /// </summary>
 public sealed class EditContentValuesHandler(IContentApi content, DesignWorkbench workbench, ISender sender)
     : ICommandHandler<EditContentValuesCommand, Result<WorkspaceDto>>
@@ -76,7 +76,8 @@ public sealed class EditContentValuesHandler(IContentApi content, DesignWorkbenc
 
             var node = JsonNode.Parse(detail.Node.GetRawText())!.AsObject();
             node["content"] = values;
-            if (c.Style is { ValueKind: JsonValueKind.Object } style) node["style"] = JsonNode.Parse(style.GetRawText());
+            // A style the field dropped since stays as Content has it, as such a value does above.
+            if (c.Style is { ValueKind: JsonValueKind.Object } style) node["style"] = DroppedStyles.ToSave(style, detail.Node, field);
             if (chain.Count == 0 || !JsonNode.DeepEquals(node, JsonNode.Parse(detail.Node.GetRawText())))
                 await content.EditContentAsync(c.ContentId, detail.Version, JsonSerializer.SerializeToElement(node), ct);
             if (translated.Count > 0)

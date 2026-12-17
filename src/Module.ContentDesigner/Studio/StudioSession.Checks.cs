@@ -39,17 +39,18 @@ public sealed partial class StudioSession
     public async Task CheckValuesAsync(string contentId, JsonElement values, JsonElement? style = null, bool now = false)
     {
         StopChecking(contentId);
-        if (!now) NoteTyping(contentId, values);
+        if (!now) NoteTyping(contentId, values, style);
         if (_checkRefused || values.ValueKind != JsonValueKind.Object || ContentOf(contentId) is not { } content) return;
         var saved = SavedValues(contentId);
         if (_checked.TryGetValue(contentId, out var known) && Holds(contentId, known) && JsonElement.DeepEquals(known.Draft, values)) return;
         if (!now && JsonElement.DeepEquals(values, saved))
         {
-            DropDraftCheck(contentId);
+            ForgetDraftCheck(contentId); // a style may still be changed: whether something is typed was noted above
             return;
         }
         var draft = values.Clone();
-        var nodeStyle = style ?? (Document is { } document ? StudioThumbs.Block(document, contentId)?.Style : null);
+        // A style an editor sent is checked as it will be saved: with the styles the field no longer has, which stay.
+        var nodeStyle = style is { } sent ? WithDroppedStyles(contentId, sent) : Document is { } document ? StudioThumbs.Block(document, contentId)?.Style : null;
         var cancel = new CancellationTokenSource();
         _checking[contentId] = cancel;
         if (now) cancel.CancelAfter(BeforeSave); // a slow check never holds the save back
@@ -88,6 +89,11 @@ public sealed partial class StudioSession
     {
         StopChecking(contentId);
         SetTyping(contentId, false);
+        ForgetDraftCheck(contentId);
+    }
+
+    private void ForgetDraftCheck(string contentId)
+    {
         if (_checked.TryGetValue(contentId, out var check) && (!Holds(contentId, check) || Unsaved(contentId, check))) ForgetCheck(contentId);
     }
 

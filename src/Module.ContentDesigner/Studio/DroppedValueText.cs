@@ -13,9 +13,19 @@ public static class DroppedValueText
     public static string Of(JsonElement value)
     {
         var text = Plain(value);
-        if (string.IsNullOrWhiteSpace(text)) return L["(empty)"];
-        return text.Length > Longest ? text[..Longest] + "…" : text;
+        return string.IsNullOrWhiteSpace(text) ? L["(empty)"] : Shortened(text);
     }
+
+    /// <summary>What a style is set to: its token, or a responsive style's token per width ("base: full, md: half").</summary>
+    public static string OfStyle(JsonElement value)
+    {
+        var text = value.ValueKind == JsonValueKind.Object
+            ? string.Join(", ", value.EnumerateObject().Select(width => $"{width.Name}: {Plain(width.Value)}"))
+            : Plain(value);
+        return string.IsNullOrWhiteSpace(text) ? L["(not set)"] : Shortened(text);
+    }
+
+    private static string Shortened(string text) => text.Length > Longest ? text[..Longest] + "…" : text;
 
     private static string Plain(JsonElement value) => value.ValueKind switch
     {

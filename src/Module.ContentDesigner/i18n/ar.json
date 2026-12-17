@@ -1195,5 +1195,18 @@
   "This value is not there any more.": "لم تعد هذه القيمة موجودة.",
   "Someone changed this content in Content meanwhile; it is reloaded. Look at the value again.": "غيّر شخص ما هذا المحتوى في المحتوى في هذه الأثناء؛ أُعيد تحميله. راجع القيمة من جديد.",
   "Content refused to remove the value: see Problems.": "رفض المحتوى إزالة القيمة: راجع المشكلات.",
-  "The value is removed.": "أُزيلت القيمة."
+  "The value is removed.": "أُزيلت القيمة.",
+  "Styles the field no longer has": "خيارات تنسيق لم تعد في الحقل",
+  "Content does not send this content for review, or publish its post, while it holds a style its field no longer has. Saving the values keeps the style.": "لا يرسل المحتوى هذا المحتوى للمراجعة، ولا ينشر منشوره، ما دام يحمل خيار تنسيق لم يعد في حقله. حفظ القيم يُبقي خيار التنسيق.",
+  "Remove the style…": "إزالة خيار التنسيق…",
+  "Remove the style “{0}”?": "إزالة خيار التنسيق «{0}»؟",
+  "Remove the style": "إزالة خيار التنسيق",
+  "It is set to": "مضبوط على",
+  "(not set)": "(غير محدد)",
+  "The style is taken out of the content, in every post that uses the content.": "يُزال خيار التنسيق من المحتوى، في كل منشور يستخدمه.",
+  "A published page keeps the style until its post is published again. Content keeps it in the content's earlier revisions.": "يبقى خيار التنسيق في الصفحة المنشورة حتى يُنشر منشورها من جديد. ويحتفظ به المحتوى في المراجعات السابقة لهذا المحتوى.",
+  "This style is not there any more.": "لم يعد خيار التنسيق هذا موجودًا.",
+  "Someone changed this content in Content meanwhile; it is reloaded. Look at the style again.": "غيّر شخص ما هذا المحتوى في المحتوى في هذه الأثناء؛ أُعيد تحميله. راجع خيار التنسيق من جديد.",
+  "Content refused to remove the style: see Problems.": "رفض المحتوى إزالة خيار التنسيق: راجع المشكلات.",
+  "The style is removed.": "أُزيل خيار التنسيق."
 }

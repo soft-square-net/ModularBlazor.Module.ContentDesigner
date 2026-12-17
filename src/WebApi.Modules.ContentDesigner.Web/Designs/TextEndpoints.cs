@@ -96,3 +96,29 @@ public sealed class RemoveContentValue : IEndpoint
         ISender sender, CancellationToken ct) =>
         (await sender.Send(new RemoveContentValueCommand(postId, contentId, r.Key, r.Revision, r.Before, r.Culture), ct)).ToOkResult();
 }
+
+/// <summary>
+/// POST /posts/{postId}/contents/{contentId}/style/remove: one style taken out of a content, saved through Content as one
+/// revision. Only a style the content's field version no longer defines, which a values save keeps and Content refuses to
+/// review or publish. Reading the post is enough here, as for a values save: Content decides who may edit the content.
+/// </summary>
+public sealed class RemoveContentStyle : IEndpoint
+{
+    /// <summary>
+    /// The style's key, the content's revision and style as the studio showed them (another revision or another style in
+    /// Content is a conflict), and the culture the workspace is answered in.
+    /// </summary>
+    public sealed record ContentStyleRemoval(string Key, int Revision, System.Text.Json.JsonElement Before, string? Culture = null);
+
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
+        app.MapPost("/posts/{postId:int}/contents/{contentId}/style/remove", HandleAsync)
+            .RequirePermission(ContentDesignerPermissions.Read)
+            .WithName("ContentDesigner_RemoveContentStyle")
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .WithSummary("Remove a style that a content of the post holds and its field version no longer defines, through Content, as one revision (409 when the content changed meanwhile). Returns the workspace.");
+
+    private static async Task<Results<Ok<WorkspaceDto>, ProblemHttpResult>> HandleAsync(int postId, string contentId, ContentStyleRemoval r,
+        ISender sender, CancellationToken ct) =>
+        (await sender.Send(new RemoveContentStyleCommand(postId, contentId, r.Key, r.Revision, r.Before, r.Culture), ct)).ToOkResult();
+}

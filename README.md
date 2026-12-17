@@ -90,7 +90,7 @@ header or the token's tenant). Edits send the `version` they read and get 409 if
 | `PUT /posts/{postId}/design` `{ version, views }` | `arrange` | Replace the draft's four views. All four are required, each with whole regions and placements: otherwise 400, as on every route that takes views |
 | `PUT /posts/{postId}/design/views/{view}` `{ version, design }` | `arrange` | Arrange one view (`mobile`, `tablet`, `desktop`, `amp`) |
 | `POST /posts/{postId}/design/apply-template` `{ version, templateId, views? }` | `arrange` | Take a document template's views (all, or those named) |
-| `GET /posts/{postId}/workspace?culture=` | `read` | What the studio opens: the post (its unit, categories and URL prefix), its contents (unit, stage, assignee, revisions, drift, and the values their field no longer has), the render document, the kind's values and field styles, the design, and the caller's rights on it |
+| `GET /posts/{postId}/workspace?culture=` | `read` | What the studio opens: the post (its unit, categories and URL prefix), its contents (unit, stage, assignee, revisions, drift, and the values and styles their field no longer has), the render document, the kind's values and field styles, the design, and the caller's rights on it |
 | `GET /posts/{postId}/rights` | `read` | What the caller may do with this post's design now: `canArrange`, `canPublish`, and why not (`no-unit`, `no-right`, `post-hidden`) |
 | `GET /kinds` | `read` | The post kinds: DynamicFields' published root post fields, with their URL prefixes |
 | `GET /units` | `read` | The Organization units' names, for filters (empty without Organization) |
@@ -120,8 +120,9 @@ header or the token's tenant). Edits send the `version` they read and get 409 if
 | `GET /library/{contentId}` | `read` | One library content with its render block (the picker's preview) |
 | `POST /posts/{postId}/contents` `{ postVersion, contentId, index?, required, culture? }` | `arrange` | Add an existing content to the post (not required by default); returns the workspace; 409 if the post moved on |
 | `DELETE /posts/{postId}/contents/{contentId}?postVersion=&culture=` | `arrange` | Remove a content from the post (it stays in Content's library); returns the workspace; 409 if the post moved on |
-| `PUT /posts/{postId}/contents/{contentId}/values` `{ values, before?, style?, culture? }` | `read` | Save a content's values (the field's whole values object, and the node's style when sent) through Content as one revision; Content decides who may and checks them (422 names what it refused); a value the field's value rules lock or hide is not changed, and a calculated one not typed over (400); 409 when Content's values differ from `before`; returns the workspace |
+| `PUT /posts/{postId}/contents/{contentId}/values` `{ values, before?, style?, culture? }` | `read` | Save a content's values (the field's whole values object, and the node's style when sent: a style the field no longer has stays as Content holds it) through Content as one revision; Content decides who may and checks them (422 names what it refused); a value the field's value rules lock or hide is not changed, and a calculated one not typed over (400); 409 when Content's values differ from `before`; returns the workspace |
 | `POST /posts/{postId}/contents/{contentId}/values/remove` `{ key, revision, before, culture? }` | `read` | Take out one value Content holds for the content while its field version no longer defines it, with the value's translations (Content drops them in the same save), through Content as one revision; Content decides who may, as for a values save (422 names what it refused); 400 for a value the field has, `$assets`, a key the content does not hold, or an archived content; 409 when the content is no longer at `revision` or its values differ from `before`; returns the workspace |
+| `POST /posts/{postId}/contents/{contentId}/style/remove` `{ key, revision, before, culture? }` | `read` | Take out one style Content holds for the content while its field version no longer defines it, through Content as one revision; `before` is the content's style as it was shown; Content decides who may, as for a values save (422 names what it refused); 400 for a style the field has, a key the content's style does not hold, or an archived content; 409 when the content is no longer at `revision` or its style differs from `before`; returns the workspace |
 | `PUT /posts/{postId}/text` `{ part, key?, text, expected?, culture? }` | `read` | Edit one plain text value in place (`prop:{key}`, or `content:{id}` with its key) through Content, which decides who may; DynamicFields Text values only (one line), and not one the field's value rules calculate, lock or hide (400); 409 when the text changed since `expected`; returns the workspace |
 | `POST /posts/{postId}/design/views/{view}/save-block-as-template` `{ part, name, withContent, design? }` | `templates` | Save how a content shows in a view as a block template (from the unsaved views when `design` is sent) |
 | `GET /render/{publicId}?culture=&view=` | anonymous | The published post as the HTML page a web view is served (`view`: `mobile`, `tablet` or `desktop`); see "Pages per view" |
@@ -872,6 +873,15 @@ through Content (`PUT /posts/{postId}/contents/{contentId}/values`, one revision
   - While values typed in Properties are not applied, the button waits: Apply or Cancel them first.
   - A published page keeps the value until its post is published again, and Content keeps it in the content's earlier
     revisions.
+- A style Content holds that the field version no longer defines stays as it is too. DynamicFields' editor, as the dialog
+  and in Properties, answers with the field's own styles only: a save takes those as sent and keeps the others. If
+  DynamicFields answers without the field's list of styles, a save leaves the whole style as Content has it. A value and
+  a style of the same name have nothing to do with each other. DynamicFields reports such a style (`unknown-style`), and
+  Content refuses to send the content for review or to publish the post until the style is removed.
+- An editor removes such a style with **Remove the style…**, on its finding in Problems or under **Styles the field no
+  longer has** in Properties (`POST /posts/{postId}/contents/{contentId}/style/remove`). It goes as a value does: the
+  confirmation shows what the style is set to, the removal is one revision through Content, and it waits for values or
+  styles that are not applied. A style has no translations.
 - Without DynamicFields' panel (an older DynamicFields), the studio's own values form shows instead.
 - The contract is described in DynamicFields' `docs/hosting-the-editor.md`.
 

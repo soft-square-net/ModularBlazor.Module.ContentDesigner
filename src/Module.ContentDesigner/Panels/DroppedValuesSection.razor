@@ -1,6 +1,6 @@
 @*
-  Properties, under a content's values: the values the content holds that its field no longer has, each with what it
-  holds and its removal. Nothing shows for a content without one.
+  Properties, under a content's values: the values and the styles the content holds that its field no longer has, each
+  with what it holds and its removal. Nothing shows for a content without one.
 *@
 
 @if (Session.DroppedValuesOf(ContentId) is { Count: > 0 } dropped)
@@ -14,6 +14,23 @@
           <bdi class="cd-dropped__name" dir="ltr">@value.Key</bdi>
           <span class="cd-dropped__holds" dir="auto">@DroppedValueText.Of(value.Value)</span>
           <DroppedValueRemove Session="Session" ContentId="@ContentId" ValueKey="@value.Key" />
+        </li>
+      }
+    </ul>
+  </PropCategory>
+}
+
+@if (Session.DroppedStylesOf(ContentId) is { Count: > 0 } styles)
+{
+  <PropCategory Id="dropped-styles" Title="@L["Styles the field no longer has"]">
+    <p class="cd-pg__notice">@L["Content does not send this content for review, or publish its post, while it holds a style its field no longer has. Saving the values keeps the style."]</p>
+    <ul class="cd-dropped">
+      @foreach (var style in styles)
+      {
+        <li class="cd-dropped__value" @key="style.Key" data-cd="dropped-style" data-key="@style.Key">
+          <bdi class="cd-dropped__name" dir="ltr">@style.Key</bdi>
+          <span class="cd-dropped__holds" dir="auto">@DroppedValueText.OfStyle(style.Value)</span>
+          <DroppedStyleRemove Session="Session" ContentId="@ContentId" StyleKey="@style.Key" />
         </li>
       }
     </ul>
