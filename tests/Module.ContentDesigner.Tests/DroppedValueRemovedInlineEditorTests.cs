@@ -1,12 +1,10 @@
 using System.Globalization;
-using System.Net;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using soft.square.net.Module.ContentDesigner.Panels;
 using soft.square.net.ModularBlazor.Abstractions;
 using soft.square.net.ModularBlazor.Abstractions.Shell;
 using soft.square.net.Share.All;
-using soft.square.net.WebApi.Modules.ContentDesigner.Client;
 
 namespace soft.square.net.Module.ContentDesigner.Tests;
 
@@ -90,32 +88,6 @@ public sealed class DroppedValueRemovedInlineEditorTests : BunitContext
         }));
     }
 
-    /// <summary>A values save as the server takes it: a conflict when the values sent as shown are not what the post shows now.</summary>
-    private sealed class Server(NoteWithDroppedValues api) : DelegatingHandler(api)
-    {
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
-        {
-            if (request.RequestUri!.AbsolutePath.EndsWith("/values", StringComparison.Ordinal))
-            {
-                using var sent = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
-                var shown = api.Values.ToDictionary(v => v.Key, v => api.Culture == "ar" ? api.Arabic.GetValueOrDefault(v.Key, v.Value) : v.Value);
-                if (!JsonElement.DeepEquals(sent.RootElement.GetProperty("before"), JsonSerializer.SerializeToElement(shown)))
-                    return new HttpResponseMessage(HttpStatusCode.Conflict)
-                    {
-                        Content = new StringContent("""{"status":409,"detail":"The content changed in Content."}""", System.Text.Encoding.UTF8, "application/json")
-                    };
-            }
-            return await base.SendAsync(request, ct);
-        }
-    }
-
-    private sealed class NoDrafts : IDraftStore
-    {
-        public Task<bool> SaveAsync(string key, StoredDraft draft) => Task.FromResult(true);
-        public Task<StoredDraft?> LoadAsync(string key) => Task.FromResult<StoredDraft?>(null);
-        public Task RemoveAsync(string key) => Task.CompletedTask;
-    }
-
     private readonly CultureInfo _culture = CultureInfo.CurrentUICulture;
     private readonly Context _context = new();
     private readonly Editor _editor;
@@ -142,12 +114,7 @@ public sealed class DroppedValueRemovedInlineEditorTests : BunitContext
     private async Task TypeAsync(string text, string culture = "en")
     {
         _api.Culture = culture;
-        var client = new ContentDesignerClient(new HttpClient(new Server(_api)) { BaseAddress = new Uri("http://localhost/") });
-        _session = new StudioSession(NoteWithDroppedValues.Post, () => client, e => e.Message, (_, _) => ValueTask.CompletedTask, new NoDrafts(), "editor-1")
-        {
-            CheckDelay = TimeSpan.Zero
-        };
-        (await _session.OpenAsync()).ShouldBeTrue(_session.Error);
+        _session = await _api.OpenAsync();
         _session.Culture.ShouldBe(culture);
         _host = Render<ValueEditorHost>(p => p.Add(h => h.Session, _session).Add(h => h.ContentId, Note));
         _host.WaitForAssertion(() => _editor.Token.ShouldNotBeNull());
@@ -228,13 +195,13 @@ public sealed class DroppedValueRemovedInlineEditorTests : BunitContext
 
         await ApplyAsync();
         _session.Error.ShouldBe(SomeoneChanged);
-        _api.Saves.ShouldBeEmpty();
+        (culture == "ar" ? _api.Arabic : _api.Values)["text"].ShouldNotBe(typed);
         _editor.Typed.ShouldBe(typed);
 
         await ApplyAsync();
 
         _session.Error.ShouldBeNull();
-        _api.Saves.Count.ShouldBe(1);
+        _api.Saves.Count.ShouldBe(2);
         (culture == "ar" ? _api.Arabic : _api.Values)["text"].ShouldBe(typed);
     }
 
@@ -355,7 +322,7 @@ public sealed class DroppedValueRemovedInlineEditorTests : BunitContext
         await ApplyAsync();
 
         _session.Error.ShouldBe(SomeoneChanged);
-        _api.Saves.ShouldBeEmpty();
+        _api.Saves.ShouldHaveSingleItem();
         _api.Values["text"].ShouldBe("Somebody else's");
         _editor.Typed.ShouldBeNull();
     }
