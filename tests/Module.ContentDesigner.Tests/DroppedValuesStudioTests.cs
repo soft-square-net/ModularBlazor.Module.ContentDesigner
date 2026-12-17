@@ -14,7 +14,8 @@ namespace soft.square.net.Module.ContentDesigner.Tests;
 
 /// <summary>
 /// The module's API with one note: its field has only Text, and Content also holds a kicker (translated into Arabic)
-/// and a byline for it. The checks find each of those, and a removal takes one out.
+/// and a byline for it. A values save keeps those, as the server does, the checks find each of them, and a removal takes
+/// one out.
 /// </summary>
 internal sealed class NoteWithDroppedValues : HttpMessageHandler
 {
@@ -23,12 +24,19 @@ internal sealed class NoteWithDroppedValues : HttpMessageHandler
     public const string Node = "n-1";
 
     public Dictionary<string, object> Values { get; } = new() { ["text"] = "Body", ["kicker"] = "Old kicker", ["byline"] = "Mona" };
+
+    /// <summary>The post's Arabic texts of the note. They show in place of the original ones while <see cref="Culture"/> is Arabic.</summary>
+    public Dictionary<string, object> Arabic { get; } = new() { ["text"] = "النص", ["kicker"] = "العنوان القديم" };
+
+    public string Culture { get; set; } = "en";
     public int Revision { get; set; } = 3;
     public string Stage { get; set; } = "draft";
     public object? Lock { get; set; }
     public HttpStatusCode RemoveAnswer { get; set; } = HttpStatusCode.OK;
     public object[] RemoveProblems { get; set; } = [];
     public List<JsonElement> Removals { get; } = [];
+    public List<JsonElement> Saves { get; } = [];
+    public List<JsonElement> Checks { get; } = [];
     public List<string> Calls { get; } = [];
 
     public static string NoValue(string key) => $"'block.note' has no value '{key}'.";
@@ -54,12 +62,16 @@ internal sealed class NoteWithDroppedValues : HttpMessageHandler
 
     private IEnumerable<string> Dropped => Values.Keys.Where(k => k != "text");
 
+    /// <summary>The note's values as the post is read now.</summary>
+    private Dictionary<string, object> Shown =>
+        Culture == "ar" ? Values.ToDictionary(v => v.Key, v => Arabic.GetValueOrDefault(v.Key, v.Value)) : Values;
+
     private object Workspace()
     {
         object[] dropped = [.. Dropped.Select(key => new
         {
             key, value = Values[key],
-            translations = key == "kicker" ? new[] { new { language = "ar", value = "العنوان القديم" } } : null
+            translations = Arabic.TryGetValue(key, out var text) ? new[] { new { language = "ar", value = text } } : null
         })];
         return new
         {
@@ -74,8 +86,8 @@ internal sealed class NoteWithDroppedValues : HttpMessageHandler
             },
             document = new
             {
-                kind = "post.news", title = "A post", culture = "en", direction = "ltr", root = new { headline = "A post" },
-                contents = new[] { new { id = Note, nodeId = Node, fieldKey = "block.note", fieldVersion = 2, content = Values, style = new { } } }
+                kind = "post.news", title = "A post", culture = Culture, direction = Culture == "ar" ? "rtl" : "ltr", root = new { headline = "A post" },
+                contents = new[] { new { id = Note, nodeId = Node, fieldKey = "block.note", fieldVersion = 2, content = Shown, style = new { } } }
             },
             kindValues = Array.Empty<object>(),
             blockFields = new Dictionary<string, object[]> { ["block.note"] = [new { key = "text", label = "Text", kind = "Text" }] },
@@ -110,12 +122,18 @@ internal sealed class NoteWithDroppedValues : HttpMessageHandler
         if (path.EndsWith("/values", StringComparison.Ordinal))
         {
             Calls.Add("save");
+            var sent = await Body();
+            Saves.Add(sent);
+            // As the server stores it: the field's value (in Arabic, as its translation), and what the field dropped as it was held.
+            if (sent.GetProperty("values").TryGetProperty("text", out var text)) (Culture == "ar" ? Arabic : Values)["text"] = text.GetString()!;
+            Revision++;
             return Json(Workspace());
         }
         if (path.EndsWith("/check-node", StringComparison.Ordinal))
         {
             Calls.Add("check");
             var sent = await Body();
+            Checks.Add(sent);
             var held = sent.GetProperty("content").EnumerateObject().Select(p => p.Name).Where(k => k != "text");
             return Json(new { problems = held.Select(k => Finding("/content/" + k, k)).ToArray() });
         }
@@ -158,7 +176,13 @@ public sealed class DroppedValueSessionTests
 
     private static string[] Messages(StudioSession session) => [.. session.Problems.Select(p => p.Message).Order(StringComparer.Ordinal)];
 
+    /// <summary>The values the Problems rows offer to remove, a row without one as null.</summary>
+    private static string?[] Offered(StudioSession session) => [.. session.Problems.Select(p => session.DroppedValueOf(p)?.Key).Order(StringComparer.Ordinal)];
+
     private static JsonElement Json(object value) => JsonSerializer.SerializeToElement(value);
+
+    private static void Same(JsonElement actual, string expected) =>
+        JsonElement.DeepEquals(actual, JsonDocument.Parse(expected).RootElement).ShouldBeTrue(actual.GetRawText());
 
     [Fact]
     public async Task The_studio_names_the_values_a_contents_field_no_longer_has()
@@ -360,6 +384,193 @@ public sealed class DroppedValueSessionTests
 
         session.DroppedValueOf(new StudioProblem(null, new ContentRefusal(null, Node, "publish", path, "m"), Node, "m"))
             .ShouldBe((Note, key));
+    }
+
+    // ───────────── a values save, and the check that comes with it ─────────────
+
+    /// <summary>
+    /// The dialog answers with the field's own values. That is what the values save carries, the server keeps the rest
+    /// (the server's tests), and Problems goes on naming what was kept, with its removal.
+    /// </summary>
+    [Fact]
+    public async Task After_a_save_from_the_editor_dialog_the_values_and_their_problems_are_still_there()
+    {
+        var session = await _api.OpenAsync();
+        (await session.CheckAsync()).ShouldBeTrue(session.Error);
+        Messages(session).ShouldContain(NoteWithDroppedValues.NoValue("kicker"));
+        var dialogs = new EditorDialogs { Answer = _ => DialogResult.Ok(new { content = new { text = "From the dialog" }, style = new { } }) }
+            .WithDynamicFields();
+
+        (await session.OpenValueEditorAsync(dialogs, Note)).ShouldBeTrue(session.Error);
+
+        Same(_api.Saves.ShouldHaveSingleItem().GetProperty("values"), """{"text":"From the dialog"}""");
+        Same(_api.Checks.ShouldHaveSingleItem().GetProperty("content"), """{"text":"From the dialog","kicker":"Old kicker","byline":"Mona"}""");
+        Keys(session).ShouldBe(["kicker", "byline"]);
+        Messages(session).ShouldBe([NoteWithDroppedValues.NoValue("byline"), NoteWithDroppedValues.NoValue("kicker")]);
+        Offered(session).ShouldBe(["byline", "kicker"]);
+    }
+
+    /// <summary>The editor's answer lacks them, and a save keeps them: what is checked is what will be saved.</summary>
+    [Fact]
+    public async Task An_editors_values_are_checked_with_the_values_that_stay()
+    {
+        var session = await _api.OpenAsync();
+
+        await session.CheckValuesAsync(Note, Json(new { text = "Body, still typing" }));
+
+        Same(_api.Checks.ShouldHaveSingleItem().GetProperty("content"), """{"text":"Body, still typing","kicker":"Old kicker","byline":"Mona"}""");
+        Offered(session).ShouldBe(["byline", "kicker"]);
+    }
+
+    /// <summary>
+    /// In a translated language the post shows a dropped value's translation, and the studio's form sends that back.
+    /// Content keeps the value itself, whatever comes for it, so that is what is checked.
+    /// </summary>
+    [Theory]
+    [InlineData("""{"text":"نص جديد"}""")] // DynamicFields' editor leaves them out
+    [InlineData("""{"text":"نص جديد","kicker":"العنوان القديم","byline":"Mona"}""")] // the studio's form sends them back as shown
+    public async Task A_save_in_Arabic_is_checked_with_the_values_as_Content_holds_them(string values)
+    {
+        _api.Culture = "ar";
+        var session = await _api.OpenAsync();
+        session.Culture.ShouldBe("ar");
+        (await session.CheckAsync()).ShouldBeTrue(session.Error);
+
+        (await session.EditContentValuesAsync(Note, JsonDocument.Parse(values).RootElement.Clone(),
+            Json(new { text = "النص", kicker = "العنوان القديم", byline = "Mona" }))).ShouldBeTrue(session.Error);
+
+        var sent = _api.Saves.ShouldHaveSingleItem();
+        sent.GetProperty("culture").GetString().ShouldBe("ar");
+        Same(sent.GetProperty("values"), values); // nothing is added to what is saved
+        Same(_api.Checks.ShouldHaveSingleItem().GetProperty("content"), """{"text":"نص جديد","kicker":"Old kicker","byline":"Mona"}""");
+        Offered(session).ShouldBe(["byline", "kicker"]);
+    }
+
+    /// <summary>Without them, the values left are the very ones the editor sent, so those alone do not say the check is old.</summary>
+    [Fact]
+    public async Task The_problems_of_values_somebody_else_removed_go_with_them()
+    {
+        var session = await _api.OpenAsync();
+        await session.CheckValuesAsync(Note, Json(new { text = "Body" }));
+        Offered(session).ShouldBe(["byline", "kicker"]);
+
+        _api.Values.Remove("kicker");
+        _api.Values.Remove("byline");
+        (await session.ReloadPostAsync()).ShouldBeTrue(session.Error);
+
+        Keys(session).ShouldBeEmpty();
+        Messages(session).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task After_a_save_the_problem_of_a_value_still_goes_with_the_value()
+    {
+        var session = await _api.OpenAsync();
+        (await session.CheckAsync()).ShouldBeTrue(session.Error);
+        (await session.EditContentValuesAsync(Note, Json(new { text = "Body" }), Json(new { text = "Body", kicker = "Old kicker", byline = "Mona" }))).ShouldBeTrue(session.Error);
+        Offered(session).ShouldBe(["byline", "kicker"]);
+
+        (await session.RemoveDroppedValueAsync(Note, "kicker", _api.Revision)).ShouldBeTrue(session.Error);
+
+        Messages(session).ShouldBe([NoteWithDroppedValues.NoValue("byline")]);
+        Offered(session).ShouldBe(["byline"]);
+    }
+}
+
+/// <summary>A values save through DynamicFields' editor inline in Properties: the other of the two editors.</summary>
+public sealed class DroppedValueInlineEditorTests : BunitContext
+{
+    private const string Note = NoteWithDroppedValues.Note;
+
+    private sealed class Panels : IStudioPanels
+    {
+        private static readonly ShellContribution NodeEditor =
+            new("Module.DynamicFields:" + NodeEditorKeys.PanelId, "studio-panel", "Values", "DynamicFields.NodeEditor");
+
+        public IReadOnlyList<ShellContribution> For(string studio, IEnumerable<string>? contextKeys = null) =>
+            studio == NodeEditorKeys.Studio ? [NodeEditor] : [];
+
+        public ShellContribution? Find(string id) => id == NodeEditor.Id ? NodeEditor : null;
+
+#pragma warning disable CS0067 // the catalog never changes in a test
+        public event Action? Changed;
+#pragma warning restore CS0067
+    }
+
+    private sealed class Context : IPageContext
+    {
+        private readonly Dictionary<string, string> _values = [];
+        public IReadOnlyDictionary<string, string> Values => _values;
+        public string? Get(string key) => _values.GetValueOrDefault(key);
+        public void Set(string key, string value) { _values[key] = value; Changed?.Invoke(); }
+        public void Clear(string key) { if (_values.Remove(key)) Changed?.Invoke(); }
+        public event Action? Changed;
+    }
+
+    private readonly Context _context = new();
+    private readonly NoteWithDroppedValues _api = new();
+
+    public DroppedValueInlineEditorTests()
+    {
+        Services.AddSingleton<IStudioPanels>(new Panels());
+        Services.AddSingleton<IPageContext>(_context);
+        Services.AddSingleton<IModuleDialogs>(new EditorDialogs());
+        JSInterop.Mode = JSRuntimeMode.Loose;
+    }
+
+    private async Task<(StudioSession Session, IRenderedComponent<ValueEditorHost> Host, string Token)> OpenAsync()
+    {
+        var session = await _api.OpenAsync();
+        (await session.CheckAsync()).ShouldBeTrue(session.Error);
+        var cut = Render<ValueEditorHost>(p => p.Add(h => h.Session, session).Add(h => h.ContentId, Note));
+        string token = "";
+        cut.WaitForAssertion(() =>
+        {
+            using var request = JsonDocument.Parse(_context.Get(NodeEditorKeys.Request).ShouldNotBeNull());
+            token = request.RootElement.GetProperty("token").GetString()!;
+        });
+        return (session, cut, token);
+    }
+
+    /// <summary>Problems shows exactly the check of the note: the last Check's other finding of it is gone.</summary>
+    private static void ShowsTheValuesThatStay(StudioSession session)
+    {
+        session.Problems.Select(p => p.Message).Order(StringComparer.Ordinal)
+            .ShouldBe([NoteWithDroppedValues.NoValue("byline"), NoteWithDroppedValues.NoValue("kicker")]);
+        session.Problems.Select(p => session.DroppedValueOf(p)?.Key).Order(StringComparer.Ordinal).ShouldBe(["byline", "kicker"]);
+    }
+
+    [Fact]
+    public async Task While_values_are_typed_the_problems_of_the_values_that_stay_are_there()
+    {
+        var (session, cut, token) = await OpenAsync();
+
+        await cut.InvokeAsync(() => _context.Set(NodeEditorKeys.Draft, JsonSerializer.Serialize(new
+        {
+            token, content = new { text = "Still typing" }, style = new { }
+        })));
+
+        cut.WaitForAssertion(() => _api.Checks.ShouldNotBeEmpty());
+        cut.WaitForAssertion(() => ShowsTheValuesThatStay(session));
+    }
+
+    [Fact]
+    public async Task After_an_Apply_the_values_and_their_problems_are_still_there()
+    {
+        var (session, cut, token) = await OpenAsync();
+
+        await cut.InvokeAsync(() => _context.Set(NodeEditorKeys.Apply, JsonSerializer.Serialize(new
+        {
+            token, n = 1, field = "block.note", version = 2, nodeId = NoteWithDroppedValues.Node,
+            content = new { text = "From Properties" }, style = new { }
+        })));
+
+        // The host clears the answer once the save is over.
+        cut.WaitForAssertion(() => _context.Get(NodeEditorKeys.Apply).ShouldBeNull());
+        var sent = _api.Saves.ShouldHaveSingleItem().GetProperty("values");
+        JsonElement.DeepEquals(sent, JsonSerializer.SerializeToElement(new { text = "From Properties" })).ShouldBeTrue(sent.GetRawText());
+        session.DroppedValuesOf(Note).Select(d => d.Key).ShouldBe(["kicker", "byline"]);
+        ShowsTheValuesThatStay(session);
     }
 }
 

@@ -15,10 +15,12 @@ public sealed partial class StudioSession
     private const string ContentCode = "content";
 
     /// <summary>
-    /// One content's check: the values it was saved with then (<see cref="Baseline"/>), the ones checked
-    /// (<see cref="Draft"/>) and the findings. It holds while the content shows either of the two.
+    /// One content's check: the values it was saved with then (<see cref="Baseline"/>), the ones an editor held
+    /// (<see cref="Draft"/>), the keys of the values the field no longer has that were checked with them
+    /// (<see cref="Kept"/>) and the findings. It holds while the content shows either of the two and still holds those keys.
     /// </summary>
-    private sealed record NodeChecked(string NodeId, JsonElement Baseline, JsonElement Draft, IReadOnlyList<DesignProblem> Problems);
+    private sealed record NodeChecked(string NodeId, JsonElement Baseline, JsonElement Draft, IReadOnlyList<string> Kept,
+        IReadOnlyList<DesignProblem> Problems);
 
     private readonly Dictionary<string, NodeChecked> _checked = new(StringComparer.Ordinal);
     private readonly Dictionary<string, CancellationTokenSource> _checking = new(StringComparer.Ordinal);
@@ -49,7 +51,10 @@ public sealed partial class StudioSession
             return;
         }
         var draft = values.Clone();
-        // A style an editor sent is checked as it will be saved: with the styles the field no longer has, which stay.
+        // What an editor sent is checked as it will be saved: with the values and the styles the field no longer has, which
+        // stay. The draft itself stays as it came: a save is matched to its check by it (CheckSaved).
+        var nodeValues = WithDroppedValues(contentId, draft);
+        string[] kept = [.. DroppedValuesOf(contentId).Select(d => d.Key)];
         var nodeStyle = style is { } sent ? WithDroppedStyles(contentId, sent) : Document is { } document ? StudioThumbs.Block(document, contentId)?.Style : null;
         var cancel = new CancellationTokenSource();
         _checking[contentId] = cancel;
@@ -61,12 +66,12 @@ public sealed partial class StudioSession
             {
                 Field = content.FieldKey,
                 FieldVersion = content.FieldVersion,
-                Content = draft,
+                Content = nodeValues,
                 Style = nodeStyle is { ValueKind: JsonValueKind.Object } s ? s.Clone() : null,
                 NodeId = content.NodeId
             }, cancel.Token);
             if (cancel.IsCancellationRequested) return;
-            _checked[contentId] = new NodeChecked(content.NodeId, saved, draft, [.. report.Problems]);
+            _checked[contentId] = new NodeChecked(content.NodeId, saved, draft, kept, [.. report.Problems]);
             ChecksChanged();
         }
         catch (ContentDesignerApiException e) when (e.StatusCode == 403)
@@ -159,6 +164,9 @@ public sealed partial class StudioSession
     private bool Holds(string contentId, NodeChecked check)
     {
         if (ContentOf(contentId) is null) return false;
+        // A kept value taken out elsewhere leaves values that can equal the draft, and its finding would stay.
+        var dropped = DroppedValuesOf(contentId);
+        if (check.Kept.Any(key => dropped.All(d => d.Key != key))) return false;
         var now = SavedValues(contentId);
         return JsonElement.DeepEquals(now, check.Baseline) || JsonElement.DeepEquals(now, check.Draft);
     }

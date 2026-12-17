@@ -892,8 +892,9 @@ Problems and the canvas marks follow the values you are changing, without a whol
 - **When.** In Properties, a short moment after you stop typing or after you pick a value. Before every save: Apply,
   the editor dialog's answer, and a text edited in place.
 - **What.** DynamicFields checks that one content against its field version (`POST /check-node`, which calls its
-  `validate-node`). What it finds takes the place of the last Check's findings *from DynamicFields* for that content.
-  Design findings and Content's refusals stay as they are.
+  `validate-node`), as a save will store it: with the values and the styles Content holds that the field no longer has,
+  whatever the editor sent for them, so their findings stay in Problems. What it finds takes the place of the last
+  Check's findings *from DynamicFields* for that content. Design findings and Content's refusals stay as they are.
 - **Not saved yet.** Findings of values you have not saved carry that tag. They go when you cancel, when the content
   changes in Content, or when you select something else. A whole Check keeps them.
 - **Advice only.** The check never stops a save: Content decides. If it cannot be made (DynamicFields unreachable, or
