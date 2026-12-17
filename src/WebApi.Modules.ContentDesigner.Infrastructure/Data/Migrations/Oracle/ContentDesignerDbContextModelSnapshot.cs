@@ -107,7 +107,7 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Mig
 
                     b.Property<string>("Draft")
                         .IsRequired()
-                        .HasColumnType("NVARCHAR2(2000)")
+                        .HasColumnType("NCLOB")
                         .HasColumnName("DraftJson");
 
                     b.Property<string>("Kind")
@@ -127,7 +127,7 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Mig
                         .HasColumnType("NVARCHAR2(64)");
 
                     b.Property<string>("Published")
-                        .HasColumnType("NVARCHAR2(2000)")
+                        .HasColumnType("NCLOB")
                         .HasColumnName("PublishedJson");
 
                     b.Property<string>("PublishedFields")
@@ -223,7 +223,7 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Mig
 
                     b.Property<string>("Views")
                         .IsRequired()
-                        .HasColumnType("NVARCHAR2(2000)")
+                        .HasColumnType("NCLOB")
                         .HasColumnName("ViewsJson");
 
                     b.HasKey("Id");
@@ -253,7 +253,7 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Mig
                         .HasColumnType("NVARCHAR2(2000)");
 
                     b.Property<string>("Layout")
-                        .HasColumnType("NVARCHAR2(2000)");
+                        .HasColumnType("NCLOB");
 
                     b.Property<string>("TenantId")
                         .IsRequired()
@@ -326,7 +326,7 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Mig
                     OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("ContentJson")
-                        .HasColumnType("NVARCHAR2(2000)");
+                        .HasColumnType("NCLOB");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
@@ -355,7 +355,7 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Mig
                         .HasColumnType("NVARCHAR2(100)");
 
                     b.Property<string>("MigrationJson")
-                        .HasColumnType("NVARCHAR2(2000)");
+                        .HasColumnType("NCLOB");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -469,7 +469,7 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Mig
 
                     b.Property<string>("Views")
                         .IsRequired()
-                        .HasColumnType("NVARCHAR2(2000)")
+                        .HasColumnType("NCLOB")
                         .HasColumnName("ViewsJson");
 
                     b.HasKey("Id");

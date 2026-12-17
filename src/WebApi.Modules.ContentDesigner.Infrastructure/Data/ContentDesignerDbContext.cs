@@ -34,8 +34,19 @@ public sealed class ContentDesignerDbContext(DbContextOptions<ContentDesignerDbC
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
 
-        // Oracle maps an unbounded string to NVARCHAR2(2000), and the definitions of a post's fields are often longer.
         if (Database.ProviderName == "Oracle.EntityFrameworkCore")
+        {
+            // Oracle maps an unbounded string to NVARCHAR2(2000), and the module's JSON is often far longer: every JSON
+            // column without a length is NCLOB there, a new one too. Oracle cannot compare, sort, group or DISTINCT an
+            // NCLOB, so no query may do that with one of these.
+            modelBuilder.Entity<PostDesign>().Property(d => d.Draft).HasColumnType("NCLOB");
+            modelBuilder.Entity<PostDesign>().Property(d => d.Published).HasColumnType("NCLOB");
             modelBuilder.Entity<PostDesign>().Property(d => d.PublishedFields).HasColumnType("NCLOB");
+            modelBuilder.Entity<PostDesignRevision>().Property(r => r.Views).HasColumnType("NCLOB");
+            modelBuilder.Entity<DocumentTemplate>().Property(t => t.Views).HasColumnType("NCLOB");
+            modelBuilder.Entity<BlockTemplate>().Property(t => t.ContentJson).HasColumnType("NCLOB");
+            modelBuilder.Entity<BlockTemplate>().Property(t => t.MigrationJson).HasColumnType("NCLOB");
+            modelBuilder.Entity<StudioLayoutDefault>().Property(d => d.Layout).HasColumnType("NCLOB");
+        }
     }
 }
