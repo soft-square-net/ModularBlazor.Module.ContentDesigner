@@ -28,6 +28,8 @@ internal sealed class NoteWithDroppedStyles : HttpMessageHandler
     public int Revision { get; set; } = 3;
     public string Stage { get; set; } = "draft";
     public object? Lock { get; set; }
+    /// <summary>False: DynamicFields answered without the field's list of styles, so the workspace names no style as dropped.</summary>
+    public bool ListsStyles { get; set; } = true;
     public HttpStatusCode RemoveAnswer { get; set; } = HttpStatusCode.OK;
     public object[] RemoveProblems { get; set; } = [];
     public List<JsonElement> Removals { get; } = [];
@@ -71,7 +73,7 @@ internal sealed class NoteWithDroppedStyles : HttpMessageHandler
     private object Workspace()
     {
         object[] dropped = [.. Values.Where(v => !FieldValue(v.Key)).Select(v => new { key = v.Key, value = v.Value })];
-        object[] droppedStyles = [.. Style.Where(s => !FieldStyle(s.Key)).Select(s => new { key = s.Key, value = s.Value })];
+        object[] droppedStyles = [.. Style.Where(s => ListsStyles && !FieldStyle(s.Key)).Select(s => new { key = s.Key, value = s.Value })];
         return new
         {
             post = new { id = Post, publicId = "pub", title = "A post", kind = "post.news", kindVersion = 1, version = 1 },
@@ -458,6 +460,84 @@ public sealed class DroppedStyleSessionTests
         Keys(session).ShouldBe(["bleed", "span"]);
         Messages(session).ShouldBe([NoteWithDroppedStyles.NoStyle("bleed"), NoteWithDroppedStyles.NoStyle("span")]);
         session.Problems.Select(p => session.DroppedStyleOf(p)?.Key).Order(StringComparer.Ordinal).ShouldBe(["bleed", "span"]);
+    }
+
+    // ───────────── a style somebody else removes ─────────────
+
+    /// <summary>The values are as they were, so they do not say that a check made with the style is old.</summary>
+    [Theory]
+    [InlineData(null)] // the check takes the content's own style
+    [InlineData("""{"tone":"loud"}""")] // the check takes an editor's, which leaves those out
+    public async Task The_problem_of_a_style_somebody_else_removed_goes_with_it(string? editors)
+    {
+        var session = await _api.OpenAsync();
+        var style = editors is null ? (JsonElement?)null : JsonDocument.Parse(editors).RootElement.Clone();
+        await session.CheckValuesAsync(Note, Json(new { text = "Body" }), style, now: true);
+        Messages(session).ShouldBe([NoteWithDroppedStyles.NoStyle("bleed"), NoteWithDroppedStyles.NoStyle("span")]);
+
+        _api.Style.Remove("bleed");
+        (await session.ReloadPostAsync()).ShouldBeTrue(session.Error);
+
+        Keys(session).ShouldBe(["span"]);
+        Messages(session).ShouldBe([NoteWithDroppedStyles.NoStyle("span")]);
+        session.Problems.Select(p => session.DroppedStyleOf(p)?.Key).ShouldBe(["span"]);
+    }
+
+    [Fact]
+    public async Task So_does_a_problem_the_last_Check_found()
+    {
+        var session = await _api.OpenAsync();
+        (await session.CheckAsync()).ShouldBeTrue(session.Error);
+        Messages(session).ShouldBe([NoteWithDroppedStyles.NoStyle("bleed"), NoteWithDroppedStyles.NoStyle("span"), "About a style the field has."]);
+
+        _api.Style.Remove("bleed");
+        (await session.ReloadPostAsync()).ShouldBeTrue(session.Error);
+
+        Messages(session).ShouldBe([NoteWithDroppedStyles.NoStyle("span"), "About a style the field has."]);
+    }
+
+    /// <summary>A check of values that changed since stops holding, and the last Check's findings of the content show again.</summary>
+    [Fact]
+    public async Task The_last_Check_does_not_bring_the_problem_back_when_the_values_changed_too()
+    {
+        var session = await _api.OpenAsync();
+        (await session.CheckAsync()).ShouldBeTrue(session.Error);
+        await session.CheckValuesAsync(Note, Json(new { text = "Body" }), now: true);
+        Messages(session).ShouldBe([NoteWithDroppedStyles.NoStyle("bleed"), NoteWithDroppedStyles.NoStyle("span")]);
+
+        _api.Style.Remove("bleed");
+        _api.HoldsValues("""{"text":"Somebody else's"}""");
+        (await session.ReloadPostAsync()).ShouldBeTrue(session.Error);
+
+        Messages(session).ShouldBe([NoteWithDroppedStyles.NoStyle("span"), "About a style the field has."]);
+    }
+
+    /// <summary>A style the field does not have and Content never held: its problem is about what is not saved yet.</summary>
+    [Fact]
+    public async Task The_problem_of_a_style_only_an_editor_sent_stays()
+    {
+        var session = await _api.OpenAsync();
+        await session.CheckValuesAsync(Note, Json(new { text = "Body, still typing" }), Json(new { tone = "calm", shadow = "deep" }));
+        Messages(session).ShouldBe([NoteWithDroppedStyles.NoStyle("bleed"), NoteWithDroppedStyles.NoStyle("shadow"), NoteWithDroppedStyles.NoStyle("span")]);
+
+        _api.Style.Remove("bleed");
+        (await session.ReloadPostAsync()).ShouldBeTrue(session.Error);
+
+        Messages(session).ShouldBe([NoteWithDroppedStyles.NoStyle("shadow"), NoteWithDroppedStyles.NoStyle("span")]);
+    }
+
+    /// <summary>Without the field's list of styles the workspace names none as dropped, which is not a removal.</summary>
+    [Fact]
+    public async Task The_problems_stay_while_Content_holds_the_styles_even_when_they_are_not_named()
+    {
+        var session = await _api.OpenAsync();
+        await session.CheckValuesAsync(Note, Json(new { text = "Body" }), now: true);
+
+        _api.ListsStyles = false;
+        (await session.ReloadPostAsync()).ShouldBeTrue(session.Error);
+
+        Keys(session).ShouldBeEmpty();
+        Messages(session).ShouldBe([NoteWithDroppedStyles.NoStyle("bleed"), NoteWithDroppedStyles.NoStyle("span")]);
     }
 }
 

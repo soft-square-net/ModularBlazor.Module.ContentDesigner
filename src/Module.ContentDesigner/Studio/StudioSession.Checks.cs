@@ -17,10 +17,18 @@ public sealed partial class StudioSession
     /// <summary>
     /// One content's check: the values it was saved with then (<see cref="Baseline"/>), the ones an editor held
     /// (<see cref="Draft"/>), the keys of the values the field no longer has that were checked with them
-    /// (<see cref="Kept"/>) and the findings. It holds while the content shows either of the two and still holds those keys.
+    /// (<see cref="Kept"/>), the styles Content held for it then (<see cref="Styles"/>) and the findings. It holds while the
+    /// content shows either of the two and still holds those keys. A style removed since takes only its own finding with it
+    /// (<see cref="OfRemovedStyle"/>).
     /// </summary>
     private sealed record NodeChecked(string NodeId, JsonElement Baseline, JsonElement Draft, IReadOnlyList<string> Kept,
-        IReadOnlyList<DesignProblem> Problems);
+        StylesThen Styles, IReadOnlyList<DesignProblem> Problems);
+
+    /// <summary>The keys of the styles Content held for a content when findings about the content were asked for.</summary>
+    private sealed record StylesThen(string ContentId, IReadOnlyList<string> Keys);
+
+    /// <summary>By node, the styles Content held when the last Check was asked for.</summary>
+    private Dictionary<string, StylesThen> _reportStyles = [];
 
     private readonly Dictionary<string, NodeChecked> _checked = new(StringComparer.Ordinal);
     private readonly Dictionary<string, CancellationTokenSource> _checking = new(StringComparer.Ordinal);
@@ -55,6 +63,7 @@ public sealed partial class StudioSession
         // stay. The draft itself stays as it came: a save is matched to its check by it (CheckSaved).
         var nodeValues = WithDroppedValues(contentId, draft);
         string[] kept = [.. DroppedValuesOf(contentId).Select(d => d.Key)];
+        var styles = StylesNow(contentId);
         var nodeStyle = style is { } sent ? WithDroppedStyles(contentId, sent) : Document is { } document ? StudioThumbs.Block(document, contentId)?.Style : null;
         var cancel = new CancellationTokenSource();
         _checking[contentId] = cancel;
@@ -71,7 +80,7 @@ public sealed partial class StudioSession
                 NodeId = content.NodeId
             }, cancel.Token);
             if (cancel.IsCancellationRequested) return;
-            _checked[contentId] = new NodeChecked(content.NodeId, saved, draft, kept, [.. report.Problems]);
+            _checked[contentId] = new NodeChecked(content.NodeId, saved, draft, kept, styles, [.. report.Problems]);
             ChecksChanged();
         }
         catch (ContentDesignerApiException e) when (e.StatusCode == 403)
@@ -107,17 +116,38 @@ public sealed partial class StudioSession
         problem is { Code: ContentCode, Refused: false, NodeId: { } nodeId }
         && _checked.Any(c => c.Value.NodeId == nodeId && Holds(c.Key, c.Value) && Unsaved(c.Key, c.Value));
 
-    /// <summary>The last Check's findings, with each checked node's <c>content</c> findings replaced by its own check.</summary>
+    /// <summary>
+    /// The last Check's findings, with each checked node's <c>content</c> findings replaced by its own check, and without
+    /// those about a style removed since.
+    /// </summary>
     private List<DesignProblem> DesignFindings()
     {
         var findings = Report?.Problems?.ToList() ?? [];
+        findings.RemoveAll(p => p.NodeId is { } node && OfRemovedStyle(p, _reportStyles.GetValueOrDefault(node)));
         var checks = _checked.Where(c => Holds(c.Key, c.Value)).Select(c => c.Value).ToList();
         if (checks.Count == 0) return findings;
         var nodes = checks.Select(c => c.NodeId).ToHashSet(StringComparer.Ordinal);
         findings.RemoveAll(p => p.Code == ContentCode && p.NodeId is { } node && nodes.Contains(node));
-        findings.AddRange(checks.SelectMany(c => c.Problems));
+        findings.AddRange(checks.SelectMany(c => c.Problems.Where(p => !OfRemovedStyle(p, c.Styles))));
         return findings;
     }
+
+    /// <summary>
+    /// Whether a finding is about a style the field does not have, which Content held when the finding was asked for and
+    /// does not hold now. The content's style says so: the workspace's dropped styles are also none while the field's styles
+    /// are not known.
+    /// </summary>
+    private bool OfRemovedStyle(DesignProblem finding, StylesThen? then) =>
+        then is not null && finding is { Code: ContentCode, IssueCode: null or UnknownStyle }
+        && ContentRefusals.StyleAt(finding.Path) is { } key && then.Keys.Contains(key)
+        && !SavedStyle(then.ContentId).TryGetProperty(key, out _);
+
+    /// <summary>The styles Content holds for a content now, to tell later which of them were removed.</summary>
+    private StylesThen StylesNow(string contentId) => new(contentId, [.. SavedStyle(contentId).EnumerateObject().Select(p => p.Name)]);
+
+    /// <summary>The same for every content of the post, by its node: taken before a whole Check is asked for.</summary>
+    private Dictionary<string, StylesThen> StylesNowByNode() =>
+        Workspace?.Contents.DistinctBy(c => c.NodeId).ToDictionary(c => c.NodeId, c => StylesNow(c.ContentId), StringComparer.Ordinal) ?? [];
 
     /// <summary>
     /// Content took the values: their check now describes what is saved (Content may have tidied them). A check of other
