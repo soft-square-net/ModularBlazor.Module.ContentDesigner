@@ -139,8 +139,8 @@ public sealed partial class StudioSession
     }
 
     /// <summary>
-    /// What a content's editor dialog opens on: the values its answer is compared with, and what tells later whether
-    /// anything but a removal happened to the content while it was open.
+    /// What a content's editor dialog opens on: the values and the style its answer is compared with, and what tells later
+    /// whether anything but a removal happened to the content while it was open.
     /// </summary>
     internal sealed record DialogShown(JsonElement? Before, int? FieldVersion, string? Culture, JsonElement Style, IReadOnlyList<string> Dropped);
 
@@ -156,7 +156,7 @@ public sealed partial class StudioSession
     /// answered that the content changed.
     /// </summary>
     internal Task<bool> SaveDialogValuesAsync(string contentId, DialogShown shown, JsonElement values, JsonElement? style) =>
-        SaveValuesAsync(contentId, values, shown.Before, style, () => WithoutRemoved(contentId, shown, values));
+        SaveValuesAsync(contentId, values, shown.Before, style, shown.Style, () => WithoutRemoved(contentId, shown, values));
 
     /// <summary>
     /// A dialog's answer and what to compare it with, without the values taken out of the content since the dialog opened

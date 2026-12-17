@@ -27,17 +27,33 @@ public static class DroppedStyles
     internal static bool Defines(FieldVersionInfo field, string key) => field.Styles.Any(x => x.Key == key);
 
     /// <summary>
-    /// The style a values save stores for <paramref name="node"/>: the one that came, with every style the node holds that
-    /// the field dropped since as Content has it, whatever came for it. DynamicFields' editor answers with the field's own
-    /// styles only. Without the field's list of styles, the node's own style.
+    /// The style a values save stores for <paramref name="node"/>: of the one that came the styles the field has, and the
+    /// styles the field dropped since as Content has them, whatever came for them. DynamicFields' editor answers with the
+    /// field's own styles only, but a field's own dialog may answer with all it was given: one that somebody removed
+    /// meanwhile stays removed. Without the field's list of styles, the node's own style.
     /// </summary>
     internal static JsonNode? ToSave(JsonElement sent, JsonElement node, FieldVersionInfo field)
     {
         if (!field.ListsStyles) return JsonNode.Parse(StyleOf(node) is { ValueKind: not JsonValueKind.Undefined } own ? own.GetRawText() : "{}");
         var style = JsonNode.Parse(sent.GetRawText())!.AsObject();
+        foreach (var key in style.Select(p => p.Key).Where(key => !Defines(field, key)).ToList()) style.Remove(key);
         foreach (var dropped in Held(node).Where(p => !Defines(field, p.Name)))
             style[dropped.Name] = JsonNode.Parse(dropped.Value.GetRawText());
         return style;
+    }
+
+    /// <summary>
+    /// Whether a style the field has is another one in <paramref name="node"/> now than in <paramref name="shown"/>, the style
+    /// the studio showed: <see cref="ToSave"/> takes those as they came, so a save would put the old one back. One that is
+    /// not set is the same absent or null. The styles the field dropped are not compared: a save keeps them as the node has
+    /// them, and goes on without one that somebody removed. Without the field's list of styles a save takes none.
+    /// </summary>
+    internal static bool Changed(JsonElement node, JsonElement shown, FieldVersionInfo field)
+    {
+        static JsonNode? Set(JsonElement style, string key) =>
+            style.ValueKind == JsonValueKind.Object && style.TryGetProperty(key, out var value) ? JsonNode.Parse(value.GetRawText()) : null;
+        var now = StyleOf(node);
+        return field.ListsStyles && field.Styles.Any(x => !JsonNode.DeepEquals(Set(now, x.Key), Set(shown, x.Key)));
     }
 
     internal static JsonElement StyleOf(JsonElement node) =>

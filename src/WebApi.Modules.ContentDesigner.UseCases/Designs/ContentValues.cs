@@ -8,11 +8,13 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Designs;
 /// <summary>
 /// New values of one content of the post, from the studio's Properties panel (its form, or DynamicFields' editor
 /// dialog): the whole values object of the content's field, and the node's style when the editor dialog sent one
-/// (<see cref="Style"/>; null keeps Content's). <see cref="Before"/> is the values the studio showed: when
-/// Content has others now, someone changed them meanwhile and nothing is saved. Returns the post's workspace again.
+/// (<see cref="Style"/>; null keeps Content's). <see cref="Before"/> is the values the studio showed and
+/// <see cref="StyleBefore"/> the style it showed: when Content has other values now, or a style comes and Content has
+/// another one of the styles the field has, someone changed them meanwhile and nothing is saved. Null compares nothing.
+/// Returns the post's workspace again.
 /// </summary>
 public sealed record EditContentValuesCommand(int PostId, string ContentId, JsonElement Values, JsonElement? Before, string? Culture = null,
-    JsonElement? Style = null)
+    JsonElement? Style = null, JsonElement? StyleBefore = null)
     : ICommand<Result<WorkspaceDto>>;
 
 /// <summary>
@@ -30,6 +32,8 @@ public sealed class EditContentValuesHandler(IContentApi content, DesignWorkbenc
         if (c.Values.ValueKind != JsonValueKind.Object) return Invalid(nameof(c.Values), Texts.T("The values are a JSON object."));
         if (c.Style is { ValueKind: not (JsonValueKind.Object or JsonValueKind.Null or JsonValueKind.Undefined) })
             return Invalid(nameof(c.Style), Texts.T("The style is a JSON object."));
+        if (c.StyleBefore is { ValueKind: not (JsonValueKind.Object or JsonValueKind.Null or JsonValueKind.Undefined) })
+            return Invalid(nameof(c.StyleBefore), Texts.T("The style is a JSON object."));
         return await DesignResults.Calling<WorkspaceDto>(async () =>
         {
             if (await content.GetPostAsync(c.PostId, ct) is not { } post)
@@ -49,7 +53,10 @@ public sealed class EditContentValuesHandler(IContentApi content, DesignWorkbenc
             var nodeId = post.Contents.First(x => string.Equals(x.ContentId, c.ContentId, StringComparison.OrdinalIgnoreCase)).NodeId;
             var shown = PostLanguages.Values(now, nodeId, chain);
 
-            if (c.Before is { } before && Changed(shown, before))
+            // The style too, when one came: DynamicFields' editor answers with the styles it was given, chosen in it or not.
+            if (c.Before is { } before && Changed(shown, before)
+                || c.Style is { ValueKind: JsonValueKind.Object } && c.StyleBefore is { ValueKind: JsonValueKind.Object } styleBefore
+                    && DroppedStyles.Changed(detail.Node, styleBefore, field))
                 return Result<WorkspaceDto>.Conflict(Texts.T("The content changed in Content since the studio showed it; the post is reloaded. Edit it again."));
 
             // The field's values, and what Content holds already: the studio's form sends back a value the field dropped
