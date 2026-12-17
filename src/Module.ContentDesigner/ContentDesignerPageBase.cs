@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.WebAssembly.Authentication;
 using soft.square.net.ModularBlazor.Abstractions;
 using soft.square.net.ModularBlazor.Abstractions.MudTail;
+using soft.square.net.Module.ContentDesigner.Studio;
 using soft.square.net.WebApi.Modules.ContentDesigner.Client;
 
 namespace soft.square.net.Module.ContentDesigner;
@@ -71,10 +72,11 @@ public abstract class ContentDesignerPageBase : ComponentBase
     /// <summary>The "detail" (else "title") of a problem-details response body, if it is one.</summary>
     private static string? ProblemDetail(ContentDesignerApiException api)
     {
-        if (string.IsNullOrWhiteSpace(api.Response) || !api.Response.TrimStart().StartsWith('{')) return null;
+        var answer = StudioSession.AnswerOf(api);
+        if (string.IsNullOrWhiteSpace(answer) || !answer.TrimStart().StartsWith('{')) return null;
         try
         {
-            using var json = System.Text.Json.JsonDocument.Parse(api.Response);
+            using var json = System.Text.Json.JsonDocument.Parse(answer);
             foreach (var name in new[] { "detail", "title" })
                 if (json.RootElement.TryGetProperty(name, out var value) && value.GetString() is { Length: > 0 } text)
                     return text;

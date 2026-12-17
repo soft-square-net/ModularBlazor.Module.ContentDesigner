@@ -79,8 +79,11 @@ public sealed partial class StudioSession
         RaiseSaved(ModularBlazor.Abstractions.Shell.StudioCommitTargets.Values, ContentPartPrefix + contentId);
     });
 
-    /// <summary>The problem details a call was refused with: for a status the API declares, the client reads them into the exception and keeps no text.</summary>
-    private static string? AnswerOf(ContentDesignerApiException e) =>
+    /// <summary>
+    /// The problem details a call was refused with, as text. For a status the API declares (422 for a values save), the
+    /// client reads them into the exception and leaves <c>Response</c> empty; for any other they are in <c>Response</c>.
+    /// </summary>
+    internal static string? AnswerOf(ContentDesignerApiException e) =>
         e is ContentDesignerApiException<ProblemDetails> { Result: { } answer } ? JsonSerializer.Serialize(answer) : e.Response;
 
     /// <summary>
