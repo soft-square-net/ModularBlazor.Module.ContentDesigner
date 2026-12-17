@@ -270,10 +270,24 @@ public interface IContentApi
 
 /// <summary>
 /// A value of a published field version. <see cref="Relation"/>: a Reference value's relation as DynamicFields names it
-/// (Mentions, Citation, IsPartOf; null: Mentions, or another kind).
+/// (Mentions, Citation, IsPartOf; null: Mentions, or another kind). <see cref="Rules"/>: null when it has none, or from a
+/// DynamicFields without value rules.
 /// </summary>
 public sealed record FieldValueInfo(string Key, string Label, string Kind, bool Required, bool Multiple, string? SchemaProperty,
-    FieldValueForm? Form = null, string? Relation = null);
+    FieldValueForm? Form = null, string? Relation = null, FieldValueRules? Rules = null);
+
+/// <summary>
+/// The rules of a value that decide whether it is typed, out of DynamicFields' <c>rules</c> of the value: its formula,
+/// when it shows and when it can be changed (<c>FieldRules</c> applies them). DynamicFields' other rules check what was
+/// typed, and are its own business.
+/// </summary>
+public sealed record FieldValueRules(string? Formula = null, FieldCondition? VisibleWhen = null, FieldCondition? EnabledWhen = null);
+
+/// <summary>A condition on a field's values: all of its tests hold or, with <see cref="Match"/> <c>Any</c>, one of them does.</summary>
+public sealed record FieldCondition(IReadOnlyList<FieldTest>? Tests = null, string? Match = null);
+
+/// <summary>One test of a condition: the value named by <see cref="Key"/>, DynamicFields' operator (<c>Is</c>, <c>AtLeast</c>, ...) and the operands, as text.</summary>
+public sealed record FieldTest(string? Key, string? Op, IReadOnlyList<string>? To = null);
 
 /// <summary>
 /// What a form needs to edit a value (DynamicFields' property): its help, limits, a Choice's options, the files an Asset

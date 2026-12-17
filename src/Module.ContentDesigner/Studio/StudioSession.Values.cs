@@ -75,7 +75,7 @@ public sealed partial class StudioSession
     /// <summary>
     /// A double-click on a part of the canvas, or Enter / F2 on the selection: plain text is edited in place (E1, which
     /// MudCanvas starts), a content's other values open in DynamicFields' editor on the value picked (E2), and a post
-    /// value that is not plain text says where it is edited.
+    /// value that is not plain text says where it is edited. A text the field's rules keep from being typed says why.
     /// </summary>
     public async Task<ActivateKind> ActivateAsync(IModuleDialogs dialogs, string? part)
     {
@@ -86,11 +86,12 @@ public sealed partial class StudioSession
                 await StartTextEditAsync(part);
                 break;
             case ActivateKind.Values:
+                if (RuleLockOf(part) is { } rule) await _toast(RuleLockText(rule), "info");
                 var focus = Target is { Property: { Length: > 0 } property } target && target.Part == part ? property : null;
                 await OpenValueEditorAsync(dialogs, part![ContentPartPrefix.Length..], focus);
                 break;
             case ActivateKind.PostValue:
-                await _toast(L["This value of the post is edited in Content."], "info");
+                await _toast(RuleLockOf(part) is { } held ? RuleLockText(held) : L["This value of the post is edited in Content."], "info");
                 break;
         }
         return kind;

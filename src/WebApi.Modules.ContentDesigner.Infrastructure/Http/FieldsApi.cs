@@ -21,7 +21,7 @@ public sealed class FieldsApi(Gateway gateway, IMemoryCache cache, ITenantContex
 
     private sealed record PropertyWire(string Key, string? Label, JsonElement Kind, bool Required, bool Multiple, string? SchemaProperty,
         string? HelpText = null, int? MaxLength = null, decimal? Minimum = null, decimal? Maximum = null, List<string>? Options = null,
-        List<string>? Accept = null, JsonElement? Lookup = null, ReferenceWire? Reference = null);
+        List<string>? Accept = null, JsonElement? Lookup = null, ReferenceWire? Reference = null, FieldValueRules? Rules = null);
 
     /// <summary>A Reference value's targets (DynamicFields' <c>ReferenceTarget</c>); its relation as a name or a number.</summary>
     private sealed record ReferenceWire(List<string>? PostKinds, JsonElement Relation);
@@ -70,7 +70,7 @@ public sealed class FieldsApi(Gateway gateway, IMemoryCache cache, ITenantContex
         var info = new FieldVersionInfo(field.Key, field.Version, field.SchemaType ?? "",
             [.. (field.Properties ?? []).Select(p => new FieldValueInfo(p.Key, p.Label ?? p.Key, Kind(p.Kind), p.Required, p.Multiple, p.SchemaProperty,
                 new FieldValueForm(p.HelpText, p.MaxLength, p.Minimum, p.Maximum, p.Options, p.Accept,
-                    p.Lookup is { ValueKind: JsonValueKind.Object } lookup ? lookup.Clone() : null), Relation(p.Reference)))],
+                    p.Lookup is { ValueKind: JsonValueKind.Object } lookup ? lookup.Clone() : null), Relation(p.Reference), p.Rules))],
             [.. (field.Style ?? []).Select(s => new FieldStyleInfo(s.Key, s.Values ?? [], s.Responsive))],
             string.IsNullOrWhiteSpace(field.Title) ? null : field.Title,
             string.IsNullOrWhiteSpace(field.EditorDialog) ? null : field.EditorDialog.Trim());

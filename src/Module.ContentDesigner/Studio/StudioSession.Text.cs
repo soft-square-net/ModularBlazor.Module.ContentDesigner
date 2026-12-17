@@ -7,8 +7,9 @@ namespace soft.square.net.Module.ContentDesigner.Studio;
 /// leaves). The canvas shows the new text at once, marked as saving; Content's answer then replaces the post. Content
 /// decides who may edit a value: a refusal puts the old text back, says why, and the part stays read only until the
 /// post is opened again (a 403) or shows in Problems (a 422). A text someone changed meanwhile (409) reloads the post and
-/// keeps the caller's text aside (<see cref="SetAsideText"/>) to copy from. Text edits are not part of the design's
-/// undo: Content keeps their history (revisions).
+/// keeps the caller's text aside (<see cref="SetAsideText"/>) to copy from. A text its field's value rules calculate,
+/// lock or hide is not offered at all (<see cref="RuleLockOf"/>). Text edits are not part of the design's undo: Content
+/// keeps their history (revisions).
 /// </summary>
 public sealed partial class StudioSession
 {
@@ -22,7 +23,7 @@ public sealed partial class StudioSession
     public (string Part, string Text)? SetAsideText { get; private set; }
 
     /// <summary>What decides which parts are editable now; the canvas builds its page again when it changes.</summary>
-    public string TextState => $"{Locked}|{string.Join(',', _savingText)}|{string.Join(',', _textRefused)}|{LockState()}";
+    public string TextState => $"{Locked}|{string.Join(',', _savingText)}|{string.Join(',', _textRefused)}|{LockState()}|{RuleLockState()}";
 
     public void ClearSetAsideText()
     {
@@ -33,7 +34,29 @@ public sealed partial class StudioSession
     /// <summary>Whether a part may be edited in place now (the canvas offers it only when the server would take it).</summary>
     public bool CanEditText(string part) =>
         !Locked && !_textRefused.Contains(part) && !_savingText.Contains(part) && LockedByOther(part) is null
+        && RuleLockOf(part) is null
         && Document is { } document && TextParts.KeyOf(document, part) is not null;
+
+    /// <summary>
+    /// What keeps a part's text from being typed by its field's value rules now; null when they leave it to the author.
+    /// The workspace says it, decided as the server decides when a text comes.
+    /// </summary>
+    public WorkspaceRuleLock? RuleLockOf(string? part) =>
+        part is not null && Workspace?.RuleLocks is { Count: > 0 } locks && Document is { } document && TextParts.KeyOf(document, part) is { } key
+            ? locks.FirstOrDefault(l => l.Part == part && l.Key == key)
+            : null;
+
+    /// <summary>A rule lock in words for the author.</summary>
+    private static string RuleLockText(WorkspaceRuleLock held) => held.Reason switch
+    {
+        "calculated" => L["'{0}' is calculated from other values: it cannot be typed.", held.Label].Value,
+        "hidden" => L["'{0}' is hidden by a rule of its field.", held.Label].Value,
+        _ => L["'{0}' is locked until its condition is met.", held.Label].Value
+    };
+
+    /// <summary>What of the rule locks decides which parts are editable now.</summary>
+    private string RuleLockState() =>
+        Workspace?.RuleLocks is { Count: > 0 } locks ? string.Join(',', locks.Select(l => $"{l.Part}#{l.Key}")) : "";
 
     /// <summary>The label of the value a part shows when that value is required (null when it may be empty).</summary>
     internal string? RequiredTextLabel(string part, string key)
@@ -55,6 +78,7 @@ public sealed partial class StudioSession
         {
             await _toast(Locked ? L["The post is read only now: you may not change it."]
                 : LockedByOther(part) is { } held ? StudioText.Lock(held)
+                : RuleLockOf(part) is { } rule ? RuleLockText(rule)
                 : L["This text cannot be edited here now."], "warning");
             return false;
         }

@@ -6379,6 +6379,15 @@
                 "$ref": "#/components/schemas/PostRightsDto"
               }
             ]
+          },
+          "ruleLocks": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceRuleLock"
+            }
           }
         }
       },
@@ -6481,6 +6490,29 @@
             "items": {
               "$ref": "#/components/schemas/WorkspaceCategory"
             }
+          }
+        }
+      },
+      "WorkspaceRuleLock": {
+        "required": [
+          "part",
+          "key",
+          "label",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
           }
         }
       },
