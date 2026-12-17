@@ -56,22 +56,31 @@ public sealed partial class ContentRefusals
     public IReadOnlyList<ContentRefusal> Of(string contentId) => _open.TryGetValue(contentId, out var list) ? list : [];
 
     /// <summary>Forgets what was refused about one value of a node (the value was removed), by the post's check as by the content's.</summary>
-    public void ClearValue(string nodeId, string key, RenderDocument? document)
+    public void ClearValue(string nodeId, string key, RenderDocument? document) => ClearAt(ValueAt, nodeId, key, document);
+
+    /// <summary>The same for one style of a node.</summary>
+    public void ClearStyle(string nodeId, string key, RenderDocument? document) => ClearAt(StyleAt, nodeId, key, document);
+
+    private void ClearAt(Func<string?, string?> keyAt, string nodeId, string key, RenderDocument? document)
     {
         foreach (var (owner, list) in _open.ToList())
         {
-            list.RemoveAll(r => ValueAt(r.Path) == key && (r.NodeId ?? NodeOf(document, r)) == nodeId);
+            list.RemoveAll(r => keyAt(r.Path) == key && (r.NodeId ?? NodeOf(document, r)) == nodeId);
             if (list.Count == 0) _open.Remove(owner);
         }
     }
 
     /// <summary>The value a problem's path is at: the key of <c>/content/{key}</c> in its node, the way to the node left off. Null for a path elsewhere.</summary>
-    public static string? ValueAt(string? path)
+    public static string? ValueAt(string? path) => KeyAt(path, "/content/");
+
+    /// <summary>The style a problem's path is at: the key of <c>/style/{key}</c> in its node, the way to the node left off. Null for a path elsewhere.</summary>
+    public static string? StyleAt(string? path) => KeyAt(path, "/style/");
+
+    private static string? KeyAt(string? path, string place)
     {
-        const string values = "/content/";
         var inNode = WayToNode().Replace(path ?? "", "");
-        if (!inNode.StartsWith(values, StringComparison.Ordinal)) return null;
-        var pointer = inNode[values.Length..];
+        if (!inNode.StartsWith(place, StringComparison.Ordinal)) return null;
+        var pointer = inNode[place.Length..];
         return pointer.Length == 0 || pointer.Contains('/') ? null
             : pointer.Replace("~1", "/", StringComparison.Ordinal).Replace("~0", "~", StringComparison.Ordinal);
     }

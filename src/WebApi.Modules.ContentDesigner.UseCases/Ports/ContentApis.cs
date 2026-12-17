@@ -301,10 +301,11 @@ public sealed record FieldStyleInfo(string Key, IReadOnlyList<string> Values, bo
 /// <summary>
 /// A published field version (DynamicFields' <c>GET /fields/{key}/versions/{n}</c>): its values and style tokens, and
 /// its title ("Video"), when the snapshot has one, and the dialog that edits its values (<c>editorDialog</c>, a dialog id
-/// such as "Module.Media/edit-image"), when the field names one (P28).
+/// such as "Module.Media/edit-image"), when the field names one (P28). <see cref="ListsStyles"/> is false when the answer
+/// came without the field's list of styles: <see cref="Styles"/> is empty then, and nothing tells which styles it has.
 /// </summary>
 public sealed record FieldVersionInfo(string Key, int Version, string SchemaType, IReadOnlyList<FieldValueInfo> Values, IReadOnlyList<FieldStyleInfo> Styles,
-    string? Title = null, string? EditorDialog = null);
+    string? Title = null, string? EditorDialog = null, bool ListsStyles = true);
 
 /// <summary>A problem DynamicFields found, with its stable issue code and the values its text names (null from an older DynamicFields).</summary>
 public sealed record ContentIssue(string Path, string Message, bool Warning = false, string? Code = null, IReadOnlyDictionary<string, string>? Args = null);

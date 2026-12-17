@@ -73,7 +73,8 @@ public sealed class FieldsApi(Gateway gateway, IMemoryCache cache, ITenantContex
                     p.Lookup is { ValueKind: JsonValueKind.Object } lookup ? lookup.Clone() : null), Relation(p.Reference), p.Rules))],
             [.. (field.Style ?? []).Select(s => new FieldStyleInfo(s.Key, s.Values ?? [], s.Responsive))],
             string.IsNullOrWhiteSpace(field.Title) ? null : field.Title,
-            string.IsNullOrWhiteSpace(field.EditorDialog) ? null : field.EditorDialog.Trim());
+            string.IsNullOrWhiteSpace(field.EditorDialog) ? null : field.EditorDialog.Trim(),
+            ListsStyles: field.Style is not null);
         if (version > 0)
             cache.Set(cacheKey, info, new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromDays(1), Size = 1 });
         return info;

@@ -1424,6 +1424,77 @@
         }
       }
     },
+    "/api/contentdesigner/posts/{postId}/contents/{contentId}/style/remove": {
+      "post": {
+        "tags": [
+          "Designs"
+        ],
+        "summary": "Remove a style that a content of the post holds and its field version no longer defines, through Content, as one revision (409 when the content changed meanwhile). Returns the workspace.",
+        "operationId": "ContentDesigner_RemoveContentStyle",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "contentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentStyleRemoval"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/contentdesigner/posts/{postId}/contents/{contentId}/lock": {
       "post": {
         "tags": [
@@ -3019,6 +3090,32 @@
           },
           "mine": {
             "type": "boolean"
+          }
+        }
+      },
+      "ContentStyleRemoval": {
+        "required": [
+          "key",
+          "revision",
+          "before"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "before": {
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "culture": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -6512,6 +6609,30 @@
             "items": {
               "$ref": "#/components/schemas/WorkspaceDroppedValue"
             }
+          },
+          "droppedStyles": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceDroppedStyle"
+            }
+          }
+        }
+      },
+      "WorkspaceDroppedStyle": {
+        "required": [
+          "key",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "$ref": "#/components/schemas/JsonElement"
           }
         }
       },

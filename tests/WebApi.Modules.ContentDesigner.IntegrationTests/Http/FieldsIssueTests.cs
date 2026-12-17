@@ -91,4 +91,18 @@ public class FieldsIssueTests
 
         field.ShouldNotBeNull().Values.Select(v => v.Relation).ShouldBe(["IsPartOf", "Citation", null, null]);
     }
+
+    /// <summary>A field with no styles and an answer that does not say which styles it has are not the same: only the first drops one.</summary>
+    [Theory]
+    [InlineData(""","style":[{"key":"tone","values":["calm","loud"]}]""", true)]
+    [InlineData(""","style":[]""", true)]
+    [InlineData(""","style":null""", false)]
+    [InlineData("", false)]
+    public async Task AFieldVersionSaysWhetherItListsItsStyles(string style, bool lists)
+    {
+        var field = await Api(new Fields("""{"field":{"key":"block.note","version":2,"schemaType":"WebPageElement","properties":[]STYLE}}""".Replace("STYLE", style)))
+            .GetFieldVersionAsync("block.note", 2, Ct);
+
+        field.ShouldNotBeNull().ListsStyles.ShouldBe(lists);
+    }
 }
