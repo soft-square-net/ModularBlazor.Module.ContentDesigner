@@ -152,6 +152,8 @@
   "Name the content to remove.": "سمِّ المحتوى المراد إزالته.",
   "Post {0} has no published design.": "ليس للمنشور {0} تصميم منشور.",
   "Post {0} is not published.": "المنشور {0} غير منشور.",
+  "The page cannot be shown now: the rules of its fields could not be read. Try again later.": "لا يمكن عرض الصفحة الآن: تعذرت قراءة قواعد حقولها. حاول لاحقا.",
+  "The design cannot be published now: the rules of its fields could not be read. Try again later.": "لا يمكن نشر التصميم الآن: تعذرت قراءة قواعد حقوله. حاول لاحقا.",
   "Post {0} was not found.": "لم يُعثر على المنشور {0}.",
   "The design is not published.": "التصميم غير منشور.",
   "The device is mobile, tablet or desktop.": "الجهاز هاتف أو جهاز لوحي أو حاسوب مكتبي (mobile أو tablet أو desktop).",

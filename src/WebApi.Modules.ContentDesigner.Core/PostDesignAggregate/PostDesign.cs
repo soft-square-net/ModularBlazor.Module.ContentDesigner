@@ -52,6 +52,14 @@ public sealed class PostDesign : AggregateRoot<int>, ITenantOwned
     public DesignViews Draft { get; private set; } = DesignViews.Starter;
     public PublishedDesign? Published { get; private set; }
 
+    /// <summary>
+    /// The field versions the published post is made with, as DynamicFields gave them when the design was published (a
+    /// published version never changes): the public page applies their value rules with these when DynamicFields cannot
+    /// be read, so a value a rule hides stays hidden. They stay when the design is unpublished. Null: the design was
+    /// published before they were kept.
+    /// </summary>
+    public IReadOnlyList<JsonElement>? PublishedFields { get; private set; }
+
     public string CreatedBy { get; private set; } = "";
     public DateTimeOffset CreatedAt { get; private set; }
     public string UpdatedBy { get; private set; } = "";
@@ -227,14 +235,17 @@ public sealed class PostDesign : AggregateRoot<int>, ITenantOwned
 
     /// <summary>
     /// Publishes the draft as it is now. The caller ran the checks and found no errors; <paramref name="pins"/> are the
-    /// revisions of the contents those checks saw.
+    /// revisions of the contents those checks saw, and <paramref name="fields"/> the field versions to keep with them
+    /// (<see cref="PublishedFields"/>).
     /// </summary>
-    public void Publish(IReadOnlyDictionary<string, int> pins, IReadOnlyDictionary<string, string> nodeIds, string by, DateTimeOffset now)
+    public void Publish(IReadOnlyDictionary<string, int> pins, IReadOnlyDictionary<string, string> nodeIds, string by, DateTimeOffset now,
+        IReadOnlyList<JsonElement>? fields = null)
     {
         Baseline();
         PublishedVersion++;
         Published = new PublishedDesign(PublishedVersion, Draft, KindVersion, new Dictionary<string, int>(pins),
             new Dictionary<string, string>(nodeIds), by, now);
+        PublishedFields = fields;
         Touch(by, now);
         Record(DesignRevisionKinds.Published, by, now, publishedVersion: PublishedVersion);
     }

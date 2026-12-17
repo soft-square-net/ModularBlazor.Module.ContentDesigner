@@ -435,6 +435,15 @@ addresses (`AssetUrlTemplate`), so a social image has no size yet. When DynamicF
 (an anonymous caller with no service client), the page keeps a minimal head: title, description, canonical and the
 JSON-LD.
 
+**Field rules.** A value its field's "show when" rule hides is not on the designed page, in its head or in its JSON-LD.
+That holds when DynamicFields cannot be read while a reader asks for the page (it is down, or the reader is anonymous
+and there is no service client): publishing a design keeps the field versions the post is made with, and the page
+applies their rules from those. A design is not published while they cannot be read (503). Fields without rules show as
+they are. If the post has moved on to a field version the design does not know, and DynamicFields cannot be read, a
+content of that version is left out of the page, and a post whose own kind version is unknown answers 503 until
+DynamicFields answers or the design is published again. A design published before the versions were kept shows its
+stored values then: publish it again.
+
 **Tenants.** `{tenant}` in `SiteBaseUrl`, `AmpUrlTemplate` and `AssetUrlTemplate` is the id of the tenant the server
 resolved for the request, URL-escaped; nothing the caller sends is put there. So `https://{tenant}.news.example` works.
 The settings are one set for the deployment and the tenant id is the only thing that varies: tenants on **unrelated host

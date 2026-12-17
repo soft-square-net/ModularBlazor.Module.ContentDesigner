@@ -5,6 +5,8 @@ using soft.square.net.DynamicFields.Rendering.Catalog;
 using soft.square.net.DynamicFields.Rendering.Head;
 using soft.square.net.DynamicFields.Rendering.Host;
 using RenderContent = soft.square.net.DynamicFields.Rendering.Model.RenderContent;
+using RenderField = soft.square.net.DynamicFields.Rendering.Model.RenderField;
+using RenderJson = soft.square.net.DynamicFields.Rendering.Model.RenderJson;
 using soft.square.net.ContentDesigner.Rendering;
 using soft.square.net.ContentDesigner.Rendering.Amp;
 using soft.square.net.ContentDesigner.Rendering.Model;
@@ -22,6 +24,13 @@ public sealed record PostFields(FieldVersionInfo? Kind, IReadOnlyDictionary<stri
 
     public FieldVersionInfo? Block(string field, int version) => Blocks.GetValueOrDefault(Key(field, version));
 }
+
+/// <summary>
+/// A published post's document as a reader may see it (<see cref="DesignWorkbench.ReadersAsync"/>). <see cref="Withheld"/>:
+/// some node's values are left out because its field's rules could not be read; <see cref="RootWithheld"/>: the post's
+/// own values are.
+/// </summary>
+public sealed record ReaderDocument(JsonElement Document, bool Withheld = false, bool RootWithheld = false);
 
 /// <summary>
 /// The names of a post's Keyword and Term values: for the renderer by <see cref="RenderTerm.Key"/> (with their
@@ -820,17 +829,20 @@ public sealed class DesignWorkbench(
         nodeIds.GroupBy(p => p.Value).ToDictionary(g => g.Key, g => g.First().Key, StringComparer.Ordinal);
 
     /// <summary>
-    /// A published design over the published post. DynamicFields may refuse an anonymous caller (no service client
-    /// configured): the page then renders without JSON-LD and types root values by their shape.
+    /// A published design over the published post, with the values a reader may see: <paramref name="readers"/>, which the
+    /// public page makes with the design's kept field versions (<see cref="ReadersAsync"/>). DynamicFields may refuse an
+    /// anonymous caller (no service client configured): the page then renders without JSON-LD and types root values by
+    /// their shape.
     /// </summary>
     public async Task<RenderedPage> RenderPublishedAsync(PublishedDesign design, PublishedPost post, bool amp, string culture, CancellationToken ct,
-        IReadOnlyDictionary<string, RenderPostList>? postLists = null, string? view = null, bool withoutAds = false)
+        IReadOnlyDictionary<string, RenderPostList>? postLists = null, string? view = null, bool withoutAds = false, ReaderDocument? readers = null)
     {
         postLists ??= await PostListsAsync(post.Document, ByNode(design.NodeIds), post.PublicId, culture, amp, ct);
         // The page is in the language its values are in (Content's own render does the same): its lang, Content-Language
         // and og:locale never claim a translation the post does not have.
         var language = post.ValuesLanguage(culture);
-        post = post with { Document = await ShownAsync(post.Document, ct) };
+        readers ??= await ReadersAsync(null, post.Document, ct);
+        post = post with { Document = readers.Document, Title = ReadersTitle(post.Title, post.Document, readers.Document) };
         PostFields? postFields = null;
         PostTerms? postTerms = null;
         JsonLdResult? jsonLd = null;
@@ -874,11 +886,11 @@ public sealed class DesignWorkbench(
     }
 
     /// <summary>
-    /// A post's document as readers get it: each node's values with its field's value rules applied (DynamicFields'
-    /// <c>docs/field-rules.md</c>), so a value its "show when" rule hides is not there and a calculated value is computed
-    /// from the others, whatever was stored for it. DynamicFields applies them to the head and the JSON-LD itself; a
-    /// designed page's body is drawn here, from these values. The stored document when no rule changes it, or when
-    /// DynamicFields does not answer for its fields.
+    /// A post's document with its fields' value rules applied (DynamicFields' <c>docs/field-rules.md</c>): a value its
+    /// "show when" rule hides is not there and a calculated value is computed from the others, whatever was stored for
+    /// it. DynamicFields applies them to the head and the JSON-LD itself; a designed page's body is drawn here, from these
+    /// values. The stored document when no rule changes it, or when DynamicFields does not answer for its fields: that is
+    /// for the studio's preview and checks. A public page takes its values from <see cref="ReadersAsync"/>.
     /// </summary>
     public async Task<JsonElement> ShownAsync(JsonElement document, CancellationToken ct)
     {
@@ -891,19 +903,143 @@ public sealed class DesignWorkbench(
         return ReferenceEquals(shown, stored) ? document : PostDocuments.WithValues(document, stored, shown);
     }
 
+    /// <summary>
+    /// A published post's document as readers may see it: its fields' value rules applied, also while DynamicFields is
+    /// down or refuses an anonymous reader (no service client configured). A field version it does not give is taken as it
+    /// was when the design was published (<paramref name="published"/>: <see cref="PostDesign.PublishedFields"/>), so its
+    /// rules still apply and a field without rules shows as it is. One that was not kept either (the post moved to another
+    /// version since) may hide anything, so that node's values are left out, unless DynamicFields answers that there is no
+    /// such version. With no <paramref name="published"/> (a design published before the versions were kept) there is
+    /// nothing to go by: values show as they are stored, until the design is published again.
+    /// </summary>
+    public async Task<ReaderDocument> ReadersAsync(IReadOnlyList<JsonElement>? published, JsonElement document, CancellationToken ct)
+    {
+        if (document.ValueKind != JsonValueKind.Object) return new ReaderDocument(document);
+        var stored = PostDocuments.RenderTree(document);
+        var kept = Kept(published);
+        var catalog = new RenderCatalog();
+        var unknown = new HashSet<(string, int)>();
+        var reachable = true;
+        foreach (var version in FieldVersionsOf(stored))
+        {
+            RenderField? field = null;
+            var none = false;
+            if (reachable)
+            {
+                try
+                {
+                    field = await fields.GetRenderFieldAsync(version.Field, version.Version, ct);
+                    if (field is null && !kept.ContainsKey(version))
+                    {
+                        field = await fields.ReadRenderFieldAsync(version.Field, version.Version, ct);
+                        none = field is null;
+                    }
+                }
+                catch (ExternalApiException e) { reachable = e.Status is not null; } // one wait for no answer is enough for a page
+                catch (JsonException) { }
+            }
+            field ??= kept.GetValueOrDefault(version);
+            if (field is not null) catalog.Add(field);
+            else if (!none && published is not null && version.Field != ContentPost.LegacyRoot) unknown.Add(version);
+        }
+
+        var shown = soft.square.net.DynamicFields.Rendering.Logic.RenderLogic.Apply(stored, catalog);
+        if (unknown.Count > 0) shown = Without(shown, unknown);
+        return new ReaderDocument(ReferenceEquals(shown, stored) ? document : PostDocuments.WithValues(document, stored, shown),
+            unknown.Count > 0, unknown.Contains((stored.Field, stored.FieldVersion)));
+    }
+
+    /// <summary>
+    /// The field versions to keep with a design that is being published (<see cref="PostDesign.PublishedFields"/>): those
+    /// kept <paramref name="before"/>, those of the post as it is now (<paramref name="working"/>) and those of the version
+    /// readers get now (<paramref name="live"/>, which may still be an older one). A version DynamicFields has none of is
+    /// kept as one without values, so without rules. Null when one the post is made with now cannot be read: the public
+    /// page could not tell what to hide.
+    /// </summary>
+    public async Task<IReadOnlyList<JsonElement>?> FieldsToKeepAsync(IReadOnlyList<JsonElement>? before, JsonElement working, JsonElement live,
+        CancellationToken ct)
+    {
+        var kept = Kept(before);
+        var needed = FieldVersionsOf(working);
+        foreach (var version in needed.Union(FieldVersionsOf(live)))
+        {
+            if (version.Field == ContentPost.LegacyRoot) continue;
+            try
+            {
+                kept[version] = await fields.GetRenderFieldAsync(version.Field, version.Version, ct)
+                    ?? await fields.ReadRenderFieldAsync(version.Field, version.Version, ct)
+                    ?? new RenderField(version.Field, version.Version, "", "", []);
+            }
+            catch (Exception e) when (e is ExternalApiException or JsonException)
+            {
+                if (needed.Contains(version) && !kept.ContainsKey(version)) return null;
+            }
+        }
+        return [.. kept.Values.Select(f => JsonSerializer.SerializeToElement(f, RenderJson.Options))];
+    }
+
+    private static Dictionary<(string Field, int Version), RenderField> Kept(IReadOnlyList<JsonElement>? versions)
+    {
+        var kept = new Dictionary<(string Field, int Version), RenderField>();
+        foreach (var json in versions ?? [])
+        {
+            try
+            {
+                if (json.Deserialize<RenderField>(RenderJson.Options) is { Key: not null, Properties: not null } field)
+                    kept.TryAdd((field.Key, field.Version), field);
+            }
+            catch (JsonException) { } // as one that was not kept
+        }
+        return kept;
+    }
+
+    private static readonly JsonElement NoValues = JsonSerializer.SerializeToElement(new JsonObject());
+
+    /// <summary>The tree without the values of the nodes made with these field versions; the same instance where nothing goes.</summary>
+    private static RenderContent Without(RenderContent node, IReadOnlySet<(string, int)> versions)
+    {
+        List<RenderContent>? children = null;
+        if (node.Children is { Count: > 0 } sent)
+            for (var i = 0; i < sent.Count; i++)
+            {
+                var child = Without(sent[i], versions);
+                if (ReferenceEquals(child, sent[i])) continue;
+                children ??= [.. sent];
+                children[i] = child;
+            }
+        if (versions.Contains((node.Field, node.FieldVersion))) return node with { Content = NoValues, Children = children ?? node.Children };
+        return children is null ? node : node with { Children = children };
+    }
+
+    /// <summary>
+    /// The post's title in Content, which a page without a headline is titled with. Not for a page whose headline (or
+    /// title value) the rules hide: the post's title is that text, in the post's own language whatever language the
+    /// values are served in.
+    /// </summary>
+    private static string ReadersTitle(string title, JsonElement stored, JsonElement readers) =>
+        ((string[])["headline", "title"]).Any(key => RootText(stored, key) is not null && RootText(readers, key) is null) ? "" : title;
+
+    private static IReadOnlySet<(string Field, int Version)> FieldVersionsOf(JsonElement document) =>
+        document.ValueKind == JsonValueKind.Object ? FieldVersionsOf(PostDocuments.RenderTree(document)) : new HashSet<(string, int)>();
+
+    /// <summary>The field versions of a tree's nodes, each once: every node, as deep as <see cref="PostDocuments.RenderTree"/> goes.</summary>
+    private static IReadOnlySet<(string Field, int Version)> FieldVersionsOf(RenderContent root)
+    {
+        var versions = new HashSet<(string, int)>();
+        void Want(RenderContent node)
+        {
+            versions.Add((node.Field, node.FieldVersion));
+            foreach (var child in node.Children ?? []) Want(child);
+        }
+        Want(root);
+        return versions;
+    }
+
     /// <summary>The field versions of a tree's nodes as DynamicFields' renderer reads them; one DynamicFields does not give is left out.</summary>
     private async Task<RenderCatalog> RenderCatalogAsync(RenderContent root, CancellationToken ct)
     {
         var catalog = new RenderCatalog();
-        var wanted = new HashSet<(string, int)>();
-        void Want(RenderContent node, int depth)
-        {
-            if (depth > 12) return;
-            wanted.Add((node.Field, node.FieldVersion));
-            foreach (var child in node.Children ?? []) Want(child, depth + 1);
-        }
-        Want(root, 1);
-        foreach (var (key, version) in wanted)
+        foreach (var (key, version) in FieldVersionsOf(root))
             if (await fields.GetRenderFieldAsync(key, version, ct) is { } field) catalog.Add(field);
         return catalog;
     }

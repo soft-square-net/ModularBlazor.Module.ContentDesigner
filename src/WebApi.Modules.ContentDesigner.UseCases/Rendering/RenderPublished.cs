@@ -50,7 +50,7 @@ public sealed class RenderPublishedHandler(
                 return Result<RenderedHtml>.Invalid(new ValidationError(nameof(query.View),
                     Texts.T("The view '{0}' is not one of mobile, tablet or desktop.", asked)));
             var view = query.Amp ? null : query.View?.ToLowerInvariant();
-            if (await designs.FirstOrDefaultAsync(new DesignByPublicIdSpec(query.PublicId), ct) is not { Published: { } published })
+            if (await designs.FirstOrDefaultAsync(new DesignByPublicIdSpec(query.PublicId), ct) is not { Published: { } published } design)
                 return Result<RenderedHtml>.NotFound(Texts.T("Post {0} has no published design.", query.PublicId));
             if (await content.GetPublishedAsync(query.PublicId, query.Culture, ct) is not { } post)
                 return Result<RenderedHtml>.NotFound(Texts.T("Post {0} is not published.", query.PublicId));
@@ -68,15 +68,25 @@ public sealed class RenderPublishedHandler(
             // A design that names a format is the post rendered through that page display (Content renders displays);
             // its own arrangement is kept for when the format is cleared.
             RenderedHtml html;
+            var whole = true;
             if (published.Views.Format is { } format)
             {
                 if (await content.RenderPublishedAsync(query.PublicId, format, query.Amp, culture, ct) is not { } formatted)
                     return Result<RenderedHtml>.NotFound(Texts.T("Post {0} is not published.", query.PublicId));
                 html = new RenderedHtml(formatted);
             }
-            else html = new RenderedHtml((await workbench.RenderPublishedAsync(published, post, query.Amp, culture, ct, lists, view, query.WithoutAds)).Html,
-                await workbench.OutputsAsync(published.Views, ct));
-            if (options.Value.RenderCacheMinutes > 0)
+            else
+            {
+                var readers = await workbench.ReadersAsync(design.PublishedFields, post.Document, ct);
+                // The post's own values may hold what a rule hides, and they are the page: better none for now.
+                if (readers.RootWithheld)
+                    return Result<RenderedHtml>.Unavailable(Texts.T("The page cannot be shown now: the rules of its fields could not be read. Try again later."));
+                whole = !readers.Withheld;
+                html = new RenderedHtml((await workbench.RenderPublishedAsync(published, post, query.Amp, culture, ct, lists, view, query.WithoutAds, readers)).Html,
+                    await workbench.OutputsAsync(published.Views, ct));
+            }
+            // A page with values left out is not kept: it is whole again as soon as DynamicFields answers.
+            if (whole && options.Value.RenderCacheMinutes > 0)
                 cache.Set(key, html, new MemoryCacheEntryOptions
                 {
                     AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(options.Value.RenderCacheMinutes),

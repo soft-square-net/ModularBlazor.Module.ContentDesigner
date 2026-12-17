@@ -58,6 +58,36 @@ public sealed class EfRepositoryDesigns : IDisposable
     }
 
     [Fact]
+    public async Task TheFieldVersionsKeptWithAPublishedDesignRoundTrip()
+    {
+        await AddAsync(7);
+        var kept = System.Text.Json.JsonSerializer.SerializeToElement(new
+        {
+            key = "post.news",
+            version = 2,
+            properties = new[]
+            {
+                new { key = "score", rules = new { visibleWhen = new { tests = new[] { new { key = "finished", op = "Is", to = new[] { "true" } } } } } }
+            }
+        });
+        foreach (var fields in new IReadOnlyList<System.Text.Json.JsonElement>?[] { null, [kept] })
+        {
+            await using (var context = _database.For("acme"))
+            {
+                var repository = new EfRepository<PostDesign>(context);
+                var design = await repository.FirstOrDefaultAsync(new DesignByPostSpec(7), Ct);
+                design!.Publish(new Dictionary<string, int>(), new Dictionary<string, string>(), "desk", Now, fields);
+                await repository.UpdateAsync(design, Ct);
+            }
+
+            await using var read = _database.For("acme");
+            var loaded = await new EfRepository<PostDesign>(read).FirstOrDefaultAsync(new DesignByPublicIdSpec("pub-7"), Ct);
+            if (fields is null) loaded!.PublishedFields.ShouldBeNull();
+            else Json(loaded!.PublishedFields.ShouldHaveSingleItem()).ShouldBe(Json(kept));
+        }
+    }
+
+    [Fact]
     public async Task ADesignBelongsToItsTenant()
     {
         await AddAsync(7);

@@ -130,6 +130,10 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Mig
                         .HasColumnType("NVARCHAR2(2000)")
                         .HasColumnName("PublishedJson");
 
+                    b.Property<string>("PublishedFields")
+                        .HasColumnType("NCLOB")
+                        .HasColumnName("PublishedFieldsJson");
+
                     b.Property<int>("PublishedVersion")
                         .HasColumnType("NUMBER(10)");
 

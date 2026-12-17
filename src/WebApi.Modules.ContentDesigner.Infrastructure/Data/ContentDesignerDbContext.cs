@@ -30,6 +30,12 @@ public sealed class ContentDesignerDbContext(DbContextOptions<ContentDesignerDbC
     public DbSet<StudioSettings> StudioSettings => Set<StudioSettings>();
     public DbSet<StudioLayoutDefault> StudioLayoutDefaults => Set<StudioLayoutDefault>();
 
-    protected override void ConfigureModel(ModelBuilder modelBuilder) =>
+    protected override void ConfigureModel(ModelBuilder modelBuilder)
+    {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
+
+        // Oracle maps an unbounded string to NVARCHAR2(2000), and the definitions of a post's fields are often longer.
+        if (Database.ProviderName == "Oracle.EntityFrameworkCore")
+            modelBuilder.Entity<PostDesign>().Property(d => d.PublishedFields).HasColumnType("NCLOB");
+    }
 }
