@@ -108,13 +108,13 @@ public sealed class BlockContext
 
     public RenderAsset? Asset(string key) => Text(key) is { } id ? Settings.Asset(id, Document.Assets) : null;
 
-    /// <summary>Every value of the block as text, in the content's order (for the fallback).</summary>
+    /// <summary>Every value of the block as the page shows it, in the content's order (for the fallback).</summary>
     public IEnumerable<(string Key, string Text)> AllValues()
     {
         if (Block.Content.ValueKind != JsonValueKind.Object) yield break;
         foreach (var entry in Block.Content.EnumerateObject())
             if (!_node.HiddenEverywhere.Contains(entry.Name))
-                foreach (var text in ValueTexts(Block.Content, entry.Name))
+                foreach (var text in ValueTexts(Block.Content, entry.Name, Document.Culture))
                     yield return (entry.Name, text);
     }
 
@@ -136,18 +136,24 @@ public sealed class BlockContext
             return new BlockNode(child, attributes, [], new Dictionary<string, IReadOnlyDictionary<string, object>>(), new HashSet<string>());
         });
 
-    internal static IReadOnlyList<string> ValueTexts(JsonElement content, string key)
+    /// <summary>
+    /// A value's texts: a list's items, or the value alone. With the page's <paramref name="culture"/> they are what a
+    /// reader gets, a yes-or-no value answered in that language (<see cref="YesNo"/>); without it, what code reads
+    /// (<c>true</c>, <c>false</c>).
+    /// </summary>
+    internal static IReadOnlyList<string> ValueTexts(JsonElement content, string key, string? culture = null)
     {
         if (content.ValueKind != JsonValueKind.Object || !content.TryGetProperty(key, out var value)) return [];
         return value.ValueKind == JsonValueKind.Array
-            ? [.. value.EnumerateArray().Select(Scalar).OfType<string>()]
-            : Scalar(value) is { } text ? [text] : [];
+            ? [.. value.EnumerateArray().Select(item => Scalar(item, culture)).OfType<string>()]
+            : Scalar(value, culture) is { } text ? [text] : [];
     }
 
-    private static string? Scalar(JsonElement value) => value.ValueKind switch
+    private static string? Scalar(JsonElement value, string? culture) => value.ValueKind switch
     {
         JsonValueKind.String => value.GetString() is { Length: > 0 } s ? s : null,
         JsonValueKind.Number => value.GetRawText(),
+        JsonValueKind.True or JsonValueKind.False when culture is not null => YesNo.Of(value.GetBoolean(), culture),
         JsonValueKind.True => "true",
         JsonValueKind.False => "false",
         JsonValueKind.Object when value.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String => id.GetString(),
