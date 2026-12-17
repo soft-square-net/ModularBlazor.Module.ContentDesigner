@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Text;
+using soft.square.net.WebApi.Modules.ContentDesigner.Core;
 using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Ports;
 
 namespace soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Designs;
@@ -20,10 +21,11 @@ public enum RuleLock
 
 /// <summary>
 /// Whether a value of a field is an input now, by DynamicFields' value rules. Its editor form applies them itself; this
-/// is for what the studio edits without that form (text in place on the canvas). Conditions mean what they mean in
-/// DynamicFields (its <c>docs/field-rules.md</c> and <c>ValueLogic</c>): a hidden value reads as empty to them and a
-/// yes/no nobody ticked is no. Formulas are not worked out here: a condition on a calculated value reads the result
-/// DynamicFields' editor saved with the values.
+/// is for what the studio is asked to save: text edited in place on the canvas, which never meets that form, and a
+/// content's whole values, which may not come from it. Conditions mean what they mean in DynamicFields (its
+/// <c>docs/field-rules.md</c> and <c>ValueLogic</c>): a hidden value reads as empty to them and a yes/no nobody ticked is
+/// no. Formulas are not worked out here: a condition on a calculated value reads the result DynamicFields' editor saved
+/// with the values.
 /// </summary>
 public static class FieldRules
 {
@@ -33,14 +35,99 @@ public static class FieldRules
     /// </summary>
     public static RuleLock? LockOf(FieldVersionInfo field, string key, JsonElement values)
     {
+        var byKey = ByKey(field);
+        return byKey.TryGetValue(key, out var value) ? LockOf(value, new Reading(byKey, values)) : null;
+    }
+
+    private static RuleLock? LockOf(FieldValueInfo value, Reading read)
+    {
+        if (value.Rules is not { } rules) return null;
+        if (!read.Shows(value)) return RuleLock.Hidden;
+        if (rules.Formula is not null) return RuleLock.Calculated;
+        return rules.EnabledWhen is { } editable && !read.Holds(editable) ? RuleLock.Locked : null;
+    }
+
+    private static Dictionary<string, FieldValueInfo> ByKey(FieldVersionInfo field)
+    {
         var byKey = new Dictionary<string, FieldValueInfo>(StringComparer.Ordinal);
         foreach (var value in field.Values) byKey.TryAdd(value.Key, value);
-        if (!byKey.TryGetValue(key, out var subject) || subject.Rules is not { } rules) return null;
-        if (rules.Formula is not null) return RuleLock.Calculated;
+        return byKey;
+    }
 
-        var read = new Reading(byKey, values);
-        if (!read.Shows(subject)) return RuleLock.Hidden;
-        return rules.EnabledWhen is { } editable && !read.Holds(editable) ? RuleLock.Locked : null;
+    /// <summary>
+    /// The values a save of all of <paramref name="field"/>'s values may not change, each with why; none when the save
+    /// may go on. <paramref name="own"/> is what Content holds, <paramref name="shown"/> what the editor was given (the
+    /// same, or with the post's translation), <paramref name="sent"/> what it answers, and <paramref name="after"/> the
+    /// post's own values as the save would leave them. Conditions are read on those, so a value can be changed in the
+    /// save that meets its condition.
+    /// <para>
+    /// A locked value stays as it is. A hidden one is not set, but may be left out: DynamicFields' editor leaves it out.
+    /// A calculated one comes back from that editor recalculated, which cannot be told from a typed result without
+    /// working the formula out, so it is refused only when there is nothing it could have been recalculated from: no
+    /// other value changed, and none is shown translated.
+    /// </para>
+    /// </summary>
+    public static IReadOnlyList<(FieldValueInfo Value, RuleLock Why)> Refused(FieldVersionInfo field, JsonElement own,
+        JsonElement shown, JsonElement sent, JsonElement after)
+    {
+        if (field.Values.All(v => v.Rules is null)) return [];
+        var changed = field.Values.Where(v => Differs(v, Raw(shown, v.Key), Raw(sent, v.Key))).ToList();
+        if (changed.Count == 0) return [];
+
+        var recalculated = field.Values.Any(v => v.Rules?.Formula is null
+            && (changed.Contains(v) || Differs(v, Raw(own, v.Key), Raw(shown, v.Key))));
+        var read = new Reading(ByKey(field), after);
+        var refused = new List<(FieldValueInfo, RuleLock)>();
+        foreach (var value in changed)
+        {
+            if (LockOf(value, read) is not { } why) continue;
+            if (why == RuleLock.Calculated && recalculated) continue;
+            if (why == RuleLock.Hidden && Raw(sent, value.Key) is null) continue;
+            refused.Add((value, why));
+        }
+        return refused;
+    }
+
+    /// <summary>Why <paramref name="value"/> is not saved, in the caller's language.</summary>
+    public static string Message(FieldValueInfo value, RuleLock why) => why switch
+    {
+        RuleLock.Calculated => Texts.T("'{0}' is calculated from other values: it cannot be typed.", value.Label),
+        RuleLock.Hidden => Texts.T("'{0}' is hidden by a rule of its field.", value.Label),
+        _ => Texts.T("'{0}' is locked until its condition is met.", value.Label)
+    };
+
+    /// <summary>
+    /// Whether a value is another one than it was (null: empty). DynamicFields' editor writes some back its own way, and
+    /// those have not changed: a text trimmed, a box nobody ticked as no, a number as a number, a moment in the browser's
+    /// zone and without its seconds, a lookup item as its key and text, a list without its empty items.
+    /// </summary>
+    private static bool Differs(FieldValueInfo value, JsonElement? was, JsonElement? now) =>
+        value is { Kind: "Boolean", Multiple: false }
+            ? Ticked(was) != Ticked(now)
+            : !Written(value.Kind, was).SequenceEqual(Written(value.Kind, now), StringComparer.Ordinal);
+
+    private static bool Ticked(JsonElement? json) => json is { } value
+        && (value.ValueKind == JsonValueKind.True
+            || (value.ValueKind == JsonValueKind.String && string.Equals(value.GetString()!.Trim(), "true", StringComparison.OrdinalIgnoreCase)));
+
+    private static IEnumerable<string> Written(string kind, JsonElement? json) => json switch
+    {
+        null => [],
+        { ValueKind: JsonValueKind.Array } list => list.EnumerateArray().Where(i => !IsBlank(i)).Select(i => One(kind, i)),
+        { } one => [One(kind, one)]
+    };
+
+    private static string One(string kind, JsonElement item)
+    {
+        if (item.ValueKind == JsonValueKind.Object)
+            return item.TryGetProperty("key", out var key) && key.ValueKind == JsonValueKind.String ? key.GetString()! : JsonSerializer.Serialize(item);
+        var text = item.ValueKind == JsonValueKind.String ? item.GetString()!.Trim() : item.GetRawText();
+        return kind switch
+        {
+            "Integer" or "Decimal" when Number(text) is { } n => n.ToString("0.############################", CultureInfo.InvariantCulture),
+            "DateTime" when Moment(text) is { } m => m.UtcDateTime.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture),
+            _ => text
+        };
     }
 
     /// <summary>One field's values as its conditions read them.</summary>

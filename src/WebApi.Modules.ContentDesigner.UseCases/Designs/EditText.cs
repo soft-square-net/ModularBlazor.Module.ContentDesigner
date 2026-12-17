@@ -133,12 +133,7 @@ public sealed class EditTextHandler(IContentApi content, DesignWorkbench workben
         if (field.Values.FirstOrDefault(v => v.Key == key) is not { } value) return Texts.T("'{0}' is not a value of '{1}'.", key, field.Key);
         if (!string.Equals(value.Kind, "Text", StringComparison.OrdinalIgnoreCase) || value.Multiple)
             return Texts.T("'{0}' is not plain text: edit it in Content.", value.Label);
-        switch (FieldRules.LockOf(field, key, values))
-        {
-            case RuleLock.Calculated: return Texts.T("'{0}' is calculated from other values: it cannot be typed.", value.Label);
-            case RuleLock.Locked: return Texts.T("'{0}' is locked until its condition is met.", value.Label);
-            case RuleLock.Hidden: return Texts.T("'{0}' is hidden by a rule of its field.", value.Label);
-        }
+        if (FieldRules.LockOf(field, key, values) is { } why) return FieldRules.Message(value, why);
         if (value.Required && text.Length == 0) return Texts.T("'{0}' is required: it cannot be empty.", value.Label);
         return null;
     }

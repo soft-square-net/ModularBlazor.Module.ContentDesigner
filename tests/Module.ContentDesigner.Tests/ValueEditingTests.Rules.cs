@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Net;
+using System.Text.Json;
 using soft.square.net.ContentDesigner.Rendering;
 
 namespace soft.square.net.Module.ContentDesigner.Tests;
@@ -95,6 +97,27 @@ public partial class ValueEditingTests
             _toasts.ShouldHaveSingleItem().ShouldBe(message);
         }
         finally { (CultureInfo.CurrentUICulture, CultureInfo.CurrentCulture) = (ui, culture); }
+    }
+
+    /// <summary>How the studio's pages word a failed call.</summary>
+    private sealed class StudioPage : ContentDesignerPageBase
+    {
+        public static string Words(Exception e) => Describe(e);
+    }
+
+    [Fact]
+    public async Task A_save_of_values_the_rules_refuse_says_why_and_leaves_the_content_editable()
+    {
+        const string why = "'Caption' is locked until its condition is met.";
+        var api = new Api { ValuesAnswer = HttpStatusCode.BadRequest, ValuesDetail = why };
+        var session = await Opened(api, StudioPage.Words);
+        var image = ImagePart["content:".Length..];
+
+        (await session.EditContentValuesAsync(image, JsonSerializer.SerializeToElement(new { caption = "Typed over" }),
+            ValueEditing.ValuesOf(session.Document, image))).ShouldBeFalse();
+
+        _toasts.ShouldHaveSingleItem().ShouldBe("400: " + why);
+        session.CanEditValues(image).ShouldBeTrue(); // not as after Content's 403: the other values are still theirs
     }
 
     [Fact]
