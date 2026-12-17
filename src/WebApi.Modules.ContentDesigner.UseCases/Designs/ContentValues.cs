@@ -43,20 +43,21 @@ public sealed class EditContentValuesHandler(IContentApi content, DesignWorkbenc
             var field = (await workbench.FieldsAsync(post.DocumentField, post.KindVersion,
                 [(detail.Content.FieldKey, detail.Content.FieldVersion)], ct)).Block(detail.Content.FieldKey, detail.Content.FieldVersion);
             if (field is null) return Invalid(nameof(c.ContentId), Texts.T("The field of this content is not known: edit it in Content."));
-            // The field's values, and what Content holds already: the studio's form sends back a value the field dropped since.
-            var now = detail.Node.ValueKind == JsonValueKind.Object && detail.Node.TryGetProperty("content", out var v) ? v : default;
-            var keys = field.Values.Select(x => x.Key).ToHashSet(StringComparer.Ordinal);
-            if (now.ValueKind == JsonValueKind.Object) keys.UnionWith(now.EnumerateObject().Select(p => p.Name));
-            if (c.Values.EnumerateObject().Select(p => p.Name).FirstOrDefault(name => !keys.Contains(name)) is { } unknown)
-                return Invalid(nameof(c.Values), Texts.T("'{0}' is not a value of '{1}'.", unknown, field.Key));
-
             // What the studio showed: Content's values, in the language it reads the post in.
+            var now = detail.Node.ValueKind == JsonValueKind.Object && detail.Node.TryGetProperty("content", out var v) ? v : default;
             var chain = PostLanguages.Chain(post, workbench.CultureOf(c.Culture));
             var nodeId = post.Contents.First(x => string.Equals(x.ContentId, c.ContentId, StringComparison.OrdinalIgnoreCase)).NodeId;
             var shown = PostLanguages.Values(now, nodeId, chain);
 
             if (c.Before is { } before && Changed(shown, before))
                 return Result<WorkspaceDto>.Conflict(Texts.T("The content changed in Content since the studio showed it; the post is reloaded. Edit it again."));
+
+            // The field's values, and what Content holds already: the studio's form sends back a value the field dropped
+            // since. Only after the comparison above: it sends back one somebody has taken out meanwhile too.
+            var keys = field.Values.Select(x => x.Key).ToHashSet(StringComparer.Ordinal);
+            if (now.ValueKind == JsonValueKind.Object) keys.UnionWith(now.EnumerateObject().Select(p => p.Name));
+            if (c.Values.EnumerateObject().Select(p => p.Name).FirstOrDefault(name => !keys.Contains(name)) is { } unknown)
+                return Invalid(nameof(c.Values), Texts.T("'{0}' is not a value of '{1}'.", unknown, field.Key));
 
             var values = JsonNode.Parse(c.Values.GetRawText())!.AsObject();
             // A value the field dropped since stays as Content has it, whatever came for it: DynamicFields' editor leaves

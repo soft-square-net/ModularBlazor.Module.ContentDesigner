@@ -29,13 +29,35 @@ public sealed class ContentValues
     public string FieldKey { get; }
     public int FieldVersion { get; }
 
-    /// <summary>The values as the form loaded them (what the server compares Content's with).</summary>
-    public JsonElement Before { get; }
+    /// <summary>
+    /// The values as the form loaded them (what the server compares Content's with), without those taken out of the
+    /// content since (<see cref="TakeRemoved"/>).
+    /// </summary>
+    public JsonElement Before { get; private set; }
 
     public IReadOnlyList<ValueState> Values { get; }
 
     /// <summary>Whether a value differs from what was loaded.</summary>
     public bool Dirty => !JsonNode.DeepEquals(JsonNode.Parse(Before.GetRawText()), ToJson());
+
+    /// <summary>
+    /// Takes over that values the field no longer has were taken out of the content, when <paramref name="now"/>, the
+    /// content's values as the post shows them now, differs from <see cref="Before"/> in nothing else: what is typed stays,
+    /// and a save stops sending those values back. False, with nothing taken over, when none is gone or something else
+    /// changed too: that is a conflict, which the save answers.
+    /// </summary>
+    public bool TakeRemoved(JsonElement now)
+    {
+        if (now.ValueKind != JsonValueKind.Object) return false;
+        var left = JsonNode.Parse(Before.GetRawText())!.AsObject();
+        var removed = left.Select(p => p.Key)
+            .Where(key => Values.All(v => v.Def.Key != key) && !now.TryGetProperty(key, out _)).ToList();
+        if (removed.Count == 0) return false;
+        foreach (var key in removed) left.Remove(key);
+        if (!JsonNode.DeepEquals(left, JsonNode.Parse(now.GetRawText()))) return false;
+        Before = now.Clone();
+        return true;
+    }
 
     /// <summary>The form of a content's values; <paramref name="values"/> is its values object (or undefined: none yet).</summary>
     public static ContentValues Load(string contentId, string fieldKey, int fieldVersion, IReadOnlyList<WorkspaceBlockValue> defs, JsonElement values)

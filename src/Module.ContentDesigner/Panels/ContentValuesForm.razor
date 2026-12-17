@@ -174,8 +174,25 @@
   protected override void OnParametersSet()
   {
     // A new content, or the post again with this form untouched: load it (an edited form keeps what the user typed).
-    if (_form is not null && _form.ContentId == ContentId && (ReferenceEquals(_loadedFrom, Session.Document) || _form.Dirty)) return;
+    if (_form is not null && _form.ContentId == ContentId && (ReferenceEquals(_loadedFrom, Session.Document) || _form.Dirty))
+    {
+      if (!ReferenceEquals(_loadedFrom, Session.Document)) TakeRemoved(_form);
+      return;
+    }
     Load();
+  }
+
+  /// <summary>
+  /// The post again while values are typed. The form sends a value the field no longer has back as it loaded it, so when
+  /// somebody has taken one out, and nothing else changed, the form lets go of it too: otherwise no Apply would go through.
+  /// </summary>
+  private void TakeRemoved(ContentValues form)
+  {
+    if (Session.Document is not { } document || Session.Workspace?.Contents.FirstOrDefault(c => c.ContentId == ContentId)?.FieldVersion != form.FieldVersion) return;
+    var values = StudioThumbs.Block(document, ContentId)?.Content ?? default;
+    if (!form.TakeRemoved(values)) return;
+    _loadedFrom = document;
+    _loadedJson = ContentValues.Load(ContentId, form.FieldKey, form.FieldVersion, [.. form.Values.Select(v => v.Def)], values).ToJson().ToJsonString();
   }
 
   /// <summary>A finding's "go to" (the SEO panel) asked for one of this content's values: its input gets the focus.</summary>
