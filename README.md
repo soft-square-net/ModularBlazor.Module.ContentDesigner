@@ -895,10 +895,10 @@ Problems and the canvas marks follow the values you are changing, without a whol
   `validate-node`), as a save will store it: with the values and the styles Content holds that the field no longer has,
   whatever the editor sent for them, so their findings stay in Problems. What it finds takes the place of the last
   Check's findings *from DynamicFields* for that content. Design findings and Content's refusals stay as they are.
-  When somebody else removes one of those styles, its finding goes as the studio reads the post again, whether this
-  check or a whole Check found it, and the other findings stay.
+  When somebody else removes one of those values or styles, its finding goes as the studio reads the post again, whether
+  this check or a whole Check found it, and the other findings stay.
 - **Not saved yet.** Findings of values you have not saved carry that tag. They go when you cancel, when the content
-  changes in Content, or when you select something else. A whole Check keeps them.
+  changes in Content (other than by such a removal), or when you select something else. A whole Check keeps them.
 - **Advice only.** The check never stops a save: Content decides. If it cannot be made (DynamicFields unreachable, or
   you may not read fields) nothing is shown, and the save and the next Check still report what is wrong.
 - **Needs.** Typing in DynamicFields' inline editor is followed when DynamicFields sets `dynamicfields.node.draft`.

@@ -15,20 +15,23 @@ public sealed partial class StudioSession
     private const string ContentCode = "content";
 
     /// <summary>
-    /// One content's check: the values it was saved with then (<see cref="Baseline"/>), the ones an editor held
-    /// (<see cref="Draft"/>), the keys of the values the field no longer has that were checked with them
-    /// (<see cref="Kept"/>), the styles Content held for it then (<see cref="Styles"/>) and the findings. It holds while the
-    /// content shows either of the two and still holds those keys. A style removed since takes only its own finding with it
-    /// (<see cref="OfRemovedStyle"/>).
+    /// One content's check: the field version it was made against, the values it was saved with then
+    /// (<see cref="Baseline"/>), the ones an editor held (<see cref="Draft"/>), what Content held for it that can be removed
+    /// (<see cref="Held"/>) and the findings. It holds while the content is on that version and shows either of the two,
+    /// leaving aside the values removed since. A value or a style removed since takes only its own finding with it
+    /// (<see cref="OfRemoved"/>).
     /// </summary>
-    private sealed record NodeChecked(string NodeId, JsonElement Baseline, JsonElement Draft, IReadOnlyList<string> Kept,
-        StylesThen Styles, IReadOnlyList<DesignProblem> Problems);
+    private sealed record NodeChecked(string NodeId, int FieldVersion, JsonElement Baseline, JsonElement Draft, HeldThen Held,
+        IReadOnlyList<DesignProblem> Problems);
 
-    /// <summary>The keys of the styles Content held for a content when findings about the content were asked for.</summary>
-    private sealed record StylesThen(string ContentId, IReadOnlyList<string> Keys);
+    /// <summary>
+    /// What Content held for a content when findings about the content were asked for: the keys of the values its field no
+    /// longer had, and the keys of its styles.
+    /// </summary>
+    private sealed record HeldThen(string ContentId, IReadOnlyList<string> Values, IReadOnlyList<string> Styles);
 
-    /// <summary>By node, the styles Content held when the last Check was asked for.</summary>
-    private Dictionary<string, StylesThen> _reportStyles = [];
+    /// <summary>By node, what Content held when the last Check was asked for.</summary>
+    private Dictionary<string, HeldThen> _reportHeld = [];
 
     private readonly Dictionary<string, NodeChecked> _checked = new(StringComparer.Ordinal);
     private readonly Dictionary<string, CancellationTokenSource> _checking = new(StringComparer.Ordinal);
@@ -52,7 +55,9 @@ public sealed partial class StudioSession
         if (!now) NoteTyping(contentId, values, style);
         if (_checkRefused || values.ValueKind != JsonValueKind.Object || ContentOf(contentId) is not { } content) return;
         var saved = SavedValues(contentId);
-        if (_checked.TryGetValue(contentId, out var known) && Holds(contentId, known) && JsonElement.DeepEquals(known.Draft, values)) return;
+        // The same values are not checked again, unless a value was removed since: they may still carry that one.
+        if (_checked.TryGetValue(contentId, out var known) && Holds(contentId, known) && RemovedSince(saved, known.Held).Length == 0
+            && JsonElement.DeepEquals(known.Draft, values)) return;
         if (!now && JsonElement.DeepEquals(values, saved))
         {
             ForgetDraftCheck(contentId); // a style may still be changed: whether something is typed was noted above
@@ -62,8 +67,7 @@ public sealed partial class StudioSession
         // What an editor sent is checked as it will be saved: with the values and the styles the field no longer has, which
         // stay. The draft itself stays as it came: a save is matched to its check by it (CheckSaved).
         var nodeValues = WithDroppedValues(contentId, draft);
-        string[] kept = [.. DroppedValuesOf(contentId).Select(d => d.Key)];
-        var styles = StylesNow(contentId);
+        var held = HeldNow(contentId);
         var nodeStyle = style is { } sent ? WithDroppedStyles(contentId, sent) : Document is { } document ? StudioThumbs.Block(document, contentId)?.Style : null;
         var cancel = new CancellationTokenSource();
         _checking[contentId] = cancel;
@@ -80,7 +84,7 @@ public sealed partial class StudioSession
                 NodeId = content.NodeId
             }, cancel.Token);
             if (cancel.IsCancellationRequested) return;
-            _checked[contentId] = new NodeChecked(content.NodeId, saved, draft, kept, styles, [.. report.Problems]);
+            _checked[contentId] = new NodeChecked(content.NodeId, content.FieldVersion, saved, draft, held, [.. report.Problems]);
             ChecksChanged();
         }
         catch (ContentDesignerApiException e) when (e.StatusCode == 403)
@@ -118,36 +122,42 @@ public sealed partial class StudioSession
 
     /// <summary>
     /// The last Check's findings, with each checked node's <c>content</c> findings replaced by its own check, and without
-    /// those about a style removed since.
+    /// those about a value or a style removed since.
     /// </summary>
     private List<DesignProblem> DesignFindings()
     {
         var findings = Report?.Problems?.ToList() ?? [];
-        findings.RemoveAll(p => p.NodeId is { } node && OfRemovedStyle(p, _reportStyles.GetValueOrDefault(node)));
+        findings.RemoveAll(p => p.NodeId is { } node && OfRemoved(p, _reportHeld.GetValueOrDefault(node)));
         var checks = _checked.Where(c => Holds(c.Key, c.Value)).Select(c => c.Value).ToList();
         if (checks.Count == 0) return findings;
         var nodes = checks.Select(c => c.NodeId).ToHashSet(StringComparer.Ordinal);
         findings.RemoveAll(p => p.Code == ContentCode && p.NodeId is { } node && nodes.Contains(node));
-        findings.AddRange(checks.SelectMany(c => c.Problems.Where(p => !OfRemovedStyle(p, c.Styles))));
+        findings.AddRange(checks.SelectMany(c => c.Problems.Where(p => !OfRemoved(p, c.Held))));
         return findings;
     }
 
     /// <summary>
-    /// Whether a finding is about a style the field does not have, which Content held when the finding was asked for and
-    /// does not hold now. The content's style says so: the workspace's dropped styles are also none while the field's styles
-    /// are not known.
+    /// Whether a finding is about a value or a style the field does not have, which Content held when the finding was asked
+    /// for and does not hold now. The content's own values and style say so: the workspace also names none as dropped while
+    /// the field is not known.
     /// </summary>
-    private bool OfRemovedStyle(DesignProblem finding, StylesThen? then) =>
-        then is not null && finding is { Code: ContentCode, IssueCode: null or UnknownStyle }
-        && ContentRefusals.StyleAt(finding.Path) is { } key && then.Keys.Contains(key)
-        && !SavedStyle(then.ContentId).TryGetProperty(key, out _);
+    private bool OfRemoved(DesignProblem finding, HeldThen? then)
+    {
+        if (then is null || finding.Code != ContentCode) return false;
+        if (finding.IssueCode is null or UnknownValue && ContentRefusals.ValueAt(finding.Path) is { } value)
+            return then.Values.Contains(value) && !SavedValues(then.ContentId).TryGetProperty(value, out _);
+        if (finding.IssueCode is null or UnknownStyle && ContentRefusals.StyleAt(finding.Path) is { } style)
+            return then.Styles.Contains(style) && !SavedStyle(then.ContentId).TryGetProperty(style, out _);
+        return false;
+    }
 
-    /// <summary>The styles Content holds for a content now, to tell later which of them were removed.</summary>
-    private StylesThen StylesNow(string contentId) => new(contentId, [.. SavedStyle(contentId).EnumerateObject().Select(p => p.Name)]);
+    /// <summary>What Content holds for a content now, to tell later what of it was removed.</summary>
+    private HeldThen HeldNow(string contentId) => new(contentId, [.. DroppedValuesOf(contentId).Select(d => d.Key)],
+        [.. SavedStyle(contentId).EnumerateObject().Select(p => p.Name)]);
 
     /// <summary>The same for every content of the post, by its node: taken before a whole Check is asked for.</summary>
-    private Dictionary<string, StylesThen> StylesNowByNode() =>
-        Workspace?.Contents.DistinctBy(c => c.NodeId).ToDictionary(c => c.NodeId, c => StylesNow(c.ContentId), StringComparer.Ordinal) ?? [];
+    private Dictionary<string, HeldThen> HeldNowByNode() =>
+        Workspace?.Contents.DistinctBy(c => c.NodeId).ToDictionary(c => c.NodeId, c => HeldNow(c.ContentId), StringComparer.Ordinal) ?? [];
 
     /// <summary>
     /// Content took the values: their check now describes what is saved (Content may have tidied them). A check of other
@@ -193,15 +203,29 @@ public sealed partial class StudioSession
 
     private bool Holds(string contentId, NodeChecked check)
     {
-        if (ContentOf(contentId) is null) return false;
-        // A kept value taken out elsewhere leaves values that can equal the draft, and its finding would stay.
-        var dropped = DroppedValuesOf(contentId);
-        if (check.Kept.Any(key => dropped.All(d => d.Key != key))) return false;
+        // Another version of the field may have a value again, which the check called unknown.
+        if (ContentOf(contentId) is not { } content || content.FieldVersion != check.FieldVersion) return false;
         var now = SavedValues(contentId);
-        return JsonElement.DeepEquals(now, check.Baseline) || JsonElement.DeepEquals(now, check.Draft);
+        var removed = RemovedSince(now, check.Held);
+        return SameBut(now, check.Baseline, removed) || SameBut(now, check.Draft, removed);
     }
 
-    private bool Unsaved(string contentId, NodeChecked check) => !JsonElement.DeepEquals(SavedValues(contentId), check.Draft);
+    private bool Unsaved(string contentId, NodeChecked check)
+    {
+        var now = SavedValues(contentId);
+        return !SameBut(now, check.Draft, RemovedSince(now, check.Held));
+    }
+
+    /// <summary>
+    /// The values the content's field no longer had then, which the content's values do not have now. In a translated
+    /// language too: only a value the content holds shows as its translation.
+    /// </summary>
+    private static string[] RemovedSince(JsonElement now, HeldThen then) => [.. then.Values.Where(key => !now.TryGetProperty(key, out _))];
+
+    /// <summary>Whether a content's values now are those from then, leaving aside the values removed since.</summary>
+    private static bool SameBut(JsonElement now, JsonElement then, string[] removed) =>
+        JsonElement.DeepEquals(now, removed.Length == 0 ? then
+            : JsonSerializer.SerializeToElement(then.EnumerateObject().Where(p => !removed.Contains(p.Name)).ToDictionary(p => p.Name, p => p.Value)));
 
     /// <summary>The content's values as the studio shows them (an empty object when it has none).</summary>
     private JsonElement SavedValues(string contentId) =>
