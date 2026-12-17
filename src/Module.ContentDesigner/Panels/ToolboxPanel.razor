@@ -110,7 +110,7 @@
               @attributes="Palette.Attributes(Palette.Template(template.Id))"
               title="@(applies ? L["Click to apply it to the selected block, or drag it onto a block"] : L["Drag it onto a block of this field: {0}", StudioText.Field(template.FieldKey)])"
               @onclick="() => Apply(template)" @onkeydown="e => Key(e, () => Apply(template))">
-            <BlockThumb Large Page="StudioThumbs.Template(Session.Document, template, SelectedContent)" Settings="ThumbSettings"
+            <BlockThumb Large Page="StudioThumbs.Template(Session.Shown, template, SelectedContent)" Settings="ThumbSettings"
                         Placeholder="@StudioText.Field(template.FieldKey)" />
             <span class="cd-tile__body">
               <span class="cd-tile__title">@template.Name</span>

@@ -6757,6 +6757,16 @@
             "items": {
               "$ref": "#/components/schemas/WorkspaceRuleLock"
             }
+          },
+          "shownDocument": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RenderDocument"
+              }
+            ]
           }
         }
       },

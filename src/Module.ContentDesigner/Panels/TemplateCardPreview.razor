@@ -39,7 +39,7 @@
 
   private RenderFragment FieldPreview => __builder =>
   {
-    var document = Session.Document;
+    var document = Session.Shown;
     var block = document is not null && Scope.ContentId is { } id ? StudioThumbs.Block(document, id) : null;
     var shown = block is null ? null : Displays.Shown(block, Card.Key);
     if (block is null || shown is null)
@@ -74,7 +74,7 @@
   private RenderFragment PostPreview => __builder =>
   {
     var template = int.TryParse(Card.Key, out var id) ? Session.Templates.FirstOrDefault(t => t.Id == id) : null;
-    if (template is null || Session.Document is not { } document)
+    if (template is null || Session.Shown is not { } document)
     {
       <div class="cd-tpl__bars"><span></span><span></span><span class="is-box"></span><span></span></div>
     }

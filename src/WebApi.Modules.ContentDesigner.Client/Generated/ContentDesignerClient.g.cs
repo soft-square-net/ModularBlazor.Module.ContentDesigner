@@ -9797,6 +9797,9 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Client
         [System.Text.Json.Serialization.JsonPropertyName("ruleLocks")]
         public System.Collections.Generic.IReadOnlyList<WorkspaceRuleLock>? RuleLocks { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("shownDocument")]
+        public RenderDocument? ShownDocument { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]

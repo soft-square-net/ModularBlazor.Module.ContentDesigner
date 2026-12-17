@@ -40,7 +40,28 @@ public sealed partial class StudioSession
     public int PostId { get; }
 
     public WorkspaceDto? Workspace { get; private set; }
+
+    /// <summary>What Content holds: the studio edits it and compares a save with it.</summary>
     public RenderDocument? Document { get; private set; }
+
+    /// <summary>
+    /// The post as readers get it: its fields' value rules applied (the workspace's <c>ShownDocument</c>), so a value a rule
+    /// hides is not drawn and a calculated one is the computed one, whatever was stored. What the canvas and the tiles draw;
+    /// <see cref="Document"/> is what is edited. The same document when no rule changes anything.
+    /// </summary>
+    public RenderDocument? Shown => _shown is not null && ReferenceEquals(_shownOf, Document) ? _shown : Document;
+
+    private RenderDocument? _shown;
+    private RenderDocument? _shownOf;
+
+    /// <summary>Takes <paramref name="document"/>, and <paramref name="shown"/> as the one drawn for it (null: it is drawn as it is).</summary>
+    private void Take(RenderDocument document, RenderDocument? shown)
+    {
+        Document = document;
+        _shown = shown;
+        _shownOf = document;
+    }
+
     public PostDesignDto? Design { get; private set; }
     public IReadOnlyDictionary<int, RenderBlockTemplate> BlockTemplates { get; private set; } = new Dictionary<int, RenderBlockTemplate>();
 
@@ -281,9 +302,10 @@ public sealed partial class StudioSession
     private void Accept(WorkspaceDto workspace)
     {
         Workspace = workspace;
-        Document = StudioJson.Convert<RenderDocument>(workspace.Document);
-        Direction ??= Document.Direction;
-        Culture ??= Document.Culture;
+        Take(StudioJson.Convert<RenderDocument>(workspace.Document),
+            workspace.ShownDocument is { } shown ? StudioJson.Convert<RenderDocument>(shown) : null);
+        Direction ??= Document!.Direction;
+        Culture ??= Document!.Culture;
     }
 
     internal void TakeDesign(PostDesignDto design, bool clearHistory)

@@ -892,15 +892,22 @@ public sealed class DesignWorkbench(
     /// values. The stored document when no rule changes it, or when DynamicFields does not answer for its fields: that is
     /// for the studio's preview and checks. A public page takes its values from <see cref="ReadersAsync"/>.
     /// </summary>
-    public async Task<JsonElement> ShownAsync(JsonElement document, CancellationToken ct)
+    public async Task<JsonElement> ShownAsync(JsonElement document, CancellationToken ct) => await RuledAsync(document, ct) ?? document;
+
+    /// <summary>
+    /// <see cref="ShownAsync"/>'s document, or null when no rule changes anything in it (no field has a rule that applies,
+    /// or DynamicFields does not answer for its fields): the caller has the stored document already, and the studio's
+    /// workspace sends a second one only when there is one.
+    /// </summary>
+    public async Task<JsonElement?> RuledAsync(JsonElement document, CancellationToken ct)
     {
-        if (document.ValueKind != JsonValueKind.Object) return document;
+        if (document.ValueKind != JsonValueKind.Object) return null;
         var stored = PostDocuments.RenderTree(document);
         RenderCatalog catalog;
         try { catalog = await RenderCatalogAsync(stored, ct); }
-        catch (Exception e) when (e is ExternalApiException or JsonException) { return document; }
+        catch (Exception e) when (e is ExternalApiException or JsonException) { return null; }
         var shown = soft.square.net.DynamicFields.Rendering.Logic.RenderLogic.Apply(stored, catalog);
-        return ReferenceEquals(shown, stored) ? document : PostDocuments.WithValues(document, stored, shown);
+        return ReferenceEquals(shown, stored) ? null : PostDocuments.WithValues(document, stored, shown);
     }
 
     /// <summary>

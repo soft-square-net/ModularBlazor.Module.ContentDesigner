@@ -291,7 +291,9 @@
   private void Build()
   {
     Mark();
-    if (Session?.Document is not { } document || Session.Views is not { } views) { _page = null; return; }
+    // The post as readers get it (its fields' value rules applied): a price a free event hides is not drawn, and a total is
+    // the computed one. What is edited stays in Session.Document.
+    if (Session?.Shown is not { } document || Session.Views is not { } views) { _page = null; return; }
     var web = Views.IsWeb(Session.View);
     var text = Session.TextState;
     var language = System.Globalization.CultureInfo.CurrentUICulture.Name; // the blocks' labels are in it

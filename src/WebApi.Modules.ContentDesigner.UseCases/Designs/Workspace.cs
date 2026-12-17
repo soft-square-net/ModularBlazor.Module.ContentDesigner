@@ -89,8 +89,15 @@ public sealed record WorkspaceRuleLock(string Part, string Key, string Label, st
 /// Everything the studio needs to open a post, in one call: the post, its contents, the renderer's document (the canvas
 /// renders it with ContentDesigner.Rendering, live), the kind's root values, the style tokens each content's field
 /// allows (field key → token → values), the design (null when the post has none yet: the studio then opens one), what
-/// the caller may do with it now (<see cref="Rights"/>) and the texts its fields' rules keep from being typed now
-/// (<see cref="RuleLocks"/>).
+/// the caller may do with it now (<see cref="Rights"/>), the texts its fields' rules keep from being typed now
+/// (<see cref="RuleLocks"/>) and the post as readers get it (<see cref="ShownDocument"/>).
+/// <para>
+/// <see cref="Document"/> is what Content holds: the studio edits it and compares a save with it, so it is not changed.
+/// <see cref="ShownDocument"/> is the same document with the fields' value rules applied, as a page or a preview shows it:
+/// a value its "show when" rule hides is not there and a calculated value is computed, whatever was stored for it. The
+/// canvas and the thumbnails draw it. Null when no rule changes anything (the canvas then draws <see cref="Document"/>),
+/// or when DynamicFields does not answer for the post's fields.
+/// </para>
 /// </summary>
 public sealed record WorkspaceDto(
     WorkspacePost Post,
@@ -101,7 +108,8 @@ public sealed record WorkspaceDto(
     PostDesignDto? Design,
     IReadOnlyDictionary<string, IReadOnlyList<WorkspaceBlockValue>>? BlockFields = null,
     PostRightsDto? Rights = null,
-    IReadOnlyList<WorkspaceRuleLock>? RuleLocks = null);
+    IReadOnlyList<WorkspaceRuleLock>? RuleLocks = null,
+    RenderDocument? ShownDocument = null);
 
 /// <summary>
 /// The studio's workspace of a post (<see cref="WorkspaceDto"/>): Content's post and DynamicFields' field versions, through
@@ -139,10 +147,20 @@ public sealed class GetWorkspaceHandler(IReadRepository<PostDesign> designs, ICo
             var postTerms = await workbench.TermsAsync(post.Document, postFields, query.Culture, ct);
             var postUnit = names.Unit(post.UnitId);
             var document = workbench.Document(post, postFields, query.Culture, null, postTerms);
+            // The same post with its fields' value rules applied, for the canvas: what is stored is what is edited, and
+            // what readers get is what is drawn (a price a free event hides, a total worked out again).
+            var shown = await workbench.RuledAsync(post.Document, ct) is { } ruled
+                ? workbench.Document(post with { Document = ruled }, postFields, query.Culture, null, postTerms)
+                : null;
             // The canvas draws a Reference value as the public card does (image, linked headline, summary): the posts it
             // names, as readers get them now; without Content's answer each card shows the headline it was picked with.
             var referenced = await workbench.ReferencesAsync(post.Document, postFields, document.Culture, ct);
-            if (referenced.Count > 0) document = document with { Posts = workbench.RenderPosts(referenced) };
+            if (referenced.Count > 0)
+            {
+                var posts = workbench.RenderPosts(referenced);
+                document = document with { Posts = posts };
+                shown = shown is null ? null : shown with { Posts = posts };
+            }
 
             return new WorkspaceDto(
                 new WorkspacePost(post.Id, post.PublicId, post.Title, post.Kind, post.KindVersion, post.Version, post.Permalink,
@@ -161,7 +179,8 @@ public sealed class GetWorkspaceHandler(IReadRepository<PostDesign> designs, ICo
                 design is null ? null : PostDesignDto.From(design),
                 blockFields,
                 await gate.AddToAsync(await rights.EvaluateAsync(post.Id, post, ct), ct),
-                await RuleLocksAsync(original, postFields, ct));
+                await RuleLocksAsync(original, postFields, ct),
+                shown);
         });
 
     /// <summary>
