@@ -25,8 +25,9 @@ public enum RuleLock
 /// is for what the studio is asked to save: text edited in place on the canvas, which never meets that form, and a
 /// content's whole values, which may not come from it. Conditions mean what they mean in DynamicFields (its
 /// <c>docs/field-rules.md</c> and <c>ValueLogic</c>): a hidden value reads as empty to them and a yes/no nobody ticked is
-/// no. A condition on a calculated value reads the result DynamicFields' editor saved with the values; formulas are
-/// worked out, with DynamicFields' own engine, to check a result that comes back changed (<see cref="Refused"/>).
+/// no. A condition on a calculated value reads the result saved with the values; formulas are worked out, with
+/// DynamicFields' own engine, to check a result that comes back changed (<see cref="Refused"/>) and for the post's own
+/// results when the values are saved in a translation (<see cref="OwnResults"/>).
 /// </summary>
 public static class FieldRules
 {
@@ -64,8 +65,8 @@ public static class FieldRules
     /// <para>
     /// A locked value stays as it is. A hidden one is not set, but may be left out: DynamicFields' editor leaves it out.
     /// A calculated one changes only to what its formula gives for the values sent, which is what that editor answers (in
-    /// a translation, worked out from the translated texts). Sent back as it was shown it has not changed, even when it
-    /// is out of date.
+    /// a translation, worked out from the translated texts, so it may be one that shows only there). Sent back as it was
+    /// shown it has not changed, even when it is out of date.
     /// </para>
     /// </summary>
     public static IReadOnlyList<(FieldValueInfo Value, RuleLock Why)> Refused(FieldVersionInfo field, JsonElement own,
@@ -82,15 +83,55 @@ public static class FieldRules
             : field.Values.Any(v => v.Rules?.Formula is null && (changed.Contains(v) || Differs(v, Raw(own, v.Key), Raw(shown, v.Key))));
 
         var read = new Reading(ByKey(field), after);
+        // As the editor read them: the same values, or with the texts of the translation.
+        var answered = new Reading(ByKey(field), sent);
         var refused = new List<(FieldValueInfo, RuleLock)>();
         foreach (var value in changed)
         {
             if (LockOf(value, read) is not { } why) continue;
             if (why == RuleLock.Calculated && Recalculated(value)) continue;
-            if (why == RuleLock.Hidden && Raw(sent, value.Key) is null) continue;
+            if (why == RuleLock.Hidden && (Raw(sent, value.Key) is null
+                || (LockOf(value, answered) == RuleLock.Calculated && Recalculated(value)))) continue;
             refused.Add((value, why));
         }
         return refused;
+    }
+
+    /// <summary>
+    /// <paramref name="field"/>'s calculated values as a save made in a translation leaves them in the post's own
+    /// language, each as it is stored (null: not stored). DynamicFields' editor works them out from the texts it was
+    /// given, so what it sends is the translation's result: these are worked out from <paramref name="values"/>, the
+    /// post's own values as the save leaves them. <paramref name="own"/>, <paramref name="shown"/> and
+    /// <paramref name="sent"/> are as for <see cref="Refused"/>.
+    /// <para>
+    /// A result stays as Content has it when the save changes none of the post's own values and the editor sent it back
+    /// as it was shown, when the value is hidden in the post's own language, and when the formula cannot be worked out
+    /// here and the editor read a translated text.
+    /// </para>
+    /// </summary>
+    internal static IReadOnlyList<(FieldValueInfo Value, JsonElement? Result)> OwnResults(FieldVersionInfo field,
+        JsonElement own, JsonElement shown, JsonElement sent, JsonElement values)
+    {
+        var calculated = field.Values.Where(v => v.Rules?.Formula is not null).ToList();
+        if (calculated.Count == 0) return [];
+
+        bool OwnInputs(JsonElement other) => field.Values.All(v => v.Rules?.Formula is not null || Same(v, values, other));
+        var moved = !OwnInputs(own);
+        var calculation = Calculation(field, values);
+
+        var results = new List<(FieldValueInfo, JsonElement?)>(calculated.Count);
+        foreach (var value in calculated)
+        {
+            var held = Stored(own, value.Key);
+            JsonElement? result;
+            if (!moved && Same(value, shown, sent)) result = held;
+            else if (calculation is not null && ValueLogic.ComputableKinds.Contains(value.Kind))
+                result = calculation.IsVisible(value.Key) ? calculation.Get(value.Key) : held;
+            else result = OwnInputs(sent) ? Stored(sent, value.Key) : held;
+            // The same result written another way stays as it is stored.
+            results.Add((value, Differs(value, Raw(own, value.Key), result is { } r && !IsBlank(r) ? r : null) ? result : held));
+        }
+        return results;
     }
 
     /// <summary>
@@ -142,6 +183,10 @@ public static class FieldRules
         value is { Kind: "Boolean", Multiple: false }
             ? Ticked(was) != Ticked(now)
             : !Written(value.Kind, was).SequenceEqual(Written(value.Kind, now), StringComparer.Ordinal);
+
+    /// <summary>Whether <paramref name="value"/> is the same in two sets of the field's values, however each writes it.</summary>
+    internal static bool Same(FieldValueInfo value, JsonElement one, JsonElement other) =>
+        !Differs(value, Raw(one, value.Key), Raw(other, value.Key));
 
     private static bool Ticked(JsonElement? json) => json is { } value
         && (value.ValueKind == JsonValueKind.True
@@ -282,7 +327,11 @@ public static class FieldRules
 
     /// <summary>The value as it is stored; null when there is none or it is empty.</summary>
     private static JsonElement? Raw(JsonElement values, string key) =>
-        values.ValueKind == JsonValueKind.Object && values.TryGetProperty(key, out var value) && !IsBlank(value) ? value : null;
+        Stored(values, key) is { } value && !IsBlank(value) ? value : null;
+
+    /// <summary>The value as it is stored, an empty one too; null when there is none.</summary>
+    private static JsonElement? Stored(JsonElement values, string key) =>
+        values.ValueKind == JsonValueKind.Object && values.TryGetProperty(key, out var value) ? value : null;
 
     private static bool IsBlank(JsonElement value) => value.ValueKind switch
     {
