@@ -29,6 +29,7 @@ public partial class ValueEditingTests
         public object? ImageLock { get; set; }
         public bool CanArrange { get; set; } = true;
         public HttpStatusCode ValuesAnswer { get; set; } = HttpStatusCode.OK;
+        public string ValuesDetail { get; set; } = "Refused by Content.";
         public List<JsonElement> ValueEdits { get; } = [];
         public List<JsonElement> TextEdits { get; } = [];
         public int LockCalls { get; private set; }
@@ -85,7 +86,7 @@ public partial class ValueEditingTests
             if (path.EndsWith("/values", StringComparison.Ordinal))
             {
                 ValueEdits.Add(JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct)).RootElement.Clone());
-                if (ValuesAnswer != HttpStatusCode.OK) return Json(new { status = (int)ValuesAnswer, detail = "Refused by Content." }, ValuesAnswer);
+                if (ValuesAnswer != HttpStatusCode.OK) return Json(new { status = (int)ValuesAnswer, detail = ValuesDetail }, ValuesAnswer);
                 Caption = ValueEdits[^1].GetProperty("values").GetProperty("caption").GetString()!;
                 return Json(Workspace());
             }
@@ -132,10 +133,10 @@ public partial class ValueEditingTests
         public Task RemoveAsync(string key) => Task.CompletedTask;
     }
 
-    internal async Task<StudioSession> Opened(Api api)
+    internal async Task<StudioSession> Opened(Api api, Func<Exception, string>? describe = null)
     {
         var client = new ContentDesignerClient(new HttpClient(api) { BaseAddress = new Uri("http://localhost/") });
-        var session = new StudioSession(7, () => client, e => e.Message, (text, _) => { _toasts.Add(text); return ValueTask.CompletedTask; },
+        var session = new StudioSession(7, () => client, describe ?? (e => e.Message), (text, _) => { _toasts.Add(text); return ValueTask.CompletedTask; },
             new NoDrafts(), "editor-1") { Now = () => Start };
         (await session.OpenAsync()).ShouldBeTrue(session.Error);
         return session;

@@ -120,7 +120,7 @@ header or the token's tenant). Edits send the `version` they read and get 409 if
 | `GET /library/{contentId}` | `read` | One library content with its render block (the picker's preview) |
 | `POST /posts/{postId}/contents` `{ postVersion, contentId, index?, required, culture? }` | `arrange` | Add an existing content to the post (not required by default); returns the workspace; 409 if the post moved on |
 | `DELETE /posts/{postId}/contents/{contentId}?postVersion=&culture=` | `arrange` | Remove a content from the post (it stays in Content's library); returns the workspace; 409 if the post moved on |
-| `PUT /posts/{postId}/contents/{contentId}/values` `{ values, before?, style?, culture? }` | `read` | Save a content's values (the field's whole values object, and the node's style when sent) through Content as one revision; Content decides who may and checks them (422 names what it refused); 409 when Content's values differ from `before`; returns the workspace |
+| `PUT /posts/{postId}/contents/{contentId}/values` `{ values, before?, style?, culture? }` | `read` | Save a content's values (the field's whole values object, and the node's style when sent) through Content as one revision; Content decides who may and checks them (422 names what it refused); a value the field's value rules lock or hide is not changed, and a calculated one not typed over (400); 409 when Content's values differ from `before`; returns the workspace |
 | `PUT /posts/{postId}/text` `{ part, key?, text, expected?, culture? }` | `read` | Edit one plain text value in place (`prop:{key}`, or `content:{id}` with its key) through Content, which decides who may; DynamicFields Text values only (one line), and not one the field's value rules calculate, lock or hide (400); 409 when the text changed since `expected`; returns the workspace |
 | `POST /posts/{postId}/design/views/{view}/save-block-as-template` `{ part, name, withContent, design? }` | `templates` | Save how a content shows in a view as a block template (from the unsaved views when `design` is sent) |
 | `GET /render/{publicId}?culture=&view=` | anonymous | The published post as the HTML page a web view is served (`view`: `mobile`, `tablet` or `desktop`); see "Pages per view" |
@@ -823,6 +823,14 @@ through Content (`PUT /posts/{postId}/contents/{contentId}/values`, one revision
   - after `validate-node`, the panel answers the checked values (`dynamicfields.node.apply`), and the studio saves
     them.
 - Content's refusals show beside the values, and in Problems.
+- A save is refused, with the reason, when it changes a value the field's value rules do not leave to the author. This
+  holds however the values come: DynamicFields checks neither a locked nor a hidden value, so Content would take them.
+  - A value locked until a condition holds (`enabledWhen`) stays as it is. The condition is read on the values as the save
+    leaves them, so ticking a box and typing what it unlocks is one Apply.
+  - A hidden value (`visibleWhen`) is not set. It may be left out, as DynamicFields' editor leaves it out; its
+    translation stays.
+  - A calculated value (`formula`) is not the only thing a save changes. With another change, or in a translation, a new
+    result is taken as the editor's recalculation: formulas are not worked out here.
 - Without DynamicFields' panel (an older DynamicFields), the studio's own values form shows instead.
 - The contract is described in DynamicFields' `docs/hosting-the-editor.md`.
 

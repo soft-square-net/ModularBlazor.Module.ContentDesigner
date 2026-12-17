@@ -1,0 +1,360 @@
+using System.Globalization;
+using System.Net;
+using System.Text.Json;
+using Ardalis.Result;
+using Ardalis.Specification;
+using Mediator;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using soft.square.net.ContentDesigner.Rendering;
+using soft.square.net.WebApi.Contracts.Tenancy;
+using soft.square.net.WebApi.Modules.ContentDesigner.Core.TemplateAggregate;
+using soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Http;
+using soft.square.net.WebApi.Modules.ContentDesigner.UseCases;
+using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Designs;
+using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Ports;
+
+namespace soft.square.net.WebApi.Modules.ContentDesigner.IntegrationTests.Http;
+
+/// <summary>
+/// A content's whole values saved from the studio, on a field with DynamicFields' value rules. DynamicFields checks
+/// neither a locked nor a hidden value, so what is refused is refused here; and its editor sends calculated values
+/// recalculated, leaves hidden ones out and writes some values back its own way, so those saves must keep working.
+/// </summary>
+public class FieldRulesValuesSaveTests
+{
+    private const string Story = "33333333-3333-3333-3333-333333333333";
+    private const string Node = "n-story";
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private const string NewsKind = """
+        {"field":{"key":"post.news","version":2,"schemaType":"NewsArticle","properties":[
+          {"key":"headline","label":"Headline","kind":"Text","required":true}
+        ]}}
+        """;
+
+    /// <summary>Kicker and the values after it are changed only on breaking news; Dateline and Flash show only then.</summary>
+    private static readonly string StoryBlock = """
+        {"field":{"key":"block.story","version":1,"schemaType":"WebPageElement","properties":[
+          {"key":"name","label":"Name","kind":"Text"},
+          {"key":"note","label":"Note","kind":"Text"},
+          {"key":"byline","label":"Byline","kind":"Text","rules":{"formula":"concat(\"By \", name)"}},
+          {"key":"breaking","label":"Breaking","kind":"Boolean"},
+          {"key":"kicker","label":"Kicker","kind":"Text","rules":{"enabledWhen":ON_BREAKING}},
+          {"key":"urgent","label":"Urgent","kind":"Boolean","rules":{"enabledWhen":ON_BREAKING}},
+          {"key":"seats","label":"Seats","kind":"Decimal","rules":{"enabledWhen":ON_BREAKING}},
+          {"key":"embargo","label":"Embargo","kind":"DateTime","rules":{"enabledWhen":ON_BREAKING}},
+          {"key":"place","label":"Place","kind":"Lookup","rules":{"enabledWhen":ON_BREAKING}},
+          {"key":"desks","label":"Desks","kind":"Text","multiple":true,"rules":{"enabledWhen":ON_BREAKING}},
+          {"key":"dateline","label":"Dateline","kind":"Text","rules":{"visibleWhen":ON_BREAKING}},
+          {"key":"flash","label":"Flash","kind":"Text","rules":{"formula":"upper(name)","visibleWhen":ON_BREAKING}}
+        ]}}
+        """.Replace("ON_BREAKING", """{"match":"All","tests":[{"key":"breaking","op":"Is","to":["true"]}]}""");
+
+    /// <summary>DynamicFields' <c>GET /fields/{key}/versions/{n}</c>, answering with the fields above.</summary>
+    private sealed class DynamicFields : HttpMessageHandler, IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => new(this, disposeHandler: false);
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var body = request.RequestUri!.AbsolutePath switch
+            {
+                "/api/dynamicfields/fields/post.news/versions/2" => NewsKind,
+                "/api/dynamicfields/fields/block.story/versions/1" => StoryBlock,
+                _ => null
+            };
+            return Task.FromResult(body is null
+                ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") });
+        }
+    }
+
+    private const string Ordinary = """{"name":"Mona","note":"old","byline":"By Mona","breaking":false,"kicker":"Old kicker"}""";
+
+    private readonly IContentApi _content = Substitute.For<IContentApi>();
+    private readonly ISender _sender = Substitute.For<ISender>();
+
+    /// <summary>The values Content was asked to save for the content, and the translation it was asked to save.</summary>
+    private JsonElement? _saved;
+    private IReadOnlyDictionary<string, OverlayText>? _arabic;
+
+    public FieldRulesValuesSaveTests()
+    {
+        _sender.Send(Arg.Any<GetWorkspaceQuery>(), Arg.Any<CancellationToken>()).Returns(Result<WorkspaceDto>.Success(
+            new WorkspaceDto(new WorkspacePost(7, "pub-7", "T", "post.news", 2, 4, null), [], null!, [],
+                new Dictionary<string, IReadOnlyDictionary<string, IReadOnlyList<string>>>(), null)));
+        _content.When(c => c.EditContentAsync(Story, Arg.Any<int>(), Arg.Any<JsonElement>(), Arg.Any<CancellationToken>()))
+            .Do(call => _saved = call.Arg<JsonElement>().GetProperty("content").Clone());
+        _content.When(c => c.SetPostTranslationAsync(7, Arg.Any<int>(), "ar",
+                Arg.Any<IReadOnlyDictionary<string, IReadOnlyDictionary<string, OverlayText>>>(), Arg.Any<CancellationToken>()))
+            .Do(call => _arabic = call.Arg<IReadOnlyDictionary<string, IReadOnlyDictionary<string, OverlayText>>>().GetValueOrDefault(Node));
+        Holds(Ordinary);
+    }
+
+    private static JsonElement Json(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.Clone();
+    }
+
+    /// <summary>What Content has: the story with these values, and their Arabic texts when given.</summary>
+    private void Holds(string values, Dictionary<string, string>? arabic = null)
+    {
+        var node = JsonSerializer.SerializeToElement(new
+        {
+            nodeId = Node, schemaId = "block.story", schemaVersion = 1, content = Json(values), style = new { }, children = Array.Empty<object>()
+        });
+        var document = JsonSerializer.SerializeToElement(new
+        {
+            schemaId = "post.news", schemaVersion = 2, content = new { headline = "H" }, style = new { }, children = new[] { node }
+        });
+        var post = new ContentPost(7, "pub-7", null, "T", "post.news", 2, 4, document,
+            [new PostContentInfo(Story, Node, "block.story", 1, 0, false, 3, null, null, "draft")]);
+        if (arabic is not null)
+            post = post with
+            {
+                Overlays = [new PostOverlay("ar", new Dictionary<string, IReadOnlyDictionary<string, OverlayText>>
+                {
+                    [Node] = arabic.ToDictionary(t => t.Key, t => new OverlayText(JsonSerializer.SerializeToElement(t.Value), "h"))
+                })]
+            };
+        _content.GetPostAsync(7, Arg.Any<CancellationToken>()).Returns(post);
+        _content.GetContentAsync(Story, Arg.Any<CancellationToken>()).Returns(new LibraryContentDetail(
+            new LibraryContent(Story, Node, "block.story", 1, "draft", 3, null, null, null, DateTimeOffset.UnixEpoch), node, Version: 9));
+    }
+
+    /// <summary>The studio saves these as the content's values, over DynamicFields' real client.</summary>
+    private async Task<Result<WorkspaceDto>> Save(string values, string? culture = null)
+    {
+        var fields = new DynamicFields();
+        var options = Options.Create(new ContentDesignerOptions { ApiBaseUrl = "http://gateway" });
+        var gateway = new Gateway(fields.CreateClient("gateway"), new HttpContextAccessor { HttpContext = new DefaultHttpContext() },
+            Substitute.For<ITenantContext>(), new ServiceTokenSource(fields, options), options);
+        var api = new FieldsApi(gateway, new MemoryCache(new MemoryCacheOptions()), Substitute.For<ITenantContext>());
+        var workbench = new DesignWorkbench(api, Substitute.For<IReadRepository<BlockTemplate>>(), options,
+            new PageRenderer(new ServiceCollection().BuildServiceProvider(), NullLoggerFactory.Instance),
+            Substitute.For<ITenantContext>(), Substitute.For<ITermsApi>());
+        return await new EditContentValuesHandler(_content, workbench, _sender)
+            .Handle(new EditContentValuesCommand(7, Story, Json(values), null, culture), Ct);
+    }
+
+    private static string Said(Result<WorkspaceDto> result) =>
+        string.Join("; ", result.Errors.Concat(result.ValidationErrors.Select(e => e.ErrorMessage)));
+
+    private void Refused(Result<WorkspaceDto> result, params string[] messages)
+    {
+        result.Status.ShouldBe(ResultStatus.Invalid, Said(result));
+        result.ValidationErrors.Select(e => e.ErrorMessage).ShouldBe(messages);
+        _saved.ShouldBeNull();
+        _arabic.ShouldBeNull();
+    }
+
+    // ───────────── locked until a condition holds ─────────────
+
+    [Theory]
+    [InlineData("""{"name":"Mona","note":"old","byline":"By Mona","breaking":false,"kicker":"New kicker"}""")]
+    [InlineData("""{"name":"Mona","note":"old","byline":"By Mona","breaking":false}""")]
+    public async Task A_value_is_neither_changed_nor_cleared_while_its_condition_does_not_hold(string values) =>
+        Refused(await Save(values), "'Kicker' is locked until its condition is met.");
+
+    [Fact]
+    public async Task A_change_elsewhere_does_not_carry_a_locked_value_with_it() =>
+        Refused(await Save("""{"name":"Mona","note":"new","byline":"By Mona","breaking":false,"kicker":"New kicker"}"""),
+            "'Kicker' is locked until its condition is met.");
+
+    [Fact]
+    public async Task A_value_is_not_changed_in_the_save_that_locks_it()
+    {
+        Holds("""{"breaking":true,"kicker":"Old kicker"}""");
+
+        Refused(await Save("""{"breaking":false,"kicker":"New kicker"}"""), "'Kicker' is locked until its condition is met.");
+    }
+
+    [Fact]
+    public async Task A_value_is_changed_in_the_save_that_meets_its_condition()
+    {
+        var result = await Save("""{"name":"Mona","note":"old","byline":"By Mona","breaking":true,"kicker":"Urgent"}""");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved!.Value.GetProperty("kicker").GetString().ShouldBe("Urgent");
+    }
+
+    [Fact]
+    public async Task A_locked_value_sent_back_as_it_is_does_not_stop_the_save()
+    {
+        var result = await Save("""{"name":"Mona","note":"new","byline":"By Mona","breaking":false,"kicker":"Old kicker"}""");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved!.Value.GetProperty("note").GetString().ShouldBe("new");
+    }
+
+    [Theory]
+    [InlineData(""" "kicker":"  Old kicker " """, """ "kicker":"Old kicker" """)] // the editor trims text
+    [InlineData(""" "kicker":"" """, """ "breaking":false """)] // and leaves an empty value out
+    [InlineData(""" "breaking":false """, """ "urgent":false """)] // it sends a box nobody ticked as no
+    [InlineData(""" "seats":"12.50" """, """ "seats":12.5 """)] // a number as a number
+    [InlineData(""" "embargo":"2026-12-20T08:30:15Z" """, """ "embargo":"2026-12-20T10:30:00+02:00" """)] // a moment in the browser's zone, without seconds
+    [InlineData(""" "place":{"key":"eg","text":"Egypt","url":"/eg"} """, """ "place":{"key":"eg","text":"Egypt"} """)] // a lookup item as its key and text
+    [InlineData(""" "desks":["news"," ","sport"] """, """ "desks":["news","sport"] """)] // a list without its empty items
+    public async Task A_locked_value_the_editor_only_writes_differently_has_not_changed(string held, string sent)
+    {
+        Holds("{\"note\":\"old\"," + held + "}");
+
+        var result = await Save("{\"note\":\"new\"," + sent + "}");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+    }
+
+    [Theory]
+    [InlineData(""" "urgent":false """, """ "urgent":true """, "Urgent")]
+    [InlineData(""" "seats":12.5 """, """ "seats":13 """, "Seats")]
+    [InlineData(""" "embargo":"2026-12-20T08:30:15Z" """, """ "embargo":"2026-12-20T11:30:00+02:00" """, "Embargo")]
+    [InlineData(""" "place":{"key":"eg","text":"Egypt"} """, """ "place":{"key":"jo","text":"Jordan"} """, "Place")]
+    [InlineData(""" "desks":["news","sport"] """, """ "desks":["news"] """, "Desks")]
+    public async Task A_locked_value_of_any_kind_is_not_changed(string held, string sent, string label)
+    {
+        Holds("{" + held + "}");
+
+        Refused(await Save("{" + sent + "}"), $"'{label}' is locked until its condition is met.");
+    }
+
+    // ───────────── hidden until a condition holds ─────────────
+
+    [Fact]
+    public async Task A_hidden_value_is_not_set() =>
+        Refused(await Save("""{"name":"Mona","note":"old","byline":"By Mona","breaking":false,"kicker":"Old kicker","dateline":"Cairo"}"""),
+            "'Dateline' is hidden by a rule of its field.");
+
+    [Fact]
+    public async Task A_hidden_value_the_editor_leaves_out_is_saved_without()
+    {
+        Holds("""{"note":"old","breaking":false,"dateline":"Cairo"}""");
+
+        var result = await Save("""{"note":"old","breaking":false}""");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved!.Value.TryGetProperty("dateline", out _).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task A_value_is_set_in_the_save_that_shows_it()
+    {
+        var result = await Save("""{"name":"Mona","note":"old","byline":"By Mona","breaking":true,"kicker":"Old kicker","dateline":"Cairo","flash":"MONA"}""");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved!.Value.GetProperty("dateline").GetString().ShouldBe("Cairo");
+    }
+
+    [Fact]
+    public async Task A_calculated_value_that_is_hidden_is_hidden_first() =>
+        Refused(await Save("""{"name":"Mona","note":"old","byline":"By Mona","breaking":false,"kicker":"Old kicker","flash":"TYPED"}"""),
+            "'Flash' is hidden by a rule of its field.");
+
+    // ───────────── calculated ─────────────
+
+    [Theory]
+    [InlineData("""{"name":"Mona","note":"old","byline":"By somebody else","breaking":false,"kicker":"Old kicker"}""")]
+    [InlineData("""{"name":"Mona","note":"old","breaking":false,"kicker":"Old kicker"}""")]
+    public async Task A_calculated_value_is_neither_typed_over_nor_cleared(string values) =>
+        Refused(await Save(values), "'Byline' is calculated from other values: it cannot be typed.");
+
+    [Fact]
+    public async Task A_calculated_value_is_saved_recalculated_from_a_changed_value()
+    {
+        var result = await Save("""{"name":"Omar","note":"old","byline":"By Omar","breaking":false,"kicker":"Old kicker"}""");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved!.Value.GetProperty("byline").GetString().ShouldBe("By Omar");
+    }
+
+    [Fact]
+    public async Task A_result_that_was_out_of_date_is_saved_with_any_other_change()
+    {
+        // The name was edited in place on the canvas since, which works no formula out.
+        Holds("""{"name":"Omar","note":"old","byline":"By Mona"}""");
+
+        var result = await Save("""{"name":"Omar","note":"new","byline":"By Omar"}""");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved!.Value.GetProperty("byline").GetString().ShouldBe("By Omar");
+    }
+
+    [Fact]
+    public async Task A_save_that_changes_nothing_is_not_refused()
+    {
+        var result = await Save(Ordinary);
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+    }
+
+    // ───────────── together, and in a translation ─────────────
+
+    [Fact]
+    public async Task Every_value_that_may_not_change_is_named() =>
+        Refused(await Save("""{"name":"Mona","note":"old","byline":"By Mona","breaking":false,"kicker":"New kicker","dateline":"Cairo"}"""),
+            "'Kicker' is locked until its condition is met.", "'Dateline' is hidden by a rule of its field.");
+
+    [Fact]
+    public async Task A_locked_value_is_not_translated_over()
+    {
+        Holds(Ordinary, new() { ["kicker"] = "عاجل" });
+
+        Refused(await Save("""{"name":"Mona","note":"old","byline":"By Mona","breaking":false,"kicker":"هام"}""", "ar"),
+            "'Kicker' is locked until its condition is met.");
+    }
+
+    [Fact]
+    public async Task The_translation_of_a_hidden_value_the_editor_leaves_out_stays()
+    {
+        Holds("""{"note":"old","breaking":false,"dateline":"Cairo"}""", new() { ["note"] = "قديم", ["dateline"] = "القاهرة" });
+
+        var result = await Save("""{"note":"جديد","breaking":false}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _arabic!["note"].Value.GetString().ShouldBe("جديد");
+        _arabic["dateline"].Value.GetString().ShouldBe("القاهرة");
+    }
+
+    [Fact]
+    public async Task The_translation_of_a_value_that_shows_is_still_removed_by_emptying_it()
+    {
+        Holds(Ordinary, new() { ["note"] = "قديم" });
+
+        var result = await Save("""{"name":"Mona","byline":"By Mona","breaking":false,"kicker":"Old kicker"}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        await _content.Received(1).SetPostTranslationAsync(7, 4, "ar",
+            Arg.Is<IReadOnlyDictionary<string, IReadOnlyDictionary<string, OverlayText>>>(n => !n.ContainsKey(Node)), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_text_calculated_from_translated_values_is_saved_as_a_translation()
+    {
+        Holds(Ordinary, new() { ["name"] = "منى" });
+
+        var result = await Save("""{"name":"منى","note":"old","byline":"By منى","breaking":false,"kicker":"Old kicker"}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _arabic!["byline"].Value.GetString().ShouldBe("By منى");
+    }
+
+    [Theory]
+    [InlineData("""{"name":"Mona","note":"old","byline":"x","breaking":false,"kicker":"Old kicker"}""", "«Byline» تُحسب من قيم أخرى: لا يمكن كتابتها.")]
+    [InlineData("""{"name":"Mona","note":"old","byline":"By Mona","breaking":false,"kicker":"x"}""", "«Kicker» مقفلة حتى يتحقق شرطها.")]
+    [InlineData("""{"name":"Mona","note":"old","byline":"By Mona","breaking":false,"kicker":"Old kicker","dateline":"x"}""", "«Dateline» مخفية بقاعدة من قواعد حقلها.")]
+    public async Task The_refusal_is_in_the_callers_language(string values, string message)
+    {
+        var before = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = new CultureInfo("ar");
+            Refused(await Save(values), message);
+        }
+        finally { CultureInfo.CurrentUICulture = before; }
+    }
+}

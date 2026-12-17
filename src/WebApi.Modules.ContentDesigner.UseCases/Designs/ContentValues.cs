@@ -18,7 +18,9 @@ public sealed record EditContentValuesCommand(int PostId, string ContentId, Json
 /// <summary>
 /// Saves the values through Content (<c>PUT /contents/{id}</c>, a new revision), which decides who may (the stage's
 /// editors) and checks them against the field (a 422 names the values it refused). Only the field's own values are
-/// taken, with the style when sent; the node's id and children stay as Content has them.
+/// taken, with the style when sent; the node's id and children stay as Content has them. A change the field's value
+/// rules do not allow (<see cref="FieldRules.Refused"/>) is refused here: DynamicFields checks neither a locked nor a
+/// hidden value, so Content would take it.
 /// </summary>
 public sealed class EditContentValuesHandler(IContentApi content, DesignWorkbench workbench, ISender sender)
     : ICommandHandler<EditContentValuesCommand, Result<WorkspaceDto>>
@@ -58,6 +60,12 @@ public sealed class EditContentValuesHandler(IContentApi content, DesignWorkbenc
 
             var values = JsonNode.Parse(c.Values.GetRawText())!.AsObject();
             var translated = chain.Count > 0 ? Split(field, values, now, shown) : [];
+            var after = JsonSerializer.SerializeToElement(values);
+            if (FieldRules.Refused(field, now, shown, c.Values, after) is { Count: > 0 } refused)
+                return Result<WorkspaceDto>.Invalid(refused.Select(r => new ValidationError(nameof(c.Values), FieldRules.Message(r.Value, r.Why))).ToArray());
+            // A hidden value DynamicFields' editor left out keeps its translation: nobody emptied it.
+            foreach (var key in translated.Where(t => t.Value is null).Select(t => t.Key).ToList())
+                if (FieldRules.LockOf(field, key, after) == RuleLock.Hidden) translated.Remove(key);
 
             var node = JsonNode.Parse(detail.Node.GetRawText())!.AsObject();
             node["content"] = values;
