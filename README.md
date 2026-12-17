@@ -121,7 +121,7 @@ header or the token's tenant). Edits send the `version` they read and get 409 if
 | `POST /posts/{postId}/contents` `{ postVersion, contentId, index?, required, culture? }` | `arrange` | Add an existing content to the post (not required by default); returns the workspace; 409 if the post moved on |
 | `DELETE /posts/{postId}/contents/{contentId}?postVersion=&culture=` | `arrange` | Remove a content from the post (it stays in Content's library); returns the workspace; 409 if the post moved on |
 | `PUT /posts/{postId}/contents/{contentId}/values` `{ values, before?, style?, culture? }` | `read` | Save a content's values (the field's whole values object, and the node's style when sent) through Content as one revision; Content decides who may and checks them (422 names what it refused); 409 when Content's values differ from `before`; returns the workspace |
-| `PUT /posts/{postId}/text` `{ part, key?, text, expected?, culture? }` | `read` | Edit one plain text value in place (`prop:{key}`, or `content:{id}` with its key) through Content, which decides who may; DynamicFields Text values only (one line); 409 when the text changed since `expected`; returns the workspace |
+| `PUT /posts/{postId}/text` `{ part, key?, text, expected?, culture? }` | `read` | Edit one plain text value in place (`prop:{key}`, or `content:{id}` with its key) through Content, which decides who may; DynamicFields Text values only (one line), and not one the field's value rules calculate, lock or hide (400); 409 when the text changed since `expected`; returns the workspace |
 | `POST /posts/{postId}/design/views/{view}/save-block-as-template` `{ part, name, withContent, design? }` | `templates` | Save how a content shows in a view as a block template (from the unsaved views when `design` is sent) |
 | `GET /render/{publicId}?culture=&view=` | anonymous | The published post as the HTML page a web view is served (`view`: `mobile`, `tablet` or `desktop`); see "Pages per view" |
 | `GET /render/{publicId}/amp?culture=` | anonymous | The published post as its AMP page |
@@ -799,6 +799,11 @@ through Content (`PUT /posts/{postId}/contents/{contentId}/values`, one revision
   A block shown through a display is edited on the element that holds its text, never on its wrapper (which would put
   plain text over the display's elements). A display that shows the text with other markup inside that element, or cut
   to some lines, offers no in-place editing.
+- Nor is a text its field's value rules keep from being typed: a calculated value (`formula`), one locked until a
+  condition holds (`enabledWhen`), or a hidden one (`visibleWhen`). The workspace names them (`ruleLocks`), a
+  double-click says why, and `PUT /posts/{postId}/text` refuses them. The conditions are read on the post's own values,
+  whatever language the studio shows. Formulas are not worked out here: a condition on a calculated value reads the
+  result DynamicFields' editor saved.
 - Double-click any other value of a content: an image, a date, or the caption inside an image block. DynamicFields'
   editor dialog (`Module.DynamicFields/edit-content`) opens on that value: the value is outlined and focused, in a form
   mode that shows it. An image's picker is in the dialog.

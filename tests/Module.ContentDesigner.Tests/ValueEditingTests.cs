@@ -30,7 +30,11 @@ public partial class ValueEditingTests
         public bool CanArrange { get; set; } = true;
         public HttpStatusCode ValuesAnswer { get; set; } = HttpStatusCode.OK;
         public List<JsonElement> ValueEdits { get; } = [];
+        public List<JsonElement> TextEdits { get; } = [];
         public int LockCalls { get; private set; }
+
+        /// <summary>The texts the fields' value rules keep from being typed, as the workspace names them.</summary>
+        public object[]? RuleLocks { get; set; }
 
         /// <summary>The image content's file: an id, or MD3's placeholder.</summary>
         public object ImageFile { get; set; } = "asset-1";
@@ -71,7 +75,8 @@ public partial class ValueEditingTests
                      new DPlacement(HeadingPart, "body", 2), new DPlacement(ImagePart, "body", 3)]),
                     DView.Inherit(Views.Mobile), DView.Inherit(Views.Mobile), DView.Inherit(Views.Mobile)))
             },
-            rights = new { postId = 7, canArrange = CanArrange, canPublish = CanArrange }
+            rights = new { postId = 7, canArrange = CanArrange, canPublish = CanArrange },
+            ruleLocks = RuleLocks
         };
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -82,6 +87,11 @@ public partial class ValueEditingTests
                 ValueEdits.Add(JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct)).RootElement.Clone());
                 if (ValuesAnswer != HttpStatusCode.OK) return Json(new { status = (int)ValuesAnswer, detail = "Refused by Content." }, ValuesAnswer);
                 Caption = ValueEdits[^1].GetProperty("values").GetProperty("caption").GetString()!;
+                return Json(Workspace());
+            }
+            if (path.EndsWith("/text", StringComparison.Ordinal))
+            {
+                TextEdits.Add(JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct)).RootElement.Clone());
                 return Json(Workspace());
             }
             if (path.EndsWith("/lock", StringComparison.Ordinal))

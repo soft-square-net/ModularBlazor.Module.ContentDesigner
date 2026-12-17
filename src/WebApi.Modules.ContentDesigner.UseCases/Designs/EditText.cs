@@ -32,8 +32,9 @@ public sealed class LockContentHandler(IContentApi content) : ICommandHandler<Lo
 /// <summary>
 /// Saves the text through Content, which decides who may (the stage's editors for a content; the owner, the reviewer or
 /// Desk for the post's own values) and keeps the revision history. Only DynamicFields Text values, single and in one line,
-/// are edited here: rich text, lists and other kinds are refused (they are edited in Content). When the studio shows a
-/// language the post has a translation for, the text is saved to that translation and the original stays as it is.
+/// are edited here: rich text, lists and other kinds are refused (they are edited in Content), and so is a value the
+/// field's rules calculate, lock or hide (<see cref="FieldRules"/>). When the studio shows a language the post has a
+/// translation for, the text is saved to that translation and the original stays as it is.
 /// </summary>
 public sealed class EditTextHandler(IContentApi content, DesignWorkbench workbench, ISender sender) : ICommandHandler<EditTextCommand, Result<WorkspaceDto>>
 {
@@ -64,7 +65,7 @@ public sealed class EditTextHandler(IContentApi content, DesignWorkbench workben
                 if (post.HasLegacyRoot) return Invalid(nameof(c.Part), Texts.T("This post has no values of its kind yet: edit it in Content."));
                 var (fieldVersion, root, style) = RootOf(post);
                 var kind = (await workbench.FieldsAsync(post.DocumentField, fieldVersion, [], ct)).Kind;
-                if (Refused(kind, key!, text) is { } why) return Invalid(nameof(c.Part), why);
+                if (Refused(kind, key!, text, root) is { } why) return Invalid(nameof(c.Part), why);
                 if (Changed(root, key!, c.Expected)) return Conflict(key!);
                 await content.SetPostRootAsync(post.Id, post.Version, fieldVersion, With(root, key!, text), style, ct);
             }
@@ -78,8 +79,8 @@ public sealed class EditTextHandler(IContentApi content, DesignWorkbench workben
                 if (detail.Content.Archived) return Invalid(nameof(c.Part), Texts.T("That content is archived."));
                 var field = (await workbench.FieldsAsync(post.DocumentField, post.KindVersion,
                     [(detail.Content.FieldKey, detail.Content.FieldVersion)], ct)).Block(detail.Content.FieldKey, detail.Content.FieldVersion);
-                if (Refused(field, key!, text) is { } why) return Invalid(nameof(c.Key), why);
                 var values = detail.Node.ValueKind == JsonValueKind.Object && detail.Node.TryGetProperty("content", out var v) ? v : default;
+                if (Refused(field, key!, text, values) is { } why) return Invalid(nameof(c.Key), why);
                 if (Changed(values, key!, c.Expected)) return Conflict(key!);
                 var node = JsonNode.Parse(detail.Node.GetRawText())!.AsObject();
                 node["content"] = JsonNode.Parse(With(values, key!, text).GetRawText());
@@ -108,8 +109,9 @@ public sealed class EditTextHandler(IContentApi content, DesignWorkbench workben
             field = (await workbench.FieldsAsync(post.DocumentField, post.KindVersion, [(held.FieldKey, held.FieldVersion)], ct))
                 .Block(held.FieldKey, held.FieldVersion);
         }
-        if (Refused(field, key, text) is { } why) return Invalid(isProp ? nameof(c.Part) : nameof(c.Key), why);
+        // The field's rules are decided on the post's own values: a translation changes texts, not what is an input.
         var source = PostLanguages.Source(post.Document, nodeId);
+        if (Refused(field, key, text, source) is { } why) return Invalid(isProp ? nameof(c.Part) : nameof(c.Key), why);
         if (Changed(PostLanguages.Values(source, nodeId, chain), key, c.Expected)) return Conflict(key);
         if (source.ValueKind != JsonValueKind.Object || !source.TryGetProperty(key, out var from) || !PostLanguages.HasText(from))
             return Invalid(nameof(c.Part), Texts.T("Write this text in the post's own language first: there is nothing to translate yet."));
@@ -121,15 +123,22 @@ public sealed class EditTextHandler(IContentApi content, DesignWorkbench workben
     }
 
     /// <summary>
-    /// Why a value may not be edited in place (null: it may): it must be one Text value of the field, and a required one
-    /// keeps a text (an empty <paramref name="text"/> would remove it).
+    /// Why a value may not be edited in place while the field's values are <paramref name="values"/> (null: it may): it
+    /// must be one Text value of the field, one the field's rules leave to the author, and a required one keeps a text
+    /// (an empty <paramref name="text"/> would remove it).
     /// </summary>
-    internal static string? Refused(FieldVersionInfo? field, string key, string text)
+    internal static string? Refused(FieldVersionInfo? field, string key, string text, JsonElement values)
     {
         if (field is null) return Texts.T("The field of this value is not known: edit it in Content.");
         if (field.Values.FirstOrDefault(v => v.Key == key) is not { } value) return Texts.T("'{0}' is not a value of '{1}'.", key, field.Key);
         if (!string.Equals(value.Kind, "Text", StringComparison.OrdinalIgnoreCase) || value.Multiple)
             return Texts.T("'{0}' is not plain text: edit it in Content.", value.Label);
+        switch (FieldRules.LockOf(field, key, values))
+        {
+            case RuleLock.Calculated: return Texts.T("'{0}' is calculated from other values: it cannot be typed.", value.Label);
+            case RuleLock.Locked: return Texts.T("'{0}' is locked until its condition is met.", value.Label);
+            case RuleLock.Hidden: return Texts.T("'{0}' is hidden by a rule of its field.", value.Label);
+        }
         if (value.Required && text.Length == 0) return Texts.T("'{0}' is required: it cannot be empty.", value.Label);
         return null;
     }

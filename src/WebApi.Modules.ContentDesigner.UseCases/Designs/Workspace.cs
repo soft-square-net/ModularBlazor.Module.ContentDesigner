@@ -63,10 +63,18 @@ public sealed record WorkspaceContent(
 public sealed record WorkspaceLock(string HolderId, string? HolderName, DateTimeOffset ExpiresAt, bool Mine);
 
 /// <summary>
+/// A plain text value the canvas does not offer to edit in place, because of its field's rules (<see cref="FieldRules"/>):
+/// the part that shows it (<c>prop:{key}</c> or <c>content:{id}</c>), the value, and why (<c>calculated</c>,
+/// <c>locked</c> or <c>hidden</c>).
+/// </summary>
+public sealed record WorkspaceRuleLock(string Part, string Key, string Label, string Reason);
+
+/// <summary>
 /// Everything the studio needs to open a post, in one call: the post, its contents, the renderer's document (the canvas
 /// renders it with ContentDesigner.Rendering, live), the kind's root values, the style tokens each content's field
-/// allows (field key → token → values), the design (null when the post has none yet: the studio then opens one) and what
-/// the caller may do with it now (<see cref="Rights"/>).
+/// allows (field key → token → values), the design (null when the post has none yet: the studio then opens one), what
+/// the caller may do with it now (<see cref="Rights"/>) and the texts its fields' rules keep from being typed now
+/// (<see cref="RuleLocks"/>).
 /// </summary>
 public sealed record WorkspaceDto(
     WorkspacePost Post,
@@ -76,7 +84,8 @@ public sealed record WorkspaceDto(
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, IReadOnlyList<string>>> FieldStyles,
     PostDesignDto? Design,
     IReadOnlyDictionary<string, IReadOnlyList<WorkspaceBlockValue>>? BlockFields = null,
-    PostRightsDto? Rights = null);
+    PostRightsDto? Rights = null,
+    IReadOnlyList<WorkspaceRuleLock>? RuleLocks = null);
 
 /// <summary>
 /// The studio's workspace of a post (<see cref="WorkspaceDto"/>): Content's post and DynamicFields' field versions, through
@@ -133,8 +142,36 @@ public sealed class GetWorkspaceHandler(IReadRepository<PostDesign> designs, ICo
                 styles,
                 design is null ? null : PostDesignDto.From(design),
                 blockFields,
-                await gate.AddToAsync(await rights.EvaluateAsync(post.Id, post, ct), ct));
+                await gate.AddToAsync(await rights.EvaluateAsync(post.Id, post, ct), ct),
+                await RuleLocksAsync(original, postFields, ct));
         });
+
+    /// <summary>
+    /// The Text values the fields' rules keep from being typed, as <see cref="EditTextHandler"/> decides it when a text
+    /// comes: on the post's own values, whatever language is shown, and a post value by the field version its document
+    /// is written against.
+    /// </summary>
+    private async Task<IReadOnlyList<WorkspaceRuleLock>> RuleLocksAsync(ContentPost post, PostFields postFields, CancellationToken ct)
+    {
+        var locks = new List<WorkspaceRuleLock>();
+        void Of(FieldVersionInfo? field, JsonElement values, Func<string, string> part)
+        {
+            foreach (var value in field?.Values ?? [])
+                if (value.Rules is not null && !value.Multiple && string.Equals(value.Kind, "Text", StringComparison.OrdinalIgnoreCase)
+                    && FieldRules.LockOf(field!, value.Key, values) is { } why)
+                    locks.Add(new WorkspaceRuleLock(part(value.Key), value.Key, value.Label, why.ToString().ToLowerInvariant()));
+        }
+
+        if (!post.HasLegacyRoot)
+        {
+            var version = PostDocuments.Int(post.Document, "schemaVersion") is var written and > 0 ? written : post.KindVersion;
+            var kind = version == post.KindVersion ? postFields.Kind : (await workbench.FieldsAsync(post.DocumentField, version, [], ct)).Kind;
+            Of(kind, PostDocuments.Root(post.Document), key => "prop:" + key);
+        }
+        foreach (var c in post.Contents)
+            Of(postFields.Block(c.FieldKey, c.FieldVersion), PostLanguages.Source(post.Document, c.NodeId), _ => "content:" + c.ContentId);
+        return locks;
+    }
 
     /// <summary>The unit and member names the post and its contents need; whatever Organization does not give stays an id.</summary>
     private async Task<DirectoryNames> NamesAsync(ContentPost post, CancellationToken ct)

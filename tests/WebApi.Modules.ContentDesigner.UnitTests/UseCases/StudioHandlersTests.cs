@@ -85,6 +85,43 @@ public class StudioHandlersTests
             Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
+    /// <summary>
+    /// The texts the canvas does not offer to edit in place: the Text values their fields' rules calculate, lock or hide
+    /// now, each by the part that shows it.
+    /// </summary>
+    [Fact]
+    public async Task TheWorkspaceNamesTheTextsTheFieldsRulesKeepFromBeingTyped()
+    {
+        static FieldValueRules While(string breaking) => new(EnabledWhen: new([new("breaking", "Is", [breaking])]));
+        var kind = Samples.Kind with
+        {
+            Values =
+            [
+                .. Samples.Kind.Values,
+                new FieldValueInfo("byline", "Byline", "Text", false, false, null, Rules: new("concat(\"By \", author)")),
+                new FieldValueInfo("breaking", "Breaking", "Boolean", false, false, null),
+                new FieldValueInfo("kicker", "Kicker", "Text", false, false, null, Rules: While("true")),
+                new FieldValueInfo("dateline", "Dateline", "Text", false, false, null, Rules: new(VisibleWhen: new([new("breaking", "Is", ["true"])]))),
+                new FieldValueInfo("subtitle", "Subtitle", "Text", false, false, null, Rules: While("false")),
+                new FieldValueInfo("places", "Places", "Text", false, true, null, Rules: While("true"))
+            ]
+        };
+        var fields = Bench.Fields(kind: kind);
+        fields.GetFieldVersionAsync("block.heading", 1, Arg.Any<CancellationToken>()).Returns(Task.FromResult<FieldVersionInfo?>(
+            new FieldVersionInfo("block.heading", 1, "WebPageElement", [new FieldValueInfo("text", "Heading", "Text", true, false, "headline", Rules: new("upper(name)"))], [])));
+        var handler = new GetWorkspaceHandler(_designs, _content, Bench.Workbench(fields, content: _content), Bench.Organization(), Rights(), Bench.Gate());
+
+        var workspace = (await handler.Handle(new GetWorkspaceQuery(7, "ar"), Ct)).Value;
+
+        workspace.RuleLocks.ShouldBe(
+        [
+            new("prop:byline", "byline", "Byline", "calculated"),
+            new("prop:kicker", "kicker", "Kicker", "locked"),
+            new("prop:dateline", "dateline", "Dateline", "hidden"),
+            new("content:" + Samples.Heading, "text", "Heading", "calculated")
+        ]);
+    }
+
     /// <summary>A post without Reference values asks Content for nothing and has no posts.</summary>
     [Fact]
     public async Task AWorkspaceWithoutReferencesHasNoPosts()
