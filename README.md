@@ -833,6 +833,10 @@ through Content (`PUT /posts/{postId}/contents/{contentId}/values`, one revision
     DynamicFields' own engine (`DynamicFields.Rendering`), so a typed result is refused whatever else the save changes. A
     result sent back as it was shown is not checked. For a formula the engine cannot read (a DynamicFields newer than the
     package), a new result is taken when the save changes something else.
+  - In a translation, DynamicFields' editor works the calculated values out from the translated texts. The post's own
+    results are worked out again from its own values as the save leaves them, and conditions on a calculated value are
+    read on those. A calculated text that comes out different in the translation is saved as its translation. For a
+    formula the engine cannot read, the post's own result stays as it is while the editor read a translated text.
 - Without DynamicFields' panel (an older DynamicFields), the studio's own values form shows instead.
 - The contract is described in DynamicFields' `docs/hosting-the-editor.md`.
 

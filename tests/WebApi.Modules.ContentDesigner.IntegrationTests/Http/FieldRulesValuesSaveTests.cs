@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Ardalis.Result;
 using Ardalis.Specification;
 using Mediator;
@@ -57,6 +58,7 @@ public class FieldRulesValuesSaveTests
           {"key":"price","label":"Price","kind":"Decimal"},
           {"key":"total","label":"Total","kind":"Decimal","rules":{"formula":"price * 1.5"}},
           {"key":"paid","label":"Paid","kind":"Boolean","rules":{"formula":"price > 0"}},
+          {"key":"tag","label":"Tag","kind":"Text","rules":{"formula":"if(empty(price), '', concat(price, ' EGP'))"}},
           {"key":"starts","label":"Starts","kind":"Date"},
           {"key":"ends","label":"Ends","kind":"Date","rules":{"formula":"addDays(starts, 2)"}}
         ]}}
@@ -110,6 +112,14 @@ public class FieldRulesValuesSaveTests
     {
         using var document = JsonDocument.Parse(json);
         return document.RootElement.Clone();
+    }
+
+    /// <summary>Gives the story's value <paramref name="key"/> these rules in place of its own.</summary>
+    private void Rules(string key, string rules)
+    {
+        var field = JsonNode.Parse(_field)!;
+        field["field"]!["properties"]!.AsArray().Single(p => (string?)p!["key"] == key)!["rules"] = JsonNode.Parse(rules);
+        _field = field.ToJsonString();
     }
 
     /// <summary>What Content has: the story with these values, and their Arabic texts when given.</summary>
@@ -443,6 +453,206 @@ public class FieldRulesValuesSaveTests
 
         result.IsSuccess.ShouldBeTrue(Said(result));
         _arabic!["byline"].Value.GetString().ShouldBe("By منى");
+    }
+
+    // ───────────── calculated, saved in a translation ─────────────
+    //
+    // DynamicFields' editor works the calculated values out from the texts it was given, so in Arabic it answers the
+    // Arabic texts' results. The post's own results come from its own values.
+
+    [Theory]
+    [InlineData("letters", "len(name)", """{"name":"Mona","letters":4}""", """{"name":"منى","letters":3}""")]
+    [InlineData("total", "len(name) * 1.5", """{"name":"Mona","total":6}""", """{"name":"منى","total":4.5}""")]
+    [InlineData("paid", "name = 'Mona'", """{"name":"Mona","paid":true}""", """{"name":"منى","paid":false}""")]
+    [InlineData("ends", "addDays(starts, len(name))", """{"name":"Mona","starts":"2026-12-20","ends":"2026-12-24"}""", """{"name":"منى","starts":"2026-12-20","ends":"2026-12-23"}""")]
+    public async Task A_result_worked_out_from_a_translated_text_is_not_saved_over_the_originals(string key, string formula, string held, string sent)
+    {
+        Rules(key, JsonSerializer.Serialize(new { formula }));
+        Holds(held, new() { ["name"] = "منى" });
+
+        var result = await Save(sent, "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        // Nothing of the post's own changed, so Content is not asked to save the content; nothing was translated either.
+        _saved.ShouldBeNull();
+        _arabic.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task The_originals_results_are_worked_out_again_when_a_value_changes_in_the_translation()
+    {
+        Holds("""{"name":"Mona","letters":4,"price":10,"total":15}""", new() { ["name"] = "منى" });
+
+        var result = await Save("""{"name":"منى","letters":3,"price":20,"total":30}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved!.Value.GetProperty("name").GetString().ShouldBe("Mona");
+        _saved.Value.GetProperty("price").GetDecimal().ShouldBe(20);
+        _saved.Value.GetProperty("total").GetDecimal().ShouldBe(30);
+        _saved.Value.GetProperty("letters").GetInt32().ShouldBe(4);
+    }
+
+    [Fact]
+    public async Task The_originals_result_follows_a_changed_value_even_when_the_translations_result_does_not_move()
+    {
+        // 4 letters and 10 were 14; in Arabic 3 letters and 11 are 14 too.
+        Rules("total", """{"formula":"len(name) + price"}""");
+        Holds("""{"name":"Mona","price":10,"total":14}""", new() { ["name"] = "منى" });
+
+        var result = await Save("""{"name":"منى","price":11,"total":14}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved!.Value.GetProperty("total").GetDecimal().ShouldBe(15);
+    }
+
+    [Fact]
+    public async Task A_text_calculated_from_a_value_that_is_not_translated_is_saved_to_the_original()
+    {
+        Holds("""{"name":"Mona","price":10,"tag":"10 EGP"}""", new() { ["name"] = "منى" });
+
+        var result = await Save("""{"name":"منى","price":20,"tag":"20 EGP"}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved!.Value.GetProperty("tag").GetString().ShouldBe("20 EGP");
+        _arabic.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_translation_of_a_text_that_comes_out_the_same_in_both_languages_is_removed()
+    {
+        Holds("""{"note":"old","price":10,"tag":"10 EGP"}""", new() { ["note"] = "قديم", ["tag"] = "10 EGP" });
+
+        var result = await Save("""{"note":"قديم","price":20,"tag":"20 EGP"}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved!.Value.GetProperty("tag").GetString().ShouldBe("20 EGP");
+        _arabic!.Keys.ShouldBe(["note"]);
+    }
+
+    [Fact]
+    public async Task A_calculated_text_the_original_does_not_have_yet_is_worked_out_in_its_own_language()
+    {
+        Holds("""{"name":"Mona"}""", new() { ["name"] = "منى" });
+
+        var result = await Save("""{"name":"منى","byline":"By منى"}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved!.Value.GetProperty("name").GetString().ShouldBe("Mona");
+        _saved.Value.GetProperty("byline").GetString().ShouldBe("By Mona");
+        _arabic!["byline"].Value.GetString().ShouldBe("By منى");
+        _arabic["byline"].SourceHash.ShouldBe(PostLanguages.SourceHash(Json("\"By Mona\"")));
+        _arabic["name"].Value.GetString().ShouldBe("منى");
+    }
+
+    [Fact]
+    public async Task A_calculated_text_that_was_out_of_date_is_worked_out_again_under_its_translation()
+    {
+        // The name was edited in place on the canvas since, which works no formula out.
+        Holds("""{"name":"Omar","byline":"By Mona"}""", new() { ["name"] = "عمر" });
+
+        var result = await Save("""{"name":"عمر","byline":"By عمر"}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved!.Value.GetProperty("byline").GetString().ShouldBe("By Omar");
+        _arabic!["byline"].Value.GetString().ShouldBe("By عمر");
+        _arabic["byline"].SourceHash.ShouldBe(PostLanguages.SourceHash(Json("\"By Omar\"")));
+    }
+
+    [Fact]
+    public async Task A_save_that_only_translates_leaves_a_result_that_was_sent_back_as_it_was_shown()
+    {
+        Holds("""{"name":"Omar","note":"old","byline":"By Mona"}""", new() { ["note"] = "قديم" });
+
+        var result = await Save("""{"name":"Omar","note":"جديد","byline":"By Mona"}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved.ShouldBeNull();
+        _arabic!.Keys.ShouldBe(["note"]);
+        _arabic["note"].Value.GetString().ShouldBe("جديد");
+    }
+
+    [Fact]
+    public async Task A_calculated_value_hidden_only_in_the_translation_keeps_the_originals_result()
+    {
+        Rules("total", """{"formula":"price * 1.5","visibleWhen":{"match":"All","tests":[{"key":"letters","op":"GreaterThan","to":["3"]}]}}""");
+        Holds("""{"name":"Mona","letters":4,"price":10,"total":15,"paid":true,"tag":"10 EGP"}""", new() { ["name"] = "منى" });
+
+        var result = await Save("""{"name":"منى","letters":3,"price":10,"paid":true,"tag":"10 EGP"}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_calculated_value_that_shows_only_in_the_translation_is_not_saved()
+    {
+        Rules("flash", """{"formula":"upper(name)","visibleWhen":{"match":"All","tests":[{"key":"letters","op":"LessThan","to":["4"]}]}}""");
+        Holds("""{"name":"Mona","letters":4}""", new() { ["name"] = "منى" });
+
+        var result = await Save("""{"name":"منى","letters":3,"flash":"منى"}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved.ShouldBeNull();
+        _arabic.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_value_that_shows_only_in_the_translation_is_still_not_set()
+    {
+        Rules("dateline", """{"visibleWhen":{"match":"All","tests":[{"key":"letters","op":"LessThan","to":["4"]}]}}""");
+        Holds("""{"name":"Mona","letters":4}""", new() { ["name"] = "منى" });
+
+        Refused(await Save("""{"name":"منى","letters":3,"dateline":"القاهرة"}""", "ar"), "'Dateline' is hidden by a rule of its field.");
+    }
+
+    [Fact]
+    public async Task The_translation_of_a_value_hidden_only_in_the_translation_stays()
+    {
+        Rules("dateline", """{"visibleWhen":{"match":"All","tests":[{"key":"letters","op":"GreaterThan","to":["3"]}]}}""");
+        Holds("""{"name":"Mona","letters":4,"note":"old","dateline":"Cairo"}""",
+            new() { ["name"] = "منى", ["note"] = "قديم", ["dateline"] = "القاهرة" });
+
+        var result = await Save("""{"name":"منى","letters":3,"note":"جديد"}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved.ShouldBeNull();
+        _arabic!["note"].Value.GetString().ShouldBe("جديد");
+        _arabic["dateline"].Value.GetString().ShouldBe("القاهرة");
+    }
+
+    [Fact]
+    public async Task A_condition_on_a_calculated_value_reads_the_originals_result()
+    {
+        Rules("kicker", """{"enabledWhen":{"match":"All","tests":[{"key":"letters","op":"AtMost","to":["3"]}]}}""");
+        Holds("""{"name":"Mona","letters":4,"kicker":"Old kicker"}""", new() { ["name"] = "منى" });
+
+        Refused(await Save("""{"name":"منى","letters":3,"kicker":"عاجل"}""", "ar"), "'Kicker' is locked until its condition is met.");
+    }
+
+    [Fact]
+    public async Task A_formula_of_a_newer_DynamicFields_keeps_the_originals_result_under_a_translated_text()
+    {
+        _field = StoryBlock.Replace("len(name)", "syllables(name)");
+        Holds("""{"name":"Mona","letters":2}""", new() { ["name"] = "منى" });
+
+        var result = await Save("""{"name":"منى","letters":1}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_formula_of_a_newer_DynamicFields_takes_the_editors_result_while_no_text_is_translated()
+    {
+        _field = StoryBlock.Replace("price * 1.5", "vat(price)");
+        // The content has an Arabic text, but none of the texts it holds now is translated.
+        Holds("""{"price":10,"total":11.4}""", new() { ["kicker"] = "عاجل" });
+
+        var result = await Save("""{"price":20,"total":22.8}""", "ar");
+
+        result.IsSuccess.ShouldBeTrue(Said(result));
+        _saved!.Value.GetProperty("price").GetDecimal().ShouldBe(20);
+        _saved.Value.GetProperty("total").GetDecimal().ShouldBe(22.8m);
     }
 
     [Theory]

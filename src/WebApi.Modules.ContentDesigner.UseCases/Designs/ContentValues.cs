@@ -59,13 +59,15 @@ public sealed class EditContentValuesHandler(IContentApi content, DesignWorkbenc
                 return Result<WorkspaceDto>.Conflict(Texts.T("The content changed in Content since the studio showed it; the post is reloaded. Edit it again."));
 
             var values = JsonNode.Parse(c.Values.GetRawText())!.AsObject();
-            var translated = chain.Count > 0 ? Split(field, values, now, shown) : [];
+            var translated = chain.Count > 0 ? Split(field, values, now, shown, c.Values, chain[0], nodeId) : [];
             var after = JsonSerializer.SerializeToElement(values);
             if (FieldRules.Refused(field, now, shown, c.Values, after) is { Count: > 0 } refused)
                 return Result<WorkspaceDto>.Invalid(refused.Select(r => new ValidationError(nameof(c.Values), FieldRules.Message(r.Value, r.Why))).ToArray());
-            // A hidden value DynamicFields' editor left out keeps its translation: nobody emptied it.
+            // A hidden value DynamicFields' editor left out keeps its translation: nobody emptied it. It may be hidden only
+            // in the translation, where the editor read the conditions on the translated texts and their results.
             foreach (var key in translated.Where(t => t.Value is null).Select(t => t.Key).ToList())
-                if (FieldRules.LockOf(field, key, after) == RuleLock.Hidden) translated.Remove(key);
+                if (FieldRules.LockOf(field, key, after) == RuleLock.Hidden || FieldRules.LockOf(field, key, c.Values) == RuleLock.Hidden)
+                    translated.Remove(key);
 
             var node = JsonNode.Parse(detail.Node.GetRawText())!.AsObject();
             node["content"] = values;
@@ -91,12 +93,19 @@ public sealed class EditContentValuesHandler(IContentApi content, DesignWorkbenc
     /// In a translated language, the texts that changed go to the translation: they are taken out of
     /// <paramref name="values"/> (which gets the originals back) and returned, null for a text emptied (the original shows
     /// again). Everything else, and a text the original does not have yet, is saved to the content itself.
+    /// <para>
+    /// A calculated value is not typed: what the editor <paramref name="sent"/> for it is the translation's result.
+    /// <paramref name="values"/> gets the original's, worked out from the values left in it
+    /// (<see cref="FieldRules.OwnResults"/>), and a text worked out anew is a translation only where it comes out
+    /// different: where both languages get the same, the original shows.
+    /// </para>
     /// </summary>
-    private static Dictionary<string, OverlayText?> Split(FieldVersionInfo field, JsonObject values, JsonElement now, JsonElement shown)
+    private static Dictionary<string, OverlayText?> Split(FieldVersionInfo field, JsonObject values, JsonElement now, JsonElement shown,
+        JsonElement sent, PostOverlay overlay, string nodeId)
     {
         var translated = new Dictionary<string, OverlayText?>(StringComparer.Ordinal);
         if (now.ValueKind != JsonValueKind.Object) return translated;
-        foreach (var value in field.Values.Where(x => x.Kind is "Text" or "RichText"))
+        foreach (var value in field.Values.Where(x => x.Kind is "Text" or "RichText" && x.Rules?.Formula is null))
         {
             if (!now.TryGetProperty(value.Key, out var source) || !PostLanguages.HasText(source)) continue;
             var edited = values[value.Key] is { } typed ? JsonSerializer.SerializeToElement(typed) : default;
@@ -109,6 +118,22 @@ public sealed class EditContentValuesHandler(IContentApi content, DesignWorkbenc
                 else continue;
             }
             values[value.Key] = JsonNode.Parse(source.GetRawText());
+        }
+
+        foreach (var (value, result) in FieldRules.OwnResults(field, now, shown, sent, JsonSerializer.SerializeToElement(values)))
+        {
+            if (result is { } stored) values[value.Key] = JsonNode.Parse(stored.GetRawText());
+            else values.Remove(value.Key);
+            if (value.Kind is not ("Text" or "RichText") || FieldRules.Same(value, shown, sent)) continue;
+
+            var answer = sent.TryGetProperty(value.Key, out var a) ? a : default;
+            if (!PostLanguages.HasText(answer) || FieldRules.Same(value, JsonSerializer.SerializeToElement(values), sent))
+            {
+                if (overlay.Nodes.TryGetValue(nodeId, out var kept) && kept.ContainsKey(value.Key)) translated[value.Key] = null;
+            }
+            // Only a text can have a translation: with no result of its own, the original leaves no place for one.
+            else if (result is { } source && PostLanguages.HasText(source) && answer.ValueKind == source.ValueKind)
+                translated[value.Key] = new OverlayText(answer, PostLanguages.SourceHash(source));
         }
         return translated;
     }
