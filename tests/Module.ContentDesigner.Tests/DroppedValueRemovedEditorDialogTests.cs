@@ -86,10 +86,10 @@ public sealed class DroppedValueRemovedEditorDialogTests : IDisposable
         if (heard) (await _session.ReloadPostAsync()).ShouldBeTrue(_session.Error);
     }
 
-    /// <summary>The dialog closes with these values. True when they were saved.</summary>
-    private Task<bool> AnswerAsync(object content)
+    /// <summary>The dialog closes with these values, and with this style or none set. True when they were saved.</summary>
+    private Task<bool> AnswerAsync(object content, object? style = null)
     {
-        _answer.SetResult(DialogResult.Ok(new { content, style = new { } }));
+        _answer.SetResult(DialogResult.Ok(new { content, style = style ?? new { } }));
         return _editing;
     }
 
@@ -148,6 +148,124 @@ public sealed class DroppedValueRemovedEditorDialogTests : IDisposable
         _note.Values["text"].ShouldBe("New body");
         _note.Saves.Count.ShouldBe(2);
         Same(_note.Saves[^1].GetProperty("before"), new { text = "Body" });
+    }
+
+    /// <summary>"bleed" is a style Content holds for the note and the note's field no longer has, as the kicker is a value.</summary>
+    private void SomebodyRemovesTheStyle()
+    {
+        _note.Style.Remove("bleed").ShouldBeTrue();
+        _note.Revision++;
+    }
+
+    [Theory]
+    [InlineData("en", false, "New body")]
+    [InlineData("en", true, "New body")]
+    [InlineData("ar", false, "نص جديد")]
+    [InlineData("ar", true, "نص جديد")]
+    public async Task So_is_it_when_they_removed_a_style_the_field_no_longer_has_too(string culture, bool heard, string typed)
+    {
+        _note.Style["bleed"] = "full";
+        await OpenAsync(culture);
+        SomebodyRemoves("kicker");
+        SomebodyRemovesTheStyle();
+        await ReadAgainAsync(heard);
+
+        (await AnswerAsync(new { text = typed })).ShouldBeTrue(_session.Error);
+
+        _session.Error.ShouldBeNull();
+        _toasts.ShouldBe(["The content is saved."]);
+        (culture == "ar" ? _note.Arabic : _note.Values)["text"].ShouldBe(typed);
+        _note.Values.ContainsKey("kicker").ShouldBeFalse();
+        _note.Style.ShouldBeEmpty();
+        _note.Saves.Count.ShouldBe(heard ? 1 : 2);
+    }
+
+    /// <summary>The studio read the post again between the two removals: it knows of the first and not of the second.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task So_is_it_when_the_studio_has_read_only_one_of_the_two_removals(bool styleFirst)
+    {
+        _note.Style["bleed"] = "full";
+        await OpenAsync();
+        Action theValue = () => SomebodyRemoves("kicker"), theStyle = SomebodyRemovesTheStyle;
+        (styleFirst ? theStyle : theValue)();
+        await ReadAgainAsync();
+        (styleFirst ? theValue : theStyle)();
+
+        (await AnswerAsync(new { text = "New body" })).ShouldBeTrue(_session.Error);
+
+        _note.Values["text"].ShouldBe("New body");
+        _note.Values.ContainsKey("kicker").ShouldBeFalse();
+        _note.Style.ShouldBeEmpty();
+    }
+
+    /// <summary>A field's own dialog may answer with everything it was given. A save takes a style nobody holds as sent.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task So_is_an_answer_that_still_carries_both_and_neither_comes_back(bool heard)
+    {
+        _note.DefinedStyles.Add("tone");
+        _note.Style["tone"] = "calm";
+        _note.Style["bleed"] = "full";
+        await OpenAsync();
+        SomebodyRemoves("kicker");
+        SomebodyRemovesTheStyle();
+        await ReadAgainAsync(heard);
+
+        (await AnswerAsync(new { text = "New body", kicker = "Old kicker", byline = "Mona" }, new { tone = "loud", bleed = "full" }))
+            .ShouldBeTrue(_session.Error);
+
+        Same(_note.Saves[^1].GetProperty("values"), new { text = "New body", byline = "Mona" });
+        Same(_note.Saves[^1].GetProperty("style"), new { tone = "loud" });
+        _note.Values.ContainsKey("kicker").ShouldBeFalse();
+        _note.Style.Keys.ShouldBe(["tone"]);
+    }
+
+    public static TheoryData<string, bool> OtherStyleChanges()
+    {
+        var data = new TheoryData<string, bool>();
+        foreach (var change in new[]
+                 {
+                     "a style of the field was changed", "a style of the field was taken out",
+                     "another style the field no longer has was changed", "another style the field no longer has came"
+                 })
+        {
+            data.Add(change, false);
+            data.Add(change, true);
+        }
+        return data;
+    }
+
+    /// <summary>Only the two removals are let through.</summary>
+    [Theory]
+    [MemberData(nameof(OtherStyleChanges))]
+    public async Task Nothing_is_saved_over_a_style_somebody_changed_besides_the_two_removals(string change, bool heard)
+    {
+        _note.DefinedStyles.Add("tone");
+        _note.Style["tone"] = "calm";
+        _note.Style["bleed"] = "full";
+        _note.Style["span"] = "half"; // another one the field no longer has
+        await OpenAsync();
+        SomebodyRemoves("kicker");
+        SomebodyRemovesTheStyle();
+        switch (change)
+        {
+            case "a style of the field was changed": _note.Style["tone"] = "dark"; break;
+            case "a style of the field was taken out": _note.Style.Remove("tone"); break;
+            case "another style the field no longer has was changed": _note.Style["span"] = "full"; break;
+            case "another style the field no longer has came": _note.Style["shadow"] = "deep"; break;
+            default: throw new ArgumentOutOfRangeException(nameof(change));
+        }
+        var theirs = JsonSerializer.Serialize(new { _note.Values, _note.Style });
+        await ReadAgainAsync(heard);
+
+        (await AnswerAsync(new { text = "New body" }, new { tone = "calm" })).ShouldBeFalse();
+
+        _session.Error.ShouldBe(SomeoneChanged);
+        JsonSerializer.Serialize(new { _note.Values, _note.Style }).ShouldBe(theirs);
+        _note.Saves.ShouldHaveSingleItem(); // refused, and not sent again
     }
 
     public static TheoryData<string, bool> OtherChanges()
@@ -312,8 +430,11 @@ public sealed class DroppedValueRemovedFormDialogTests : BunitContext
         return base.DisposeAsyncCore();
     }
 
-    /// <summary>The dialog answers <paramref name="typed"/> after <paramref name="meanwhile"/> happened to the note.</summary>
-    private async Task EditInTheDialogAsync(string culture, bool typedFirst, bool heard, string typed, Action meanwhile)
+    /// <summary>
+    /// The dialog answers <paramref name="typed"/>, with <paramref name="style"/> or no style set, after
+    /// <paramref name="meanwhile"/> happened to the note.
+    /// </summary>
+    private async Task EditInTheDialogAsync(string culture, bool typedFirst, bool heard, string typed, Action meanwhile, object? style = null)
     {
         _api.Culture = culture;
         _session = await _api.OpenAsync();
@@ -328,7 +449,7 @@ public sealed class DroppedValueRemovedFormDialogTests : BunitContext
             _session.Error.ShouldBeNull();
             form.Render(p => p.Add(f => f.ContentId, Note)); // Properties renders the form again whenever the session changed
         }
-        _answer.SetResult(DialogResult.Ok(new { content = new { text = typed }, style = new { } }));
+        _answer.SetResult(DialogResult.Ok(new { content = new { text = typed }, style = style ?? new { } }));
         await editing;
     }
 
@@ -355,6 +476,45 @@ public sealed class DroppedValueRemovedFormDialogTests : BunitContext
         _session.Error.ShouldBeNull();
         (culture == "ar" ? _api.Arabic : _api.Values)["text"].ShouldBe(typed);
         _api.Values.ContainsKey("kicker").ShouldBeFalse();
+    }
+
+    /// <summary>With the kicker goes "bleed", a style Content holds for the note and the note's field no longer has.</summary>
+    [Theory]
+    [InlineData("en", false, false, "New body")]
+    [InlineData("en", true, true, "New body")]
+    [InlineData("ar", false, true, "نص جديد")]
+    [InlineData("ar", true, false, "نص جديد")]
+    public async Task So_is_it_when_they_removed_a_style_the_field_no_longer_has_too(string culture, bool typedFirst, bool heard, string typed)
+    {
+        _api.Style["bleed"] = "full";
+
+        await EditInTheDialogAsync(culture, typedFirst, heard, typed, () =>
+        {
+            SomebodyRemovesTheKicker();
+            _api.Style.Remove("bleed");
+        });
+
+        _session.Error.ShouldBeNull();
+        (culture == "ar" ? _api.Arabic : _api.Values)["text"].ShouldBe(typed);
+        _api.Values.ContainsKey("kicker").ShouldBeFalse();
+        _api.Style.ShouldBeEmpty();
+    }
+
+    /// <summary>A field's own dialog may answer with the style it was given.</summary>
+    [Fact]
+    public async Task So_is_an_answer_that_still_carries_the_style_and_it_does_not_come_back()
+    {
+        _api.Style["bleed"] = "full";
+
+        await EditInTheDialogAsync("en", false, false, "New body", () =>
+        {
+            SomebodyRemovesTheKicker();
+            _api.Style.Remove("bleed");
+        }, new { bleed = "full" });
+
+        _session.Error.ShouldBeNull();
+        _api.Values["text"].ShouldBe("New body");
+        _api.Style.ShouldBeEmpty();
     }
 
     /// <summary>An untouched form shows what somebody changed once the post is read again. The dialog still shows what it opened on.</summary>
