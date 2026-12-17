@@ -554,18 +554,21 @@ public sealed partial class StudioSession
     /// <summary>
     /// Saves a content's values (its whole values object) through Content as one revision. <paramref name="before"/> is
     /// what the form started from: values changed meanwhile reload the post and nothing is saved. A 422 lists Content's
-    /// refusals in Problems. <paramref name="style"/>: the node's style from DynamicFields' editor (null keeps it). True when saved.
+    /// refusals in Problems. <paramref name="style"/>: the node's style from DynamicFields' editor (null keeps it), and
+    /// <paramref name="styleBefore"/> the style that editor started from: a style the field has that was changed meanwhile
+    /// counts as changed values do. True when saved.
     /// </summary>
     public Task<bool> EditContentValuesAsync(string contentId, System.Text.Json.JsonElement values, System.Text.Json.JsonElement? before,
-        System.Text.Json.JsonElement? style = null) => SaveValuesAsync(contentId, values, before, style, null);
+        System.Text.Json.JsonElement? style = null, System.Text.Json.JsonElement? styleBefore = null) =>
+        SaveValuesAsync(contentId, values, before, style, styleBefore, null);
 
     /// <summary>
     /// <see cref="EditContentValuesAsync"/>. <paramref name="instead"/> gives other values and another style to send and the
     /// values to compare with, or null for none: it is asked before the save, and again when Content answers that the content
-    /// changed.
+    /// changed. The style they are sent with is compared with <paramref name="styleBefore"/> every time.
     /// </summary>
     private Task<bool> SaveValuesAsync(string contentId, System.Text.Json.JsonElement values, System.Text.Json.JsonElement? before,
-        System.Text.Json.JsonElement? style,
+        System.Text.Json.JsonElement? style, System.Text.Json.JsonElement? styleBefore,
         Func<(System.Text.Json.JsonElement Values, System.Text.Json.JsonElement Before, System.Text.Json.JsonElement? Style)?>? instead) => RunAsync(async api =>
     {
         if (Workspace is null) return;
@@ -573,7 +576,8 @@ public sealed partial class StudioSession
         await CheckValuesAsync(contentId, values, style, now: true); // E4: Problems and the canvas say it first
         try
         {
-            Accept(await SendValuesAsync(api, contentId, new ContentValuesEdit { Values = values, Before = before, Culture = Culture, Style = style }, instead));
+            Accept(await SendValuesAsync(api, contentId,
+                new ContentValuesEdit { Values = values, Before = before, Culture = Culture, Style = style, StyleBefore = styleBefore }, instead));
             Refusals.Clear(contentId);
             CheckSaved(contentId, values);
             ChangedContents = new HashSet<string> { contentId };
