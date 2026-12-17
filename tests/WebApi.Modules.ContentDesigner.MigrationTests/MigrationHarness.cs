@@ -22,6 +22,7 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.MigrationTests;
 /// <item>the data step of <c>PostKindsAsFieldKeys</c> works both ways: down to the enum names, up to the field keys, in
 /// the designs and the document templates, leaving a kind that never was an enum name alone;</item>
 /// <item>the template library's columns (<c>TemplateLibrary</c>) keep Arabic text and tags, with their tag rows;</item>
+/// <item>the field versions kept with a published design (<c>PublishedFieldVersions</c>) fit, however long;</item>
 /// <item>every migration's Down runs (down to an empty schema), and every Up again.</item>
 /// </list>
 /// Without Docker the database tests are skipped.
@@ -129,6 +130,23 @@ public abstract class MigrationHarness
             var tags = await context.DocumentTemplates.AsNoTracking().SelectMany(t => t.TagRows).GroupBy(r => r.Tag)
                 .Select(g => new { Tag = g.Key, Count = g.Count() }).OrderBy(g => g.Tag).ToListAsync(Ct);
             tags.Select(t => t.Tag).ShouldBe(["long-read", "تحقيق"], ignoreOrder: true);
+        }
+
+        // 4c. The field versions kept with a published design (PublishedFieldVersions) are the definitions of a whole kind:
+        //     far past the 2000 characters Oracle gives a string column by default.
+        var title = new string('x', 20_000) + " حقل";
+        var kept = System.Text.Json.JsonSerializer.SerializeToElement(new { key = "post.photo-story", version = 1, title });
+        await using (var context = Context(connection))
+        {
+            var design = await context.PostDesigns.SingleAsync(Ct);
+            design.PublishedFields.ShouldBeNull();
+            design.Publish(new Dictionary<string, int>(), new Dictionary<string, string>(), "desk", Now, [kept]);
+            await context.SaveChangesAsync(Ct);
+        }
+        await using (var context = Context(connection))
+        {
+            var design = await context.PostDesigns.AsNoTracking().SingleAsync(Ct);
+            design.PublishedFields.ShouldHaveSingleItem().GetProperty("title").GetString().ShouldBe(title);
         }
 
         // 5. Every Down, then every Up again.

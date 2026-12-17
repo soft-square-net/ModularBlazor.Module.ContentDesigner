@@ -144,18 +144,28 @@ public sealed class PublishDesignHandler(IRepository<PostDesign> designs, IConte
                     .Select(p => $"{(p.View is { } v ? v.Key() + ": " : "")}{p.Message}")]);
 
             var outputs = await workbench.OutputsAsync(design.Draft, ct);
+            // What the public page applies the value rules with while DynamicFields cannot be read.
+            if (await workbench.FieldsToKeepAsync(design.PublishedFields, post.Document, await LiveDocumentAsync(post.PublicId, ct), ct) is not { } fields)
+                return Result<PostDesignDto>.Unavailable(Texts.T("The design cannot be published now: the rules of its fields could not be read. Try again later."));
             var now = clock.GetUtcNow();
             design.Follow(post.Kind);
             design.Rebase(post.KindVersion, me, now);
             design.Publish(
                 post.Contents.ToDictionary(c => c.ContentId, c => c.Revision, StringComparer.Ordinal),
                 post.Contents.ToDictionary(c => c.ContentId, c => c.NodeId, StringComparer.Ordinal),
-                me, now);
+                me, now, fields);
             var adSlots = await workbench.AdSlotsAsync(design.Draft, outputs, ct);
             events.Published(design, post, now, outputs, adSlots); // in the outbox of the same save
             await designs.UpdateAsync(design, ct);
             return PostDesignDto.From(design);
         });
+
+    /// <summary>The document Content serves readers now; none when the post is not published or Content does not say.</summary>
+    private async Task<JsonElement> LiveDocumentAsync(string publicId, CancellationToken ct)
+    {
+        try { return (await content.GetPublishedAsync(publicId, null, ct))?.Document ?? default; }
+        catch (ExternalApiException) { return default; }
+    }
 }
 
 /// <summary>Take the published design down; the public pages answer 404 until it is published again.</summary>

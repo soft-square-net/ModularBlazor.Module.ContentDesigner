@@ -327,6 +327,14 @@ public interface IFieldsApi
     /// </summary>
     Task<soft.square.net.DynamicFields.Rendering.Model.RenderField?> GetRenderFieldAsync(string key, int version, CancellationToken ct);
 
+    /// <summary>
+    /// <see cref="GetRenderFieldAsync"/>, for a caller that must know why there is no field version: null only when
+    /// DynamicFields answers that it has none, and <see cref="ExternalApiException"/> when it cannot be read (down, or it
+    /// refuses this caller).
+    /// </summary>
+    Task<soft.square.net.DynamicFields.Rendering.Model.RenderField?> ReadRenderFieldAsync(string key, int version, CancellationToken ct) =>
+        GetRenderFieldAsync(key, version, ct);
+
     /// <summary>The post kinds: the published root post fields, with their URL prefixes.</summary>
     Task<IReadOnlyList<PostKindInfo>> ListPostKindsAsync(CancellationToken ct);
 

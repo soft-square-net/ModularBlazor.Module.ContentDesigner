@@ -125,6 +125,10 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Mig
                         .HasColumnType("longtext")
                         .HasColumnName("PublishedJson");
 
+                    b.Property<string>("PublishedFields")
+                        .HasColumnType("longtext")
+                        .HasColumnName("PublishedFieldsJson");
+
                     b.Property<int>("PublishedVersion")
                         .HasColumnType("int");
 

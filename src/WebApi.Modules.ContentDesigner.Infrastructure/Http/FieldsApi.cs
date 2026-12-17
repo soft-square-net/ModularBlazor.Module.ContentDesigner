@@ -79,18 +79,29 @@ public sealed class FieldsApi(Gateway gateway, IMemoryCache cache, ITenantContex
         return info;
     }
 
-    public async Task<soft.square.net.DynamicFields.Rendering.Model.RenderField?> GetRenderFieldAsync(string key, int version, CancellationToken ct)
+    public Task<soft.square.net.DynamicFields.Rendering.Model.RenderField?> GetRenderFieldAsync(string key, int version, CancellationToken ct) =>
+        RenderFieldAsync(key, version, orThrow: false, ct);
+
+    public Task<soft.square.net.DynamicFields.Rendering.Model.RenderField?> ReadRenderFieldAsync(string key, int version, CancellationToken ct) =>
+        RenderFieldAsync(key, version, orThrow: true, ct);
+
+    private async Task<soft.square.net.DynamicFields.Rendering.Model.RenderField?> RenderFieldAsync(string key, int version, bool orThrow, CancellationToken ct)
     {
         var cacheKey = $"contentdesigner-render-field|{tenant.TenantId}|{key}|{version}";
         if (version > 0 && cache.TryGetValue(cacheKey, out soft.square.net.DynamicFields.Rendering.Model.RenderField? hit)) return hit;
 
         using var response = await gateway.SendAsync(Service, HttpMethod.Get, $"/api/dynamicfields/fields/{Uri.EscapeDataString(key)}/versions/{version}", null, ct);
-        // An anonymous caller may not read DynamicFields: the page then has the minimal head.
-        if (!response.IsSuccessStatusCode) return null;
+        if (!response.IsSuccessStatusCode)
+        {
+            // An anonymous caller may not read DynamicFields: the page then has the minimal head.
+            if (!orThrow || response.StatusCode == HttpStatusCode.NotFound) return null;
+            throw await Gateway.FailureAsync(Service, response, ct);
+        }
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(soft.square.net.DynamicFields.Rendering.Model.RenderJson.Options, ct);
         var field = body.ValueKind == JsonValueKind.Object && body.TryGetProperty("field", out var f)
             ? f.Deserialize<soft.square.net.DynamicFields.Rendering.Model.RenderField>(soft.square.net.DynamicFields.Rendering.Model.RenderJson.Options)
             : null;
+        if (field is null && orThrow) throw new JsonException($"DynamicFields answered for version {version} of '{key}' without a field.");
         if (field is not null && version > 0)
             cache.Set(cacheKey, field, new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromDays(1), Size = 1 });
         return field;
