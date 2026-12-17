@@ -557,13 +557,21 @@ public sealed partial class StudioSession
     /// refusals in Problems. <paramref name="style"/>: the node's style from DynamicFields' editor (null keeps it). True when saved.
     /// </summary>
     public Task<bool> EditContentValuesAsync(string contentId, System.Text.Json.JsonElement values, System.Text.Json.JsonElement? before,
-        System.Text.Json.JsonElement? style = null) => RunAsync(async api =>
+        System.Text.Json.JsonElement? style = null) => SaveValuesAsync(contentId, values, before, style, null);
+
+    /// <summary>
+    /// <see cref="EditContentValuesAsync"/>. <paramref name="instead"/> gives other values to send and to compare with, or
+    /// null for none: it is asked before the save, and again when Content answers that the content changed.
+    /// </summary>
+    private Task<bool> SaveValuesAsync(string contentId, System.Text.Json.JsonElement values, System.Text.Json.JsonElement? before,
+        System.Text.Json.JsonElement? style, Func<(System.Text.Json.JsonElement Values, System.Text.Json.JsonElement Before)?>? instead) => RunAsync(async api =>
     {
         if (Workspace is null) return;
+        if (instead?.Invoke() is { } other) (values, before) = other;
         await CheckValuesAsync(contentId, values, style, now: true); // E4: Problems and the canvas say it first
         try
         {
-            Accept(await api.EditContentValuesAsync(PostId, contentId, new ContentValuesEdit { Values = values, Before = before, Culture = Culture, Style = style }));
+            Accept(await SendValuesAsync(api, contentId, new ContentValuesEdit { Values = values, Before = before, Culture = Culture, Style = style }, instead));
             Refusals.Clear(contentId);
             CheckSaved(contentId, values);
             ChangedContents = new HashSet<string> { contentId };
@@ -572,9 +580,6 @@ public sealed partial class StudioSession
         {
             switch (e.StatusCode)
             {
-                case 409:
-                    Accept(await api.GetWorkspaceAsync(PostId, Culture));
-                    throw new InvalidOperationException(L["Someone changed this content in Content meanwhile; it is reloaded. Edit it again."]);
                 case 422 when ContentRefusals.FromAnswer(AnswerOf(e), contentId) is { Count: > 0 } problems:
                     Refusals.Add(contentId, problems);
                     throw new InvalidOperationException(L["Content refused the values: see Problems."]);
@@ -593,6 +598,29 @@ public sealed partial class StudioSession
         await _toast(L["The content is saved."], "success");
         RaiseSaved(ModularBlazor.Abstractions.Shell.StudioCommitTargets.Values, ContentPartPrefix + contentId);
     });
+
+    /// <summary>
+    /// Sends a values save. A 409 reads the post again, and nothing is saved, unless <paramref name="instead"/> then gives
+    /// something else to compare with than what was just refused: that is sent instead.
+    /// </summary>
+    private async Task<WorkspaceDto> SendValuesAsync(ContentDesignerClient api, string contentId, ContentValuesEdit edit,
+        Func<(System.Text.Json.JsonElement Values, System.Text.Json.JsonElement Before)?>? instead)
+    {
+        while (true)
+        {
+            try
+            {
+                return await api.EditContentValuesAsync(PostId, contentId, edit);
+            }
+            catch (ContentDesignerApiException e) when (e.StatusCode == 409)
+            {
+                Accept(await api.GetWorkspaceAsync(PostId, Culture));
+                if (instead?.Invoke() is not { } other || (edit.Before is { } sent && System.Text.Json.JsonElement.DeepEquals(other.Before, sent)))
+                    throw new InvalidOperationException(L["Someone changed this content in Content meanwhile; it is reloaded. Edit it again."]);
+                (edit.Values, edit.Before) = other;
+            }
+        }
+    }
 
     // ───────────── block templates ─────────────
 
