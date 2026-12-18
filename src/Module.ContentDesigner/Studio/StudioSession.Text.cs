@@ -99,10 +99,13 @@ public sealed partial class StudioSession
 
         _savingText.Add(part);
         var edited = TextParts.With(before, part, key, next);
+        // The document the canvas draws gets the same text (it is the value's own: no rule hides or calculates a text that can be edited here).
+        var drawnBefore = ReferenceEquals(_shownOf, before) ? _shown : null;
+        var drawn = drawnBefore is null ? null : TextParts.With(drawnBefore, part, key, next);
         // E4: the content with its new text is checked before it is saved (a post value is not).
         var values = contentId is null ? null : ValueEditing.ValuesOf(edited, contentId);
         var check = values is { } toCheck ? CheckValuesAsync(contentId!, toCheck, now: true) : Task.CompletedTask;
-        Document = edited; // shown at once, marked as saving
+        Take(edited, drawn); // shown at once, marked as saving
         Notify();
         var saved = false;
         try
@@ -120,7 +123,7 @@ public sealed partial class StudioSession
                 }
                 catch (ContentDesignerApiException e)
                 {
-                    Document = before; // the old text comes back
+                    Take(before, drawnBefore); // the old text comes back
                     switch (e.StatusCode)
                     {
                         case 409:

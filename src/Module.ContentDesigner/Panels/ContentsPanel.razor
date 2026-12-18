@@ -57,7 +57,7 @@
           <li class="cd-tile @(Session.Selected == id ? "is-selected" : "") @(Session.ChangedContents.Contains(content.ContentId) ? "is-changed" : "")"
               role="option" aria-selected="@(Session.Selected == id)" tabindex="0" @key="content.ContentId" @attributes="Palette.Attributes(Palette.Part(id))"
               @onclick="() => Session.Select(id)" @onkeydown="e => Key(e, id)">
-            <BlockThumb Page="StudioThumbs.Content(Session.Document, content.ContentId)" Settings="ThumbSettings"
+            <BlockThumb Page="StudioThumbs.Content(Session.Shown, content.ContentId)" Settings="ThumbSettings"
                         Placeholder="@StudioText.Field(content.FieldKey)" />
             <span class="cd-tile__body">
               <span class="cd-tile__title">@StudioText.Content(Session, content.ContentId)</span>

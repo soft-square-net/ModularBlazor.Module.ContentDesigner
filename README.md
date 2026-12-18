@@ -90,7 +90,7 @@ header or the token's tenant). Edits send the `version` they read and get 409 if
 | `PUT /posts/{postId}/design` `{ version, views }` | `arrange` | Replace the draft's four views. All four are required, each with whole regions and placements: otherwise 400, as on every route that takes views |
 | `PUT /posts/{postId}/design/views/{view}` `{ version, design }` | `arrange` | Arrange one view (`mobile`, `tablet`, `desktop`, `amp`) |
 | `POST /posts/{postId}/design/apply-template` `{ version, templateId, views? }` | `arrange` | Take a document template's views (all, or those named) |
-| `GET /posts/{postId}/workspace?culture=` | `read` | What the studio opens: the post (its unit, categories and URL prefix), its contents (unit, stage, assignee, revisions, drift, and the values and styles their field no longer has), the render document, the kind's values and field styles, the design, and the caller's rights on it |
+| `GET /posts/{postId}/workspace?culture=` | `read` | What the studio opens: the post (its unit, categories and URL prefix), its contents (unit, stage, assignee, revisions, drift, and the values and styles their field no longer has), the render document (what Content holds, which the studio edits) and `shownDocument` (the same with the fields' value rules applied, which the canvas draws; null when they change nothing), the kind's values and field styles, the design, and the caller's rights on it |
 | `GET /posts/{postId}/rights` | `read` | What the caller may do with this post's design now: `canArrange`, `canPublish`, and why not (`no-unit`, `no-right`, `post-hidden`) |
 | `GET /kinds` | `read` | The post kinds: DynamicFields' published root post fields, with their URL prefixes |
 | `GET /units` | `read` | The Organization units' names, for filters (empty without Organization) |
@@ -444,6 +444,10 @@ applies their rules from those. A design is not published while they cannot be r
 they are. If the post has moved on to a field version the design does not know, and DynamicFields cannot be read, a
 content of that version is left out of the page, and a post whose own kind version is unknown answers 503 until
 DynamicFields answers or the design is published again.
+
+A calculated value on a designed page is the computed one, whatever was stored for it. The studio's canvas and tiles
+draw the post the same way (the workspace's `shownDocument`), so a value readers do not get is not drawn there either;
+its forms keep showing what Content holds. When DynamicFields does not answer, the canvas draws the stored values.
 
 A design published before the versions were kept shows its stored values then, hidden ones included. After upgrading,
 run `POST /designs/backfill-field-rules` once per tenant (`?dryRun=true` first): it keeps the versions with the designs
@@ -854,10 +858,10 @@ through Content (`PUT /posts/{postId}/contents/{contentId}/values`, one revision
   holds however the values come: DynamicFields checks neither a locked nor a hidden value, so Content would take them.
   - A value locked until a condition holds (`enabledWhen`) stays as it is. The condition is read on the values as the save
     leaves them, so ticking a box and typing what it unlocks is one Apply.
-  - A hidden value (`visibleWhen`) is not set. It may be left out, as DynamicFields' editor leaves it out; its
-    translation stays.
-  - In a translation, that editor reads the conditions on the translated texts, so it also leaves out a value that only
-    the translation hides. That value stays as the post has it, locked or not, and the post's own conditions and formulas
+  - A hidden value (`visibleWhen`) is not set. It may be sent back as it was shown, as DynamicFields' editor does,
+    or left out, as an older one does; its translation stays.
+  - In a translation, that editor reads the conditions on the translated texts, so an older one also leaves out a value
+    that only the translation hides. That value stays as the post has it, locked or not, and the post's own conditions and formulas
     read it. Two are still removed: a value other than text that the post's own language hides as well, as in a save made
     in that language, and a lookup under a parent the save changes, which that editor clears.
   - A calculated value (`formula`) changes only to what its formula gives for the values sent, worked out with
