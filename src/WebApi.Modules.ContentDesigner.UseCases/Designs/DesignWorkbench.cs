@@ -39,6 +39,17 @@ public sealed record ReaderDocument(JsonElement Document, bool Withheld = false,
 public sealed record PostTerms(IReadOnlyDictionary<string, RenderTerm> Render, IReadOnlyDictionary<string, string> Names)
 {
     public static PostTerms Empty { get; } = new(new Dictionary<string, RenderTerm>(), new Dictionary<string, string>());
+
+    /// <summary>
+    /// The names of one kind's values ("Keyword" or "Term"), by id, for the page's head: Keywords and Taxonomies both
+    /// number from 1, so the head takes the two apart.
+    /// </summary>
+    public IReadOnlyDictionary<string, RenderConcept> Named(string kind)
+    {
+        var prefix = RenderTerm.Key(kind, "");
+        return Render.Where(t => t.Key.StartsWith(prefix, StringComparison.Ordinal))
+            .ToDictionary(t => t.Key[prefix.Length..], t => new RenderConcept(t.Value.Name), StringComparer.Ordinal);
+    }
 }
 
 /// <summary>
@@ -1111,7 +1122,8 @@ public sealed class DesignWorkbench(
         var sources = new RenderSources
         {
             Files = Assets(document, postFields).ToDictionary(a => a.Key, a => new RenderFile(a.Value.Url), StringComparer.Ordinal),
-            Concepts = terms.Names.ToDictionary(t => t.Key, t => new RenderConcept(t.Value), StringComparer.Ordinal),
+            Concepts = terms.Named("Keyword"),
+            Terms = terms.Named("Term"),
             Posts = HeadPosts(referenced)
         };
         var page = new PageInfo

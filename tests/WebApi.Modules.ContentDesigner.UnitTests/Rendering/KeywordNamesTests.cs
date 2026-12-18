@@ -4,6 +4,7 @@ using soft.square.net.ContentDesigner.Rendering.Model;
 using soft.square.net.WebApi.Modules.ContentDesigner.UseCases;
 using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Designs;
 using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Ports;
+using Df = soft.square.net.DynamicFields.Rendering.Model;
 
 namespace soft.square.net.WebApi.Modules.ContentDesigner.UnitTests.Rendering;
 
@@ -114,6 +115,25 @@ public class KeywordNamesTests
         await fields.Received().BuildJsonLdAsync(Arg.Any<JsonNode>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<IReadOnlyDictionary<string, RenderAsset>?>(),
             Arg.Is<IReadOnlyDictionary<string, string>?>(names => names != null && names.Count == 2 && names["5"] == "Gaza" && names["12"] == "Elections"),
             Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task InTheHeadAKeywordAndATermOfTheSameNumberEachKeepTheirOwnName()
+    {
+        var fields = Fields();
+        fields.GetRenderFieldAsync("post.news", Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<Df.RenderField?>(
+            new("post.news", 2, "News", "NewsArticle",
+            [
+                new Df.RenderProperty("keywords", "Keywords", Df.PropertyKind.Keyword, Multiple: true, SchemaProperty: "keywords"),
+                new Df.RenderProperty("section", "Section", Df.PropertyKind.Term, SchemaProperty: "articleSection")
+            ], CanBeRoot: true)));
+
+        // Keyword 5 is Gaza, term 5 is Sport.
+        var html = (await Bench.Workbench(fields, terms: Lookups()).RenderDraftAsync(Design(), Post(), amp: false, "en", Ct)).Html;
+
+        html.ShouldContain("<meta property=\"article:section\" content=\"Sport\">");
+        html.ShouldContain("<meta property=\"article:tag\" content=\"Gaza\">");
+        html.ShouldContain("\"articleSection\":\"Sport\"");
     }
 
     [Fact]
