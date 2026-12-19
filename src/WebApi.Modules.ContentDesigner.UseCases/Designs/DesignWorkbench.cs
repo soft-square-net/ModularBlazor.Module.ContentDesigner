@@ -241,7 +241,7 @@ public sealed class DesignWorkbench(
         if (jsonLd is null)
             problems.Add(new(null, ProblemSeverity.Warning, Codes.JsonLd, "", Texts.T("DynamicFields built no JSON-LD for the post.")));
         else
-            foreach (var missing in MissingEssentials(jsonLd.JsonLd, TitledByName(postFields)))
+            foreach (var missing in MissingEssentials(jsonLd.JsonLd, PublishedAs(postFields)))
                 problems.Add(JsonLdRecommended.Contains(missing)
                     ? new(null, ProblemSeverity.Warning, Codes.JsonLd, "/" + missing,
                         Texts.T("The JSON-LD has no '{0}'; search results show the post without it. The SEO policy says whether a post needs one.", missing))
@@ -375,18 +375,29 @@ public sealed class DesignWorkbench(
     }
 
     /// <summary>
-    /// Whether the kind publishes the post's title as schema.org <c>name</c>, as a Recipe or a VideoObject does, so its
-    /// JSON-LD has that where an article's has <c>headline</c>.
+    /// What a kind may publish an essential as instead: a Recipe's and a VideoObject's title is their <c>name</c>, a
+    /// video's main image its <c>thumbnailUrl</c> and its publishing date its <c>uploadDate</c>.
     /// </summary>
-    private static bool TitledByName(PostFields postFields) =>
-        (postFields.Kind?.Values.FirstOrDefault(v => v.Key == "headline") ??
-            postFields.Kind?.Values.FirstOrDefault(v => v.Key == "title"))?.SchemaProperty == "name";
+    private static readonly IReadOnlyDictionary<string, string> EssentialAliases = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["headline"] = "name", ["image"] = "thumbnailUrl", ["datePublished"] = "uploadDate"
+    };
+
+    /// <summary>The essentials this kind publishes under their alias (<see cref="EssentialAliases"/>), each with it.</summary>
+    private static Dictionary<string, string> PublishedAs(PostFields postFields)
+    {
+        var values = postFields.Kind?.Values ?? [];
+        return EssentialAliases
+            .Where(alias => (values.FirstOrDefault(v => v.Key == alias.Key) ??
+                (alias.Key == "headline" ? values.FirstOrDefault(v => v.Key == "title") : null))?.SchemaProperty == alias.Value)
+            .ToDictionary(StringComparer.Ordinal);
+    }
 
     /// <summary>
-    /// The <see cref="JsonLdEssentials"/> the JSON-LD lacks. With <paramref name="titledByName"/> a <c>name</c> stands
-    /// for the <c>headline</c>.
+    /// The <see cref="JsonLdEssentials"/> the JSON-LD lacks. A property <paramref name="publishedAs"/> names for an
+    /// essential stands for it.
     /// </summary>
-    public static IEnumerable<string> MissingEssentials(string jsonLd, bool titledByName = false)
+    public static IEnumerable<string> MissingEssentials(string jsonLd, IReadOnlyDictionary<string, string>? publishedAs = null)
     {
         JsonNode? node;
         try { node = JsonNode.Parse(jsonLd); }
@@ -395,7 +406,7 @@ public sealed class DesignWorkbench(
         if (node is JsonArray array) node = array.FirstOrDefault();
         var root = node as JsonObject;
         bool Lacks(string key) => root?[key] is null || root[key] is JsonValue v && v.TryGetValue<string>(out var s) && string.IsNullOrWhiteSpace(s);
-        return JsonLdEssentials.Where(key => Lacks(key) && !(key == "headline" && titledByName && !Lacks("name")));
+        return JsonLdEssentials.Where(key => Lacks(key) && !(publishedAs?.TryGetValue(key, out var alias) == true && !Lacks(alias)));
     }
 
     private string SiteBaseUrl => PublicAddresses.ForTenant(options.Value.SiteBaseUrl, tenant);
