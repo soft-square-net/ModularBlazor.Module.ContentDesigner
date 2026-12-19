@@ -241,7 +241,7 @@ public sealed class DesignWorkbench(
         if (jsonLd is null)
             problems.Add(new(null, ProblemSeverity.Warning, Codes.JsonLd, "", Texts.T("DynamicFields built no JSON-LD for the post.")));
         else
-            foreach (var missing in MissingEssentials(jsonLd.JsonLd))
+            foreach (var missing in MissingEssentials(jsonLd.JsonLd, TitledByName(postFields)))
                 problems.Add(JsonLdRecommended.Contains(missing)
                     ? new(null, ProblemSeverity.Warning, Codes.JsonLd, "/" + missing,
                         Texts.T("The JSON-LD has no '{0}'; search results show the post without it. The SEO policy says whether a post needs one.", missing))
@@ -374,7 +374,19 @@ public sealed class DesignWorkbench(
         return [.. regions.Where(r => Hidden(r, 0)).Select(r => r.Id)];
     }
 
-    public static IEnumerable<string> MissingEssentials(string jsonLd)
+    /// <summary>
+    /// Whether the kind publishes the post's title as schema.org <c>name</c>, as a Recipe or a VideoObject does, so its
+    /// JSON-LD has that where an article's has <c>headline</c>.
+    /// </summary>
+    private static bool TitledByName(PostFields postFields) =>
+        (postFields.Kind?.Values.FirstOrDefault(v => v.Key == "headline") ??
+            postFields.Kind?.Values.FirstOrDefault(v => v.Key == "title"))?.SchemaProperty == "name";
+
+    /// <summary>
+    /// The <see cref="JsonLdEssentials"/> the JSON-LD lacks. With <paramref name="titledByName"/> a <c>name</c> stands
+    /// for the <c>headline</c>.
+    /// </summary>
+    public static IEnumerable<string> MissingEssentials(string jsonLd, bool titledByName = false)
     {
         JsonNode? node;
         try { node = JsonNode.Parse(jsonLd); }
@@ -382,7 +394,8 @@ public sealed class DesignWorkbench(
         if (node is JsonObject graph && graph["@graph"] is JsonArray items) node = items.FirstOrDefault();
         if (node is JsonArray array) node = array.FirstOrDefault();
         var root = node as JsonObject;
-        return JsonLdEssentials.Where(key => root?[key] is null || root[key] is JsonValue v && v.TryGetValue<string>(out var s) && string.IsNullOrWhiteSpace(s));
+        bool Lacks(string key) => root?[key] is null || root[key] is JsonValue v && v.TryGetValue<string>(out var s) && string.IsNullOrWhiteSpace(s);
+        return JsonLdEssentials.Where(key => Lacks(key) && !(key == "headline" && titledByName && !Lacks("name")));
     }
 
     private string SiteBaseUrl => PublicAddresses.ForTenant(options.Value.SiteBaseUrl, tenant);

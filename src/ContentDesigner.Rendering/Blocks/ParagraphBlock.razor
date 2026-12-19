@@ -1,44 +1,9 @@
 @namespace soft.square.net.ContentDesigner.Rendering.Blocks
-@using soft.square.net.DynamicFields.Rendering
 @inherits BlockComponent
-@*
-  block.paragraph: formatted text. The value is the rich-text editor's markup, never trusted as is: DynamicFields'
-  Rich.Sanitize keeps its allow list (paragraphs, emphasis, links, lists, quotes, headings from h2 on) and encodes the
-  rest, so the HTML and AMP pages show the formatting, not the tags. Text without block markup (older values, plain
-  text) keeps the plain-text rules: a blank line starts a new paragraph, a line break is a <br>.
-*@
+@* block.paragraph: formatted text (RichValue: sanitised markup, or plain text's paragraphs). *@
 @if (Context.Shows("text") && Context.Text("text") is { } text)
 {
     <div @attributes="@(Context.WithPart("text"))">
-        @if (HasBlocks(text))
-        {
-            @((MarkupString)Rich.Sanitize(text))
-        }
-        else
-        {
-            @foreach (var paragraph in Paragraphs(text))
-            {
-                <p>
-                    @for (var i = 0; i < paragraph.Length; i++)
-                    {
-                        if (i > 0)
-                        {
-                            <br />
-                        }
-                        @((MarkupString)Rich.Sanitize(paragraph[i]))
-                    }
-                </p>
-            }
-        }
+        <RichValue Text="@text" />
     </div>
-}
-
-@code {
-    internal static IEnumerable<string[]> Paragraphs(string text) =>
-        text.Replace("\r\n", "\n").Split("\n\n", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(p => p.Split('\n', StringSplitOptions.TrimEntries));
-
-    // The editor's output: paragraphs, lists, quotes or headings as tags.
-    internal static bool HasBlocks(string text) =>
-        System.Text.RegularExpressions.Regex.IsMatch(text, @"<\s*(p|ul|ol|blockquote|h[1-6])[\s/>]", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 }
