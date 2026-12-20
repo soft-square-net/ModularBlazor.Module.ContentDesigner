@@ -34,6 +34,9 @@ public sealed class PageRenderer(IServiceProvider services, ILoggerFactory logge
 
     private BlockRendererRegistry Registry => registry ?? BlockRendererRegistry.Default;
 
+    /// <summary>Draws a block its own way, tried before the block renderers (<see cref="Displays.DisplayBlocks"/>).</summary>
+    public BlockOverride? Blocks { get; init; }
+
     /// <summary>The body of a page model (the <c>&lt;article data-mb-page&gt;</c> element).</summary>
     public async Task<string> RenderBodyAsync(PageModel page, RenderSettings settings)
     {
@@ -44,7 +47,8 @@ public sealed class PageRenderer(IServiceProvider services, ILoggerFactory logge
             {
                 [nameof(DesignBody.Page)] = page,
                 [nameof(DesignBody.Settings)] = settings,
-                [nameof(DesignBody.Registry)] = Registry
+                [nameof(DesignBody.Registry)] = Registry,
+                [nameof(DesignBody.Override)] = Blocks
             }));
             return output.ToHtmlString();
         });

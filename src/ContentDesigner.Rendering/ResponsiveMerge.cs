@@ -188,6 +188,9 @@ public static class ResponsiveMerge
         var order = perView.Select(p => p.BlockTemplate?.PartOrder).FirstOrDefault(o => o is { Count: > 0 }) ?? [];
         // A content shows through one display on the page: the first view's that names one (inBody: the body's own, none).
         var display = inBody ? null : perView.Select(p => p.Display).FirstOrDefault(d => d is not null);
-        return new BlockNode(block, attributes, order, parts, everywhere) { Display = display, InBody = inBody };
+        return new BlockNode(block, attributes, order, parts, everywhere) {
+            Display = display, InBody = inBody,
+            Templated = !inBody && perView.Any(p => p.BlockTemplate is not null && p.Display is null)
+        };
     }
 }

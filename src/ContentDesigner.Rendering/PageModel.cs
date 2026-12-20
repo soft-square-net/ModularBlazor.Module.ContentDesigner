@@ -25,6 +25,9 @@ public sealed record BlockNode(
 {
     public string? Display { get; init; }
     public bool InBody { get; init; }
+
+    /// <summary>A web view still names a block template for it, and no display (<see cref="Displays.DisplayRule"/>).</summary>
+    public bool Templated { get; init; }
 }
 
 /// <summary>A block the design holds itself (<c>block:{id}</c>): a template of <see cref="BlockCatalog"/> and its data.</summary>
