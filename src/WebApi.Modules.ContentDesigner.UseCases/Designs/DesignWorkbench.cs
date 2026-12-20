@@ -625,7 +625,8 @@ public sealed class DesignWorkbench(
     {
         var keywordIds = ValueIds(document, postFields, "Keyword");
         var termIds = ValueIds(document, postFields, "Term");
-        if (keywordIds.Count == 0 && termIds.Count == 0) return PostTerms.Empty;
+        var authors = AuthorPages(document, postFields, culture);
+        if (keywordIds.Count == 0 && termIds.Count == 0 && authors.Count == 0) return PostTerms.Empty;
 
         var concepts = keywordIds.Count == 0 ? new Dictionary<string, TermInfo>() : await terms.ConceptsAsync(keywordIds, culture, ct);
         var taxonomy = termIds.Count == 0 ? new Dictionary<string, TermInfo>() : await terms.TermsAsync(termIds, ct);
@@ -638,7 +639,60 @@ public sealed class DesignWorkbench(
                 render[RenderTerm.Key(kind, info.Id)] = new RenderTerm(info.Name, TermUrl(template, info));
                 names.TryAdd(info.Id, info.Name); // DynamicFields takes one name per id
             }
+        foreach (var (key, author) in authors) render[key] = author;
         return new PostTerms(render, names);
+    }
+
+    /// <summary>
+    /// The bylines written as text (a root value of kind Text whose schema.org property is <c>author</c>) with their
+    /// author pages from <see cref="ContentDesignerOptions.AuthorUrlTemplate"/>, by <see cref="RenderTerm.Key"/> of
+    /// <c>Author</c> and "value key:name". None when the setting is empty.
+    /// </summary>
+    private IEnumerable<(string Key, RenderTerm Author)> Bylines(JsonElement document, PostFields postFields, string? culture)
+    {
+        var template = options.Value.AuthorUrlTemplate?.Trim();
+        if (string.IsNullOrEmpty(template) || postFields.Kind is not { } kind) yield break;
+        var root = PostDocuments.Root(document);
+        foreach (var value in kind.Values.Where(v => v.Kind == "Text" && v.SchemaProperty == "author"))
+        foreach (var name in BlockContext.ValueTexts(root, value.Key, CultureOf(culture)))
+        {
+            var slug = AuthorSlug(name);
+            if (slug.Length == 0) continue;
+            var url = PublicAddresses.ForTenant(template, tenant)
+                .Replace("{slug}", Uri.EscapeDataString(slug), StringComparison.Ordinal)
+                .Replace("{language}", Uri.EscapeDataString(CultureOf(culture)), StringComparison.Ordinal);
+            if (SiteBaseUrl.Length > 0) url = PublicAddresses.Absolute(SiteBaseUrl, url) ?? url;
+            yield return (RenderTerm.Key("Author", value.Key + ":" + name), new RenderTerm(name, url));
+        }
+    }
+
+    private List<(string Key, RenderTerm Author)> AuthorPages(JsonElement document, PostFields postFields, string? culture) =>
+        [.. Bylines(document, postFields, culture)];
+
+    /// <summary>
+    /// A name as the address of its author page, as Content makes it: letters and digits of any script in lower case,
+    /// single hyphens between words, at most 80 characters.
+    /// </summary>
+    public static string AuthorSlug(string name)
+    {
+        var slug = new System.Text.StringBuilder();
+        foreach (var c in name.Normalize(System.Text.NormalizationForm.FormC))
+        {
+            if (char.IsLetterOrDigit(c)) slug.Append(char.ToLowerInvariant(c));
+            else if (slug.Length > 0 && slug[^1] != '-') slug.Append('-');
+            if (slug.Length >= 80) break;
+        }
+        return slug.ToString().Trim('-');
+    }
+
+    /// <summary>The bylines' author pages for the head (JSON-LD), by name; null when there are none.</summary>
+    private static IReadOnlyDictionary<string, RenderPerson>? Authors(PostTerms terms)
+    {
+        var authors = new Dictionary<string, RenderPerson>(StringComparer.Ordinal);
+        foreach (var (key, term) in terms.Render)
+            if (key.StartsWith("Author:", StringComparison.Ordinal))
+                authors[term.Name] = new RenderPerson(term.Name, term.Url);
+        return authors.Count == 0 ? null : authors;
     }
 
     /// <summary>A concept's or term's page on the site; null when the setting is empty, or needs a scheme the value has none of.</summary>
@@ -1148,6 +1202,7 @@ public sealed class DesignWorkbench(
             Files = Assets(document, postFields).ToDictionary(a => a.Key, a => new RenderFile(a.Value.Url), StringComparer.Ordinal),
             Concepts = terms.Named("Keyword"),
             Terms = terms.Named("Term"),
+            Authors = Authors(terms),
             Posts = HeadPosts(referenced)
         };
         var page = new PageInfo

@@ -577,6 +577,7 @@ Change them on the Host Modules page.
 | `AssetUrlTemplate` | `/api/storage/items/{id}/content` | An asset's address on rendered pages: `{id}`, `{tenant}`; the default needs a signed-in caller ([images](#images-on-pages)) |
 | `KeywordUrlTemplate` | (empty) | A keyword's page on the site, linked from the keywords a page shows: `{slug}`, `{id}`, `{tenant}`; a path goes after `SiteBaseUrl`. Empty: keywords show as text ([keywords and terms](#keywords-and-terms)) |
 | `TermUrlTemplate` | (empty) | A Taxonomies term's page, as `KeywordUrlTemplate`, plus `{scheme}` (the term's scheme key) |
+| `AuthorUrlTemplate` | (empty) | An author's page, linked from a byline written as text: `{slug}` (the name as a slug), `{language}`, `{tenant}`; a path goes after `SiteBaseUrl` |
 | `Stylesheets` | MudTail's core and editorial CSS | The responsive page's stylesheets, comma separated |
 | `RenderCacheMinutes` | `10` | How long a public page stays cached (0: not cached) |
 | `Ads:MaxSlotsPerView` | `6` | More ad slot blocks than this in one view is the `ad-too-many` warning ([ad slots](#ad-slots)) |

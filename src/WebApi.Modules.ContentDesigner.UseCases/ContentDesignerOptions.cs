@@ -57,6 +57,13 @@ public sealed class ContentDesignerOptions
     /// </summary>
     public string TermUrlTemplate { get; set; } = "";
 
+    /// <summary>
+    /// The address of an author's page, linked from a byline written as text: <c>{slug}</c> is the name as a slug,
+    /// <c>{language}</c> the page's language, <c>{tenant}</c> the tenant's id; a path goes after
+    /// <see cref="SiteBaseUrl"/>. Empty (the default): bylines show as text.
+    /// </summary>
+    public string AuthorUrlTemplate { get; set; } = "";
+
     /// <summary>The canonical page's stylesheets, comma separated (MudTail's core and its editorial pack).</summary>
     public string Stylesheets { get; set; } =
         "/_content/soft.square.net.UI.MudTail/css/mudtail.min.css,/_content/soft.square.net.UI.MudTail/css/packs/editorial.min.css";
