@@ -141,7 +141,7 @@ public sealed class BlockContext
     /// reader gets, a yes-or-no value answered in that language (<see cref="YesNo"/>); without it, what code reads
     /// (<c>true</c>, <c>false</c>).
     /// </summary>
-    internal static IReadOnlyList<string> ValueTexts(JsonElement content, string key, string? culture = null)
+    public static IReadOnlyList<string> ValueTexts(JsonElement content, string key, string? culture = null)
     {
         if (content.ValueKind != JsonValueKind.Object || !content.TryGetProperty(key, out var value)) return [];
         return value.ValueKind == JsonValueKind.Array
