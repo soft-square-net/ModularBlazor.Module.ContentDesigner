@@ -1,0 +1,66 @@
+@namespace soft.square.net.ContentDesigner.Rendering.Displays
+@using soft.square.net.DynamicFields.Rendering
+@using soft.square.net.DynamicFields.Rendering.Catalog
+@using soft.square.net.DynamicFields.Rendering.Model
+@*
+  A block shown through a display of its field (DynamicFields' <FieldDisplay>). The studio canvas and the served page
+  both draw it with this component, so they give the same markup. The wrapper carries the block's own attributes (its
+  style tokens and the placement's). A factbox or a correction note (proposal #20) is a card, DynamicFields' preview box.
+*@
+@if (_box)
+{
+  <aside @attributes="_attributes">
+    @Shows
+  </aside>
+}
+else
+{
+  <div @attributes="_attributes">
+    @Shows
+  </div>
+}
+
+@code {
+  [Parameter, EditorRequired] public RenderBlock Block { get; set; } = default!;
+  [Parameter, EditorRequired] public RenderContent Content { get; set; } = default!;
+  [Parameter, EditorRequired] public IRenderCatalog Catalog { get; set; } = default!;
+
+  /// <summary>The wrapper's attributes: the block's own.</summary>
+  [Parameter, EditorRequired] public IReadOnlyDictionary<string, object> Attributes { get; set; } = default!;
+
+  [Parameter] public string Display { get; set; } = DisplayRule.DefaultDisplay;
+  [Parameter] public Device Device { get; set; } = Device.Default;
+  [Parameter] public string? Culture { get; set; }
+  [Parameter] public bool Drafts { get; set; }
+
+  /// <summary>Whether this is the studio's canvas (placeholders for what has no value yet).</summary>
+  [Parameter] public bool Preview { get; set; }
+
+  /// <summary>The rich-text hooks (null: those registered in the services).</summary>
+  [Parameter] public IReadOnlyList<IRichTextProcessor>? RichText { get; set; }
+
+  /// <summary>Attributes written after the others (the studio's own).</summary>
+  [Parameter] public IReadOnlyDictionary<string, object>? Marks { get; set; }
+
+  private bool _box;
+  private IReadOnlyDictionary<string, object> _attributes = default!;
+
+  private RenderFragment Shows => @<FieldDisplay Content="Content" Display="@Display" Device="Device" Drafts="Drafts" Culture="@Culture"
+                Mode="soft.square.net.DynamicFields.Rendering.RenderMode.List" HeadingLevel="2" Catalog="Catalog" Preview="Preview" RichText="RichText" />;
+
+  protected override void OnParametersSet()
+  {
+    var schemaType = Catalog.Field(Block.FieldKey, Block.FieldVersion)?.SchemaType ?? NewsBoxes.SchemaTypeOf(Block.FieldKey);
+    var box = NewsBoxes.BoxAttributes(schemaType, key => NewsBoxes.TextOf(Block.Content, key), preview: Preview);
+    _box = box is not null;
+    if (box is null && Marks is null)
+    {
+      _attributes = Attributes;
+      return;
+    }
+    var all = new Dictionary<string, object>(Attributes, StringComparer.Ordinal);
+    foreach (var (name, value) in box ?? []) all[name] = value;
+    foreach (var (name, value) in Marks ?? new Dictionary<string, object>()) all[name] = value;
+    _attributes = all;
+  }
+}

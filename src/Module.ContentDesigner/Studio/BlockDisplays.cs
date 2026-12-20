@@ -8,39 +8,11 @@ using CdDocument = soft.square.net.ContentDesigner.Rendering.Model.RenderDocumen
 
 namespace soft.square.net.Module.ContentDesigner.Studio;
 
-/// <summary>How the canvas shows one block.</summary>
-public enum BlockRendering
-{
-    /// <summary>ContentDesigner's block renderer for its field (a custom renderer), or its fallback list of values (the starter layout).</summary>
-    Renderer,
-
-    /// <summary>ContentDesigner's block renderer, shaped by a block template its placement still names (not migrated yet).</summary>
-    Template,
-
-    /// <summary>DynamicFields' <c>&lt;FieldDisplay&gt;</c> with a display of the field (<see cref="BlockChoice.Display"/>).</summary>
-    Display
-}
-
-/// <summary>How a block shows, and through which display when it shows through one.</summary>
-public readonly record struct BlockChoice(BlockRendering Rendering, string? Display = null);
-
-/// <summary>
-/// Which way the canvas shows a block (Displays D2, SEO rollout wave 6b: displays replace block templates):
-/// <list type="number">
-///   <item>the display its placement names, when the field has it (a draft counts: the studio shows drafts);</item>
-///   <item>a block template its placement still names (one the migration has not taken yet);</item>
-///   <item>the field's own <c>default</c> display, when the tenant has one;</item>
-///   <item>a container of the body tree (<c>block.body</c>, <c>block.section</c>, any block with children): its field's
-///   <c>default</c> display all the same, which DynamicFields fills from its starter display or starter layout, once
-///   the fields of the blocks inside it are loaded (<see cref="StudioDisplays.TreeLoaded"/>; its renderer until then);</item>
-///   <item>otherwise ContentDesigner's block renderer for the field (a custom renderer), else its fallback, the starter layout.</item>
-/// </list>
-/// The AMP view keeps ContentDesigner's AMP renderers.
-/// </summary>
+/// <summary>The canvas's side of <see cref="DisplayRule"/> (which way a block shows): what only the studio's design model says.</summary>
 public static partial class BlockDisplayChoice
 {
-    /// <summary>The display key the canvas uses when a placement names none.</summary>
-    public const string DefaultDisplay = "default";
+    /// <inheritdoc cref="DisplayRule.DefaultDisplay"/>
+    public const string DefaultDisplay = DisplayRule.DefaultDisplay;
 
     [GeneratedRegex("^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")]
     private static partial Regex KeyPattern();
@@ -48,18 +20,13 @@ public static partial class BlockDisplayChoice
     /// <summary>A display key: lowercase words joined by '-' (DynamicFields' rule).</summary>
     public static bool IsKey(string? key) => key is { Length: > 0 and <= 64 } && KeyPattern().IsMatch(key);
 
-    /// <summary>Whether the block holds part of the body tree (its children render through its display).</summary>
-    public static bool IsContainer(CdBlock block) =>
-        block.FieldKey is "block.body" or "block.section" || block.Children is { Count: > 0 };
+    /// <inheritdoc cref="DisplayRule.IsContainer"/>
+    public static bool IsContainer(CdBlock block) => DisplayRule.IsContainer(block);
 
+    /// <inheritdoc cref="DisplayRule.Choose"/>
     public static BlockChoice Choose(bool amp, string? placementDisplay, bool hasPlacementDisplay, bool hasTemplate, bool hasDefaultDisplay,
-        bool container = false)
-    {
-        if (!amp && placementDisplay is not null && hasPlacementDisplay) return new(BlockRendering.Display, placementDisplay);
-        if (hasTemplate) return new(BlockRendering.Template);
-        if (!amp && (hasDefaultDisplay || container)) return new(BlockRendering.Display, DefaultDisplay);
-        return new(BlockRendering.Renderer);
-    }
+        bool container = false) =>
+        DisplayRule.Choose(amp, placementDisplay, hasPlacementDisplay, hasTemplate, hasDefaultDisplay, container);
 
     /// <summary>
     /// The contents (their ids, without "content:") whose placement still names a block template, and no display, in a
@@ -101,15 +68,9 @@ public static partial class BlockDisplayChoice
         _ => Device.Default
     };
 
-    /// <summary>A content of the post as DynamicFields' renderer takes it (its values already in the shown language).</summary>
-    public static RenderContent ToContent(CdBlock block) => ToContent(block, nested: false);
-
-    private static RenderContent ToContent(CdBlock block, bool nested) =>
-        new(block.FieldKey, block.FieldVersion, block.Content,
-            nested && NestedBlocks.IsContent(block) ? NestedBlocks.Marked(block.Style, block.NodeId)
-                : block.Style.ValueKind == JsonValueKind.Undefined ? default : block.Style,
-            block.Children is { Count: > 0 } children ? [.. children.Select(c => ToContent(c, nested: true))] : null,
-            block.NodeId);
+    /// <summary>A content of the post as the canvas shows it: a block inside another carries the selection's marker.</summary>
+    public static RenderContent ToContent(CdBlock block) =>
+        DisplayRule.ToContent(block, child => NestedBlocks.IsContent(child) ? NestedBlocks.Marked(child.Style, child.NodeId) : null);
 }
 
 /// <summary>
