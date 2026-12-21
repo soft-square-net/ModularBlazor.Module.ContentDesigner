@@ -70,6 +70,7 @@ public sealed class PostDesignConfiguration : IEntityTypeConfiguration<PostDesig
         design.Property(d => d.Draft).AsViewsJson().HasColumnName("DraftJson");
         design.Property(d => d.Published).AsPublishedJson().HasColumnName("PublishedJson");
         design.Property(d => d.PublishedFields).AsJson().HasColumnName("PublishedFieldsJson");
+        design.Property(d => d.PublishedDisplays).AsJson().HasColumnName("PublishedDisplaysJson");
         design.Property(d => d.CreatedBy).HasMaxLength(DataSchemaConstants.UserIdLength);
         design.Property(d => d.UpdatedBy).HasMaxLength(DataSchemaConstants.UserIdLength);
         design.Property(d => d.Version).IsConcurrencyToken();

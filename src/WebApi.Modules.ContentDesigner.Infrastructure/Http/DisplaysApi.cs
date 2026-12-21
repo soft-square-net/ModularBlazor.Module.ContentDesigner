@@ -69,22 +69,34 @@ public sealed class DisplaysApi(Gateway gateway) : IDisplaysApi
 
     public async Task<IReadOnlyDictionary<DisplayRef, Rendering.ResolvedDisplay?>> ResolveAsync(IReadOnlyCollection<DisplayRef> displays, CancellationToken ct)
     {
+        try { return await AnswersAsync(displays, orThrow: false, ct); }
+        catch (Exception e) when (e is HttpRequestException or System.Text.Json.JsonException)
+        {
+            return new Dictionary<DisplayRef, Rendering.ResolvedDisplay?>();
+        }
+    }
+
+    public Task<IReadOnlyDictionary<DisplayRef, Rendering.ResolvedDisplay?>> ReadAsync(IReadOnlyCollection<DisplayRef> displays, CancellationToken ct) =>
+        AnswersAsync(displays, orThrow: true, ct);
+
+    private async Task<IReadOnlyDictionary<DisplayRef, Rendering.ResolvedDisplay?>> AnswersAsync(IReadOnlyCollection<DisplayRef> displays, bool orThrow,
+        CancellationToken ct)
+    {
         var result = new Dictionary<DisplayRef, Rendering.ResolvedDisplay?>();
         if (displays.Count == 0) return result;
-        try
+        var items = displays.Select(d => new Catalog.DisplayRequest(d.Field, d.Version, d.Key)).ToList();
+        using var response = await gateway.SendAsync(Service, HttpMethod.Post, "/api/dynamicfields/displays/resolve", new { items }, ct);
+        if (!response.IsSuccessStatusCode)
         {
-            var items = displays.Select(d => new Catalog.DisplayRequest(d.Field, d.Version, d.Key)).ToList();
-            using var response = await gateway.SendAsync(Service, HttpMethod.Post, "/api/dynamicfields/displays/resolve", new { items }, ct);
-            if (!response.IsSuccessStatusCode) return result;
-            var answers = await response.Content.ReadFromJsonAsync<List<Catalog.DisplayResolution>>(Rendering.RenderJson.Options, ct) ?? [];
-            foreach (var answer in answers)
-                if (answer.Display is { } key)
-                    result[new DisplayRef(answer.Field, answer.Version, key)] = answer.FieldFound
-                        ? answer.Displays.FirstOrDefault(d => !d.IsDraft) ?? answer.Displays.FirstOrDefault()
-                        : null;
+            if (!orThrow || response.StatusCode == HttpStatusCode.NotFound) return result;
+            throw await Gateway.FailureAsync(Service, response, ct);
         }
-        catch (HttpRequestException) { }
-        catch (System.Text.Json.JsonException) { }
+        var answers = await response.Content.ReadFromJsonAsync<List<Catalog.DisplayResolution>>(Rendering.RenderJson.Options, ct) ?? [];
+        foreach (var answer in answers)
+            if (answer.Display is { } key)
+                result[new DisplayRef(answer.Field, answer.Version, key)] = answer.FieldFound
+                    ? answer.Displays.FirstOrDefault(d => !d.IsDraft) ?? answer.Displays.FirstOrDefault()
+                    : null;
         return result;
     }
 

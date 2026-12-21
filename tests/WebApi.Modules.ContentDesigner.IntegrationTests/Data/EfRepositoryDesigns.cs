@@ -89,6 +89,33 @@ public sealed class EfRepositoryDesigns : IDisposable
     }
 
     [Fact]
+    public async Task TheDisplaysKeptWithAPublishedDesignRoundTripAndOutliveADraftSave()
+    {
+        await AddAsync(7);
+        var tree = System.Text.Json.JsonSerializer.SerializeToElement(new { key = "wide", revision = 3, trees = new { @default = new { kind = "stack", id = "جذر" } } });
+        await using (var context = _database.For("acme"))
+        {
+            var designs = new EfRepository<PostDesign>(context);
+            var design = await designs.FirstOrDefaultAsync(new DesignByPostSpec(7), Ct);
+            design!.Publish(new Dictionary<string, int>(), new Dictionary<string, string>(), "desk", Now, null, [new("block.image", "wide", [1, 3], tree)]);
+            await designs.UpdateAsync(design, Ct);
+        }
+        await using (var context = _database.For("acme"))
+        {
+            var designs = new EfRepository<PostDesign>(context);
+            var draft = await designs.FirstOrDefaultAsync(new DesignByPostSpec(7), Ct);
+            draft!.Arrange(ViewKind.Desktop, ViewDesign.Starter, "u2", Now);
+            await designs.UpdateAsync(draft, Ct);
+        }
+
+        await using var read = _database.For("acme");
+        var kept = (await new EfRepository<PostDesign>(read).FirstOrDefaultAsync(new DesignByPublicIdSpec("pub-7"), Ct))!.PublishedDisplays.ShouldHaveSingleItem();
+        (kept.Field, kept.Key).ShouldBe(("block.image", "wide"));
+        kept.Versions.ShouldBe([1, 3]);
+        Json(kept.Display).ShouldBe(Json(tree));
+    }
+
+    [Fact]
     public async Task TheFieldRulesBackfillReadsThisTenantsPublishedDesignsInBatchesAndAddsOnlyTheFields()
     {
         foreach (var (post, tenant, published) in new[] { (7, "acme", true), (8, "acme", false), (7, "globex", true), (9, "acme", true) })

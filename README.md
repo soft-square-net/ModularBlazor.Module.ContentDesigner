@@ -445,6 +445,13 @@ they are. If the post has moved on to a field version the design does not know, 
 content of that version is left out of the page, and a post whose own kind version is unknown answers 503 until
 DynamicFields answers or the design is published again.
 
+**Displays kept with a publication.** Publishing also keeps the DynamicFields displays the design's web pages can use, as
+they are at that moment: the display each placement names, the `default` of every content of the post, and the displays
+those show the contents inside them with, for every screen. A display changed later does not change what was published.
+Nothing draws from them yet (`docs/views-on-published-pages-plan.md`, phase 3): published pages are the same as before.
+When a display a block names cannot be read, the design is not published (503); when only `default` ones cannot be read,
+for example because the publisher lacks `dynamicfields.read`, it is published without kept displays. Drafts are never kept.
+
 A calculated value on a designed page is the computed one, whatever was stored for it. The studio's canvas and tiles
 draw the post the same way (the workspace's `shownDocument`), so a value readers do not get is not drawn there either;
 its forms keep showing what Content holds. When DynamicFields does not answer, the canvas draws the stored values.

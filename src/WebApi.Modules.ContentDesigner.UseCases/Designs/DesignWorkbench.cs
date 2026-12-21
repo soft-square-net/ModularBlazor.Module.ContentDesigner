@@ -1077,6 +1077,18 @@ public sealed class DesignWorkbench(
     }
 
     /// <summary>
+    /// The displays to keep with a design that is being published (<see cref="DisplaysToKeep"/>), for the post as it is
+    /// now and as readers get it. <paramref name="kept"/>: the field versions being kept with it (<see cref="FieldsToKeepAsync"/>).
+    /// </summary>
+    public async Task<KeptDisplays> DisplaysToKeepAsync(DesignViews views, IReadOnlyList<JsonElement> kept, ContentPost post, JsonElement live,
+        CancellationToken ct) =>
+        displays is null
+            ? new KeptDisplays(null)
+            : await DisplaysToKeep.ReadAsync(displays, views, Kept(kept),
+                post.Contents.GroupBy(c => c.ContentId, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().NodeId, StringComparer.Ordinal),
+                [.. new[] { post.Document, live }.Where(d => d.ValueKind == JsonValueKind.Object).Select(PostDocuments.RenderTree)], ct);
+
+    /// <summary>
     /// What the field rules backfill keeps with a design that is published already: the versions kept
     /// <paramref name="before"/>, those of the post as readers get it (<paramref name="needed"/>) and those of
     /// <paramref name="also"/> that can be read now. Unlike <see cref="FieldsToKeepAsync"/> it keeps nothing as a field

@@ -131,6 +131,10 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Mig
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("PublishedJson");
 
+                    b.Property<string>("PublishedDisplays")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("PublishedDisplaysJson");
+
                     b.Property<string>("PublishedFields")
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("PublishedFieldsJson");
