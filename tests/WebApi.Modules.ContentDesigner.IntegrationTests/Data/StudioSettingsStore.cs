@@ -65,4 +65,30 @@ public sealed class StudioSettingsStore : IDisposable
         await using var check = _database.For("acme");
         check.StudioSettings.Count().ShouldBe(1);
     }
+
+    [Fact]
+    public async Task Drawing_pages_through_displays_is_off_until_switched_on_and_each_setting_keeps_the_other()
+    {
+        var access = Substitute.For<IAccessScopes>();
+        access.UserId.Returns("admin-1");
+        access.HasPermissionAsync(default!, default).ReturnsForAnyArgs(Task.FromResult(true));
+        access.HasPermissionAsync(default!, default!, default).ReturnsForAnyArgs(Task.FromResult(true));
+        async Task<Ardalis.Result.Result<StudioSettingsDto>> SetAsync(string? newStudio = null, bool? draw = null)
+        {
+            await using var context = _database.For("acme");
+            return await new SetStudioSettingsHandler(new EfRepository<StudioSettings>(context), access,
+                    new DesignRights(access, Substitute.For<UseCases.Ports.IContentApi>(), Microsoft.Extensions.Options.Options.Create(new ContentDesignerOptions())), TimeProvider.System)
+                .Handle(new SetStudioSettingsCommand(newStudio, draw), Ct);
+        }
+
+        await using (var context = _database.For("fresh")) await SeedStudioDefaults.WriteAsync(context, TimeProvider.System, Ct);
+        await using (var context = _database.For("fresh")) context.StudioSettings.Single().DrawDisplays.ShouldBeFalse(); // a new tenant too
+
+        (await SetAsync(draw: true)).Value.ShouldBe(new StudioSettingsDto("off", true)); // a tenant without a row
+        (await SetAsync("on")).Value.ShouldBe(new StudioSettingsDto("on", true));
+        (await SetAsync(draw: false)).Value.ShouldBe(new StudioSettingsDto("on", false));
+        (await SetAsync()).IsSuccess.ShouldBeFalse(); // nothing asked for
+        await using var check = _database.For("acme");
+        check.StudioSettings.Single().DrawDisplays.ShouldBeFalse();
+    }
 }

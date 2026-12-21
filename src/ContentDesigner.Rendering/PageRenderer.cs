@@ -9,7 +9,11 @@ using soft.square.net.ContentDesigner.Rendering.Model;
 namespace soft.square.net.ContentDesigner.Rendering;
 
 /// <summary>A rendered page: its HTML, and for AMP the size of its custom CSS and the AMP rules it breaks.</summary>
-public sealed record RenderedPage(string Html, bool Amp, int CssBytes, IReadOnlyList<AmpIssue> AmpIssues);
+public sealed record RenderedPage(string Html, bool Amp, int CssBytes, IReadOnlyList<AmpIssue> AmpIssues)
+{
+    /// <summary>The distinct web pages the design publishes, when the page was drawn through displays (else null: <see cref="DesignOutputs.Of"/> of the design alone).</summary>
+    public IReadOnlyList<string>? Outputs { get; init; }
+}
 
 /// <summary>
 /// Renders a designed post to a whole HTML page on the server, with .NET's <see cref="HtmlRenderer"/> running the same
@@ -38,7 +42,7 @@ public sealed class PageRenderer(IServiceProvider services, ILoggerFactory logge
     public BlockOverride? Blocks { get; init; }
 
     /// <summary>The body of a page model (the <c>&lt;article data-mb-page&gt;</c> element).</summary>
-    public async Task<string> RenderBodyAsync(PageModel page, RenderSettings settings)
+    public async Task<string> RenderBodyAsync(PageModel page, RenderSettings settings, BlockOverride? blocks = null)
     {
         await using var renderer = new HtmlRenderer(services, loggers);
         return await renderer.Dispatcher.InvokeAsync(async () =>
@@ -48,7 +52,7 @@ public sealed class PageRenderer(IServiceProvider services, ILoggerFactory logge
                 [nameof(DesignBody.Page)] = page,
                 [nameof(DesignBody.Settings)] = settings,
                 [nameof(DesignBody.Registry)] = Registry,
-                [nameof(DesignBody.Override)] = Blocks
+                [nameof(DesignBody.Override)] = blocks ?? Blocks
             }));
             return output.ToHtmlString();
         });
@@ -65,17 +69,21 @@ public sealed class PageRenderer(IServiceProvider services, ILoggerFactory logge
     /// Null or <c>responsive</c> asks for the default: the responsive page, or Mobile (the base) when the views differ.
     /// Every output has the same head (<see cref="RenderDocument.Head"/>: title, canonical, hreflang, Open Graph and the
     /// JSON-LD), so search engines see one page whatever device they come as.
+    /// <para>With <paramref name="displays"/> the blocks are drawn through the displays the design was published with; a
+    /// block without one, and the whole page without it, keeps the block renderers.</para>
     /// </summary>
-    public Task<RenderedPage> RenderViewAsync(RenderDocument document, RenderDesign design, string? view, RenderSettings settings)
+    public Task<RenderedPage> RenderViewAsync(RenderDocument document, RenderDesign design, string? view, RenderSettings settings,
+        Displays.PageDisplays? displays = null)
     {
-        if (DesignOutputs.SharesOneTree(design)) return CanonicalAsync(document, design, settings);
-        var output = DesignOutputs.OutputOf(design, DesignOutputs.IsWebView(view) ? view!.ToLowerInvariant() : DesignOutputs.Mobile);
-        return WebPageAsync(document, ResponsiveMerge.Single(document, design.Web(output)!), settings);
+        if (DesignOutputs.SharesOneTree(design, displays))
+            return WebPageAsync(document, ResponsiveMerge.Merge(document, design), settings, displays is null ? null : displays.For(DesignOutputs.Responsive).Block);
+        var output = DesignOutputs.OutputOf(design, DesignOutputs.IsWebView(view) ? view!.ToLowerInvariant() : DesignOutputs.Mobile, displays);
+        return WebPageAsync(document, ResponsiveMerge.Single(document, design.Web(output)!), settings, displays is null ? null : displays.For(output).Block);
     }
 
-    private async Task<RenderedPage> WebPageAsync(RenderDocument document, PageModel page, RenderSettings settings)
+    private async Task<RenderedPage> WebPageAsync(RenderDocument document, PageModel page, RenderSettings settings, BlockOverride? blocks = null)
     {
-        var body = await RenderBodyAsync(page, settings);
+        var body = await RenderBodyAsync(page, settings, blocks);
         var html = new StringBuilder();
         Head(html, document, amp: false);
         foreach (var stylesheet in settings.Stylesheets) html.Append("<link rel=\"stylesheet\" href=\"").Append(Attr(stylesheet)).Append("\">");

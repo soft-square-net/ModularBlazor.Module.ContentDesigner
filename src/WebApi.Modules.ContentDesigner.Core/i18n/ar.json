@@ -163,6 +163,8 @@
   "Post {0} is not published.": "المنشور {0} غير منشور.",
   "The page cannot be shown now: the rules of its fields could not be read. Try again later.": "لا يمكن عرض الصفحة الآن: تعذرت قراءة قواعد حقولها. حاول لاحقا.",
   "The design cannot be published now: a display one of its blocks names could not be read. Try again later.": "لا يمكن نشر التصميم الآن: تعذرت قراءة طريقة عرض تستخدمها إحدى كتله. حاول لاحقًا.",
+  "The display «{0}» of {1} uses «{2}», which published pages cannot draw. Choose another display or change it.": "طريقة العرض «{0}» للحقل {1} تستخدم «{2}»، ولا تستطيع الصفحات المنشورة رسمه. اختر طريقة عرض أخرى أو عدّلها.",
+  "The display «{0}» does not show «{1}», which {2} requires.": "طريقة العرض «{0}» لا تُظهر «{1}»، وهي قيمة مطلوبة في {2}.",
   "The design cannot be published now: the rules of its fields could not be read. Try again later.": "لا يمكن نشر التصميم الآن: تعذرت قراءة قواعد حقوله. حاول لاحقا.",
   "The rules of its fields could not be read.": "تعذرت قراءة قواعد حقوله.",
   "DynamicFields has no version {1} of the field «{0}».": "ليس لدى DynamicFields الإصدار {1} من الحقل «{0}».",

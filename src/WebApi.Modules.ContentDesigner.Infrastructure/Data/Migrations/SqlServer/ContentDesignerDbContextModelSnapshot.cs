@@ -296,6 +296,9 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Mig
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("DrawDisplays")
+                        .HasColumnType("bit");
+
                     b.Property<string>("NewStudio")
                         .IsRequired()
                         .HasMaxLength(16)

@@ -190,7 +190,9 @@ public static class ResponsiveMerge
         var display = inBody ? null : perView.Select(p => p.Display).FirstOrDefault(d => d is not null);
         return new BlockNode(block, attributes, order, parts, everywhere) {
             Display = display, InBody = inBody,
-            Templated = !inBody && perView.Any(p => p.BlockTemplate is not null && p.Display is null)
+            Templated = !inBody && perView.Any(p => p.BlockTemplate is not null && p.Display is null),
+            NodeOverrides = inBody || perView.All(p => p.Nodes is not { Count: > 0 })
+                ? [] : [.. perView.Select((p, v) => new Displays.ViewNodes(breakpoints[v], p.Nodes ?? []))]
         };
     }
 }

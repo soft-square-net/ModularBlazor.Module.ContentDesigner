@@ -60,10 +60,12 @@ public sealed class RenderPublishedHandler(
             var lists = published.Views.Format is null
                 ? await workbench.PostListsAsync(post.Document, DesignWorkbench.ByNode(published.NodeIds), post.PublicId, culture, query.Amp, ct)
                 : null;
+            // The tenant's setting: the page's blocks through the displays kept with the design. Its page is another one.
+            var saved = published.Views.Format is null ? await workbench.SavedDisplaysAsync(design, ct) : null;
             // A design that was deleted and made anew counts its versions again: the publication time tells them apart.
             var key = string.Join('|', "contentdesigner-render", tenant.TenantId, query.PublicId, post.PublishedAt.UtcTicks,
                 published.DesignVersion, published.PublishedAt.UtcTicks, culture, query.Amp ? "amp" : "web", view ?? "", query.WithoutAds ? "no-ads" : "", published.Views.Format ?? "", Fingerprint(post), Fingerprint(lists),
-                Fingerprint(design.PublishedFields));
+                Fingerprint(design.PublishedFields), saved is null ? "" : "displays");
             if (cache.TryGetValue(key, out RenderedHtml? hit) && hit is not null) return hit;
 
             // A design that names a format is the post rendered through that page display (Content renders displays);
@@ -83,8 +85,8 @@ public sealed class RenderPublishedHandler(
                 if (readers.RootWithheld)
                     return Result<RenderedHtml>.Unavailable(Texts.T("The page cannot be shown now: the rules of its fields could not be read. Try again later."));
                 whole = !readers.Withheld;
-                html = new RenderedHtml((await workbench.RenderPublishedAsync(published, post, query.Amp, culture, ct, lists, view, query.WithoutAds, readers)).Html,
-                    await workbench.OutputsAsync(published.Views, ct));
+                var page = await workbench.RenderPublishedAsync(published, post, query.Amp, culture, ct, lists, view, query.WithoutAds, readers, saved);
+                html = new RenderedHtml(page.Html, page.Outputs ?? await workbench.OutputsAsync(published.Views, ct));
             }
             // A page with values left out is not kept: it is whole again as soon as DynamicFields answers.
             if (whole && options.Value.RenderCacheMinutes > 0)

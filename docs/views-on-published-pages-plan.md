@@ -1,6 +1,6 @@
 # Plan: published pages draw blocks through Dynamic Fields views
 
-Status: decisions 1-5 accepted as recommended, 2026-12-20. Phase 1 is merged (PR #165); phase 2 is built, with published output unchanged; phases 3 to 5 are not started. "View" means a Dynamic Fields **display** (the **العروض** tab).
+Status: decisions 1-5 accepted as recommended, 2026-12-20. Phases 1 (PR #165) and 2 (PR #169) are merged; phase 3 is built, behind a tenant setting that is off; phases 4 and 5 are not started. "View" means a Dynamic Fields **display** (the **العروض** tab).
 
 ## The problem
 
@@ -72,6 +72,11 @@ not in it. Phase 3 should draw such a block the way it does today, or ask for th
 - **Done when:** a published design holds its trees, and editing a display afterwards changes nothing already published.
 
 ### 3. Draw published pages through them
+Built: the tenant setting `drawDisplays` (off), `PageDisplays` and `SavedDisplays`; see the README, "Pages drawn through
+displays". The styles needed no work: they are in MudTail's stylesheets, which pages already load. Left out: smaller
+picture sizes from Storage. A post list, and the body that holds one, keeps its block renderer. DynamicFields writes a
+body heading one level too low for a page (`h3` under the `h1`), so the server draws headings itself (`PageHeading`).
+
 - Behind the setting, the server uses the override from phase 1 with the saved trees. A design published earlier has no
   trees and keeps the block renderers.
 - Supply what the display renderer needs on the server (images, files, terms, people), with the same public-address and

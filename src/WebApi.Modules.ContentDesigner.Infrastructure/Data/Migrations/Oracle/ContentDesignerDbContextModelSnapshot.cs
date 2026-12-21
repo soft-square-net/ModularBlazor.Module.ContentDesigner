@@ -295,6 +295,9 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Mig
 
                     OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("DrawDisplays")
+                        .HasColumnType("BOOLEAN");
+
                     b.Property<string>("NewStudio")
                         .IsRequired()
                         .HasMaxLength(16)

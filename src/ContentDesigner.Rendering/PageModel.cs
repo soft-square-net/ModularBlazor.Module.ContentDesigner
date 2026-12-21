@@ -28,6 +28,12 @@ public sealed record BlockNode(
 
     /// <summary>A web view still names a block template for it, and no display (<see cref="Displays.DisplayRule"/>).</summary>
     public bool Templated { get; init; }
+
+    /// <summary>
+    /// The node overrides of its placement in each view of the page, for the display it shows through. A block renderer
+    /// has them in <see cref="PartAttributes"/> instead, by the value each node shows.
+    /// </summary>
+    public IReadOnlyList<Displays.ViewNodes> NodeOverrides { get; init; } = [];
 }
 
 /// <summary>A block the design holds itself (<c>block:{id}</c>): a template of <see cref="BlockCatalog"/> and its data.</summary>

@@ -5,10 +5,13 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Designs;
 /// <summary>
 /// The tenant's studio setting: <c>newStudio</c> is <c>off</c>, <c>on</c> or <c>new-users</c> (<see cref="NewStudioModes"/>).
 /// A tenant that never set it has <c>off</c>, unless it was created after the setting existed (then <c>on</c>).
+/// <c>drawDisplays</c>: published pages draw their blocks through the DynamicFields displays kept with each design
+/// (<see cref="StudioSettings.DrawDisplays"/>); off by default.
 /// </summary>
-public sealed record StudioSettingsDto(string NewStudio)
+public sealed record StudioSettingsDto(string NewStudio, bool DrawDisplays)
 {
-    public static StudioSettingsDto From(StudioSettings? settings) => new(settings?.NewStudio ?? StudioSettings.DefaultMode);
+    public static StudioSettingsDto From(StudioSettings? settings) =>
+        new(settings?.NewStudio ?? StudioSettings.DefaultMode, settings?.DrawDisplays ?? false);
 }
 
 /// <summary>GET /studio-settings: what the lists and the studio ask to choose between the classic and the new studio.</summary>
@@ -20,8 +23,11 @@ public sealed class GetStudioSettingsHandler(IReadRepository<StudioSettings> set
         StudioSettingsDto.From(await settings.FirstOrDefaultAsync(new StudioSettingsSpec(), ct));
 }
 
-/// <summary>PUT /studio-settings: change the tenant's «الاستوديو الجديد» setting (needs <c>contentdesigner.layouts.manage</c>).</summary>
-public sealed record SetStudioSettingsCommand(string NewStudio) : ICommand<Result<StudioSettingsDto>>;
+/// <summary>
+/// PUT /studio-settings: change the tenant's «الاستوديو الجديد» setting, or whether its published pages draw blocks
+/// through displays (needs <c>contentdesigner.layouts.manage</c>). What is not sent (null) stays as it is.
+/// </summary>
+public sealed record SetStudioSettingsCommand(string? NewStudio, bool? DrawDisplays = null) : ICommand<Result<StudioSettingsDto>>;
 
 public sealed class SetStudioSettingsHandler(IRepository<StudioSettings> settings, IAccessScopes access, DesignRights rights, TimeProvider clock)
     : ICommandHandler<SetStudioSettingsCommand, Result<StudioSettingsDto>>
@@ -30,15 +36,15 @@ public sealed class SetStudioSettingsHandler(IRepository<StudioSettings> setting
     {
         if (access.UserId is not { Length: > 0 } me) return Result<StudioSettingsDto>.Unauthorized(Texts.T("Sign in first."));
         if (await rights.RequireHeldAsync(ContentDesignerPermissions.LayoutsManage, null, ct) is { IsSuccess: false } refused) return refused.As<StudioSettingsDto>();
-        if (!NewStudioModes.IsValid(command.NewStudio))
+        if (command.NewStudio is null ? command.DrawDisplays is null : !NewStudioModes.IsValid(command.NewStudio))
             return Result<StudioSettingsDto>.Invalid(new ValidationError(nameof(command.NewStudio), Texts.T("The new studio setting is off, on or new-users.")));
         var row = await settings.FirstOrDefaultAsync(new StudioSettingsSpec(), ct);
-        if (row is null) await settings.AddAsync(row = StudioSettings.Create(command.NewStudio, me, clock.GetUtcNow()), ct);
-        else
-        {
-            row.Set(command.NewStudio, me, clock.GetUtcNow());
-            await settings.UpdateAsync(row, ct);
-        }
+        var added = row is null;
+        row ??= StudioSettings.Create(command.NewStudio ?? StudioSettings.DefaultMode, me, clock.GetUtcNow());
+        if (command.NewStudio is { } mode) row.Set(mode, me, clock.GetUtcNow());
+        if (command.DrawDisplays is { } draw) row.SetDrawDisplays(draw, me, clock.GetUtcNow());
+        if (added) await settings.AddAsync(row, ct);
+        else await settings.UpdateAsync(row, ct);
         return StudioSettingsDto.From(row);
     }
 }

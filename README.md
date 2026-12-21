@@ -358,8 +358,9 @@ renderer for the field → its fallback list of values (the starter layout). A b
 `block.section`, a block with children) shows through its `default` display even when the tenant has none, so
 DynamicFields' starter display or starter layout draws its children. The studio loads the display **drafts**, so a design
 change shows before it is published; a user DynamicFields refuses drafts to (no `dynamicfields.displays`) sees the
-published displays. The AMP view keeps ContentDesigner's AMP renderers, and the server's pages still apply block
-templates (a placement keeps its template id).
+published displays. The AMP view keeps ContentDesigner's AMP renderers. The server's pages draw through displays in the
+same order when the tenant says so ([Pages drawn through displays](#pages-drawn-through-displays)); else they apply
+block templates only (a placement keeps its template id).
 
 **The body part.** The Structure panel shows the body tree under the `body` part: what it shows, nested as Content holds
 it. Content owns the body's order, so those rows select but do not move.
@@ -448,9 +449,34 @@ DynamicFields answers or the design is published again.
 **Displays kept with a publication.** Publishing also keeps the DynamicFields displays the design's web pages can use, as
 they are at that moment: the display each placement names, the `default` of every content of the post, and the displays
 those show the contents inside them with, for every screen. A display changed later does not change what was published.
-Nothing draws from them yet (`docs/views-on-published-pages-plan.md`, phase 3): published pages are the same as before.
+Pages draw from them only with the setting below; without it published pages are the same as before.
 When a display a block names cannot be read, the design is not published (503); when only `default` ones cannot be read,
 for example because the publisher lacks `dynamicfields.read`, it is published without kept displays. Drafts are never kept.
+
+### Pages drawn through displays
+
+**Off by default.** With `PUT /api/contentdesigner/studio-settings` `{ "drawDisplays": true }` (`contentdesigner.layouts.manage`;
+no screen for it yet) a tenant's published pages draw each block through the displays kept with the publication, as the
+canvas does. `false` puts the block renderers back at the next render; nothing has to be published again either way.
+
+- **Which display:** the one the placement names → its block template → the field's `default` → for a body or a section,
+  DynamicFields' starter → the block renderer. A block inside a body uses its field's `default`. A design published
+  before displays were kept has none and keeps the block renderers until it is published again.
+- **What stays the same:** the head (title, canonical, JSON-LD), the page's `h1`, the levels of the headings (a
+  heading's `level` token, else `h2`), the image checks, the public addresses, and the box of a withdrawn image.
+  Pictures are the stored file, as today: no smaller sizes are offered yet.
+- **What keeps its block renderer:** AMP pages, and a post list (`block.posts`) with the body around it; the other
+  blocks of that body still use their displays.
+- **Pages per view:** when a block shows differently by device (another display, a display with a tree of its own for a
+  device, a node hidden in one view), the design publishes [a page per view](#pages-per-view). Node tokens that differ
+  only per view stay on the one responsive page.
+- **Checks:** Check and Publish read the page as it will be drawn. A display with a node kind this server cannot draw is
+  an error, so the design is not published; should one turn up later, that block keeps its block renderer.
+
+The look comes from MudTail's stylesheets, which `ContentDesigner:Stylesheets` loads by default. A host that lists its
+own must keep `mudtail.min.css` and `packs/editorial.min.css`.
+
+### Calculated values
 
 A calculated value on a designed page is the computed one, whatever was stored for it. The studio's canvas and tiles
 draw the post the same way (the workspace's `shownDocument`), so a value readers do not get is not drawn there either;

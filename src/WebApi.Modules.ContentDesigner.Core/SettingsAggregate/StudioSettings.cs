@@ -30,6 +30,13 @@ public sealed class StudioSettings : AggregateRoot<int>, ITenantOwned
 
     public string NewStudio { get; private set; } = NewStudioModes.Off;
 
+    /// <summary>
+    /// Whether published pages draw their blocks through the DynamicFields displays kept with each design
+    /// (<c>PostDesign.PublishedDisplays</c>), as the studio's canvas does; off: ContentDesigner's block renderers. Off for
+    /// every tenant until it is switched on (views on published pages, phase 3).
+    /// </summary>
+    public bool DrawDisplays { get; private set; }
+
     public string UpdatedBy { get; private set; } = "";
 
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -49,6 +56,14 @@ public sealed class StudioSettings : AggregateRoot<int>, ITenantOwned
         if (!NewStudioModes.IsValid(newStudio)) throw new DomainException(Texts.T("The new studio setting is off, on or new-users."));
         if (string.IsNullOrWhiteSpace(by)) throw new DomainException(Texts.T("A setting needs the user who changed it."));
         NewStudio = newStudio;
+        UpdatedBy = by;
+        UpdatedAt = now;
+    }
+
+    public void SetDrawDisplays(bool draw, string by, DateTimeOffset now)
+    {
+        if (string.IsNullOrWhiteSpace(by)) throw new DomainException(Texts.T("A setting needs the user who changed it."));
+        DrawDisplays = draw;
         UpdatedBy = by;
         UpdatedAt = now;
     }
