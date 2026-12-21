@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
+using soft.square.net.ContentDesigner.Rendering.Blocks;
 using soft.square.net.ContentDesigner.Rendering.Displays;
 using soft.square.net.DynamicFields.Rendering;
 using soft.square.net.DynamicFields.Rendering.Catalog;
@@ -17,9 +18,10 @@ namespace soft.square.net.ContentDesigner.Rendering.Displays;
 /// <summary>
 /// A heading of a display on a served page. DynamicFields takes a heading's level from where the content sits, and in a
 /// post's body, drawn as a part of a page, that is one too low: <c>h1</c>, then <c>h3</c>. A designed page keeps the
-/// levels its block renderers write, so its outline does not change with the setting: the block's <c>level</c> token,
-/// else <c>h2</c>; a heading that is not the content's title is one below. <see cref="PageCatalog"/> puts it in the
-/// trees; no stored display names this kind.
+/// levels its block renderers write: a heading, a section or a factbox has its <c>level</c> token, else <c>h2</c>, and a
+/// heading of theirs that is not the content's title is one below. The title of any other block (a video, a gallery) is
+/// no heading there but a caption; here it is an <c>h3</c>, as on the canvas, so it never outranks the part it is in.
+/// <see cref="PageCatalog"/> puts it in the trees; no stored display names this kind.
 /// </summary>
 public sealed class PageHeading : ComponentBase
 {
@@ -34,8 +36,9 @@ public sealed class PageHeading : ComponentBase
         if (text.Length == 0) return;
         var style = new TokenMap();
         style.SetStyle(Context.Content.Style);
-        var level = style.Get("level", TokenMap.Base) is ['h', >= '1' and <= '6' and var at] ? at - '0' : 2;
-        if (SeoRoles.TitleOf(Context.Field)?.Key != property.Key) level = Math.Min(level + 1, 6);
+        int? own = style.Get("level", TokenMap.Base) is ['h', >= '1' and <= '6' and var at] ? at - '0'
+            : Context.Field.Key is "block.heading" or SectionBlock.FieldKey or "block.factbox" ? 2 : null;
+        var level = own is not { } its ? 3 : SeoRoles.TitleOf(Context.Field)?.Key == property.Key ? its : Math.Min(its + 1, 6);
 
         builder.OpenElement(0, "h" + level.ToString(CultureInfo.InvariantCulture));
         builder.AddAttribute(1, "data-df-property", property.Key);
