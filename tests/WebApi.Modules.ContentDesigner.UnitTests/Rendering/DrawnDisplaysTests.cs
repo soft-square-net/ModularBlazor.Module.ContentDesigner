@@ -164,6 +164,17 @@ public partial class DrawnDisplaysTests
         Headings((await PageAsync(kept: [], extra: sub)).Html).ShouldBe(["h1:Final day", "h2:The morning", "h3:Later"]);
     }
 
+    [Theory]
+    [InlineData(false)] // the tenant's own display
+    [InlineData(true)] // DynamicFields' starter display
+    public async Task A_videos_title_is_a_heading_below_the_sections_as_on_the_canvas(bool starter)
+    {
+        PublishedDisplay[] kept = starter ? [] : [.. Kept().Where(d => d.Field != "block.video"),
+            Keep("block.video", "default", Stack("v", Show("title", "title", "heading"), Show("player", "video", "video-player")))];
+
+        Headings((await PageAsync(kept: kept)).Html).ShouldBe(["h1:Final day", "h2:The morning", "h3:Clip"]);
+    }
+
     private static string[] Headings(string html) => [.. HeadingTag().Matches(html).Select(m => m.Groups[1].Value + ":" + TagPattern().Replace(m.Groups[2].Value, "").Trim())];
 
     /// <summary>Each picture's address and alternative text.</summary>

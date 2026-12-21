@@ -465,6 +465,8 @@ canvas does. `false` puts the block renderers back at the next render; nothing h
 - **What stays the same:** the head (title, canonical, JSON-LD), the page's `h1`, the levels of the headings (a
   heading's `level` token, else `h2`), the image checks, the public addresses, and the box of a withdrawn image.
   Pictures are the stored file, as today: no smaller sizes are offered yet.
+- **Titles that were captions:** the title of a video, a gallery or another block a display shows as a heading is an
+  `h3`, as on the canvas; the block renderers write it as a caption.
 - **What keeps its block renderer:** AMP pages, and a post list (`block.posts`) with the body around it; the other
   blocks of that body still use their displays.
 - **Pages per view:** when a block shows differently by device (another display, a display with a tree of its own for a
