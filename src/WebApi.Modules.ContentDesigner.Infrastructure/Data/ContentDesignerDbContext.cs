@@ -70,6 +70,7 @@ public sealed class ContentDesignerDbContext(DbContextOptions<ContentDesignerDbC
             modelBuilder.Entity<PostDesign>().Property(d => d.Draft).HasColumnType("NCLOB");
             modelBuilder.Entity<PostDesign>().Property(d => d.Published).HasColumnType("NCLOB");
             modelBuilder.Entity<PostDesign>().Property(d => d.PublishedFields).HasColumnType("NCLOB");
+            modelBuilder.Entity<PostDesign>().Property(d => d.PublishedDisplays).HasColumnType("NCLOB");
             modelBuilder.Entity<PostDesignRevision>().Property(r => r.Views).HasColumnType("NCLOB");
             modelBuilder.Entity<DocumentTemplate>().Property(t => t.Views).HasColumnType("NCLOB");
             modelBuilder.Entity<BlockTemplate>().Property(t => t.ContentJson).HasColumnType("NCLOB");

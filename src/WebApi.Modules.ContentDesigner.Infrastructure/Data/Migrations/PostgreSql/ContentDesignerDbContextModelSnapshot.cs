@@ -131,6 +131,10 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Mig
                         .HasColumnType("text")
                         .HasColumnName("PublishedJson");
 
+                    b.Property<string>("PublishedDisplays")
+                        .HasColumnType("text")
+                        .HasColumnName("PublishedDisplaysJson");
+
                     b.Property<string>("PublishedFields")
                         .HasColumnType("text")
                         .HasColumnName("PublishedFieldsJson");

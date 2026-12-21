@@ -52,6 +52,14 @@ public interface IDisplaysApi
         IReadOnlyCollection<DisplayRef> displays, CancellationToken ct) =>
         Task.FromResult<IReadOnlyDictionary<DisplayRef, soft.square.net.DynamicFields.Rendering.Model.ResolvedDisplay?>>(
             new Dictionary<DisplayRef, soft.square.net.DynamicFields.Rendering.Model.ResolvedDisplay?>());
+
+    /// <summary>
+    /// As <see cref="ResolveAsync"/>, for a caller that must know the answer: a failure or a refusal is thrown
+    /// (<see cref="ExternalApiException"/>). A display that is not in the answer is none, as are all of them when there is
+    /// no DynamicFields (404).
+    /// </summary>
+    Task<IReadOnlyDictionary<DisplayRef, soft.square.net.DynamicFields.Rendering.Model.ResolvedDisplay?>> ReadAsync(
+        IReadOnlyCollection<DisplayRef> displays, CancellationToken ct) => ResolveAsync(displays, ct);
 }
 
 /// <summary>A display of one field version, by key.</summary>

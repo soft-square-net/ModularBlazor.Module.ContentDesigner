@@ -1,6 +1,6 @@
 # Plan: published pages draw blocks through Dynamic Fields views
 
-Status: decisions 1-5 accepted as recommended, 2026-12-20. No code yet. "View" means a Dynamic Fields **display** (the **العروض** tab).
+Status: decisions 1-5 accepted as recommended, 2026-12-20. Phase 1 is merged (PR #165); phase 2 is built, with published output unchanged; phases 3 to 5 are not started. "View" means a Dynamic Fields **display** (the **العروض** tab).
 
 ## The problem
 
@@ -62,6 +62,10 @@ Each phase is one pull request and leaves published output unchanged until phase
 - **Done when:** a test renders the same block the canvas way and the server way and gets the same markup.
 
 ### 2. Save displays at publish
+Built: `PostDesign.PublishedDisplays` (column `PublishedDisplaysJson`). For phase 3 to know: it is null for a design
+published before this, and for one whose publisher could not read the default displays; a display the tenant has none of is
+not in it. Phase 3 should draw such a block the way it does today, or ask for the design to be published again.
+
 - At publish, resolve every display the page will use, including child displays, and store trees and revision with the
   design (a new column, a migration for each database).
 - Publishing fails with a clear message if a named display cannot be read.

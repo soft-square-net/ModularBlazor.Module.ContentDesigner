@@ -130,6 +130,10 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Mig
                         .HasColumnType("NCLOB")
                         .HasColumnName("PublishedJson");
 
+                    b.Property<string>("PublishedDisplays")
+                        .HasColumnType("NCLOB")
+                        .HasColumnName("PublishedDisplaysJson");
+
                     b.Property<string>("PublishedFields")
                         .HasColumnType("NCLOB")
                         .HasColumnName("PublishedFieldsJson");

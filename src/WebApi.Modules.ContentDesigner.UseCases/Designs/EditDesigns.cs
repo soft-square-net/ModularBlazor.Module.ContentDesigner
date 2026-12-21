@@ -145,15 +145,21 @@ public sealed class PublishDesignHandler(IRepository<PostDesign> designs, IConte
 
             var outputs = await workbench.OutputsAsync(design.Draft, ct);
             // What the public page applies the value rules with while DynamicFields cannot be read.
-            if (await workbench.FieldsToKeepAsync(design.PublishedFields, post.Document, await LiveDocumentAsync(post.PublicId, ct), ct) is not { } fields)
+            var live = await LiveDocumentAsync(post.PublicId, ct);
+            if (await workbench.FieldsToKeepAsync(design.PublishedFields, post.Document, live, ct) is not { } fields)
                 return Result<PostDesignDto>.Unavailable(Texts.T("The design cannot be published now: the rules of its fields could not be read. Try again later."));
+            // The displays its blocks show through, as they are now. Without a default display there is a block renderer to
+            // fall back on; a display a block names was chosen for it.
+            var displays = await workbench.DisplaysToKeepAsync(design.Draft, fields, post, live, ct);
+            if (displays.NamedUnread)
+                return Result<PostDesignDto>.Unavailable(Texts.T("The design cannot be published now: a display one of its blocks names could not be read. Try again later."));
             var now = clock.GetUtcNow();
             design.Follow(post.Kind);
             design.Rebase(post.KindVersion, me, now);
             design.Publish(
                 post.Contents.ToDictionary(c => c.ContentId, c => c.Revision, StringComparer.Ordinal),
                 post.Contents.ToDictionary(c => c.ContentId, c => c.NodeId, StringComparer.Ordinal),
-                me, now, fields);
+                me, now, fields, displays.Displays);
             var adSlots = await workbench.AdSlotsAsync(design.Draft, outputs, ct);
             events.Published(design, post, now, outputs, adSlots); // in the outbox of the same save
             await designs.UpdateAsync(design, ct);

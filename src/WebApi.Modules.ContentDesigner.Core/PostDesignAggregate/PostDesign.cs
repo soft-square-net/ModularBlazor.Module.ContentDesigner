@@ -60,6 +60,13 @@ public sealed class PostDesign : AggregateRoot<int>, ITenantOwned
     /// </summary>
     public IReadOnlyList<JsonElement>? PublishedFields { get; private set; }
 
+    /// <summary>
+    /// The DynamicFields displays the design's web pages can use, as they were when it was published: a display changed
+    /// later changes nothing readers see until the design is published again. Only kept so far: the pages are still drawn
+    /// by the block renderers. Null: not published, published before they were kept, or DynamicFields did not give them.
+    /// </summary>
+    public IReadOnlyList<PublishedDisplay>? PublishedDisplays { get; private set; }
+
     public string CreatedBy { get; private set; } = "";
     public DateTimeOffset CreatedAt { get; private set; }
     public string UpdatedBy { get; private set; } = "";
@@ -236,16 +243,17 @@ public sealed class PostDesign : AggregateRoot<int>, ITenantOwned
     /// <summary>
     /// Publishes the draft as it is now. The caller ran the checks and found no errors; <paramref name="pins"/> are the
     /// revisions of the contents those checks saw, and <paramref name="fields"/> the field versions to keep with them
-    /// (<see cref="PublishedFields"/>).
+    /// (<see cref="PublishedFields"/>); <paramref name="displays"/> are the displays to keep (<see cref="PublishedDisplays"/>).
     /// </summary>
     public void Publish(IReadOnlyDictionary<string, int> pins, IReadOnlyDictionary<string, string> nodeIds, string by, DateTimeOffset now,
-        IReadOnlyList<JsonElement>? fields = null)
+        IReadOnlyList<JsonElement>? fields = null, IReadOnlyList<PublishedDisplay>? displays = null)
     {
         Baseline();
         PublishedVersion++;
         Published = new PublishedDesign(PublishedVersion, Draft, KindVersion, new Dictionary<string, int>(pins),
             new Dictionary<string, string>(nodeIds), by, now);
         PublishedFields = fields;
+        PublishedDisplays = displays;
         Touch(by, now);
         Record(DesignRevisionKinds.Published, by, now, publishedVersion: PublishedVersion);
     }
@@ -264,6 +272,7 @@ public sealed class PostDesign : AggregateRoot<int>, ITenantOwned
     {
         if (Published is null) throw new DomainException(Texts.T("The design is not published."));
         Published = null;
+        PublishedDisplays = null;
         Touch(by, now);
     }
 

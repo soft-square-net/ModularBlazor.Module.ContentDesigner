@@ -140,7 +140,8 @@ public abstract class MigrationHarness
             tags.Select(t => t.Tag).ShouldBe(["long-read", "تحقيق"], ignoreOrder: true);
         }
 
-        // 4c. The field versions kept with a published design (PublishedFieldVersions) are the definitions of a whole kind:
+        // 4c. The field versions (PublishedFieldVersions) and displays (PublishedDisplays) kept with a published design are
+        //     the definitions of a whole kind and whole display trees:
         //     far past the 2000 characters Oracle gives a string column by default.
         var title = new string('x', 20_000) + " حقل";
         var kept = System.Text.Json.JsonSerializer.SerializeToElement(new { key = "post.photo-story", version = 1, title });
@@ -148,13 +149,15 @@ public abstract class MigrationHarness
         {
             var design = await context.PostDesigns.SingleAsync(Ct);
             design.PublishedFields.ShouldBeNull();
-            design.Publish(new Dictionary<string, int>(), new Dictionary<string, string>(), "desk", Now, [kept]);
+            design.PublishedDisplays.ShouldBeNull();
+            design.Publish(new Dictionary<string, int>(), new Dictionary<string, string>(), "desk", Now, [kept], [new("block.image", "wide", [1], kept)]);
             await context.SaveChangesAsync(Ct);
         }
         await using (var context = Context(connection))
         {
             var design = await context.PostDesigns.AsNoTracking().SingleAsync(Ct);
             design.PublishedFields.ShouldHaveSingleItem().GetProperty("title").GetString().ShouldBe(title);
+            design.PublishedDisplays.ShouldHaveSingleItem().Display.GetProperty("title").GetString().ShouldBe(title);
             // The backfill's batch query: a null test on the published design's JSON column, on every provider.
             (await context.PostDesigns.AsNoTracking().Where(d => d.Published != null && d.Id > 0).OrderBy(d => d.Id).Take(100).ToListAsync(Ct))
                 .ShouldHaveSingleItem().Id.ShouldBe(design.Id);
