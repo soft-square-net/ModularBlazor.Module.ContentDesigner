@@ -219,6 +219,8 @@
       builder.AddComponentParameter(8, nameof(DisplayBlock.Edited), edited);
       // Always passed: a parameter left out keeps its last value, and the dashed frame stayed after leave and apply (L4).
       builder.AddComponentParameter(9, nameof(DisplayBlock.Ghost), ghost is null ? null : L["Preview · not applied"].Value);
+      // Asked at every render: the links it holds are renewed (StudioAssetLinks), and the canvas renders again when one is.
+      builder.AddComponentParameter(10, nameof(DisplayBlock.Sources), StudioSources.Of(node.Block, _links));
       builder.SetKey(node.Block.Id);
       builder.CloseComponent();
     };

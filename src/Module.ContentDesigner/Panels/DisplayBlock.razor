@@ -1,6 +1,7 @@
 @using soft.square.net.DynamicFields.Rendering
 @using soft.square.net.DynamicFields.Rendering.Catalog
 @using soft.square.net.DynamicFields.Rendering.Model
+@using soft.square.net.DynamicFields.Rendering.Host
 @using CdBlockNode = soft.square.net.ContentDesigner.Rendering.BlockNode
 @*
   A block on the canvas shown through a display of its field (DynamicFields' <FieldDisplay>): the one its placement
@@ -16,7 +17,7 @@
   rich-text hooks the services register.
 *@
 <DisplayedBlock Block="Node.Block" Content="BlockDisplayChoice.ToContent(Node.Block)" Catalog="Shown" Attributes="_attributes" Display="@Display"
-                Device="Device" Drafts="Drafts" Culture="@Culture" Preview="true" RichText="_richText" Marks="_marks" />
+                Device="Device" Drafts="Drafts" Culture="@Culture" Preview="true" RichText="_richText" Marks="_marks" Sources="Sources" />
 
 @code {
   [Parameter, EditorRequired] public CdBlockNode Node { get; set; } = default!;
@@ -41,6 +42,9 @@
   /// display shown is then the hovered template's, not the design's.
   /// </summary>
   [Parameter] public string? Ghost { get; set; }
+
+  /// <summary>The files the block shows, at Storage's short-lived links (StudioSources), renewed by the canvas.</summary>
+  [Parameter] public RenderSources? Sources { get; set; }
 
   [Inject] private IServiceProvider Services { get; set; } = default!;
 
