@@ -296,6 +296,9 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Mig
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("DrawDisplays")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("NewStudio")
                         .IsRequired()
                         .HasMaxLength(16)

@@ -14,6 +14,9 @@ namespace soft.square.net.ContentDesigner.Rendering;
 /// shows it: <c>mobile</c> always, then <c>tablet</c> and <c>desktop</c> when theirs differs. A view Linked to another
 /// (or with the very same arrangement) is served that view's page.</item>
 /// </list>
+/// On a page drawn through displays (<see cref="Displays.PageDisplays"/>) the views must also show every block the same
+/// way: a display with a tree of its own for a device, another display or a hidden node in one view gives the design a
+/// page per view, though its arrangement is one.
 /// AMP is a page of its own on its own route, whatever the web views do, and is never one of these.
 /// </summary>
 public static class DesignOutputs
@@ -30,15 +33,16 @@ public static class DesignOutputs
     public static bool IsWebView(string? view) => view is not null && WebViews.Contains(view.ToLowerInvariant());
 
     /// <summary>The distinct web pages: <c>[responsive]</c>, or the web views whose page differs, base first.</summary>
-    public static IReadOnlyList<string> Of(RenderDesign design) =>
-        SharesOneTree(design) ? [Responsive] : [.. WebViews.Select(v => OutputOf(design, v)).Distinct()];
+    public static IReadOnlyList<string> Of(RenderDesign design, Displays.PageDisplays? displays = null) =>
+        SharesOneTree(design, displays) ? [Responsive] : [.. WebViews.Select(v => OutputOf(design, v, displays)).Distinct()];
 
     /// <summary>The page a web view is served: <see cref="Responsive"/>, or the first web view with the same arrangement.</summary>
-    public static string OutputOf(RenderDesign design, string view)
+    public static string OutputOf(RenderDesign design, string view, Displays.PageDisplays? displays = null)
     {
-        if (SharesOneTree(design)) return Responsive;
-        var shown = Fingerprint(design.Web(view) ?? design.Mobile);
-        return WebViews.First(v => Fingerprint(design.Web(v)!) == shown);
+        if (SharesOneTree(design, displays)) return Responsive;
+        string Shows(string v) => Fingerprint(design.Web(v)!) + displays?.Look(design.Web(v)!, v);
+        var shown = Shows(IsWebView(view) ? view : Mobile);
+        return WebViews.First(v => Shows(v) == shown);
     }
 
     /// <summary>The header value of <see cref="Of"/>: the outputs joined by commas (<c>responsive</c>, <c>mobile,desktop</c>).</summary>
@@ -46,12 +50,14 @@ public static class DesignOutputs
 
     /// <summary>
     /// Whether the web views can merge into one responsive page: the tree (regions by parent, parts by region) is the
-    /// same in all three. Order, hidden, span, tokens, displays and node overrides may differ per view.
+    /// same in all three. Order, hidden, span, tokens, displays and node overrides may differ per view;
+    /// drawn through <paramref name="displays"/>, what each block shows is the same too.
     /// </summary>
-    public static bool SharesOneTree(RenderDesign design)
+    public static bool SharesOneTree(RenderDesign design, Displays.PageDisplays? displays = null)
     {
-        var mobile = Tree(design.Mobile);
-        return Tree(design.Tablet) == mobile && Tree(design.Desktop) == mobile;
+        string Of(RenderView view, string name) => Tree(view) + displays?.Look(view, name);
+        var mobile = Of(design.Mobile, Mobile);
+        return Of(design.Tablet, Tablet) == mobile && Of(design.Desktop, Desktop) == mobile;
     }
 
     private static string Tree(RenderView view) =>

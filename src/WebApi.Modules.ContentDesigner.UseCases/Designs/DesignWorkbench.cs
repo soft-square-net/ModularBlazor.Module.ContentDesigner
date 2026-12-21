@@ -11,6 +11,7 @@ using soft.square.net.ContentDesigner.Rendering;
 using soft.square.net.ContentDesigner.Rendering.Amp;
 using soft.square.net.ContentDesigner.Rendering.Model;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate;
+using soft.square.net.WebApi.Modules.ContentDesigner.Core.SettingsAggregate;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.TemplateAggregate;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.TemplateAggregate.Specifications;
 using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Ports;
@@ -66,8 +67,28 @@ public sealed class DesignWorkbench(
     IContentApi? posts = null,
     IBrandingApi? branding = null,
     PublicAssetCheck? publicAssets = null,
-    IDisplaysApi? displays = null)
+    IDisplaysApi? displays = null,
+    IReadRepository<StudioSettings>? settings = null)
 {
+    /// <summary>Whether the tenant's published pages draw their blocks through displays (<see cref="StudioSettings.DrawDisplays"/>; off by default).</summary>
+    public async Task<bool> DrawsDisplaysAsync(CancellationToken ct) =>
+        settings is not null && await settings.FirstOrDefaultAsync(new StudioSettingsSpec(), ct) is { DrawDisplays: true };
+
+    /// <summary>
+    /// What a published design's pages are drawn through, or null: the setting is off, or no displays were kept with the
+    /// design (published before they were, or when they could not be read). The page then keeps the block renderers.
+    /// </summary>
+    public async Task<SavedDisplays?> SavedDisplaysAsync(PostDesign design, CancellationToken ct) =>
+        design.PublishedDisplays is { } kept && await DrawsDisplaysAsync(ct) ? new SavedDisplays(Kept(design.PublishedFields).Values, kept) : null;
+
+    /// <summary>What a draft's pages would be drawn through if it were published now; null as <see cref="SavedDisplaysAsync"/>, or when it cannot be read.</summary>
+    private async Task<SavedDisplays?> DraftDisplaysAsync(DesignViews views, ContentPost post, CancellationToken ct)
+    {
+        if (views.Format is not null || !await DrawsDisplaysAsync(ct)) return null;
+        return await FieldsToKeepAsync(null, post.Document, default, ct) is { } kept
+            && (await DisplaysToKeepAsync(views, kept, post, default, ct)).Displays is { } found ? new SavedDisplays(Kept(kept).Values, found) : null;
+    }
+
     /// <summary>The most posts one post list block shows, and how many when it does not say.</summary>
     public const int MaxListed = 20;
     public const int DefaultListed = 5;
@@ -252,7 +273,8 @@ public sealed class DesignWorkbench(
         // problem names its view.
         var shown = post with { Document = await ShownAsync(post.Document, ct) };
         if (only is not { Count: > 0 } || only.Any(v => v != ViewKind.Amp))
-            problems.AddRange(await OutputProblemsAsync(views, Document(shown, postFields, culture, jsonLd?.JsonLd, postTerms), jsonLd is not null, only, ct));
+            problems.AddRange(await OutputProblemsAsync(views, Document(shown, postFields, culture, jsonLd?.JsonLd, postTerms), jsonLd is not null, only, ct,
+                await DraftDisplaysAsync(views, post, ct)));
 
         int? cssBytes = null;
         if (only is not { Count: > 0 } || only.Contains(ViewKind.Amp))
@@ -270,30 +292,45 @@ public sealed class DesignWorkbench(
     /// <summary>The code of a problem of one published web page (independent views V2).</summary>
     public const string OutputCode = "output";
 
+    /// <summary>The code of a problem of a display the pages are drawn through.</summary>
+    public const string DisplayCode = "display";
+
     /// <summary>
     /// The checks of each distinct web page (<see cref="DesignOutputs"/>) of the views asked: it renders, and with
     /// <paramref name="expectJsonLd"/> (DynamicFields built the post's JSON-LD) its <c>&lt;head&gt;</c> carries it. A
     /// problem of a view's own page names that view; one of the responsive page names none (every web view shows it).
+    /// With <paramref name="saved"/> the pages are drawn through those displays, as readers get them, and the displays are
+    /// checked too: one with a node kind this server cannot draw is an error, one that leaves out a value its block's
+    /// field requires a warning.
     /// </summary>
     public async Task<IReadOnlyList<DesignProblem>> OutputProblemsAsync(DesignViews views, RenderDocument document, bool expectJsonLd,
-        IReadOnlyCollection<ViewKind>? only, CancellationToken ct)
+        IReadOnlyCollection<ViewKind>? only, CancellationToken ct, SavedDisplays? saved = null)
     {
         var problems = new List<DesignProblem>();
         if (views.Format is not null) return problems; // Content renders the format's page, and checks it
         RenderDesign design;
         try { design = await RenderDesignAsync(views, ct, document); }
         catch (DomainException) { return problems; } // a link loop: the rules report it
-        var outputs = DesignOutputs.Of(design);
+        var drawn = saved?.On(document, Settings);
+        foreach (var (kept, kinds) in saved?.Undrawable() ?? [])
+            problems.Add(new(null, ProblemSeverity.Error, DisplayCode, "",
+                Texts.T("The display «{0}» of {1} uses «{2}», which published pages cannot draw. Choose another display or change it.",
+                    kept.Display.Key, kept.Field, string.Join("», «", kinds))));
+        foreach (var left in (drawn?.LeftOut(design) ?? []).Where(l => only is not { Count: > 0 } || only.Any(o => o.Key() == l.View))
+                     .DistinctBy(l => (l.Block.Id, l.Display, l.Value.Key)))
+            problems.Add(new(null, ProblemSeverity.Warning, DisplayCode, "",
+                Texts.T("The display «{0}» does not show «{1}», which {2} requires.", left.Display, left.Value.Label, left.Block.FieldKey), left.Block.NodeId));
+        var outputs = DesignOutputs.Of(design, drawn);
         foreach (var output in outputs)
         {
             ViewKind? view = ViewKinds.TryParse(output, out var kind) ? kind : null;
             if (only is { Count: > 0 } && (view is { } v
-                    ? !only.Any(o => o != ViewKind.Amp && DesignOutputs.OutputOf(design, o.Key()) == output)
+                    ? !only.Any(o => o != ViewKind.Amp && DesignOutputs.OutputOf(design, o.Key(), drawn) == output)
                     : !only.Any(o => o != ViewKind.Amp)))
                 continue;
             var at = view is { } named ? "/" + named.Key() : "";
             RenderedPage page;
-            try { page = await renderer.RenderViewAsync(document, design, output, Settings); }
+            try { page = await renderer.RenderViewAsync(document, design, output, Settings, drawn); }
             catch (Exception e) when (e is InvalidOperationException or ArgumentException or JsonException)
             {
                 problems.Add(new(view, ProblemSeverity.Error, OutputCode, at, view is { } failed
@@ -862,15 +899,19 @@ public sealed class DesignWorkbench(
 
     /// <summary>
     /// The page a design shows: AMP, or the web page a view is served (<see cref="PageRenderer.RenderViewAsync"/>: the
-    /// responsive page while the web views share one tree, else the view's own; no view: the default).
+    /// responsive page while the web views share one tree, else the view's own; no view: the default). With
+    /// <paramref name="saved"/> its blocks are drawn through those displays, and it says which pages the design then has.
     /// </summary>
     public async Task<RenderedPage> RenderAsync(DesignViews views, RenderDocument document, bool amp, CancellationToken ct, string? view = null,
-        bool withoutAds = false)
+        bool withoutAds = false, SavedDisplays? saved = null)
     {
-        var design = await RenderDesignAsync(views, ct, document, withoutAds);
-        return amp
+        var whole = await RenderDesignAsync(views, ct, document);
+        var design = withoutAds ? whole.Without(BlockCategories.Ads) : whole;
+        var drawn = saved?.On(document, Settings);
+        var page = amp
             ? await renderer.AmpAsync(document, design, await AmpSettingsAsync(ct))
-            : await renderer.RenderViewAsync(document, design, view, Settings);
+            : await renderer.RenderViewAsync(document, design, view, Settings, drawn);
+        return drawn is null ? page : page with { Outputs = DesignOutputs.Of(whole, drawn) };
     }
 
     /// <summary>
@@ -879,6 +920,18 @@ public sealed class DesignWorkbench(
     /// </summary>
     public async Task<IReadOnlyList<string>> OutputsAsync(DesignViews views, CancellationToken ct) =>
         views.Format is not null ? [DesignOutputs.Responsive] : DesignOutputs.Of(await RenderDesignAsync(views, ct));
+
+    /// <summary>
+    /// <see cref="OutputsAsync(DesignViews, CancellationToken)"/> of a design being published with these fields and displays:
+    /// where its pages are drawn through them, a display that differs by device gives it a page per view.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> OutputsAsync(DesignViews views, ContentPost post, IReadOnlyList<JsonElement> kept,
+        IReadOnlyList<PublishedDisplay>? found, CancellationToken ct)
+    {
+        if (views.Format is not null || found is null || !await DrawsDisplaysAsync(ct)) return await OutputsAsync(views, ct);
+        var document = Document(post, new PostFields(null, new Dictionary<string, FieldVersionInfo>()), null, null);
+        return DesignOutputs.Of(await RenderDesignAsync(views, ct, document), new SavedDisplays(Kept(kept).Values, found).On(document, Settings));
+    }
 
     /// <summary>
     /// The ad blocks each distinct web page shows, by kind (<see cref="DesignAds.Counts"/>), for the publish event; empty for
@@ -924,7 +977,8 @@ public sealed class DesignWorkbench(
     /// their shape.
     /// </summary>
     public async Task<RenderedPage> RenderPublishedAsync(PublishedDesign design, PublishedPost post, bool amp, string culture, CancellationToken ct,
-        IReadOnlyDictionary<string, RenderPostList>? postLists = null, string? view = null, bool withoutAds = false, ReaderDocument? readers = null)
+        IReadOnlyDictionary<string, RenderPostList>? postLists = null, string? view = null, bool withoutAds = false, ReaderDocument? readers = null,
+        SavedDisplays? saved = null)
     {
         postLists ??= await PostListsAsync(post.Document, ByNode(design.NodeIds), post.PublicId, culture, amp, ct);
         // The page is in the language its values are in (Content's own render does the same): its lang, Content-Language
@@ -955,7 +1009,7 @@ public sealed class DesignWorkbench(
             Document(post, design.NodeIds, postFields, language, jsonLd?.JsonLd, postTerms) with
             {
                 PostLists = postLists, Head = head, Posts = RenderPosts(referenced), Embeds = embeds.Embeds, EmbedProviders = embeds.Providers
-            }, amp, ct, view, withoutAds);
+            }, amp, ct, view, withoutAds, saved);
     }
 
     /// <summary>

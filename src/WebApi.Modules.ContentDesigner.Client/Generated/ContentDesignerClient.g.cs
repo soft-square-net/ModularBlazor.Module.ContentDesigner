@@ -306,7 +306,7 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
-        /// The tenant's new studio setting: off (the classic studio only), on (the new studio for everyone who has not chosen the classic one) or new-users (the default for users who have not used the classic studio yet).
+        /// The tenant's new studio setting: off (the classic studio only), on (the new studio for everyone who has not chosen the classic one) or new-users (the default for users who have not used the classic studio yet). drawDisplays: published pages draw their blocks through the DynamicFields displays kept with each design (off by default).
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="ContentDesignerApiException">A server side error occurred.</exception>
@@ -314,7 +314,7 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
-        /// Set the tenant's new studio setting: off, on or new-users. Needs contentdesigner.layouts.manage.
+        /// Set the tenant's new studio setting (newStudio: off, on or new-users) or whether published pages draw their blocks through DynamicFields displays (drawDisplays); what is not sent stays as it is. Needs contentdesigner.layouts.manage.
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="ContentDesignerApiException">A server side error occurred.</exception>
@@ -3602,7 +3602,7 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
-        /// The tenant's new studio setting: off (the classic studio only), on (the new studio for everyone who has not chosen the classic one) or new-users (the default for users who have not used the classic studio yet).
+        /// The tenant's new studio setting: off (the classic studio only), on (the new studio for everyone who has not chosen the classic one) or new-users (the default for users who have not used the classic studio yet). drawDisplays: published pages draw their blocks through the DynamicFields displays kept with each design (off by default).
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="ContentDesignerApiException">A server side error occurred.</exception>
@@ -3676,7 +3676,7 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
-        /// Set the tenant's new studio setting: off, on or new-users. Needs contentdesigner.layouts.manage.
+        /// Set the tenant's new studio setting (newStudio: off, on or new-users) or whether published pages draw their blocks through DynamicFields displays (drawDisplays); what is not sent stays as it is. Needs contentdesigner.layouts.manage.
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="ContentDesignerApiException">A server side error occurred.</exception>
@@ -9149,8 +9149,10 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Client
     {
 
         [System.Text.Json.Serialization.JsonPropertyName("newStudio")]
-        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
-        public string NewStudio { get; set; } = default!;
+        public string? NewStudio { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("drawDisplays")]
+        public bool? DrawDisplays { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -9204,6 +9206,9 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Client
         [System.Text.Json.Serialization.JsonPropertyName("newStudio")]
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
         public string NewStudio { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("drawDisplays")]
+        public bool DrawDisplays { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 

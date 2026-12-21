@@ -143,7 +143,6 @@ public sealed class PublishDesignHandler(IRepository<PostDesign> designs, IConte
                 return Result<PostDesignDto>.Conflict([.. problems.Where(p => p.Severity == ProblemSeverity.Error)
                     .Select(p => $"{(p.View is { } v ? v.Key() + ": " : "")}{p.Message}")]);
 
-            var outputs = await workbench.OutputsAsync(design.Draft, ct);
             // What the public page applies the value rules with while DynamicFields cannot be read.
             var live = await LiveDocumentAsync(post.PublicId, ct);
             if (await workbench.FieldsToKeepAsync(design.PublishedFields, post.Document, live, ct) is not { } fields)
@@ -153,6 +152,7 @@ public sealed class PublishDesignHandler(IRepository<PostDesign> designs, IConte
             var displays = await workbench.DisplaysToKeepAsync(design.Draft, fields, post, live, ct);
             if (displays.NamedUnread)
                 return Result<PostDesignDto>.Unavailable(Texts.T("The design cannot be published now: a display one of its blocks names could not be read. Try again later."));
+            var outputs = await workbench.OutputsAsync(design.Draft, post, fields, displays.Displays, ct);
             var now = clock.GetUtcNow();
             design.Follow(post.Kind);
             design.Rebase(post.KindVersion, me, now);

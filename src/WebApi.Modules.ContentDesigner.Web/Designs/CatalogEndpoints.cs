@@ -49,7 +49,7 @@ public sealed class GetStudioSettings : IEndpoint
         app.MapGet("/studio-settings", HandleAsync)
             .RequirePermission(ContentDesignerPermissions.Read)
             .WithName("ContentDesigner_GetStudioSettings")
-            .WithSummary("The tenant's new studio setting: off (the classic studio only), on (the new studio for everyone who has not chosen the classic one) or new-users (the default for users who have not used the classic studio yet).");
+            .WithSummary("The tenant's new studio setting: off (the classic studio only), on (the new studio for everyone who has not chosen the classic one) or new-users (the default for users who have not used the classic studio yet). drawDisplays: published pages draw their blocks through the DynamicFields displays kept with each design (off by default).");
 
     private static async Task<Results<Ok<StudioSettingsDto>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct) =>
         (await sender.Send(new GetStudioSettingsQuery(), ct)).ToOkResult();
@@ -58,16 +58,16 @@ public sealed class GetStudioSettings : IEndpoint
 /// <summary>PUT /studio-settings: change the setting (needs contentdesigner.layouts.manage).</summary>
 public sealed class SetStudioSettings : IEndpoint
 {
-    public sealed record SettingsRequest(string NewStudio);
+    public sealed record SettingsRequest(string? NewStudio = null, bool? DrawDisplays = null);
 
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
         app.MapPut("/studio-settings", HandleAsync)
             .RequirePermission(ContentDesignerPermissions.LayoutsManage, PlatformPermissions.GrantsManage)
             .WithName("ContentDesigner_SetStudioSettings")
-            .WithSummary("Set the tenant's new studio setting: off, on or new-users. Needs contentdesigner.layouts.manage.");
+            .WithSummary("Set the tenant's new studio setting (newStudio: off, on or new-users) or whether published pages draw their blocks through DynamicFields displays (drawDisplays); what is not sent stays as it is. Needs contentdesigner.layouts.manage.");
 
     private static async Task<Results<Ok<StudioSettingsDto>, ProblemHttpResult>> HandleAsync(SettingsRequest request, ISender sender, CancellationToken ct) =>
-        (await sender.Send(new SetStudioSettingsCommand(request.NewStudio), ct)).ToOkResult();
+        (await sender.Send(new SetStudioSettingsCommand(request.NewStudio, request.DrawDisplays), ct)).ToOkResult();
 }
 
 /// <summary>GET /studio-layouts: the tenant's default layouts, one per workspace that has one (new studio layout plan, S5).</summary>

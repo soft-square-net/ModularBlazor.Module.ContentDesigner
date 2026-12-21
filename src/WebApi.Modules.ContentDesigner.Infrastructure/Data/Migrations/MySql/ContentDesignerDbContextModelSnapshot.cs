@@ -284,6 +284,9 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.Infrastructure.Data.Mig
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
+                    b.Property<bool>("DrawDisplays")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<string>("NewStudio")
                         .IsRequired()
                         .HasMaxLength(16)
