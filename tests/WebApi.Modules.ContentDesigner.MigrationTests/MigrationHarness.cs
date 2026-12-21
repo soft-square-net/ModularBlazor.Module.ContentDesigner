@@ -315,12 +315,14 @@ public abstract class MigrationHarness
         ];
 
         string previous;
+        List<string> later;
         await using (var context = Context(connection))
         {
             var all = context.Database.GetMigrations().ToList();
             var step = all.FindIndex(m => m.EndsWith(LongJsonMigration, StringComparison.Ordinal));
             step.ShouldBeGreaterThan(0, "the NCLOB migration exists");
             previous = all[step - 1];
+            later = all[(step + 1)..];
         }
 
         async Task MigrateTo(string? migration)
@@ -369,6 +371,10 @@ public abstract class MigrationHarness
             refused.ShouldContain($"contentdesigner_{table}.{column} (rows: ");
         (await Types()).ShouldBe(All("NCLOB"));
         (await Values()).ShouldBe(whole);
+        // It is still applied; the migrations after it were undone on the way to it, and come back.
+        await using (var context = Context(connection))
+            (await context.Database.GetPendingMigrationsAsync(Ct)).ShouldBe(later);
+        await MigrateTo(null);
         await using (var context = Context(connection))
             (await context.Database.GetPendingMigrationsAsync(Ct)).ShouldBeEmpty();
 
@@ -416,6 +422,7 @@ public abstract class MigrationHarness
         (await Refusal()).ShouldContain("contentdesigner_block_templates.ContentJson (rows: 1)");
         await using (var context = Context(connection))
             await context.BlockTemplates.Where(t => t.ContentJson != null).ExecuteUpdateAsync(s => s.SetProperty(t => t.ContentJson, full), Ct);
+        await MigrateTo(null);
     }
 
     /// <summary>Views that place <paramref name="parts"/> values on Mobile: over 100 characters of JSON each.</summary>
