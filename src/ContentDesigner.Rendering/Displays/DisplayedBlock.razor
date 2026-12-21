@@ -2,6 +2,7 @@
 @using soft.square.net.DynamicFields.Rendering
 @using soft.square.net.DynamicFields.Rendering.Catalog
 @using soft.square.net.DynamicFields.Rendering.Model
+@using soft.square.net.DynamicFields.Rendering.Host
 @*
   A block shown through a display of its field (DynamicFields' <FieldDisplay>). The studio canvas and the served page
   both draw it with this component, so they give the same markup. The wrapper carries the block's own attributes (its
@@ -39,6 +40,9 @@ else
   /// <summary>The rich-text hooks (null: those registered in the services).</summary>
   [Parameter] public IReadOnlyList<IRichTextProcessor>? RichText { get; set; }
 
+  /// <summary>The files, people and the like the values name, by id (null: those a cascading <c>RenderSources</c> holds). Without a file here a picture value shows nothing.</summary>
+  [Parameter] public RenderSources? Sources { get; set; }
+
   /// <summary>Attributes written after the others (the studio's own).</summary>
   [Parameter] public IReadOnlyDictionary<string, object>? Marks { get; set; }
 
@@ -46,7 +50,7 @@ else
   private IReadOnlyDictionary<string, object> _attributes = default!;
 
   private RenderFragment Shows => @<FieldDisplay Content="Content" Display="@Display" Device="Device" Drafts="Drafts" Culture="@Culture"
-                Mode="soft.square.net.DynamicFields.Rendering.RenderMode.List" HeadingLevel="2" Catalog="Catalog" Preview="Preview" RichText="RichText" />;
+                Mode="soft.square.net.DynamicFields.Rendering.RenderMode.List" HeadingLevel="2" Catalog="Catalog" Preview="Preview" RichText="RichText" Sources="Sources" />;
 
   protected override void OnParametersSet()
   {
