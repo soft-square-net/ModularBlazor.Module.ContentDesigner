@@ -924,9 +924,14 @@ button.cd-tpl__crumb:hover { color: var(--mud-palette-primary); text-decoration:
   border: 1px dashed var(--mud-palette-lines-inputs); background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
 .cd-writer-tiles__tile:hover { border-color: var(--mud-palette-primary); color: var(--mud-palette-primary); }
 .cd-studio--new .cd-writer__page .cd-writer-add__button { border-style: dashed; }
-/* The format bar is the design's dark floating bar. */
-.cd-studio--new .cd-writer-format { background: var(--mud-palette-dark); color: var(--mud-palette-dark-text); border-color: transparent; }
-.cd-studio--new .cd-writer-format button { color: inherit; }
+/* The format bar is the design's dark floating bar, dark in both themes. MudTail's theme has no dark-text colour, so the icons say
+   their own; the hover tint is made from it too (the theme's is a dark tint in the light theme). */
+.cd-studio--new .cd-writer-format { background: var(--mud-palette-dark, #0f172a); color: var(--mud-palette-dark-text, #fff); border-color: transparent; }
+/* A heading button reads H2 or H3 in both directions: its number stands beside the H, in the icon's colour. */
+.cd-studio--new .cd-writer-format button { display: inline-flex; align-items: center; justify-content: center; direction: ltr; color: inherit; }
+.cd-studio--new .cd-writer-format button svg { margin: 0; }
+.cd-studio--new .cd-writer-format button small { color: inherit; }
+.cd-studio--new .cd-writer-format button:hover:not(:disabled), .cd-studio--new .cd-writer-format button:focus-visible { background: color-mix(in srgb, currentColor 20%, transparent); }
 .cd-writer__card .cd-writer-checklist > .cd-empty { display: none; } /* the summary above already says it */
 @media (max-width: 1300px) { .cd-writer { grid-template-columns: 60px minmax(0, 1fr) 290px; } }
 @media (max-width: 760px) {

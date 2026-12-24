@@ -576,4 +576,19 @@ public sealed class WriterWorkspaceTests : BunitContext
         // The dock pane's grid still fills the pane and scrolls inside it.
         css.ShouldContain(".cd-pg__body { position: absolute; inset: 0; overflow: auto; }");
     }
+
+    [Fact]
+    public void The_dark_format_bar_has_light_icons_where_the_theme_names_no_dark_text_colour()
+    {
+        var css = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Module.ContentDesigner", "wwwroot", "contentdesigner.css"));
+
+        // MudTail defines --mud-palette-dark but not --mud-palette-dark-text: without a colour of its own the bar's icons take
+        // the page's dark text colour.
+        css.ShouldContain(".cd-studio--new .cd-writer-format { background: var(--mud-palette-dark, #0f172a); color: var(--mud-palette-dark-text, #fff);");
+        css.ShouldNotContain("var(--mud-palette-dark-text)");
+        // The 2 and 3 of the heading buttons too: they are all that tells the two apart.
+        css.ShouldContain(".cd-studio--new .cd-writer-format button small { color: inherit; }");
+        // Hover and keyboard focus show on the dark bar in both themes.
+        css.ShouldContain(".cd-studio--new .cd-writer-format button:focus-visible { background: color-mix(in srgb, currentColor 20%, transparent); }");
+    }
 }
