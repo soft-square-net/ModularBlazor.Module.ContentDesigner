@@ -324,7 +324,7 @@
     try
     {
       var accept = value.Def.Form?.Accept is { Count: > 0 } list ? list : null;
-      result = await Dialogs.ShowAsync(picker, new { multiple = value.Multiple, selected = value.Ids, accept, publicOnly = (bool?)null });
+      result = await Dialogs.ShowAsync(picker, new { multiple = value.Multiple, selected = value.Ids, accept, preferPublic = value.Kind == "Asset" ? true : (bool?)null });
     }
     catch (ModuleDialogException e)
     {

@@ -105,6 +105,29 @@ public class NewsroomHandlersTests
     }
 
     [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)] // sent to the desk: no longer the writer's
+    [InlineData(false, true, false)] // someone else's draft
+    public async Task TheWriterMayArrangeTheirOwnPostInNoUnitWhileTheyMayEditItButNotPublishIt(bool own, bool mayEdit, bool arranges)
+    {
+        var post = Samples.Post() with { PressId = "press-1", OwnerId = own ? Bench.Grants().UserId : "someone-else", OwnerMayEdit = mayEdit };
+
+        var rights = await RightsOn(post, (Arrange, "press:press-1"), (Publish, "press:press-1"));
+
+        rights.CanArrange.ShouldBe(arranges);
+        rights.CanPublish.ShouldBeFalse();
+        rights.Reason.ShouldBe(arranges ? null : PostRightsReasons.NoUnit);
+    }
+
+    [Fact]
+    public async Task TheWriterStillNeedsTheRightToArrange()
+    {
+        var post = Samples.Post() with { PressId = "press-1", OwnerId = Bench.Grants().UserId, OwnerMayEdit = true };
+
+        (await RightsOn(post)).CanArrange.ShouldBeFalse();
+    }
+
+    [Theory]
     [InlineData("newsroom.moderate")]
     [InlineData("content.accept")]
     [InlineData("content.publish")]

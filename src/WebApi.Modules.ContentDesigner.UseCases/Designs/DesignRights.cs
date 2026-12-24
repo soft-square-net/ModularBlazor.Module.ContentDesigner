@@ -7,7 +7,7 @@ namespace soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Designs;
 /// <summary>Why the caller may not arrange a post (<see cref="PostRightsDto.Reason"/>).</summary>
 public static class PostRightsReasons
 {
-    /// <summary>The post is in no unit yet: only the moderator and the Desk may arrange or publish it.</summary>
+    /// <summary>The post is in no unit yet: only the moderator, the Desk and its writer (while they may edit it) may arrange it.</summary>
     public const string NoUnit = "no-unit";
 
     /// <summary>The caller's rights cover neither the post's unit (or one above it) nor its press or categories.</summary>
@@ -55,7 +55,9 @@ public sealed record PostRightsDto(int PostId, bool CanArrange, bool CanPublish,
 /// press or one of its categories. A grant on the whole tenant covers every post. So a shift's rights, which start at
 /// check-in and end at check-out, open and close the studio with the shift.
 /// <para>A post in no unit yet is the moderator's and the Desk's alone: the caller also needs one of
-/// <see cref="ContentDesignerOptions.UnitlessEditorPermissions"/> on the post's press or categories.</para>
+/// <see cref="ContentDesignerOptions.UnitlessEditorPermissions"/> on the post's press or categories. The one who wrote it may
+/// arrange it too (with the arrange right on it) while Content lets them edit it, or they could not write a post that no
+/// workflow has taken yet; they may not publish it.</para>
 /// </summary>
 public sealed class DesignRights(IAccessScopes access, IContentApi content, IOptions<ContentDesignerOptions> options)
 {
@@ -80,7 +82,10 @@ public sealed class DesignRights(IAccessScopes access, IContentApi content, IOpt
         IReadOnlyList<string> scopes = post is null ? [] : ScopesOf(post);
         var arrange = await access.HasPermissionAsync(ContentDesignerPermissions.Arrange, scopes, ct);
         var publish = await access.HasPermissionAsync(ContentDesignerPermissions.Publish, scopes, ct);
-        if (post is { UnitId: null } && (arrange || publish) && !await IsUnitlessEditorAsync(scopes, ct))
+        var unitless = post is { UnitId: null } && (arrange || publish) && !await IsUnitlessEditorAsync(scopes, ct);
+        if (unitless && arrange && post is { OwnerMayEdit: true, OwnerId: { } owner } && owner == access.UserId)
+            (unitless, publish) = (false, false);
+        if (unitless)
             return new PostRightsDto(postId, false, false, PostRightsReasons.NoUnit, null)
             {
                 CanStructure = false, CanViews = false, CanSource = await HoldsAsync(ContentDesignerPermissions.Source, scopes, ct),

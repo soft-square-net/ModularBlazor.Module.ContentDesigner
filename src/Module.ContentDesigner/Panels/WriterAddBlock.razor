@@ -8,6 +8,7 @@
 @if (Session is { WriterWorkspace: true, Locked: false } && Listed)
 {
   var listed = Session.AddableBlocks();
+  <WriterStoryBlocks Session="Session" />
   <div class="cd-writer-tiles">
     @if (listed.Count == 0)
     {

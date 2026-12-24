@@ -95,7 +95,9 @@ public static class WriterTasks
 
     private static bool HasText(JsonElement values, string key = "text") =>
         values.ValueKind == JsonValueKind.Object && values.TryGetProperty(key, out var v)
-        && v.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(v.GetString());
+        && (IsText(v) || v.ValueKind == JsonValueKind.Array && v.EnumerateArray().Any(IsText)); // a list of texts: the authors
+
+    private static bool IsText(JsonElement v) => v.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(v.GetString());
 }
 
 /// <summary>One line of the "Ready to send" checklist: a problem as a task the writer can act on.</summary>

@@ -53,8 +53,8 @@
     _fit = FitFor(commands);
     @* The title bar (studio design v1): the post, its state, and the visible Writer / Designer switch. *@
     <header class="cd-titlebar">
-      <a class="mud-button-root mud-button-text mud-button-small cd-icon-button" href="contentdesigner"
-         aria-label="@L["Designs"]" title="@L["Designs"]"><span class="cd-flip">@Icon("arrow-left")</span></a>
+      <a class="mud-button-root mud-button-text mud-button-small cd-icon-button" href="@BackHref" data-studio-back
+         aria-label="@(_entry.ReturnTo is null ? L["Designs"] : L["Back"])" title="@(_entry.ReturnTo is null ? L["Designs"] : L["Back"])"><span class="cd-flip">@Icon("arrow-left")</span></a>
       @* The app's header already names the post; only focus mode, which covers that header, names it here. *@
       @if (_focus)
       {
@@ -405,6 +405,8 @@
     _dockPanels = "";
     await CloseAsync();
     DesignerPanel.OuterShow = openNew ? ShowPaneAsync : null; // the new studio has no Designer dock: its one dock shows the pane
+    _entry = openNew ? StudioEntry.Of(new Uri(Navigation.Uri)) : new(null, null);
+    if (_entry.Workspace is { } asked) _workspaceChoice = asked; // for this visit: the user's own pick is not written
     if (openNew)
     {
       // The new studio is offered only while the tenant's setting says so; otherwise the classic one opens.
