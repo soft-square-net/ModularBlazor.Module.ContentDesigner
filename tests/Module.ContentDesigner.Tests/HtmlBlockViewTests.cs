@@ -64,4 +64,11 @@ public class HtmlBlockViewTests
     [InlineData("<p>One</p>", true)]
     [InlineData(null, false)]
     public void Only_values_with_markup_are_shown_as_HTML(string? text, bool markup) => CanvasHtml.HasMarkup(text).ShouldBe(markup);
+
+    [Theory]
+    [InlineData("<p>The <strong>old</strong> town &amp; its port</p><p>Today</p>", "The old town & its port Today")]
+    [InlineData("a < b and c > d", "a < b and c > d")]
+    [InlineData("Fish &amp; chips", "Fish &amp; chips")] // plain text is not HTML: it stays as typed
+    [InlineData("<p><br></p>", "")]
+    public void Titles_show_the_words_of_rich_text(string text, string words) => CanvasHtml.PlainText(text).ShouldBe(words);
 }

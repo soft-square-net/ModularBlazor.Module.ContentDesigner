@@ -44,7 +44,7 @@ public static class StudioText
         var label = content?.FieldLabel ?? (content is null ? L["Content"].Value : Field(content.FieldKey));
         var block = session.Shown is { } document ? StudioThumbs.Block(document, contentId) : null;
         var text = block is null ? null : FirstText(block.Content);
-        return text is null ? label : $"{label}: {Shorten(text, 48)}";
+        return text is null || CanvasHtml.PlainText(text) is not { Length: > 0 } words ? label : $"{label}: {Shorten(words, 48)}";
     }
 
     public static string? FirstText(JsonElement content)
