@@ -668,6 +668,11 @@ contract (`[assembly: DockPanel(..., ForStudio = "contentdesigner", ForContext =
 through the host's `mb-module-panel` root component; other modules add their own panes to it the same way. The page
 sets the page context `content.post` to the post id; every pane finds the open session by it.
 
+The address takes two optional values, for a page that opens the studio for someone: `?workspace=writer` (or another
+workspace the user has) opens in that workspace for this visit, without changing the one they keep, and `returnTo` (an
+address inside the app) is where the back arrow goes. The person who made a post may arrange it while Content lets them
+edit it and it is in no unit; they still need `contentdesigner.arrange` in its press, and do not get the publish right.
+
 | Pane | Where | What it does |
 | --- | --- | --- |
 | Designer | centre | A dock of its own, like an IDE's editor area, with the panes of the studio key `contentdesigner.designer`: the Canvas in the middle, Properties docked open at the start and the Toolbox auto-hidden on the end strip (it flies out on hover or click). Each pane's pin docks it open or auto-hides it on its side's strip, and the panes drag and dock anywhere inside; the arrangement is saved in the browser apart from the studio's, and Reset layout puts both back. Other modules can add panes to it the same way |

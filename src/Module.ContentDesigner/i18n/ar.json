@@ -23,6 +23,7 @@
   "someone changed it meanwhile. Reload and try again.": "غيّره شخص آخر في الأثناء. أعد التحميل وحاول مرة أخرى.",
   "The gateway is not reachable ({0}).": "تعذّر الوصول إلى البوابة ({0}).",
   "Designs": "التصاميم",
+  "Back": "رجوع",
   "How your organisation's posts are laid out: each post's design (Mobile, Tablet, Desktop and AMP views) and the templates new designs start from. Open a post in the studio to arrange its views. Reading needs contentdesigner.read; arranging needs contentdesigner.arrange.": "طريقة تخطيط منشورات مؤسستك: تصميم كل منشور (عروض الجوال والجهاز اللوحي وسطح المكتب وAMP) والقوالب التي تبدأ منها التصاميم الجديدة. افتح منشوراً في الاستوديو لترتيب عروضه. تتطلب القراءة الإذن contentdesigner.read، ويتطلب الترتيب الإذن contentdesigner.arrange.",
   "Kind": "النوع",
   "All kinds": "كل الأنواع",

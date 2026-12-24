@@ -84,6 +84,10 @@ public sealed record ContentPost(
     /// </summary>
     public IReadOnlyDictionary<string, string>? PlannedPaths { get; init; }
 
+    /// <summary>Who wrote the post, and whether they may still edit it now (a draft, a returned post, Content's edit window).</summary>
+    public string? OwnerId { get; init; }
+    public bool OwnerMayEdit { get; init; }
+
     /// <summary>The post's translations (<see cref="Translations"/> names their languages), see <c>PostLanguages</c>.</summary>
     public IReadOnlyList<PostOverlay> Overlays { get; init; } = [];
 }

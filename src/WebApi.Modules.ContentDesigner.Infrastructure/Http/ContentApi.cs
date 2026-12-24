@@ -24,7 +24,8 @@ public sealed class ContentApi(Gateway gateway) : IContentApi
     private sealed record PostWire(int Id, string Title, int Version, string PublicId, string? Permalink, string SchemaId, int SchemaVersion,
         JsonElement Document, List<PostContentWire>? Contents, string? PostKind = null, string? PressId = null, string? CategoryId = null,
         List<string>? Categories = null, Guid? UnitId = null, string? UnitPath = null, string? UrlPrefix = null, string? CanonicalPath = null,
-        Dictionary<string, string>? Slugs = null, List<TranslationWire>? Translations = null, Dictionary<string, string>? PlannedPaths = null);
+        Dictionary<string, string>? Slugs = null, List<TranslationWire>? Translations = null, Dictionary<string, string>? PlannedPaths = null,
+        string? OwnerId = null, bool OwnerMayEdit = false);
 
     private sealed record TranslationWire(string? Language, Dictionary<string, Dictionary<string, OverlayText>>? Nodes = null);
 
@@ -61,6 +62,8 @@ public sealed class ContentApi(Gateway gateway) : IContentApi
             post.Slugs, [.. (post.Translations ?? []).Select(t => t.Language).OfType<string>()])
         {
             PlannedPaths = post.PlannedPaths is { Count: > 0 } planned ? planned : null,
+            OwnerId = post.OwnerId,
+            OwnerMayEdit = post.OwnerMayEdit,
             Overlays = [.. (post.Translations ?? []).Where(t => t is { Language.Length: > 0, Nodes.Count: > 0 }).Select(t => new PostOverlay(t.Language!,
                 t.Nodes!.ToDictionary(n => n.Key, n => (IReadOnlyDictionary<string, OverlayText>)n.Value, StringComparer.Ordinal)))]
         };

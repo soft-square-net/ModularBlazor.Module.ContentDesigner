@@ -29,6 +29,11 @@ public partial class Studio
     private string _workspace = StudioWorkspaces.Editor;
     private string? _lastDesign; // the Workbench workspace the Designer side of the switch goes back to
     private string? _workspaceChoice;
+    private StudioEntry _entry = new(null, null); // what the page that opened the studio asked for
+
+    /// <summary>Where the back arrow goes: the page that opened the studio, when it said; else the designs list.</summary>
+    private string BackHref => _entry.ReturnTo ?? "contentdesigner";
+    private string BackLabel => _entry.ReturnTo is null ? L["Designs"] : L["Back"];
     private StudioGrants _grants = new(false, true, true, true, false);
     private IReadOnlyList<PlacedPane> _placed = [];
     private string? _mountedKey;
@@ -284,7 +289,7 @@ public partial class Studio
         if (!StudioWorkspaces.Offered(_grants).Contains(workspace) || workspace == _workspace) return;
         if (_layouts is not null) await _layouts.FlushAsync(); // the layout of the one we leave is kept first
         if (_workspace != StudioWorkspaces.Writer) _lastDesign = _workspace;
-        _workspaceChoice = workspace;
+        _workspaceChoice = workspace; // over the one the address asked for, too
         await WriteWorkspaceAsync(workspace);
         await MountNewDockAsync();
     }
@@ -401,7 +406,7 @@ public partial class Studio
         string? Locked() => locked ? L["You may not change this post now."] : null;
         var list = new List<StudioCommand>
         {
-            new("designs", ToolbarFolding.Navigate, "arrow-left", L["Designs"], () => { Navigation.NavigateTo("contentdesigner"); return Task.CompletedTask; }, OnToolbar: false),
+            new("designs", ToolbarFolding.Navigate, "arrow-left", BackLabel, () => { Navigation.NavigateTo(BackHref); return Task.CompletedTask; }, OnToolbar: false),
             new("undo", ToolbarFolding.Edit, "undo-2", L["Undo"], () => { s!.Undo(); return Task.CompletedTask; }, "Ctrl+Z",
                 Locked() ?? (s?.CanUndo == true ? null : L["Nothing to undo"])),
             new("redo", ToolbarFolding.Edit, "redo-2", L["Redo"], () => { s!.Redo(); return Task.CompletedTask; }, "Ctrl+Y",
