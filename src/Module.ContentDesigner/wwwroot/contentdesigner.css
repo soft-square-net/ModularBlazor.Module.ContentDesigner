@@ -907,6 +907,11 @@ button.cd-tpl__crumb:hover { color: var(--mud-palette-primary); text-decoration:
 .cd-writer-story__blocks { display: flex; flex-wrap: wrap; gap: 6px; }
 .cd-writer__card .cd-writer-checklist__head .cd-writer-summary { flex: 1; }
 .cd-writer__card p { margin: 0; font-size: 13px; }
+/* The Properties panel in a card: a dock pane gives the grid its height and the grid scrolls inside it; a card has none, so
+   the grid grows with its rows (the values form, its rich text editor and Apply) and the side column scrolls. */
+.cd-writer__card .cd-pg { height: auto; }
+.cd-writer__card .cd-pg__frame { flex: none; }
+.cd-writer__card .cd-pg__body { position: static; overflow: visible; }
 .cd-writer__lock { display: flex; gap: 8px; margin: 0; padding: 10px; border-radius: 8px; font-size: 12px;
   color: var(--mud-palette-text-secondary); background: var(--mud-palette-background-gray); }
 .cd-writer__modulewrap, .cd-writer__module { min-height: 320px; display: flex; flex-direction: column; }
