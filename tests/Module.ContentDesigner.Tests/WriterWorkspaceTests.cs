@@ -163,6 +163,11 @@ public sealed class WriterWorkspaceTests : BunitContext
 
         var withSummary = new RenderDocument("post.news", "ar", "منشور", J("""{ "headline": "عنوان", "description": "ملخص" }"""), []);
         Step(WriterTasks.Build(withSummary, PlacedViews("prop:headline"), [], false, false, required), WriterTasks.Headline).State.ShouldBe(WriterTaskState.Done);
+
+        // A required list of texts (post.news's author) is there when one of them is written.
+        RenderDocument By(string authors) => new("post.news", "ar", "منشور", J($$"""{ "headline": "عنوان", "author": {{authors}} }"""), []);
+        Step(WriterTasks.Build(By("""["سلمى"]"""), PlacedViews("prop:headline"), [], false, false, ["headline", "author"]), WriterTasks.Headline).State.ShouldBe(WriterTaskState.Done);
+        Step(WriterTasks.Build(By("""[""]"""), PlacedViews("prop:headline"), [], false, false, ["headline", "author"]), WriterTasks.Headline).State.ShouldBe(WriterTaskState.Todo);
     }
 
     [Fact]

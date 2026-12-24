@@ -1,0 +1,85 @@
+@inject IModuleDialogs Dialogs
+@inject IServiceProvider Services
+@*
+  "Add to the story": a paragraph, a heading, a picture or a quote (StoryBlocks), written in DynamicFields' editor and made
+  only when it is saved there. A new post's body is empty, so this is where writing starts.
+*@
+
+@if (Session is { Locked: false } && _place is { Blocks.Count: > 0 } place && Dialogs.IsAvailable(NodeEditorKeys.Dialog))
+{
+  <div class="cd-writer-story" role="group" aria-label="@L["Add to the story"]">
+    <h4>@L["Add to the story"]</h4>
+    <div class="cd-writer-story__blocks">
+      @foreach (var block in place.Blocks)
+      {
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @key="block.Field"
+                data-story-block="@block.Field" disabled="@_busy" @onclick="() => AddAsync(place, block)">
+          @((MarkupString)LucideIcons.Svg("plus", 14)) @Label(block.Field)
+        </button>
+      }
+    </div>
+  </div>
+}
+@if (_message is not null)
+{
+  <p role="alert" data-story-message>@_message</p>
+}
+
+@code {
+  [Parameter] public StudioSession? Session { get; set; }
+
+  private StoryPlace? _place;
+  private object? _readFor;
+  private bool _busy;
+  private string? _message;
+
+  private static string Label(string field) => field switch
+  {
+    "block.heading" => L["Heading"].Value,
+    "block.image" => L["Image"].Value,
+    "block.quote" => L["Quote"].Value,
+    _ => L["Paragraph"].Value
+  };
+
+  private StoryBlocks? Route => Services.GetService(typeof(IHttpClientFactory)) is IHttpClientFactory clients
+    ? new StoryBlocks(clients.CreateClient(HttpClientNames.WebApi)) : null;
+
+  // Read again when the post was: another block may have filled a place.
+  protected override async Task OnParametersSetAsync()
+  {
+    if (Session is not { Workspace: { } workspace } session || ReferenceEquals(_readFor, workspace)) return;
+    _readFor = workspace;
+    if (Route is { } route) _place = await route.PlaceAsync(session.PostId);
+  }
+
+  private async Task AddAsync(StoryPlace place, StoryBlock block)
+  {
+    if (Session is not { } session || _busy || Route is not { } route) return;
+    _busy = true;
+    _message = null;
+    try
+    {
+      // Asked before anything is typed: the post may have been sent since.
+      _place = await route.PlaceAsync(session.PostId);
+      if (_place?.Blocks.Contains(block) != true)
+      {
+        _message = L["You may not change this post now."];
+        return;
+      }
+      place = _place;
+      var after = session.Selected is { } part && part.StartsWith("content:", StringComparison.Ordinal) ? part["content:".Length..] : null;
+      string? made = null;
+      var saved = await WriterEditor.EditAsync(Dialogs, new WriterValues(block.Field, block.Version, WriterValues.Nothing, WriterValues.Nothing, session.PostId),
+        async values =>
+        {
+          (made, var refused) = await route.AddAsync(session.PostId, place, values.Field, values.Version, values.Content, values.Style, after);
+          return refused;
+        });
+      if (!saved) return;
+      await session.ReloadPostAsync();
+      if (made is not null) session.Select("content:" + made); // the next one goes after it
+    }
+    catch (ModuleDialogException) { } // the editor's module went away meanwhile: the buttons go with it
+    finally { _busy = false; }
+  }
+}

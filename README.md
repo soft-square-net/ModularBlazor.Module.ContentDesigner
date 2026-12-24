@@ -673,6 +673,12 @@ workspace the user has) opens in that workspace for this visit, without changing
 address inside the app) is where the back arrow goes. The person who made a post may arrange it while Content lets them
 edit it and it is in no unit; they still need `contentdesigner.arrange` in its press, and do not get the publish right.
 
+A new post's body is empty, so the Writer has its own way in. **Add to the story** (the Write and Add tabs) offers what the
+body takes of paragraph, heading, picture and quote: each is written in DynamicFields' editor and made in the post through
+Content only when it is saved there, after the selected block or at the end. **Story details** opens the post's own values
+(summary, main picture, author, date) in the same editor. Content decides who may; a refused save opens the editor again with
+what was typed.
+
 | Pane | Where | What it does |
 | --- | --- | --- |
 | Designer | centre | A dock of its own, like an IDE's editor area, with the panes of the studio key `contentdesigner.designer`: the Canvas in the middle, Properties docked open at the start and the Toolbox auto-hidden on the end strip (it flies out on hover or click). Each pane's pin docks it open or auto-hides it on its side's strip, and the panes drag and dock anywhere inside; the arrangement is saved in the browser apart from the studio's, and Reset layout puts both back. Other modules can add panes to it the same way |
