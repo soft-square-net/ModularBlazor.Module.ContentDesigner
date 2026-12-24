@@ -549,4 +549,31 @@ public sealed class WriterWorkspaceTests : BunitContext
         cut.Render(p => p.Add(s => s.Tab, WriterTabs.Ai));
         cut.Find("[data-writer-side]").GetAttribute("data-writer-side").ShouldBe(WriterTabs.Write);
     }
+
+    [Fact]
+    public async Task The_selected_blocks_properties_stand_in_a_card_that_grows_with_them()
+    {
+        var (session, _) = await OpenedAsync(structure: false, "prop:headline");
+        session.SetWriterWorkspace(true);
+        session.Select("prop:headline");
+        StudioSessions.Add(session);
+        using var _ = new Cleanup(() => StudioSessions.Remove(session));
+        Services.AddSingleton<IPageContext>(new PostContext());
+        var http = NSubstitute.Substitute.For<IHttpClientFactory>();
+        NSubstitute.SubstituteExtensions.Returns(http.CreateClient(NSubstitute.Arg.Any<string>()), _ => new HttpClient { BaseAddress = new Uri("http://localhost/") });
+        Services.AddSingleton(http);
+        ComponentFactories.AddStub<CanvasPanel>();
+
+        var cut = Render<WriterShell>(p => p.Add(s => s.Panes, [new PlacedPane(Pane("properties"), PanePlace.Right)]));
+
+        // The grid's body is laid over its frame, which only a dock pane gives a height. In the Writer's card the same markup
+        // must take its own height (contentdesigner.css), or the values form and its editor are there but 0 px high.
+        cut.FindAll(".cd-writer__side > .cd-writer__card[data-writer-selection] .cd-pg > .cd-pg__frame > .cd-pg__body").Count.ShouldBe(1);
+        var css = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Module.ContentDesigner", "wwwroot", "contentdesigner.css"));
+        css.ShouldContain(".cd-writer__card .cd-pg { height: auto; }");
+        css.ShouldContain(".cd-writer__card .cd-pg__frame { flex: none; }");
+        css.ShouldContain(".cd-writer__card .cd-pg__body { position: static; overflow: visible; }");
+        // The dock pane's grid still fills the pane and scrolls inside it.
+        css.ShouldContain(".cd-pg__body { position: absolute; inset: 0; overflow: auto; }");
+    }
 }
