@@ -45,18 +45,19 @@ public class BylineLinkTests
     {
         var html = await Canonical(new ContentDesignerOptions
         {
-            SiteBaseUrl = "https://news.example",
-            AuthorUrlTemplate = "/{language}/authors/{slug}"
+            SiteBaseUrl = "https://news.example" // the Site's author page is the default
         });
 
         html.ShouldContain("<a href=\"https://news.example/en/authors/wafaa-karim\" rel=\"author\">Wafaa Karim</a>");
         html.ShouldContain("\"url\":\"https://news.example/en/authors/wafaa-karim\"");
     }
 
-    [Fact]
-    public async Task WithoutTheSettingTheBylineIsText()
+    [Theory]
+    [InlineData("https://news.example", "")]
+    [InlineData("", "/{language}/authors/{slug}")]
+    public async Task WithAnEmptySettingOrNoSiteTheBylineIsText(string site, string template)
     {
-        var html = await Canonical(null);
+        var html = await Canonical(new ContentDesignerOptions { SiteBaseUrl = site, AuthorUrlTemplate = template });
 
         html.ShouldContain(">Wafaa Karim</p>");
         html.ShouldNotContain("rel=\"author\"");

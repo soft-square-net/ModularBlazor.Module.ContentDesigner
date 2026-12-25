@@ -9,6 +9,7 @@ using Texts = soft.square.net.WebApi.Modules.ContentDesigner.Core.Texts;
 using soft.square.net.DynamicFields.Rendering;
 using soft.square.net.DynamicFields.Rendering.Model;
 using soft.square.net.WebApi.Contracts.Tenancy;
+using soft.square.net.WebApi.Modules.ContentDesigner.UseCases;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.PostDesignAggregate;
 using soft.square.net.WebApi.Modules.ContentDesigner.Core.TemplateAggregate;
 using soft.square.net.WebApi.Modules.ContentDesigner.UseCases.Designs;
@@ -45,7 +46,8 @@ public class IndependentViewsTests
     {
         // Tablet Linked to Mobile, Desktop with its own copy of the same tree (other order, span and tokens): one page.
         var views = ViewsMigration.Migrate(Samples.Design());
-        var workbench = Bench.Workbench();
+        // Without author links, which are newer than the golden file.
+        var workbench = Bench.Workbench(options: new ContentDesignerOptions { SiteBaseUrl = Bench.Options.SiteBaseUrl, Studio = Bench.Options.Studio, AuthorUrlTemplate = "" });
         (await workbench.OutputsAsync(views, Ct)).ShouldBe([DesignOutputs.Responsive]);
 
         var none = (await workbench.RenderDraftAsync(views, Samples.Post(), amp: false, null, Ct)).Html;

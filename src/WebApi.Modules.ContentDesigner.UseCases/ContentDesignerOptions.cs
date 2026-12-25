@@ -60,9 +60,10 @@ public sealed class ContentDesignerOptions
     /// <summary>
     /// The address of an author's page, linked from a byline written as text: <c>{slug}</c> is the name as a slug,
     /// <c>{language}</c> the page's language, <c>{tenant}</c> the tenant's id; a path goes after
-    /// <see cref="SiteBaseUrl"/>. Empty (the default): bylines show as text.
+    /// <see cref="SiteBaseUrl"/>, and without that setting there is no link. The default is the Site module's author page;
+    /// empty: bylines show as text.
     /// </summary>
-    public string AuthorUrlTemplate { get; set; } = "";
+    public string AuthorUrlTemplate { get; set; } = "/{language}/authors/{slug}";
 
     /// <summary>The canonical page's stylesheets, comma separated (MudTail's core and its editorial pack).</summary>
     public string Stylesheets { get; set; } =
