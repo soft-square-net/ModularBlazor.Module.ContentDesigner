@@ -143,6 +143,7 @@ public class KeywordNamesTests
 
         DesignWorkbench.ValueIds(Post().Document, postFields, "Keyword").ShouldBe(["5", "12", "99"]);
         DesignWorkbench.ValueIds(Post().Document, postFields, "Term").ShouldBe(["5"]);
-        (await Bench.Workbench(terms: Bench.Terms()).TermsAsync(Samples.Document, postFields, null, Ct)).ShouldBe(PostTerms.Empty);
+        // No keyword or term here; without an author address the byline adds nothing either.
+        (await Bench.Workbench(terms: Bench.Terms(), options: new ContentDesignerOptions { AuthorUrlTemplate = "" }).TermsAsync(Samples.Document, postFields, null, Ct)).ShouldBe(PostTerms.Empty);
     }
 }

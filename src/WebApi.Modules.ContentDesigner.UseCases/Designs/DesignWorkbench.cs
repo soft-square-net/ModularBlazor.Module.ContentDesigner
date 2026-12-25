@@ -683,12 +683,13 @@ public sealed class DesignWorkbench(
     /// <summary>
     /// The bylines written as text (a root value of kind Text whose schema.org property is <c>author</c>) with their
     /// author pages from <see cref="ContentDesignerOptions.AuthorUrlTemplate"/>, by <see cref="RenderTerm.Key"/> of
-    /// <c>Author</c> and "value key:name". None when the setting is empty.
+    /// <c>Author</c> and "value key:name". None when the setting is empty, or no site is named.
     /// </summary>
     private IEnumerable<(string Key, RenderTerm Author)> Bylines(JsonElement document, PostFields postFields, string? culture)
     {
         var template = options.Value.AuthorUrlTemplate?.Trim();
         if (string.IsNullOrEmpty(template) || postFields.Kind is not { } kind) yield break;
+        if (SiteBaseUrl.Length == 0 && template.StartsWith('/')) yield break; // a page of the site, and no site is named
         var root = PostDocuments.Root(document);
         foreach (var value in kind.Values.Where(v => v.Kind == "Text" && v.SchemaProperty == "author"))
         foreach (var name in BlockContext.ValueTexts(root, value.Key, CultureOf(culture)))
