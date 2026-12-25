@@ -28,6 +28,7 @@
   private string? _mounted;
   private bool _noPanels;
   private bool _disposed;
+  private readonly SemaphoreSlim _mounting = new(1, 1);
 
   /// <summary>The studio's Reset layout puts the Designer's arrangement back too.</summary>
   internal static event Func<Task>? ResetRequested;
@@ -60,6 +61,14 @@
   /// <summary>Creates the dock with the Designer's panels; again when the list changed (a module came or went).</summary>
   private async Task MountAsync()
   {
+    // One mount at a time: two that overlap each make a dock in the one host (every pane twice).
+    await _mounting.WaitAsync();
+    try { await MountCoreAsync(); }
+    finally { _mounting.Release(); }
+  }
+
+  private async Task MountCoreAsync()
+  {
     if (_disposed) return;
     var panels = Panels.For(StudioKeys.Designer, [StudioKeys.Post]);
     await LucideIcons.EnsureAsync(MudTail, panels.Select(p => p.Icon));
@@ -87,6 +96,10 @@
     }).ToList();
     await DockLayouts.RetitleSavedAsync(JS, LayoutKey, panels.ToDictionary(p => p.Id, p => p.LocalTitle, StringComparer.Ordinal));
     _dock = await MudTail.CreateAsync("dock", _host, new { storageKey = LayoutKey, layout = DefaultLayout(panels), definitions });
+    if (!_disposed) return;
+    // Left while the dock was being made: DisposeAsync had none to dispose yet.
+    await MudTailInterop.DisposeHandleAsync(_dock);
+    _dock = null;
   }
 
   /// <summary>

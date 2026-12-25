@@ -709,6 +709,17 @@
       await MountNewDockAsync(); // the new studio's one dock (Studio.New.cs)
       return;
     }
+    // One mount at a time, as the new studio's: the page's first mount and a module's panes arriving can overlap, and each
+    // then made a dock in the one host (every pane twice, one studio under the other).
+    await _mounting.WaitAsync();
+    try { await MountClassicDockAsync(); }
+    finally { _mounting.Release(); }
+  }
+
+  private async Task MountClassicDockAsync()
+  {
+    // While it waited, the page may have been left or have become the new studio; before its first render there is no host yet.
+    if (_disposed || IsNew || !_hostReady) return;
     var panels = Panels.For(StudioKeys.Studio, [StudioKeys.Post]);
     await LucideIcons.EnsureAsync(MudTail, panels.Select(p => p.Icon));
     // The language too: the tabs' titles are given to the dock when it is made.
@@ -741,6 +752,13 @@
     // A saved layout keeps its tabs' titles, in the language it was saved in: give them today's before the dock reads it.
     await DockLayouts.RetitleSavedAsync(JS, storageKey, panels.ToDictionary(p => p.Id, p => p.LocalTitle, StringComparer.Ordinal));
     _dock = await MudTail.CreateAsync("dock", _host, new { storageKey, layout = DefaultLayout(panels), definitions });
+    if (_disposed)
+    {
+      // Left while the dock was being made: DisposeAsync had none to dispose yet.
+      await MudTailInterop.DisposeHandleAsync(_dock);
+      _dock = null;
+      return;
+    }
     StateHasChanged();
   }
 
