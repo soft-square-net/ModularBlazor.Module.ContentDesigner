@@ -51,7 +51,9 @@ public sealed class PageHeading : ComponentBase
         look.Set("level", TokenMap.Base, "h" + level.ToString(CultureInfo.InvariantCulture));
         if (Context.Node.Tokens is { Count: > 0 } tokens) look.SetStyle(JsonSerializer.SerializeToElement(tokens));
         builder.AddMultipleAttributes(4, look.Attributes());
-        builder.AddContent(5, text);
+        // The value's classes, as DynamicFields writes them on every other value: post-news-headline, then the custom ones.
+        builder.AddAttribute(5, "class", Context.Field.Classes(property));
+        builder.AddContent(6, text);
         builder.CloseElement();
     }
 }
