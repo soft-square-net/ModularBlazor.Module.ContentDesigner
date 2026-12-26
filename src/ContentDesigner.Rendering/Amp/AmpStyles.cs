@@ -88,6 +88,11 @@ public static class AmpStyles
         foreach (var (v, family) in fonts) css.Append($"[data-mb-font={v}]{{font-family:{family}}}");
         foreach (var (v, size) in FontSize) css.Append($"[data-mb-font-size=\"{v}\"]{{font-size:{size}}}");
         foreach (var n in Columns) css.Append($"[data-mb-rows=\"{n}\"]{{display:grid;grid-template-rows:repeat({n},auto);gap:1rem}}");
+        // Corners and shadows (Tailwind's scales). Media directly inside a rounded block takes its corners.
+        foreach (var (v, radius) in ThemeScale.Radius) css.Append($"[data-mb-radius=\"{v}\"]{{border-radius:{radius}}}");
+        css.Append("[data-mb-radius]>amp-img,[data-mb-radius]>amp-video,[data-mb-radius]>amp-iframe{border-radius:inherit;overflow:hidden}");
+        foreach (var (v, shadow) in ThemeScale.Shadow) css.Append($"[data-mb-shadow=\"{v}\"]{{box-shadow:{shadow}}}");
+        foreach (var (v, shadow) in ThemeScale.TextShadow) css.Append($"[data-mb-text-shadow=\"{v}\"]{{text-shadow:{shadow}}}");
         css.Append($"[data-mb-layout=standard]{{max-width:{ThemeScale.Layout["standard"]};margin-left:auto;margin-right:auto}}");
         css.Append($"[data-mb-layout=wide]{{max-width:{ThemeScale.Layout["wide"]};margin-left:auto;margin-right:auto}}");
         css.Append("[data-mb-layout=full]{max-width:none}");

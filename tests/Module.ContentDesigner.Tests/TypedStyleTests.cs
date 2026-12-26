@@ -19,7 +19,8 @@ public class TypedStyleTests
                 + "background=primary,secondary,surface,text,muted,accent,inverse,brand-1,brand-2; columns=1,2,3,4,5,6,7,8,9,10,11,12; "
                 + "font=body,heading,serif,sans,mono; fontSize=xs,sm,md,lg,xl,2xl,3xl,4xl; "
                 + "foreground=primary,secondary,surface,text,muted,accent,inverse,brand-1,brand-2; "
-                + "layout=standard,wide,full; level=h1,h2,h3,h4,h5,h6; rows=1,2,3,4,5,6,7,8,9,10,11,12; size=sm,md,lg,xl; spacing=none,sm,md,lg,xl; "
+                + "layout=standard,wide,full; level=h1,h2,h3,h4,h5,h6; radius=none,xs,sm,md,lg,xl,2xl,3xl,4xl,full; rows=1,2,3,4,5,6,7,8,9,10,11,12; "
+                + "shadow=none,2xs,xs,sm,md,lg,xl,2xl; size=sm,md,lg,xl; spacing=none,sm,md,lg,xl; textShadow=none,2xs,xs,sm,md,lg; "
                 + "tone=default,muted,accent,inverse; weight=normal,bold; width=content,wide,full,half,third");
 
     [Theory]
@@ -85,6 +86,9 @@ public class TypedStyleTests
         AmpStyles.Css.ShouldContain("[data-mb-fg=\"accent\"]{color:#2196f3}");
         AmpStyles.Css.ShouldContain("[data-mb-font-size=\"4xl\"]{font-size:2.25rem}");
         AmpStyles.Css.ShouldContain("[data-mb-columns=\"9\"]");
+        AmpStyles.Css.ShouldContain("[data-mb-radius=\"lg\"]{border-radius:.5rem}");
+        AmpStyles.Css.ShouldContain("[data-mb-shadow=\"none\"]{box-shadow:");
+        AmpStyles.Css.ShouldContain("[data-mb-text-shadow=\"sm\"]{text-shadow:");
         AmpStyles.Css.ShouldNotContain("var(");
         System.Text.Encoding.UTF8.GetByteCount(AmpStyles.Css).ShouldBeLessThan(AmpStyles.MaxBytes);
     }

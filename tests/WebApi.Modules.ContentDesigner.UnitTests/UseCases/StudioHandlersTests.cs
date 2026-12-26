@@ -179,7 +179,8 @@ public class StudioHandlersTests
                 + "background=primary,secondary,surface,text,muted,accent,inverse,brand-1,brand-2; columns=1,2,3,4,5,6,7,8,9,10,11,12; "
                 + "font=body,heading,serif,sans,mono; fontSize=xs,sm,md,lg,xl,2xl,3xl,4xl; "
                 + "foreground=primary,secondary,surface,text,muted,accent,inverse,brand-1,brand-2; "
-                + "layout=standard,wide,full; level=h1,h2,h3,h4,h5,h6; rows=1,2,3,4,5,6,7,8,9,10,11,12; size=sm,md,lg,xl; spacing=none,sm,md,lg,xl; "
+                + "layout=standard,wide,full; level=h1,h2,h3,h4,h5,h6; radius=none,xs,sm,md,lg,xl,2xl,3xl,4xl,full; rows=1,2,3,4,5,6,7,8,9,10,11,12; "
+                + "shadow=none,2xs,xs,sm,md,lg,xl,2xl; size=sm,md,lg,xl; spacing=none,sm,md,lg,xl; textShadow=none,2xs,xs,sm,md,lg; "
                 + "tone=default,muted,accent,inverse; weight=normal,bold; width=content,wide,full,half,third");
 
     [Fact]
@@ -188,6 +189,7 @@ public class StudioHandlersTests
         StyleTokens.AttributeOf("foreground").ShouldBe("fg");
         StyleTokens.AttributeOf("background").ShouldBe("bg");
         StyleTokens.AttributeOf("fontSize").ShouldBe("font-size");
+        StyleTokens.AttributeOf("textShadow").ShouldBe("text-shadow");
         StyleTokens.AttributeOf("width").ShouldBe("width");
         soft.square.net.ContentDesigner.Rendering.TokenMap.AttributeOf("fontSize").ShouldBe("font-size");
     }
