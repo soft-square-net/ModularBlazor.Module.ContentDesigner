@@ -30,6 +30,8 @@ using soft.square.net.Module.ContentDesigner.Studio;
     Area = "right", Icon = "history", Order = 28)]
 [assembly: DockPanel("jsonld", "JSON-LD", typeof(JsonLdPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },
     Area = "right", Icon = "braces", Order = 30, Permissions = new[] { "contentdesigner.source", "contentdesigner.read" })]
+[assembly: DockPanel("postjson", "Post JSON", typeof(PostJsonPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },
+    Area = "right", Icon = "braces", Order = 32, Permissions = new[] { "contentdesigner.source", "contentdesigner.read" })]
 [assembly: DockPanel("problems", "Problems", typeof(ProblemsPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },
     Area = "bottom", Icon = "circle-alert", Order = 10)]
 [assembly: DockPanel("activity", "Activity", typeof(ActivityPanel), ForStudio = StudioKeys.Studio, ForContext = new[] { StudioKeys.Post },

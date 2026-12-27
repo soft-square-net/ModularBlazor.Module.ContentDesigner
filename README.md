@@ -71,6 +71,14 @@ DynamicFields validates the post and builds its JSON-LD, which must have headlin
 and the AMP page passes the AMP rules. Errors block publishing; warnings do not. Publishing pins the content revisions
 it was checked against.
 
+**JSON diagram.** The JSON-LD pane and the Post JSON pane (the document the studio edits; both need
+`contentdesigner.source`) show their JSON as code and as a diagram, side by side ("Code", "Both", "Diagram"). The code is
+MudTail's read-only Monaco, always English and left to right; the diagram is MudTail's `json-diagram` plugin (a tree and
+cards joined by curves, right to left in Arabic, with search, paths, copy and picture export). Picking a node selects its
+text in the code (`viewer.locate`, then the Monaco handle's `select`). Display only: nothing here is written back. It needs
+a UI.MudTail that registers `json-diagram` (1.0.0-preview.52) and, for the selection, a Monaco handle with `select`
+(Platform PR #268); without the plugin the code stays with a message.
+
 **Posts without their kind's root.** Posts that Contents Management made before it gave new posts a root of their kind
 have a `legacy.basic` root: a title and a body, and none of the kind's values. The check reports this as one error that
 says what to do (open the post in Contents Management and fill in the values of its kind), in place of DynamicFields'

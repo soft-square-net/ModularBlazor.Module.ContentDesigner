@@ -207,6 +207,15 @@
 /* A display's tree in Structure (the edit display mode). */
 .cd-display-tree .cd-tree__label:disabled { opacity: .6; }
 .cd-canvas { flex: 1; min-height: 360px; }
+/* JSON as code (always left to right) beside its diagram; the diagram follows the page's direction. */
+.cd-jsonsplit { display: flex; flex-direction: column; gap: 6px; flex: 1; min-height: 320px; }
+.cd-jsonsplit-bar { display: flex; gap: 4px; }
+.cd-jsonsplit-bar [aria-pressed="true"] { background: color-mix(in srgb, var(--mud-palette-primary) 16%, transparent); }
+.cd-jsonsplit-body { display: flex; flex: 1; gap: 8px; min-height: 0; }
+.cd-jsonsplit-body > div { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.cd-jsonsplit-body > [hidden] { display: none; }
+.cd-jsonsplit-diagram { min-height: 280px; border: 1px solid var(--mud-palette-lines-default); border-radius: 4px; overflow: hidden; }
+@media (max-width: 700px) { .cd-jsonsplit-body { flex-direction: column; } }
 .cd-code { flex: 1; min-height: 240px; border: 1px solid var(--mud-palette-lines-default); border-radius: 4px; overflow: hidden; }
 .cd-code > .mud-monaco { height: 100%; }
 /* The host's panel root and MudDock's wrapper take the pane's height, so a studio panel fills it. */

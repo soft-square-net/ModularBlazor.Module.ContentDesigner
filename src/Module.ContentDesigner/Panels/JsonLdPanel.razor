@@ -19,7 +19,7 @@
         <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small"
                 disabled="@Session.Checking" @onclick="CheckAsync">@L["Check again"]</button></p>
     }
-    <CodeView Value="@Pretty(jsonLd)" Language="json" Label="JSON-LD" />
+    <JsonSplitView Text="@Pretty(jsonLd)" Label="JSON-LD" />
   }
   else
   {

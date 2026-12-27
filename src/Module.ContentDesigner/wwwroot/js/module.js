@@ -513,8 +513,21 @@ function applyFormat(command, html) {
   return body.innerHTML;
 }
 
+// contentDesigner.jsonDiagram: a node picked in the diagram selects its text in the code view. The viewer says where the
+// node is in its text (locate); the code view must still hold that same text, or the offsets would point elsewhere.
+const jsonDiagram = {
+  /** Selects the node's text in the Monaco handle; answers whether it did. */
+  jump(viewer, code, path) {
+    if (!viewer || !code || typeof code.select !== 'function') return false;
+    const range = viewer.locate(path);
+    if (!range || viewer.getText() !== code.getValue()) return false;
+    code.select(range.start, range.end);
+    return true;
+  },
+};
+
 export default function init() {
-  globalThis.contentDesigner = Object.assign(globalThis.contentDesigner ?? {}, { fullscreen, focusValue, toolbar, mountPanel, cards, viewTabs, shell, formatBar });
+  globalThis.contentDesigner = Object.assign(globalThis.contentDesigner ?? {}, { fullscreen, focusValue, toolbar, mountPanel, cards, viewTabs, shell, formatBar, jsonDiagram });
   return {
     dispose() {
       if (globalThis.contentDesigner?.fullscreen === fullscreen) delete globalThis.contentDesigner.fullscreen;
@@ -525,6 +538,7 @@ export default function init() {
       if (globalThis.contentDesigner?.viewTabs === viewTabs) delete globalThis.contentDesigner.viewTabs;
       if (globalThis.contentDesigner?.shell === shell) delete globalThis.contentDesigner.shell;
       if (globalThis.contentDesigner?.formatBar === formatBar) delete globalThis.contentDesigner.formatBar;
+      if (globalThis.contentDesigner?.jsonDiagram === jsonDiagram) delete globalThis.contentDesigner.jsonDiagram;
     },
   };
 }
