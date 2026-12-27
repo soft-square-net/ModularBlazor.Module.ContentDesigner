@@ -1,0 +1,38 @@
+@inherits StudioPanelBase
+@*
+  The post's own JSON, the document the studio edits (its kind, contents and values), as code and as a diagram. Display
+  only: what is shown here is never written back.
+*@
+
+<div class="cd-panel cd-postjson">
+  @if (Session is { CanSource: false })
+  {
+    <p class="cd-empty" role="status">@L["You may not see the generated output (contentdesigner.source)."]</p>
+  }
+  else if (Session?.Document is { } document)
+  {
+    <JsonSplitView Text="@Pretty(document)" Label="@L["Post JSON"]" />
+  }
+  else
+  {
+    <p class="cd-empty" role="status">@L["The post is not open yet."]</p>
+  }
+</div>
+
+@code {
+  private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+  private string _text = "";
+  private RenderDocument? _of;
+
+  /// <summary>Serialised once per document (the panel renders on every change of the session).</summary>
+  private string Pretty(RenderDocument document)
+  {
+    if (!ReferenceEquals(document, _of))
+    {
+      _of = document;
+      _text = JsonSerializer.Serialize(document, Options);
+    }
+    return _text;
+  }
+}

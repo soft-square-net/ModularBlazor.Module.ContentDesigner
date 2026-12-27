@@ -1,0 +1,88 @@
+@implements IAsyncDisposable
+@inject MudTailRuntime MudTail
+@inject IJSRuntime JS
+@*
+  JSON as code (MudTail's Monaco, read-only, always English and left to right) beside a diagram of the same JSON
+  (MudTail's "json-diagram" plugin: a tree and cards joined by curves, Arabic and right-to-left ready). Picking a node
+  in the diagram selects its text in the code. Read-only: nothing here changes the post. When the diagram cannot load
+  (UI.MudTail without the plugin, a page that is gone) the code stays and says so.
+*@
+<div class="cd-jsonsplit" data-mode="@_mode">
+  <div class="cd-jsonsplit-bar" role="group" aria-label="@L["JSON view"]">
+    @foreach (var (mode, text) in Modes)
+    {
+      <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small"
+              aria-pressed="@(_mode == mode ? "true" : "false")" @onclick="() => _mode = mode">@text</button>
+    }
+  </div>
+  @if (_failed)
+  {
+    <p class="cd-warn" role="status">@L["The diagram could not be loaded; the code is shown."]</p>
+  }
+  <div class="cd-jsonsplit-body">
+    <div class="cd-jsonsplit-code" dir="ltr" hidden="@(_mode == "diagram")">
+      <CodeView @ref="_code" Value="@Text" Language="json" Label="@Label" />
+    </div>
+    <div class="cd-jsonsplit-diagram" hidden="@(_mode == "code" || _failed)" @ref="_host"></div>
+  </div>
+</div>
+
+@code {
+  [Parameter, EditorRequired] public string Text { get; set; } = "";
+  [Parameter] public string? Label { get; set; }
+
+  private CodeView? _code;
+  private ElementReference _host;
+  private IJSObjectReference? _viewer;
+  private DotNetObjectReference<JsonSplitView>? _self;
+  private string? _shown;
+  private bool _creating;
+  private bool _failed;
+  private string _mode = "split";
+
+  private IEnumerable<(string, string)> Modes => [("code", L["Code"]), ("split", L["Both"]), ("diagram", L["Diagram"])];
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (_viewer is null && !_creating && !_failed)
+    {
+      _creating = true;
+      try
+      {
+        if (await MudTail.GetAsync() is not { } runtime) { _failed = true; StateHasChanged(); return; }
+        await runtime.InvokeVoidAsync("ensurePlugin", "json-diagram");
+        _self = DotNetObjectReference.Create(this);
+        _viewer = await runtime.InvokeAsync<IJSObjectReference>("create", "json-diagram", _host,
+          new { text = Text, expandDepth = 2, label = Label ?? "JSON", fileName = "post" }, _self);
+        _shown = Text;
+      }
+      catch (Exception e) when (e is JSException or JSDisconnectedException or InvalidOperationException)
+      {
+        _failed = true;
+        StateHasChanged();
+      }
+      return;
+    }
+    if (_viewer is not null && _shown != Text)
+    {
+      _shown = Text;
+      await _viewer.InvokeVoidAsync("setData", Text);
+    }
+  }
+
+  /// <summary>The viewer's events: a picked node selects its text in the code view.</summary>
+  [JSInvokable]
+  public async Task OnMudEvent(string name, JsonElement payload)
+  {
+    if (name != "select" || _viewer is null || _code?.Editor is not { } editor) return;
+    if (!payload.TryGetProperty("path", out var path) || path.GetString() is not { } p) return;
+    try { await JS.InvokeAsync<bool>("contentDesigner.jsonDiagram.jump", _viewer, editor, p); }
+    catch (Exception e) when (e is JSException or JSDisconnectedException or ObjectDisposedException) { }
+  }
+
+  public async ValueTask DisposeAsync()
+  {
+    await MudTailInterop.DisposeHandleAsync(_viewer);
+    _self?.Dispose();
+  }
+}

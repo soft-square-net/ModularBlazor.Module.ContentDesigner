@@ -28,6 +28,6 @@
     -->
     <DynamicFieldsContractsVersion>1.0.0-preview.15</DynamicFieldsContractsVersion>
     <!-- The platform's style tokens (MudTail's design-tokens.json), a source-only package: no assembly to ship. -->
-    <DesignTokensVersion Condition="'$(DesignTokensVersion)' == ''">1.0.0-preview.50</DesignTokensVersion>
+    <DesignTokensVersion Condition="'$(DesignTokensVersion)' == ''">1.0.0-preview.52</DesignTokensVersion>
   </PropertyGroup>
 </Project>

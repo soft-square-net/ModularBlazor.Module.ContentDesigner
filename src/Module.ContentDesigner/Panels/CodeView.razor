@@ -13,6 +13,9 @@
 
   private ElementReference _host;
   private IJSObjectReference? _editor;
+
+  /// <summary>The Monaco handle once it exists (the diagram view selects text through it).</summary>
+  public IJSObjectReference? Editor => _editor;
   private string? _shown;
   private bool _creating;
 

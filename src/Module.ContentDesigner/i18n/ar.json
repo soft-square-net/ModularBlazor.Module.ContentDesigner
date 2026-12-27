@@ -1219,5 +1219,11 @@
   "This style is not there any more.": "لم يعد خيار التنسيق هذا موجودًا.",
   "Someone changed this content in Content meanwhile; it is reloaded. Look at the style again.": "غيّر شخص ما هذا المحتوى في المحتوى في هذه الأثناء؛ أُعيد تحميله. راجع خيار التنسيق من جديد.",
   "Content refused to remove the style: see Problems.": "رفض المحتوى إزالة خيار التنسيق: راجع المشكلات.",
-  "The style is removed.": "أُزيل خيار التنسيق."
+  "The style is removed.": "أُزيل خيار التنسيق.",
+  "JSON view": "عرض JSON",
+  "Code": "الشيفرة",
+  "Both": "الاثنان",
+  "Post JSON": "JSON المنشور",
+  "The post is not open yet.": "المنشور غير مفتوح بعد.",
+  "The diagram could not be loaded; the code is shown.": "تعذّر تحميل المخطط؛ تُعرض الشيفرة."
 }
