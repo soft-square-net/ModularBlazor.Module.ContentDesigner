@@ -76,7 +76,7 @@ it was checked against.
 MudTail's read-only Monaco, always English and left to right; the diagram is MudTail's `json-diagram` plugin (a tree and
 cards joined by curves, right to left in Arabic, with search, paths, copy and picture export). Picking a node selects its
 text in the code (`viewer.locate`, then the Monaco handle's `select`). Display only: nothing here is written back. It needs
-a UI.MudTail that registers `json-diagram` (1.0.0-preview.52) and, for the selection, a Monaco handle with `select`
+a UI.MudTail that registers `json-diagram` (1.0.0-preview.53) and, for the selection, a Monaco handle with `select`
 (Platform PR #268); without the plugin the code stays with a message.
 
 **Posts without their kind's root.** Posts that Contents Management made before it gave new posts a root of their kind
