@@ -44,6 +44,18 @@ public class TypedStyleTests
         Tokens.ForRegion.ShouldContain("background");
     }
 
+    /// <summary>The corner and shadow scales are set on a display's parts in the studio, as in DynamicFields' display designer.</summary>
+    [Fact]
+    public void A_display_part_takes_corners_and_shadows()
+    {
+        foreach (var token in new[] { "radius", "shadow", "textShadow" })
+        {
+            Tokens.ForNode.ShouldContain(token);
+            Tokens.IsOverride(token, "none", node: true).ShouldBeTrue();
+        }
+        Tokens.ForNode.ShouldBeSubsetOf(Tokens.Values.Keys);
+    }
+
     [Fact]
     public void Typed_tokens_are_written_as_the_stylesheets_attributes()
     {
