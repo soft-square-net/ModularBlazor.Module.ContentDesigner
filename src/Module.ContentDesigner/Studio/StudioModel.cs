@@ -166,7 +166,7 @@ public static class Tokens
     public static IReadOnlyList<string> Weights => Values[Weight];
 
     /// <summary>The tokens the toolbar sets on a node of a display: the shared ones a node takes, and the page's own.</summary>
-    public static IReadOnlyList<string> ForNode { get; } = ["tone", "foreground", "background", "size", "fontSize", "font", "align", "width", "spacing"];
+    public static IReadOnlyList<string> ForNode { get; } = ["tone", "foreground", "background", "size", "fontSize", "font", "align", "width", "spacing", "radius", "shadow", "textShadow"];
 
     /// <summary>Whether an override may set the token to the value; inside a display (<paramref name="node"/>) never <c>level</c>.</summary>
     public static bool IsOverride(string token, string value, bool node = false) =>
